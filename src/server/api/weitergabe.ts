@@ -1,0 +1,110 @@
+/** REST: Webhooks. Teil von createApi (../api.ts). */
+import { createRoute, type OpenAPIHono, z } from "@hono/zod-openapi";
+import type { Service } from "../service.ts";
+import { placeholders } from "../webhook/template.ts";
+import {
+  body,
+  DeliveryListItem,
+  errors,
+  idParam,
+  json,
+  Webhook,
+  WebhookCreate,
+  WebhookUpdate,
+} from "./schemas.ts";
+
+const getWebhooks = createRoute({
+  method: "get",
+  path: "/webhooks",
+  tags: ["Weitergabe"],
+  summary: "Webhook-Ziele auflisten, mit Platzhaltern",
+  responses: {
+    200: json(z.object({ data: z.array(Webhook), placeholders: z.record(z.string(), z.string()) })),
+  },
+});
+
+const postWebhooks = createRoute({
+  method: "post",
+  path: "/webhooks",
+  tags: ["Weitergabe"],
+  summary: "Webhook-Ziel anlegen",
+  request: body(WebhookCreate),
+  responses: { 201: json(Webhook, "Angelegt"), ...errors },
+});
+
+const patchWebhooksId = createRoute({
+  method: "patch",
+  path: "/webhooks/{id}",
+  tags: ["Weitergabe"],
+  summary: "Webhook-Ziel ändern (leere Header-Werte bleiben unverändert)",
+  request: { params: idParam, ...body(WebhookUpdate) },
+  responses: { 200: json(Webhook), ...errors },
+});
+
+const deleteWebhooksId = createRoute({
+  method: "delete",
+  path: "/webhooks/{id}",
+  tags: ["Weitergabe"],
+  summary: "Webhook-Ziel löschen",
+  request: { params: idParam },
+  responses: { 204: { description: "Gelöscht" }, ...errors },
+});
+
+const postWebhooksIdSendExisting = createRoute({
+  method: "post",
+  path: "/webhooks/{id}/send-existing",
+  tags: ["Weitergabe"],
+  summary: "Alle schon abgeholten Rechnungen an dieses Ziel schicken",
+  request: { params: idParam },
+  responses: { 202: json(z.object({ queued: z.number().int() }), "Eingereiht"), ...errors },
+});
+
+const getDeliveries = createRoute({
+  method: "get",
+  path: "/deliveries",
+  tags: ["Weitergabe"],
+  summary: "Zustellungen auflisten",
+  request: {
+    query: z.object({
+      webhookId: z.string().optional(),
+      invoiceId: z.string().optional(),
+      status: z.enum(["pending", "sent", "failed"]).optional(),
+      limit: z.coerce.number().int().min(1).max(500).optional(),
+    }),
+  },
+  responses: { 200: json(z.object({ data: z.array(DeliveryListItem) })) },
+});
+
+const postDeliveriesIdRetry = createRoute({
+  method: "post",
+  path: "/deliveries/{id}/retry",
+  tags: ["Weitergabe"],
+  summary: "Zustellung sofort erneut versuchen",
+  request: { params: idParam },
+  responses: { 200: json(DeliveryListItem), ...errors },
+});
+
+export function registerWebhooks(api: OpenAPIHono, service: Service) {
+  api.openapi(getWebhooks, async (c) =>
+    c.json({ data: await service.listWebhooks(), placeholders }, 200),
+  );
+  api.openapi(postWebhooks, async (c) =>
+    c.json(await service.createWebhook(c.req.valid("json")), 201),
+  );
+  api.openapi(patchWebhooksId, async (c) =>
+    c.json(await service.updateWebhook(c.req.valid("param").id, c.req.valid("json")), 200),
+  );
+  api.openapi(deleteWebhooksId, (c) => {
+    service.deleteWebhook(c.req.valid("param").id);
+    return c.body(null, 204);
+  });
+  api.openapi(postWebhooksIdSendExisting, (c) =>
+    c.json(service.sendExisting(c.req.valid("param").id), 202),
+  );
+  api.openapi(getDeliveries, (c) =>
+    c.json({ data: service.listDeliveries(c.req.valid("query")) }, 200),
+  );
+  api.openapi(postDeliveriesIdRetry, async (c) =>
+    c.json(await service.retryDelivery(c.req.valid("param").id), 200),
+  );
+}
