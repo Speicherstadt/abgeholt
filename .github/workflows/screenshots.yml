@@ -16,22 +16,37 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  screenshots:
+  # Version des Pakets playwright aus bun.lock, für das passende Image (wie in ci.yml)
+  image:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    outputs:
+      image: ${{ steps.version.outputs.image }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: bun.lock
+          sparse-checkout-cone-mode: false
+      - id: version
+        run: |
+          set -euo pipefail
+          version="$(grep -oE '"playwright@[0-9]+\.[0-9]+\.[0-9]+"' bun.lock | head -1 | tr -d '"' | cut -d@ -f2)"
+          test -n "$version"
+          echo "image=mcr.microsoft.com/playwright:v$version-noble" >> "$GITHUB_OUTPUT"
+
+  screenshots:
+    needs: image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Browser und Schriften aus dem Image: gleiche Bilder bei jedem Lauf, kein playwright install
+    container:
+      image: ${{ needs.image.outputs.image }}
+      options: --ipc=host
     steps:
       - uses: actions/checkout@v7
         with:
           token: ${{ secrets.PROJECT_TOKEN }}
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.4.x
-      - uses: actions/cache@v6
-        with:
-          path: ~/.bun/install/cache
-          key: bun-${{ hashFiles('bun.lock') }}
+      - run: npm install --global bun@1.4
       - run: bun install --frozen-lockfile
-      - run: bunx playwright install --with-deps chromium
       - run: bun run generate
       - run: bun run screenshots
       - uses: actions/upload-artifact@v7
@@ -44,6 +59,8 @@ jobs:
           ZWEIG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
+          # Der Container gehört einem anderen Nutzer als der Checkout
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
           git add --all docs/assets/screenshots
           if git diff --cached --quiet; then
             echo "Keine Änderung an den Screenshots." >> "$GITHUB_STEP_SUMMARY"

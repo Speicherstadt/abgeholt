@@ -1,5 +1,9 @@
 name: CI
 
+# Zwei Jobs nebeneinander, damit ein Lauf in wenigen Minuten fertig ist:
+# - „Typecheck, lint, build“: alles ohne Browser auf dem normalen Runner.
+# - „Tests“: im offiziellen Playwright-Image der Version aus bun.lock (wie firsttris/workflows, playwright-image).
+#   Chromium, seine Bibliotheken und Schriften sind darin; kein `playwright install`, kein apt, das sonst hängen kann.
 on:
   push:
     branches: [main]
@@ -18,9 +22,10 @@ permissions:
 
 jobs:
   check:
-    name: Typecheck, lint, tests, build
+    name: Typecheck, lint, build
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
@@ -31,18 +36,53 @@ jobs:
           path: ~/.bun/install/cache
           key: bun-${{ hashFiles('bun.lock') }}
       - run: bun install --frozen-lockfile
-      # Chromium für die Browser-Tests (test/browser.test.ts)
-      - run: bunx playwright install --with-deps chromium
       - run: bun run typecheck
       - run: bunx biome ci --error-on-warnings .
       # Rezepte nur mit dem Vertrag, Oberfläche nur mit Typen vom Server; keine Formen aus Solid 1.x
       - run: bun scripts/modulgrenzen.ts && bun scripts/solid2.ts
       # Unbenutzte Dateien, Exporte und Pakete (knip.json)
       - run: bun run knip
-      - run: bun run test
       # Gemeinsame Checks aus firsttris/workflows (checks.json): Dateien über 400 Zeilen, Importringe,
       # jeder Text übersetzt und benutzt
       - run: bun add --dev --no-save "github:firsttris/workflows#v1" && bunx checks
       - run: bun run build
       - run: sh -n scripts/browser-profile.sh
       - run: bun audit --audit-level=high
+
+  # Version des Pakets playwright aus bun.lock, für das passende Image
+  image:
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    outputs:
+      image: ${{ steps.version.outputs.image }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: bun.lock
+          sparse-checkout-cone-mode: false
+      - id: version
+        run: |
+          set -euo pipefail
+          version="$(grep -oE '"playwright@[0-9]+\.[0-9]+\.[0-9]+"' bun.lock | head -1 | tr -d '"' | cut -d@ -f2)"
+          test -n "$version"
+          echo "image=mcr.microsoft.com/playwright:v$version-noble" >> "$GITHUB_OUTPUT"
+
+  test:
+    name: Tests
+    needs: image
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    container:
+      image: ${{ needs.image.outputs.image }}
+      options: --ipc=host
+    steps:
+      - uses: actions/checkout@v7
+      # Bun aus npm: das Image hat Node, aber kein unzip für setup-bun
+      - run: npm install --global bun@1.4
+      - uses: actions/cache@v6
+        with:
+          path: ~/.bun/install/cache
+          key: bun-container-${{ hashFiles('bun.lock') }}
+      - run: bun install --frozen-lockfile
+      - run: bun run generate
+      - run: bun run test
