@@ -24,7 +24,7 @@ const Run = z
     accountId: z.string(),
     recipeId: z.string(),
     recipeVersion: z.string(),
-    status: z.enum(["running", "ok", "failed", "login_required"]),
+    status: z.enum(["running", "waiting", "ok", "failed", "login_required"]),
     since: z.string(),
     found: z.number().int(),
     downloaded: z.number().int(),
@@ -33,6 +33,10 @@ const Run = z
     log: z.array(z.string()),
     startedAt: z.string(),
     finishedAt: z.string().nullable(),
+    prompt: z
+      .object({ id: z.string(), kind: z.enum(["code"]), label: z.string() })
+      .nullable()
+      .describe("Offene Frage an den Nutzer, solange der Status waiting ist"),
   })
   .openapi("Run");
 
@@ -43,6 +47,7 @@ const Recipe = z
     version: z.string(),
     kind: z.enum(["api", "browser"]),
     secrets: z.array(z.object({ name: z.string(), label: z.string() })),
+    autoLogin: z.boolean().describe("Kann sich mit hinterlegten Zugangsdaten selbst anmelden"),
     readme: z.string().nullable(),
   })
   .openapi("Recipe");
@@ -52,33 +57,38 @@ const Account = z
     id: z.string(),
     recipeId: z.string(),
     name: z.string(),
-    cdpEndpoint: z.string().nullable(),
     secretNames: z.array(z.string()),
+    sessionSavedAt: z.string().nullable(),
+    login: z
+      .object({
+        status: z.enum(["open", "ok", "cancelled", "timeout", "failed"]),
+        message: z.string().nullable(),
+      })
+      .nullable()
+      .describe("Stand des Login-Fensters seit dem Start der App"),
     createdAt: z.string(),
     lastRun: Run.nullable(),
   })
   .openapi("Account");
 
-const cdpEndpoint = z
-  .string()
-  .url()
-  .regex(/^(http|ws)s?:\/\//, "http:// oder ws://")
-  .nullable()
-  .optional();
+const secrets = z
+  .record(z.string(), z.string().max(4000))
+  .optional()
+  .describe(
+    "Geheimnisse des Rezepts und Zugangsdaten (login.username, login.password, login.totp); leer behält, - löscht",
+  );
 const AccountCreate = z
   .object({
     recipeId: z.string(),
     name: z.string().min(1).max(100),
-    cdpEndpoint,
-    secrets: z.record(z.string(), z.string()).optional(),
+    secrets,
   })
   .strict()
   .openapi("AccountCreate");
 const AccountUpdate = z
   .object({
     name: z.string().min(1).max(100).optional(),
-    cdpEndpoint,
-    secrets: z.record(z.string(), z.string()).optional(),
+    secrets,
   })
   .strict()
   .openapi("AccountUpdate");
@@ -266,6 +276,57 @@ export function createApi(service: Service) {
     },
   );
 
+  api.openapi(
+    createRoute({
+      method: "post",
+      path: "/accounts/{id}/login",
+      tags: ["Konten"],
+      summary: "Login-Fenster öffnen; der Nutzer meldet sich dort selbst an",
+      request: { params: idParam },
+      responses: { 202: json(Account, "Fenster geöffnet"), ...errors },
+    }),
+    async (c) => c.json(await service.startLogin(c.req.valid("param").id), 202),
+  );
+  api.openapi(
+    createRoute({
+      method: "put",
+      path: "/accounts/{id}/session",
+      tags: ["Konten"],
+      summary: "Sitzung übernehmen (Playwright storageState: cookies, origins)",
+      request: {
+        params: idParam,
+        ...body(
+          z
+            .object({
+              cookies: z.array(z.record(z.string(), z.unknown())),
+              origins: z.array(z.record(z.string(), z.unknown())),
+            })
+            .openapi("Session"),
+        ),
+      },
+      responses: { 200: json(Account), ...errors },
+    }),
+    async (c) =>
+      c.json(
+        await service.importSession(
+          c.req.valid("param").id,
+          c.req.valid("json") as unknown as Parameters<typeof service.importSession>[1],
+        ),
+        200,
+      ),
+  );
+  api.openapi(
+    createRoute({
+      method: "delete",
+      path: "/accounts/{id}/session",
+      tags: ["Konten"],
+      summary: "Gespeicherte Sitzung vergessen",
+      request: { params: idParam },
+      responses: { 200: json(Account), ...errors },
+    }),
+    async (c) => c.json(await service.forgetSession(c.req.valid("param").id), 200),
+  );
+
   // --- Abrufe ---
   api.openapi(
     createRoute({
@@ -324,6 +385,21 @@ export function createApi(service: Service) {
       responses: { 200: json(Run), ...errors },
     }),
     (c) => c.json(service.getRun(c.req.valid("param").id), 200),
+  );
+
+  api.openapi(
+    createRoute({
+      method: "post",
+      path: "/runs/{id}/answer",
+      tags: ["Abrufe"],
+      summary: "Offene Frage eines Abrufs beantworten (Code per SMS/Mail)",
+      request: {
+        params: idParam,
+        ...body(z.object({ promptId: z.string(), code: z.string().min(1).max(200) }).strict()),
+      },
+      responses: { 200: json(Run), ...errors },
+    }),
+    (c) => c.json(service.answerPrompt(c.req.valid("param").id, c.req.valid("json")), 200),
   );
 
   // --- Rechnungen ---
@@ -393,8 +469,11 @@ export function createApi(service: Service) {
         "Content-Type": contentTypes[file.kind],
         "Content-Disposition": `${disposition}; filename="${file.filename}"`,
         "X-Content-Type-Options": "nosniff",
-        // Eine Rechnung im Rahmen der UI anzeigen, aber kein Skript darin ausführen (XML, SVG …)
-        "Content-Security-Policy": "sandbox; default-src 'none'; style-src 'unsafe-inline'",
+        // XML im Rahmen der UI anzeigen, ohne Skripte darin auszuführen. Nicht für PDF: In einem
+        // sandbox-Dokument verweigert Chrome seinen PDF-Viewer, die Vorschau bliebe leer.
+        ...(file.kind === "xml"
+          ? { "Content-Security-Policy": "sandbox; default-src 'none'; style-src 'unsafe-inline'" }
+          : {}),
       });
     },
   );

@@ -31,6 +31,8 @@ jobs:
           path: ~/.bun/install/cache
           key: bun-${{ hashFiles('bun.lock') }}
       - run: bun install --frozen-lockfile
+      # Chromium für die Browser-Tests (test/browser.test.ts)
+      - run: bunx playwright install --with-deps chromium
       - run: bun run typecheck
       - run: bunx biome ci .
       - run: bun run test

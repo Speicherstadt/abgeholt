@@ -8,10 +8,11 @@ export const accounts = sqliteTable("accounts", {
   id: text("id").primaryKey(),
   recipeId: text("recipe_id").notNull(),
   name: text("name").notNull(),
-  /** CDP-Endpunkt des Browserprofils, nur für Browser-Rezepte. */
-  cdpEndpoint: text("cdp_endpoint"),
-  /** Geheimnisse als AES-GCM-Chiffrat (secrets.ts), nie im Klartext. */
+  /** Geheimnisse und Zugangsdaten als AES-GCM-Chiffrat (secrets.ts), nie im Klartext. */
   secretsCiphertext: text("secrets_ciphertext"),
+  /** Browser-Rezepte: Sitzung (Playwright storageState) als Chiffrat */
+  sessionCiphertext: text("session_ciphertext"),
+  sessionSavedAt: text("session_saved_at"),
   createdAt: text("created_at").notNull().default(now),
 });
 
@@ -25,7 +26,9 @@ export const runs = sqliteTable(
       .references(() => accounts.id, { onDelete: "cascade" }),
     recipeId: text("recipe_id").notNull(),
     recipeVersion: text("recipe_version").notNull(),
-    status: text("status").$type<"running" | "ok" | "failed" | "login_required">().notNull(),
+    status: text("status")
+      .$type<"running" | "waiting" | "ok" | "failed" | "login_required">()
+      .notNull(),
     since: text("since").notNull(),
     found: integer("found").notNull().default(0),
     downloaded: integer("downloaded").notNull().default(0),

@@ -45,6 +45,21 @@ export interface BaseContext {
   secrets: Readonly<Record<string, string>>;
   /** Bricht ab, wenn der Abruf abgebrochen wird. */
   signal: AbortSignal;
+  /** Ist am Konto ein TOTP-Geheimnis hinterlegt? */
+  hasTotp: boolean;
+  /** Aktueller TOTP-Code (6 Ziffern) aus dem hinterlegten Geheimnis; ohne Geheimnis ein Fehler. */
+  totp(): string;
+  /** Fragt den Nutzer in der Abgeholt-UI, etwa nach einem Code per SMS oder E-Mail. */
+  ask: {
+    /** Wartet bis zu 10 Minuten auf die Eingabe; danach scheitert der Schritt. */
+    code(label: string): Promise<string>;
+  };
+}
+
+/** Am Konto hinterlegte Zugangsdaten für den automatischen Login. */
+export interface Credentials {
+  username: string;
+  password: string;
 }
 
 export interface ApiContext extends BaseContext {
@@ -61,6 +76,8 @@ export interface BrowserContextForRecipe extends BaseContext {
    * daraufhin herunterlädt.
    */
   download(trigger: () => Promise<unknown>): Promise<InvoiceFile>;
+  /** Lädt eine URL mit der Sitzung des Kontos (Cookies), ohne Download-Dialog. */
+  fetchFile(url: string): Promise<InvoiceFile & { status: number; contentType: string }>;
 }
 
 export interface ListOptions {
@@ -87,8 +104,20 @@ export interface ApiRecipe extends RecipeMeta {
 
 export interface BrowserRecipe extends RecipeMeta {
   kind: "browser";
-  /** Ist der Nutzer im Profil angemeldet? Die App fragt das vor jedem Abruf. */
+  /**
+   * Ist die Sitzung angemeldet? Die App fragt das vor jedem Abruf und, während das Login-Fenster
+   * offen ist, nach jedem Seitenwechsel. Darf navigieren.
+   */
   isLoggedIn(ctx: BrowserContextForRecipe): Promise<boolean>;
+  /** Login-Seite des Portals; das Login-Fenster öffnet sie. */
+  loginUrl: string;
+  /**
+   * Automatischer Login mit den am Konto hinterlegten Zugangsdaten (optional). Captchas löst er
+   * nicht: dann einen Fehler werfen, der Nutzer meldet sich im Login-Fenster an.
+   */
+  login?(ctx: BrowserContextForRecipe, credentials: Credentials): Promise<void>;
+  /** false, wenn das Portal headless blockt: Dann läuft der Abruf in einem Fenster. */
+  headless?: boolean;
   listInvoices(ctx: BrowserContextForRecipe, options: ListOptions): Promise<InvoiceRef[]>;
   download(ctx: BrowserContextForRecipe, invoice: InvoiceRef): Promise<InvoiceFile>;
 }

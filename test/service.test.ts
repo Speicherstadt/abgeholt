@@ -249,6 +249,88 @@ describe("Abruf und Weitergabe", () => {
     });
   });
 
+  it("fragt den Nutzer nach einem Code und wartet auf die Antwort", async () => {
+    const t = await testDir("ask");
+    const db = openDb(`${t.dir}/abgeholt.db`);
+    const askRecipe = defineApiRecipe({
+      id: "frage",
+      name: "Frage",
+      version: "1.0.0",
+      async listInvoices({ ask, step }) {
+        const code = await step("Code eingeben", () => ask.code("SMS-Code"));
+        return code === "4711" ? [{ id: "R-9", date: "2026-11-30" }] : [];
+      },
+      async download() {
+        return { bytes: pdf("R-9") };
+      },
+    });
+    const svc = createService({
+      db,
+      dataDir: t.dir,
+      recipes: new Map([["frage", { recipe: askRecipe, readme: null }]]),
+      cipher: await loadCipher(t.dir),
+    });
+    const account = await svc.createAccount({ recipeId: "frage", name: "A" });
+    const run = await svc.startRun(account.id);
+    const waiting = await until(
+      () => svc.getRun(run.id),
+      (r) => r.status === "waiting",
+    );
+    expect(waiting.prompt).toMatchObject({ kind: "code", label: "SMS-Code" });
+    expect(() => svc.answerPrompt(run.id, { promptId: "falsch", code: "1" })).toThrow(
+      "nicht mehr offen",
+    );
+    svc.answerPrompt(run.id, { promptId: waiting.prompt!.id, code: " 4711 " });
+    await svc.idle();
+    expect(svc.getRun(run.id)).toMatchObject({ status: "ok", downloaded: 1, prompt: null });
+    db.$client.close();
+    await t.cleanup();
+  });
+
+  it("ohne Antwort scheitert der Schritt nach der Wartezeit", async () => {
+    const t = await testDir("ask-timeout");
+    const db = openDb(`${t.dir}/abgeholt.db`);
+    const askRecipe = defineApiRecipe({
+      id: "frage",
+      name: "Frage",
+      version: "1.0.0",
+      async listInvoices({ ask, step }) {
+        await step("Code eingeben", () => ask.code("SMS-Code"));
+        return [];
+      },
+      async download() {
+        return { bytes: pdf("x") };
+      },
+    });
+    const svc = createService({
+      db,
+      dataDir: t.dir,
+      recipes: new Map([["frage", { recipe: askRecipe, readme: null }]]),
+      cipher: await loadCipher(t.dir),
+      askTimeoutMs: 50,
+    });
+    const account = await svc.createAccount({ recipeId: "frage", name: "A" });
+    const run = await svc.startRun(account.id);
+    await svc.idle();
+    expect(svc.getRun(run.id).errors).toEqual([
+      {
+        step: "Code eingeben",
+        message: "Eingabe nötig: keine Antwort auf „SMS-Code“ in 10 Minuten",
+      },
+    ]);
+    db.$client.close();
+    await t.cleanup();
+  });
+
+  it("nimmt Zugangsdaten nur für Rezepte mit Login an", async () => {
+    const account = await service.createAccount({
+      recipeId: "beispiel",
+      name: "Privat",
+      secrets: { token: "t", "login.username": "u", "login.password": "p" },
+    });
+    expect(account.secretNames).toEqual(["token"]);
+  });
+
   it("weist unbekannte Platzhalter und ungültige URLs zurück", async () => {
     await expect(
       service.createWebhook({ name: "x", url: "https://a/{{doc_id}}", params: {} }),

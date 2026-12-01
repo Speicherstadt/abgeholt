@@ -3,6 +3,7 @@ import { mkdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { Hono } from "hono";
 import { serveStatic } from "hono/bun";
+import type { BrowserSettings } from "../recipe/browser.ts";
 import { loadRecipes } from "../recipe/loader.ts";
 import { createApi, localGuard } from "./api.ts";
 import { openDb } from "./db/index.ts";
@@ -15,6 +16,7 @@ export interface AppConfig {
   /** Gebaute UI (vite build); fehlt sie, gibt es nur die API. */
   uiDir?: string;
   allowedHosts?: string[];
+  browser?: BrowserSettings;
   fetch?: typeof fetch;
   /** Takt, in dem fällige Zustellungen abgearbeitet werden; 0 schaltet ihn aus (Tests). */
   deliveryIntervalMs?: number;
@@ -33,6 +35,7 @@ export async function createApp(config: AppConfig) {
     recipes,
     recipeErrors: errors,
     cipher,
+    browser: config.browser,
     fetch: config.fetch,
   });
 

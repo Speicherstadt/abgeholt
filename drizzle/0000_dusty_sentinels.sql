@@ -2,8 +2,9 @@ CREATE TABLE `accounts` (
 	`id` text PRIMARY KEY NOT NULL,
 	`recipe_id` text NOT NULL,
 	`name` text NOT NULL,
-	`cdp_endpoint` text,
 	`secrets_ciphertext` text,
+	`session_ciphertext` text,
+	`session_saved_at` text,
 	`created_at` text DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) NOT NULL
 );
 --> statement-breakpoint

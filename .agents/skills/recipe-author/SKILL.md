@@ -14,8 +14,15 @@ den Weg einmal, das Rezept spielt ihn danach immer gleich ab. Vertrag: `src/reci
   Token in `secrets`). Sonst ein Browser-Rezept (`defineBrowserRecipe`).
 - **Keine persönlichen Daten im Repo:** keine Kundennummern, Namen, Adressen, Rechnungsnummern, Screenshots
   oder HTML-Mitschnitte des echten Kontos – auch nicht in Kommentaren, Tests oder der README.
-- **Der Agent tippt keine Passwörter** und löst keine 2FA. Ist das Profil nicht angemeldet: Nutzer bitten,
-  sich im Abgeholt-Browser anzumelden (Skill `browser-profile`).
+- **Der Agent sieht keine Zugangsdaten.** Zum Erkunden meldet sich der Nutzer im Entwickler-Profil selbst
+  an (Skill `browser-profile`). Den automatischen Login (`login`) testet die App mit den Zugangsdaten,
+  die der Nutzer am Konto hinterlegt hat; nie Passwörter in den Chat, ins Repo oder ins Protokoll.
+- **Anmelden in drei Stufen** (App, nicht Rezept): Sitzung gültig → abrufen; sonst `login` mit
+  hinterlegten Zugangsdaten; sonst „Anmeldung nötig“ und der Nutzer meldet sich im Login-Fenster an
+  (`loginUrl`). Captchas löst das Rezept nie: dann einen Fehler werfen.
+- **Zweiter Faktor:** TOTP mit `ctx.hasTotp` / `ctx.totp()`; einen Code per SMS oder E-Mail fragt
+  `ctx.ask.code("…")` in der UI ab. Passkey oder Push-App: wenn das Portal eine Alternative anbietet
+  (meist die Authenticator-App), dorthin wechseln, sonst Fehler.
 - **Selektoren über Rolle und Text** (`getByRole`, `getByLabel`, `getByText`) oder **interne JSON-Endpunkte**
   des Portals (im Netzwerk-Tab sichtbar, mit der Sitzung über `ctx.context.request` abrufbar). Keine
   generierten Klassen oder tiefen CSS-Pfade.
@@ -34,7 +41,9 @@ den Weg einmal, das Rezept spielt ihn danach immer gleich ab. Vertrag: `src/reci
 3. **Weg erforschen** mit dem Playwright MCP (`abgeholt-browser`, `.mcp.json`): Startseite → Rechnungsliste →
    eine Rechnung herunterladen. Auf Rollen und Texte achten, im Netzwerk nach JSON-Endpunkten schauen
    (`browser_network_requests`); ein JSON-Endpunkt ist stabiler als HTML.
-   Woran erkennt man „angemeldet“? Das wird `isLoggedIn`.
+   Woran erkennt man „angemeldet“? Das wird `isLoggedIn` (navigiert zur Rechnungsseite und prüft, ob
+   das Portal auf den Login umleitet). Die Login-Seite ohne Sitzung in einem eigenen Headless-Chromium
+   ansehen (`chromium.launch()`), nicht im Profil des Nutzers abmelden.
 4. **Rezept schreiben:** `recipes/<id>/recipe.ts`, `id` gleich dem Ordnernamen (Kleinbuchstaben, Ziffern,
    `-`), `version: "1.0.0"`. Gerüst:
 
@@ -45,6 +54,7 @@ den Weg einmal, das Rezept spielt ihn danach immer gleich ab. Vertrag: `src/reci
      id: "beispiel-de",
      name: "Beispiel.de",
      version: "1.0.0",
+     loginUrl: "https://www.beispiel.de/login",
      async isLoggedIn({ page }) {
        await page.goto("https://www.beispiel.de/konto/rechnungen");
        return !page.url().includes("/login");
@@ -52,6 +62,12 @@ den Weg einmal, das Rezept spielt ihn danach immer gleich ab. Vertrag: `src/reci
      async listInvoices({ page, step }, { since }) {
        await step("Rechnungsliste öffnen", () => page.goto("https://www.beispiel.de/konto/rechnungen"));
        return step("Rechnungen lesen", async () => { /* → [{ id, date, total, title, data }] */ return []; });
+     },
+     // optional, für den automatischen Login
+     async login({ page, step, hasTotp, totp, ask }, { username, password }) {
+       await step("Zugangsdaten eingeben", async () => { /* … */ });
+       const code = hasTotp ? totp() : await ask.code("2FA-Code für Beispiel.de");
+       await step("2FA-Code eingeben", async () => { /* … */ });
      },
      async download(ctx, invoice) {
        return ctx.step("PDF herunterladen", () =>
@@ -61,14 +77,20 @@ den Weg einmal, das Rezept spielt ihn danach immer gleich ab. Vertrag: `src/reci
    });
    ```
 
-   PDF hinter einem Link ohne Download-Dialog: `ctx.context.request.get(url)` nutzt die Sitzung des Profils,
-   `{ bytes: await response.body() }`.
+   PDF hinter einer URL ohne Download-Dialog: `ctx.fetchFile(url)` lädt sie mit der Sitzung des Kontos
+   (`{ status, contentType, bytes }`). Vorbild für ein vollständiges Browser-Rezept: `recipes/github/`.
 5. **README.md** daneben: Voraussetzungen (Konto-Art, 2FA, wo die Rechnungen im Portal liegen), was das Rezept
    liest, „Zuletzt geprüft: JJJJ-MM-TT“. Keine persönlichen Daten.
 6. **Testen in der App:** `bun run build && bun run start`, unter <http://localhost:4317> ein Konto mit dem
-   Rezept anlegen (CDP-Endpunkt `http://127.0.0.1:9223` bzw. Token), „Abrufen“. Erwartet: Status
-   „erfolgreich“, die Rechnungen erscheinen unter „Rechnungen“ und lassen sich anzeigen; ein zweiter Abruf
-   lädt nichts neu („übersprungen“). Ohne UI: `curl -X POST localhost:4317/api/v1/accounts/<id>/runs`.
+   Rezept anlegen. Browser-Rezept: Sitzung aus dem Entwickler-Profil übernehmen
+   (`bun scripts/session-from-profile.ts <Konto-ID> <Domain>`) oder den Nutzer „Anmelden“ klicken lassen.
+   „Abrufen“ (headless). Erwartet: Status „erfolgreich“, die Rechnungen erscheinen unter „Rechnungen“ und
+   lassen sich anzeigen; ein zweiter Abruf lädt nichts neu („übersprungen“). Ohne UI:
+   `curl -X POST localhost:4317/api/v1/accounts/<id>/runs -H 'content-type: application/json' -d '{"since":"2020-01-01"}'`.
+   Hat das Rezept `login`: den Nutzer Zugangsdaten am Konto hinterlegen lassen, „Sitzung vergessen“
+   (`DELETE /api/v1/accounts/<id>/session`), erneut abrufen; der Login muss unsichtbar klappen. Das
+   Login-Fenster („Anmelden“) einmal mit dem Nutzer durchspielen. Blockt das Portal headless:
+   `headless: false` im Rezept.
 7. **Prüfen:** `bun run typecheck && bun run lint && bun run test`.
 8. **Pull Request** „Rezept: <Name>“ mit dem, was getestet wurde (Anzahl Rechnungen, Zeitraum, ohne Nummern).
 

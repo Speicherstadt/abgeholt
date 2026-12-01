@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "6637b2c2-1e1a-493a-ba96-95258bcf1168",
+  "id": "13e0a62d-c50b-48c6-a1a4-5e2265070320",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "accounts": {
@@ -28,15 +28,22 @@
           "notNull": true,
           "autoincrement": false
         },
-        "cdp_endpoint": {
-          "name": "cdp_endpoint",
+        "secrets_ciphertext": {
+          "name": "secrets_ciphertext",
           "type": "text",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
-        "secrets_ciphertext": {
-          "name": "secrets_ciphertext",
+        "session_ciphertext": {
+          "name": "session_ciphertext",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "session_saved_at": {
+          "name": "session_saved_at",
           "type": "text",
           "primaryKey": false,
           "notNull": false,

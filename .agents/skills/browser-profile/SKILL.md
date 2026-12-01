@@ -1,12 +1,15 @@
 ---
 name: browser-profile
-description: "Eigenes Browserprofil für Abgeholt anlegen und starten (Brave, Chrome, Chromium, Edge, Vivaldi; nativ, Flatpak oder macOS), mit Remote-Debugging auf 127.0.0.1, und den Playwright MCP daran anschließen. Vor dem ersten Rezept, wenn ein Abruf „Browser nicht erreichbar“ meldet oder ein Agent das Profil per MCP bedienen soll."
+description: "Entwickler-Browserprofil für Abgeholt anlegen und starten (Brave, Chrome, Chromium, Edge, Vivaldi; nativ, Flatpak oder macOS), mit Remote-Debugging auf 127.0.0.1, und den Playwright MCP daran anschließen. Zum Erkunden eines Portals für ein Rezept (Skill recipe-author); Nutzer von Abgeholt brauchen es nicht."
 ---
 
-# Browserprofil
+# Entwickler-Browserprofil
 
-Abgeholt und der Agent arbeiten in einem **eigenen** Profil, nie im Alltagsprofil des Nutzers. Der Nutzer
-meldet sich dort selbst bei den Portalen an; der Agent tippt keine Passwörter.
+Nur zum Entwickeln von Rezepten. Abgeholt selbst startet für Abrufe einen eigenen Browser (headless,
+Sitzung pro Konto) und braucht dieses Profil nicht.
+
+Der Agent erkundet Portale in einem **eigenen** Profil, nie im Alltagsprofil des Nutzers. Der Nutzer
+meldet sich dort selbst bei den Portalen an.
 
 ## Starten
 
@@ -31,13 +34,17 @@ Fenster des Profils schließen, neu starten.
 
 ## Anschließen
 
-- **Abgeholt:** im Konto eines Browser-Rezepts als CDP-Endpunkt `http://127.0.0.1:9223` eintragen.
 - **Playwright MCP** für den Agenten: `.mcp.json` im Repo (Server `abgeholt-browser`) zeigt auf Port 9223.
   Anderer Port: `--cdp-endpoint` dort anpassen oder lokal in `.mcp.json` überschreiben, nicht committen.
 - **Ohne MCP:** `chromium.connectOverCDP("http://127.0.0.1:9223")` aus `playwright`; `browser.close()` trennt
   nur, der Browser läuft weiter.
 
+- **Sitzung in ein Konto übernehmen**, um ein Rezept in der App zu testen, ohne sich dort neu
+  anzumelden: `bun scripts/session-from-profile.ts <Konto-ID> <Domain>` (nur Cookies dieser Domain).
+- **Abgeholt ganz am Profil laufen lassen** (Fehlersuche): `ABGEHOLT_CDP=http://127.0.0.1:9223 bun run start`;
+  jeder Abruf bekommt trotzdem einen eigenen, leeren Kontext mit der Sitzung des Kontos.
+
 ## Anmelden
 
 Nach dem Start den Nutzer bitten, sich im Fenster „Abgeholt-Browser“ beim Portal anzumelden (2FA inklusive).
-Prüfen, ob es geklappt hat, mit `isLoggedIn` des Rezepts oder einem Blick per MCP auf die Rechnungsseite.
+Prüfen, ob es geklappt hat, mit einem Blick per MCP auf die Rechnungsseite.

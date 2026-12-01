@@ -4,8 +4,12 @@
  */
 import { readFile } from "node:fs/promises";
 import { and, asc, desc, eq, inArray, lte, sql } from "drizzle-orm";
+import type { BrowserSettings, Session } from "../recipe/browser.ts";
+import type { Recipe } from "../recipe/contract.ts";
 import { executeRecipe } from "../recipe/execute.ts";
 import type { LoadedRecipe, RecipeLoadError } from "../recipe/loader.ts";
+import { interactiveLogin } from "../recipe/login-window.ts";
+import { parseTotpSecret } from "../recipe/totp.ts";
 import type { Db } from "./db/index.ts";
 import { accounts, deliveries, invoices, runs, webhooks } from "./db/schema.ts";
 import type { Cipher } from "./secrets.ts";
@@ -38,9 +42,17 @@ export interface ServiceOptions {
   recipes: Map<string, LoadedRecipe>;
   recipeErrors?: RecipeLoadError[];
   cipher: Cipher;
+  browser?: BrowserSettings;
   fetch?: typeof fetch;
   now?: () => Date;
+  /** Login-Fenster; in Tests ersetzbar */
+  interactiveLogin?: typeof interactiveLogin;
+  /** Wie lange ein Abruf auf eine Eingabe wartet */
+  askTimeoutMs?: number;
 }
+
+/** Zugangsdaten liegen mit diesen Schlüsseln bei den Geheimnissen des Kontos. */
+const LOGIN_KEYS = { username: "login.username", password: "login.password", totp: "login.totp" };
 
 export type Service = ReturnType<typeof createService>;
 
@@ -49,12 +61,33 @@ export function createService(options: ServiceOptions) {
   const now = options.now ?? (() => new Date());
   const iso = () => now().toISOString();
   const running = new Map<string, Promise<void>>();
+  /** Offene Fragen laufender Abrufe an den Nutzer, je Abruf höchstens eine */
+  const prompts = new Map<
+    string,
+    { id: string; kind: "code"; label: string; answer(code: string): void }
+  >();
+  /** Login-Fenster je Konto */
+  const logins = new Map<
+    string,
+    {
+      status: "open" | "ok" | "cancelled" | "timeout" | "failed";
+      message: string | null;
+      done: Promise<void>;
+    }
+  >();
   let delivering: Promise<void> | null = null;
 
   function recipeOrThrow(id: string) {
     const loaded = recipes.get(id);
     if (!loaded) throw new ServiceError(400, `Unbekanntes Rezept „${id}“`);
     return loaded.recipe;
+  }
+
+  function allowedSecretNames(recipe: Recipe): Set<string> {
+    const names = new Set((recipe.secrets ?? []).map((s) => s.name));
+    if (recipe.kind === "browser" && recipe.login)
+      for (const k of Object.values(LOGIN_KEYS)) names.add(k);
+    return names;
   }
 
   // --- Rezepte ---------------------------------------------------------------------------------
@@ -66,6 +99,8 @@ export function createService(options: ServiceOptions) {
       version: recipe.version,
       kind: recipe.kind,
       secrets: recipe.secrets ?? [],
+      /** Kann sich mit hinterlegten Zugangsdaten selbst anmelden */
+      autoLogin: recipe.kind === "browser" && typeof recipe.login === "function",
       readme,
     }));
   }
@@ -81,13 +116,16 @@ export function createService(options: ServiceOptions) {
       .orderBy(desc(runs.startedAt))
       .limit(1)
       .get();
+    const login = logins.get(row.id);
     return {
       id: row.id,
       recipeId: row.recipeId,
       name: row.name,
-      cdpEndpoint: row.cdpEndpoint,
       /** Nur die Namen; die Werte gibt die API nie heraus. */
       secretNames: Object.keys(secrets).filter((k) => secrets[k]),
+      /** Browser-Rezepte: gespeicherte Sitzung und wann */
+      sessionSavedAt: row.sessionSavedAt,
+      login: login ? { status: login.status, message: login.message } : null,
       createdAt: row.createdAt,
       lastRun: lastRun ? runView(lastRun) : null,
     };
@@ -98,27 +136,31 @@ export function createService(options: ServiceOptions) {
     return Promise.all(rows.map(accountView));
   }
 
-  async function getAccount(id: string) {
+  function accountRow(id: string) {
     const row = db.select().from(accounts).where(eq(accounts.id, id)).get();
     if (!row) throw new ServiceError(404, "Konto nicht gefunden");
-    return accountView(row);
+    return row;
+  }
+
+  async function getAccount(id: string) {
+    return accountView(accountRow(id));
   }
 
   async function createAccount(input: {
     recipeId: string;
     name: string;
-    cdpEndpoint?: string | null;
     secrets?: Record<string, string>;
   }) {
     const recipe = recipeOrThrow(input.recipeId);
     const id = crypto.randomUUID();
+    const secrets = onlyAllowed(allowedSecretNames(recipe), input.secrets);
+    validateTotp(secrets);
     db.insert(accounts)
       .values({
         id,
         recipeId: recipe.id,
         name: input.name,
-        cdpEndpoint: recipe.kind === "browser" ? (input.cdpEndpoint ?? null) : null,
-        secretsCiphertext: await cipher.encrypt(onlyKnownSecrets(recipe.secrets, input.secrets)),
+        secretsCiphertext: await cipher.encrypt(secrets),
       })
       .run();
     return getAccount(id);
@@ -126,23 +168,22 @@ export function createService(options: ServiceOptions) {
 
   async function updateAccount(
     id: string,
-    input: { name?: string; cdpEndpoint?: string | null; secrets?: Record<string, string> },
+    input: { name?: string; secrets?: Record<string, string> },
   ) {
-    const row = db.select().from(accounts).where(eq(accounts.id, id)).get();
-    if (!row) throw new ServiceError(404, "Konto nicht gefunden");
+    const row = accountRow(id);
     const recipe = recipeOrThrow(row.recipeId);
     const patch: Partial<typeof accounts.$inferInsert> = {};
     if (input.name !== undefined) patch.name = input.name;
-    if (input.cdpEndpoint !== undefined && recipe.kind === "browser") {
-      patch.cdpEndpoint = input.cdpEndpoint;
-    }
     if (input.secrets) {
-      // Leere Werte behalten das gespeicherte Geheimnis; das Formular kennt es ja nicht
+      // Leere Werte behalten das gespeicherte Geheimnis; das Formular kennt es ja nicht.
+      // "-" löscht es (etwa ein TOTP-Geheimnis, das nicht mehr gilt).
       const current = await cipher.decrypt(row.secretsCiphertext);
       const next = { ...current };
-      for (const [k, v] of Object.entries(onlyKnownSecrets(recipe.secrets, input.secrets))) {
-        if (v) next[k] = v;
+      for (const [k, v] of Object.entries(onlyAllowed(allowedSecretNames(recipe), input.secrets))) {
+        if (v === "-") delete next[k];
+        else if (v) next[k] = v;
       }
+      validateTotp(next);
       patch.secretsCiphertext = await cipher.encrypt(next);
     }
     if (Object.keys(patch).length > 0)
@@ -152,6 +193,8 @@ export function createService(options: ServiceOptions) {
 
   function deleteAccount(id: string) {
     if (running.has(id)) throw new ServiceError(409, "Für dieses Konto läuft gerade ein Abruf");
+    if (logins.get(id)?.status === "open")
+      throw new ServiceError(409, "Das Login-Fenster ist noch offen");
     const deleted = db
       .delete(accounts)
       .where(eq(accounts.id, id))
@@ -160,13 +203,89 @@ export function createService(options: ServiceOptions) {
     if (deleted.length === 0) throw new ServiceError(404, "Konto nicht gefunden");
   }
 
+  async function saveSession(accountId: string, session: Session) {
+    db.update(accounts)
+      .set({
+        sessionCiphertext: await cipher.encrypt({ state: JSON.stringify(session) }),
+        sessionSavedAt: iso(),
+      })
+      .where(eq(accounts.id, accountId))
+      .run();
+  }
+
+  async function loadSession(row: typeof accounts.$inferSelect): Promise<Session | null> {
+    if (!row.sessionCiphertext) return null;
+    const { state } = await cipher.decrypt(row.sessionCiphertext);
+    return state ? (JSON.parse(state) as Session) : null;
+  }
+
+  /** Übernimmt eine Sitzung von anderswo (etwa vom eigenen Rechner auf einen Server). */
+  async function importSession(accountId: string, session: Session) {
+    const row = accountRow(accountId);
+    if (recipeOrThrow(row.recipeId).kind !== "browser") {
+      throw new ServiceError(400, "Nur Browser-Rezepte haben eine Sitzung");
+    }
+    await saveSession(accountId, session);
+    return getAccount(accountId);
+  }
+
+  /** Vergisst die Sitzung (Abmelden in Abgeholt; im Portal bleibt sie, bis sie abläuft). */
+  async function forgetSession(accountId: string) {
+    accountRow(accountId);
+    db.update(accounts)
+      .set({ sessionCiphertext: null, sessionSavedAt: null })
+      .where(eq(accounts.id, accountId))
+      .run();
+    return getAccount(accountId);
+  }
+
+  /** Öffnet das Login-Fenster für ein Konto; das Ergebnis steht danach am Konto (`login`). */
+  async function startLogin(accountId: string) {
+    const row = accountRow(accountId);
+    const recipe = recipeOrThrow(row.recipeId);
+    if (recipe.kind !== "browser")
+      throw new ServiceError(400, "Nur Browser-Rezepte brauchen eine Anmeldung");
+    if (logins.get(accountId)?.status === "open")
+      throw new ServiceError(409, "Das Login-Fenster ist schon offen");
+    if (running.has(accountId))
+      throw new ServiceError(409, "Für dieses Konto läuft gerade ein Abruf");
+    const entry = { status: "open" as const, message: null, done: Promise.resolve() } as {
+      status: "open" | "ok" | "cancelled" | "timeout" | "failed";
+      message: string | null;
+      done: Promise<void>;
+    };
+    logins.set(accountId, entry);
+    entry.done = (async () => {
+      const result = await (options.interactiveLogin ?? interactiveLogin)({
+        recipe,
+        session: await loadSession(row),
+        browser: options.browser,
+      }).catch((error: unknown) => ({
+        status: "failed" as const,
+        message: error instanceof Error ? error.message : String(error),
+      }));
+      if (result.status === "ok") {
+        await saveSession(accountId, result.session);
+        entry.status = "ok";
+        entry.message = null;
+      } else {
+        entry.status = result.status;
+        entry.message = result.message;
+      }
+    })();
+    return getAccount(accountId);
+  }
+
   // --- Abrufe ----------------------------------------------------------------------------------
 
   function runView(row: typeof runs.$inferSelect) {
+    const prompt = prompts.get(row.id);
     return {
       ...row,
       errors: JSON.parse(row.errors) as { step: string; message: string; invoiceId?: string }[],
       log: JSON.parse(row.log) as string[],
+      /** Offene Frage an den Nutzer (Status „waiting“) */
+      prompt: prompt ? { id: prompt.id, kind: prompt.kind, label: prompt.label } : null,
     };
   }
 
@@ -187,10 +306,11 @@ export function createService(options: ServiceOptions) {
 
   /** Startet einen Abruf im Hintergrund und gibt ihn sofort zurück. */
   async function startRun(accountId: string, input: { since?: string } = {}) {
-    const account = db.select().from(accounts).where(eq(accounts.id, accountId)).get();
-    if (!account) throw new ServiceError(404, "Konto nicht gefunden");
+    const account = accountRow(accountId);
     if (running.has(accountId))
       throw new ServiceError(409, "Für dieses Konto läuft schon ein Abruf");
+    if (logins.get(accountId)?.status === "open")
+      throw new ServiceError(409, "Das Login-Fenster ist noch offen");
     const recipe = recipeOrThrow(account.recipeId);
     const id = crypto.randomUUID();
     const since = input.since ?? defaultSince(accountId);
@@ -207,8 +327,21 @@ export function createService(options: ServiceOptions) {
       .run();
 
     const log: string[] = [];
+    const setStatus = (status: "running" | "waiting") =>
+      db.update(runs).set({ status }).where(eq(runs.id, id)).run();
+
     const task = (async () => {
-      const secrets = await cipher.decrypt(account.secretsCiphertext);
+      const stored = await cipher.decrypt(account.secretsCiphertext);
+      const secrets = Object.fromEntries(
+        Object.entries(stored).filter(([k]) => !k.startsWith("login.")),
+      );
+      const credentials = stored[LOGIN_KEYS.username]
+        ? {
+            username: stored[LOGIN_KEYS.username]!,
+            password: stored[LOGIN_KEYS.password] ?? "",
+            totpSecret: stored[LOGIN_KEYS.totp],
+          }
+        : null;
       const known = new Set(
         db
           .select({ invoiceId: invoices.invoiceId })
@@ -220,9 +353,40 @@ export function createService(options: ServiceOptions) {
       const result = await executeRecipe({
         recipe,
         secrets,
-        cdpEndpoint: account.cdpEndpoint,
+        credentials,
+        session: await loadSession(account),
+        onSession: (session) => saveSession(accountId, session),
+        browser: options.browser,
         since,
         isKnown: (invoiceId) => known.has(invoiceId),
+        askCode: (label, signal) =>
+          new Promise<string>((resolve, reject) => {
+            const timer = setTimeout(
+              () => {
+                prompts.delete(id);
+                setStatus("running");
+                reject(new Error(`Eingabe nötig: keine Antwort auf „${label}“ in 10 Minuten`));
+              },
+              options.askTimeoutMs ?? 10 * 60_000,
+            );
+            signal.addEventListener("abort", () => {
+              clearTimeout(timer);
+              prompts.delete(id);
+              reject(new Error("abgebrochen"));
+            });
+            prompts.set(id, {
+              id: crypto.randomUUID(),
+              kind: "code",
+              label,
+              answer: (code) => {
+                clearTimeout(timer);
+                prompts.delete(id);
+                setStatus("running");
+                resolve(code);
+              },
+            });
+            setStatus("waiting");
+          }),
         log: (line) => {
           log.push(line);
           db.update(runs)
@@ -267,6 +431,7 @@ export function createService(options: ServiceOptions) {
           { step: "unbekannt", message: error instanceof Error ? error.message : String(error) },
         ],
       }));
+      prompts.delete(id);
       db.update(runs)
         .set({
           status: result.status,
@@ -283,6 +448,15 @@ export function createService(options: ServiceOptions) {
     })().finally(() => running.delete(accountId));
     running.set(accountId, task);
     return getRun(id);
+  }
+
+  /** Antwort des Nutzers auf die offene Frage eines Abrufs. */
+  function answerPrompt(runId: string, input: { promptId: string; code: string }) {
+    const prompt = prompts.get(runId);
+    if (!prompt || prompt.id !== input.promptId)
+      throw new ServiceError(409, "Diese Frage ist nicht mehr offen");
+    prompt.answer(input.code.trim());
+    return getRun(runId);
   }
 
   function getRun(id: string) {
@@ -302,9 +476,10 @@ export function createService(options: ServiceOptions) {
       .map(runView);
   }
 
-  /** Wartet, bis alle laufenden Abrufe fertig sind (Tests, Herunterfahren). */
+  /** Wartet, bis alle laufenden Abrufe und Login-Fenster fertig sind (Tests, Herunterfahren). */
   async function idle() {
     await Promise.all(running.values());
+    await Promise.all([...logins.values()].map((l) => l.done));
     await delivering;
   }
 
@@ -679,7 +854,11 @@ export function createService(options: ServiceOptions) {
     createAccount,
     updateAccount,
     deleteAccount,
+    forgetSession,
+    importSession,
+    startLogin,
     startRun,
+    answerPrompt,
     getRun,
     listRuns,
     idle,
@@ -698,10 +877,22 @@ export function createService(options: ServiceOptions) {
   };
 }
 
-function onlyKnownSecrets(
-  specs: { name: string }[] | undefined,
+function onlyAllowed(
+  names: Set<string>,
   input: Record<string, string> | undefined,
 ): Record<string, string> {
-  const names = new Set((specs ?? []).map((s) => s.name));
   return Object.fromEntries(Object.entries(input ?? {}).filter(([k]) => names.has(k)));
+}
+
+function validateTotp(secrets: Record<string, string>) {
+  const value = secrets[LOGIN_KEYS.totp];
+  if (!value) return;
+  try {
+    parseTotpSecret(value);
+  } catch {
+    throw new ServiceError(
+      400,
+      "TOTP-Geheimnis ist ungültig (Base32 oder otpauth://-Link erwartet)",
+    );
+  }
 }

@@ -9,14 +9,13 @@ import {
   Show,
 } from "solid-js";
 import { type Account, api, datum, type Recipe, type Run, zeit } from "../api.ts";
+import { Badge } from "../components/badge.tsx";
 import { Button } from "../components/button.tsx";
 import { Dialog } from "../components/dialog.tsx";
 import { Input } from "../components/input.tsx";
 import { Select } from "../components/select.tsx";
 import { Table, Tbody, Td, Th, Thead, Tr } from "../components/table.tsx";
 import { Abschnitt, Fehler, Leer, meldung, RunBadge } from "./Teile.tsx";
-
-const CDP_VORGABE = "http://127.0.0.1:9223";
 
 export const Konten = () => {
   const recipes = createMemo(() => api.recipes());
@@ -25,12 +24,17 @@ export const Konten = () => {
   const [formular, setFormular] = createSignal<{ account: Account | null } | null>(null);
   const [details, setDetails] = createSignal<Account | null>(null);
 
-  // Solange ein Abruf läuft, den Stand nachfragen
+  // Solange ein Abruf läuft, auf dich wartet oder das Login-Fenster offen ist: Stand nachfragen
   let laufend = false;
   createEffect(
     () => accounts(),
     (list) => {
-      laufend = list.some((a) => a.lastRun?.status === "running");
+      laufend = list.some(
+        (a) =>
+          a.lastRun?.status === "running" ||
+          a.lastRun?.status === "waiting" ||
+          a.login?.status === "open",
+      );
     },
   );
   onSettled(() => {
@@ -40,16 +44,18 @@ export const Konten = () => {
     return () => clearInterval(timer);
   });
 
-  const abrufen = async (account: Account) => {
+  const handle = (fn: () => Promise<unknown>) => async () => {
     setFehler(null);
     try {
-      await api.startRun(account.id);
+      await fn();
       laufend = true;
       refresh(accounts);
     } catch (error) {
       setFehler(meldung(error));
     }
   };
+  const abrufen = (account: Account) => handle(() => api.startRun(account.id))();
+  const rezept = (account: Account) => recipes().data.find((r) => r.id === account.recipeId);
 
   return (
     <Abschnitt
@@ -72,6 +78,7 @@ export const Konten = () => {
               <Tr>
                 <Th>Name</Th>
                 <Th>Rezept</Th>
+                <Th>Anmeldung</Th>
                 <Th>Letzter Abruf</Th>
                 <Th>Ergebnis</Th>
                 <Th class="text-end">Aktionen</Th>
@@ -82,9 +89,9 @@ export const Konten = () => {
                 {(account) => (
                   <Tr>
                     <Td class="font-medium">{account.name}</Td>
+                    <Td>{rezept(account)?.name ?? account.recipeId}</Td>
                     <Td>
-                      {recipes().data.find((r) => r.id === account.recipeId)?.name ??
-                        account.recipeId}
+                      <Anmeldung account={account} browser={rezept(account)?.kind === "browser"} />
                     </Td>
                     <Td>
                       <Show when={account.lastRun} fallback="–">
@@ -103,11 +110,25 @@ export const Konten = () => {
                       <div class="flex justify-end gap-2">
                         <Button
                           size="sm"
-                          disabled={account.lastRun?.status === "running"}
+                          disabled={
+                            account.lastRun?.status === "running" ||
+                            account.lastRun?.status === "waiting" ||
+                            account.login?.status === "open"
+                          }
                           onClick={() => abrufen(account)}
                         >
                           Abrufen
                         </Button>
+                        <Show when={rezept(account)?.kind === "browser"}>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={account.login?.status === "open"}
+                            onClick={handle(() => api.startLogin(account.id))}
+                          >
+                            Anmelden
+                          </Button>
+                        </Show>
                         <Button size="sm" variant="outline" onClick={() => setDetails(account)}>
                           Protokoll
                         </Button>
@@ -122,6 +143,16 @@ export const Konten = () => {
             </Tbody>
           </Table>
         </Show>
+        <For each={accounts().filter((a) => a.lastRun?.status === "waiting" && a.lastRun.prompt)}>
+          {(account) => (
+            <CodeDialog
+              account={account}
+              onFertig={() => {
+                refresh(accounts);
+              }}
+            />
+          )}
+        </For>
         <Show when={formular()}>
           {(f) => (
             <KontoFormular
@@ -174,28 +205,24 @@ const KontoFormular = (props: {
   const recipe = () => props.recipes.find((r) => r.id === recipeId());
   const [fehler, setFehler] = createSignal<string | null>(null);
   const [offen, setOffen] = createSignal(true);
+  const gespeichert = (name: string) =>
+    props.account?.secretNames.includes(name)
+      ? "Gespeichert. Leer lassen, um es zu behalten; „-“ löscht es."
+      : undefined;
 
   const speichern = async (event: SubmitEvent) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget as HTMLFormElement);
     const secrets = Object.fromEntries(
-      (recipe()?.secrets ?? []).map((s) => [s.name, String(form.get(`secret:${s.name}`) ?? "")]),
+      [...form.entries()]
+        .filter(([k]) => k.startsWith("secret:"))
+        .map(([k, v]) => [k.slice("secret:".length), String(v)]),
     );
-    const cdp = String(form.get("cdpEndpoint") ?? "").trim();
     try {
       if (props.account) {
-        await api.updateAccount(props.account.id, {
-          name: String(form.get("name")),
-          ...(recipe()?.kind === "browser" ? { cdpEndpoint: cdp || null } : {}),
-          secrets,
-        });
+        await api.updateAccount(props.account.id, { name: String(form.get("name")), secrets });
       } else {
-        await api.createAccount({
-          recipeId: recipeId(),
-          name: String(form.get("name")),
-          ...(recipe()?.kind === "browser" ? { cdpEndpoint: cdp || null } : {}),
-          secrets,
-        });
+        await api.createAccount({ recipeId: recipeId(), name: String(form.get("name")), secrets });
       }
       setOffen(false);
       props.onFertig();
@@ -259,12 +286,42 @@ const KontoFormular = (props: {
           value={props.account?.name ?? recipe()?.name ?? ""}
         />
         <Show when={recipe()?.kind === "browser"}>
-          <Input
-            label="Browserprofil (CDP-Endpunkt)"
-            name="cdpEndpoint"
-            value={props.account?.cdpEndpoint ?? CDP_VORGABE}
-            hinweis="Der Browser mit deinem Profil, gestartet mit --remote-debugging-port. Anmelden musst du dich dort selbst."
-          />
+          <p class="text-muted-foreground">
+            Nach dem Speichern meldest du dich mit „Anmelden“ im Fenster des Portals an; Abgeholt
+            merkt sich die Sitzung, nicht dein Passwort.
+          </p>
+        </Show>
+        <Show when={recipe()?.autoLogin}>
+          <fieldset class="flex flex-col gap-3 rounded-md border border-border p-3">
+            <legend class="px-1 font-medium">Automatisch anmelden (optional)</legend>
+            <p class="text-muted-foreground">
+              Mit Zugangsdaten meldet Abgeholt sich selbst neu an, wenn die Sitzung abläuft.
+              Verschlüsselt gespeichert.
+            </p>
+            <Input
+              label="Benutzername oder E-Mail"
+              name="secret:login.username"
+              autocomplete="off"
+              hinweis={gespeichert("login.username")}
+            />
+            <Input
+              label="Passwort"
+              name="secret:login.password"
+              type="password"
+              autocomplete="new-password"
+              hinweis={gespeichert("login.password")}
+            />
+            <Input
+              label="TOTP-Geheimnis"
+              name="secret:login.totp"
+              type="password"
+              autocomplete="off"
+              hinweis={
+                gespeichert("login.totp") ??
+                "Aus der Einrichtung der Authenticator-App: der Text hinter dem QR-Code (Base32) oder der otpauth://-Link."
+              }
+            />
+          </fieldset>
         </Show>
         <For each={recipe()?.secrets ?? []}>
           {(s) => (
@@ -334,6 +391,66 @@ const Protokoll = (props: { account: Account; onSchliessen: () => void }) => {
           </ol>
         </Show>
       </Loading>
+    </Dialog>
+  );
+};
+
+const Anmeldung = (props: { account: Account; browser: boolean }) => (
+  <Show when={props.browser} fallback={<span class="text-muted-foreground">API-Token</span>}>
+    <Show
+      when={props.account.login?.status !== "open"}
+      fallback={<Badge ton="warning">Fenster offen</Badge>}
+    >
+      <span class="flex flex-col">
+        <Show
+          when={props.account.sessionSavedAt}
+          fallback={<span class="text-muted-foreground">nicht angemeldet</span>}
+        >
+          {(seit) => <span>Sitzung vom {zeit(seit())}</span>}
+        </Show>
+        <Show when={props.account.login?.message}>
+          {(text) => <span class="text-[12px] text-danger">{text()}</span>}
+        </Show>
+      </span>
+    </Show>
+  </Show>
+);
+
+const CodeDialog = (props: { account: Account; onFertig: () => void }) => {
+  const [fehler, setFehler] = createSignal<string | null>(null);
+  const senden = async (event: SubmitEvent) => {
+    event.preventDefault();
+    const run = props.account.lastRun!;
+    const code = String(new FormData(event.currentTarget as HTMLFormElement).get("code") ?? "");
+    try {
+      await api.answer(run.id, run.prompt!.id, code);
+      props.onFertig();
+    } catch (error) {
+      setFehler(meldung(error));
+    }
+  };
+  return (
+    <Dialog
+      offen
+      titel={`${props.account.name}: Eingabe nötig`}
+      onSchliessen={() => {}}
+      aktionen={
+        <Button type="submit" form="code-formular">
+          Senden
+        </Button>
+      }
+    >
+      <form id="code-formular" class="flex flex-col gap-3" onSubmit={senden}>
+        <Fehler text={fehler()} />
+        <Input
+          label={props.account.lastRun?.prompt?.label ?? "Code"}
+          name="code"
+          required
+          autocomplete="one-time-code"
+          inputmode="numeric"
+        />
+        <p class="text-muted-foreground">Der Abruf wartet bis zu 10 Minuten auf die Eingabe.</p>
+      </form>
     </Dialog>
   );
 };

@@ -33,6 +33,7 @@ export const Abschnitt = (props: {
 
 const runStatus = {
   running: { ton: "warning", text: "läuft" },
+  waiting: { ton: "warning", text: "wartet auf dich" },
   ok: { ton: "success", text: "erfolgreich" },
   failed: { ton: "danger", text: "fehlgeschlagen" },
   login_required: { ton: "warning", text: "Anmeldung nötig" },

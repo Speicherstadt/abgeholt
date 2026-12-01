@@ -1,0 +1,74 @@
+/**
+ * Der Browser für Browser-Rezepte. Abgeholt startet ihn selbst (headless für Abrufe, mit Fenster
+ * zum Anmelden) und beendet ihn danach. Jedes Konto bekommt einen eigenen Kontext mit seiner
+ * gespeicherten Sitzung (storageState).
+ *
+ * Zum Entwickeln kann statt dessen ein laufender Browser per CDP dienen (ABGEHOLT_CDP, Skill
+ * browser-profile); dann trennt `close` nur die Verbindung.
+ */
+import { type Browser, type BrowserContext, chromium } from "playwright";
+
+/** Cookies und Local Storage eines Kontexts, wie Playwright sie speichert. */
+export type Session = Awaited<ReturnType<BrowserContext["storageState"]>>;
+
+export interface BrowserSettings {
+  /** Pfad zu einem installierten Chrome/Brave/Chromium; leer: Chromium von Playwright. */
+  executablePath?: string;
+  /** Laufender Browser mit Remote-Debugging, nur zum Entwickeln. */
+  cdpEndpoint?: string;
+  /** Abrufe mit sichtbarem Fenster, zur Fehlersuche. */
+  headful?: boolean;
+}
+
+export interface OpenBrowser {
+  browser: Browser;
+  newContext(session: Session | null): Promise<BrowserContext>;
+  close(): Promise<void>;
+}
+
+export async function openBrowser(
+  settings: BrowserSettings,
+  options: { headless: boolean },
+): Promise<OpenBrowser> {
+  if (settings.cdpEndpoint) {
+    const browser = await chromium.connectOverCDP(settings.cdpEndpoint, { timeout: 10_000 });
+    return {
+      browser,
+      newContext: (session) => contextFor(browser, session, undefined),
+      // Trennt nur die Verbindung; der Browser läuft weiter
+      close: () => browser.close().catch(() => {}),
+    };
+  }
+  const headless = options.headless && !settings.headful;
+  const browser = await chromium.launch({
+    headless,
+    executablePath: settings.executablePath || undefined,
+    args: ["--disable-blink-features=AutomationControlled"],
+  });
+  // Headless meldet sich als „HeadlessChrome“; manche Portale lehnen das ab
+  const userAgent = headless ? await plainUserAgent(browser) : undefined;
+  return {
+    browser,
+    newContext: (session) => contextFor(browser, session, userAgent),
+    close: () => browser.close().catch(() => {}),
+  };
+}
+
+function contextFor(browser: Browser, session: Session | null, userAgent: string | undefined) {
+  return browser.newContext({
+    storageState: session ?? undefined,
+    acceptDownloads: true,
+    locale: "de-DE",
+    timezoneId: "Europe/Berlin",
+    viewport: { width: 1280, height: 900 },
+    userAgent,
+  });
+}
+
+async function plainUserAgent(browser: Browser): Promise<string> {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  const ua = await page.evaluate(() => navigator.userAgent);
+  await context.close();
+  return ua.replace("HeadlessChrome", "Chrome");
+}

@@ -29,6 +29,10 @@ export const api = {
   createAccount: (body: unknown) => call<Account>("POST", "/accounts", body),
   updateAccount: (id: string, body: unknown) => call<Account>("PATCH", `/accounts/${id}`, body),
   deleteAccount: (id: string) => call<void>("DELETE", `/accounts/${id}`),
+  startLogin: (id: string) => call<Account>("POST", `/accounts/${id}/login`),
+  forgetSession: (id: string) => call<Account>("DELETE", `/accounts/${id}/session`),
+  answer: (runId: string, promptId: string, code: string) =>
+    call<Run>("POST", `/runs/${runId}/answer`, { promptId, code }),
   startRun: (accountId: string, since?: string) =>
     call<Run>("POST", `/accounts/${accountId}/runs`, since ? { since } : {}),
   runs: (accountId: string) =>
