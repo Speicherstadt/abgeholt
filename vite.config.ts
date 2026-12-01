@@ -1,9 +1,19 @@
+import { paraglideVitePlugin } from "@inlang/paraglide-js";
 import solid from "@solidjs/vite-plugin";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "vite";
 
 export default defineConfig({
-  plugins: [solid(), tailwindcss()],
+  plugins: [
+    // Texte auf Deutsch und Englisch (messages/*.json); Sprache aus localStorage, sonst vom Browser
+    paraglideVitePlugin({
+      project: "./project.inlang",
+      outdir: "./src/ui/paraglide",
+      strategy: ["localStorage", "preferredLanguage", "baseLocale"],
+    }),
+    solid(),
+    tailwindcss(),
+  ],
   // Im Entwicklungsserver geht die API an den Bun-Server (bun run dev:server)
   server: {
     port: 5173,

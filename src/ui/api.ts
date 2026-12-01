@@ -1,5 +1,6 @@
 /** Aufrufe der eigenen REST-API; die Typen kommen aus dem Server, damit beide Seiten passen. */
 import type { Service } from "../server/service.ts";
+import { getLocale } from "./paraglide/runtime.js";
 
 export type Recipe = ReturnType<Service["listRecipes"]>[number];
 export type Account = Awaited<ReturnType<Service["listAccounts"]>>[number];
@@ -54,15 +55,18 @@ export const api = {
 export const fileUrl = (invoiceId: string, download = false) =>
   `/api/v1/invoices/${invoiceId}/file${download ? "?download=1" : ""}`;
 
+/** Sprache der Oberfläche als Locale für Datum und Betrag (Englisch mit europäischem Datum) */
+const intl = () => (getLocale() === "en" ? "en-GB" : "de-DE");
+
 export const euro = (cents: number | null, currency: string | null) =>
   cents === null
     ? ""
-    : new Intl.NumberFormat("de-DE", { style: "currency", currency: currency ?? "EUR" }).format(
+    : new Intl.NumberFormat(intl(), { style: "currency", currency: currency ?? "EUR" }).format(
         cents / 100,
       );
 
 export const datum = (iso: string | null) =>
-  iso ? new Date(iso.length === 10 ? `${iso}T00:00:00` : iso).toLocaleDateString("de-DE") : "";
+  iso ? new Date(iso.length === 10 ? `${iso}T00:00:00` : iso).toLocaleDateString(intl()) : "";
 
 export const zeit = (iso: string | null) =>
-  iso ? new Date(iso).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" }) : "";
+  iso ? new Date(iso).toLocaleString(intl(), { dateStyle: "short", timeStyle: "short" }) : "";

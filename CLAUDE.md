@@ -19,6 +19,13 @@ Die UI ist Solid 2.0. Seine API unterscheidet sich stark von 1.x, und das meiste
 aufs Gedächtnis. Keine Komponentenbibliothek: eigene Komponenten auf nativen Elementen (`<dialog>`,
 Popover-API), `cn()` und `variants()`, Icons aus `lucide` über `Icon`.
 
+## Texte
+
+Die Oberfläche gibt es auf Deutsch (Grundsprache) und Englisch, mit Paraglide JS: Texte stehen in
+`messages/de.json` und `messages/en.json`, im Code als `m.schluessel()` aus `src/ui/paraglide/messages.js`
+(erzeugt von `bun run generate` bzw. dem Vite-Plugin, nicht einchecken). Jeder neue Text in beide Dateien;
+keine festen Texte in Komponenten. Datum und Beträge über `datum`, `zeit`, `euro` in `src/ui/api.ts`.
+
 ## Nie
 
 - Persönliche Daten aus echten Portalen ins Repo (Rechnungsnummern, Namen, Mitschnitte, Screenshots).

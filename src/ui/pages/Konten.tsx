@@ -15,6 +15,7 @@ import { Dialog } from "../components/dialog.tsx";
 import { Input } from "../components/input.tsx";
 import { Select } from "../components/select.tsx";
 import { Table, Tbody, Td, Th, Thead, Tr } from "../components/table.tsx";
+import { m } from "../paraglide/messages.js";
 import { Abschnitt, Fehler, Leer, meldung, RunBadge } from "./Teile.tsx";
 
 export const Konten = () => {
@@ -59,29 +60,21 @@ export const Konten = () => {
 
   return (
     <Abschnitt
-      titel="Konten"
-      aktion={<Button onClick={() => setFormular({ account: null })}>Konto anlegen</Button>}
+      titel={m.konten_titel()}
+      aktion={<Button onClick={() => setFormular({ account: null })}>{m.konto_anlegen()}</Button>}
     >
       <Fehler text={fehler()} />
-      <Loading fallback={<p class="text-muted-foreground">Lädt …</p>}>
-        <Show
-          when={accounts().length > 0}
-          fallback={
-            <Leer>
-              Noch kein Konto. Ein Konto verbindet ein Rezept mit deinem Zugang: dem Browserprofil
-              oder einem API-Token.
-            </Leer>
-          }
-        >
-          <Table beschriftung="Konten">
+      <Loading fallback={<p class="text-muted-foreground">{m.laedt()}</p>}>
+        <Show when={accounts().length > 0} fallback={<Leer>{m.konten_leer()}</Leer>}>
+          <Table beschriftung={m.konten_titel()}>
             <Thead>
               <Tr>
-                <Th>Name</Th>
-                <Th>Rezept</Th>
-                <Th>Anmeldung</Th>
-                <Th>Letzter Abruf</Th>
-                <Th>Ergebnis</Th>
-                <Th class="text-end">Aktionen</Th>
+                <Th>{m.spalte_name()}</Th>
+                <Th>{m.spalte_rezept()}</Th>
+                <Th>{m.spalte_anmeldung()}</Th>
+                <Th>{m.spalte_letzter_abruf()}</Th>
+                <Th>{m.spalte_ergebnis()}</Th>
+                <Th class="text-end">{m.spalte_aktionen()}</Th>
               </Tr>
             </Thead>
             <Tbody>
@@ -117,7 +110,7 @@ export const Konten = () => {
                           }
                           onClick={() => abrufen(account)}
                         >
-                          Abrufen
+                          {m.abrufen()}
                         </Button>
                         <Show when={rezept(account)?.kind === "browser"}>
                           <Button
@@ -126,14 +119,14 @@ export const Konten = () => {
                             disabled={account.login?.status === "open"}
                             onClick={handle(() => api.startLogin(account.id))}
                           >
-                            Anmelden
+                            {m.anmelden()}
                           </Button>
                         </Show>
                         <Button size="sm" variant="outline" onClick={() => setDetails(account)}>
-                          Protokoll
+                          {m.protokoll()}
                         </Button>
                         <Button size="sm" variant="ghost" onClick={() => setFormular({ account })}>
-                          Bearbeiten
+                          {m.bearbeiten()}
                         </Button>
                       </div>
                     </Td>
@@ -179,15 +172,15 @@ const RunSummary = (props: { run: Run }) => (
       when={props.run.status === "failed" && props.run.errors[0]}
       fallback={
         props.run.status === "login_required"
-          ? "Bitte im Browserprofil anmelden"
-          : props.run.status === "running"
+          ? m.ergebnis_anmelden()
+          : props.run.status === "running" || props.run.status === "waiting"
             ? "…"
-            : `${props.run.downloaded} neu, ${props.run.skipped} übersprungen`
+            : m.ergebnis_zahlen({ neu: props.run.downloaded, uebersprungen: props.run.skipped })
       }
     >
       {(e) => (
         <span class="text-danger">
-          Schritt „{e().step}“: {e().message}
+          {m.fehler_schritt({ schritt: e().step, meldung: e().message })}
         </span>
       )}
     </Show>
@@ -206,9 +199,7 @@ const KontoFormular = (props: {
   const [fehler, setFehler] = createSignal<string | null>(null);
   const [offen, setOffen] = createSignal(true);
   const gespeichert = (name: string) =>
-    props.account?.secretNames.includes(name)
-      ? "Gespeichert. Leer lassen, um es zu behalten; „-“ löscht es."
-      : undefined;
+    props.account?.secretNames.includes(name) ? m.gespeichert_loeschbar() : undefined;
 
   const speichern = async (event: SubmitEvent) => {
     event.preventDefault();
@@ -232,7 +223,7 @@ const KontoFormular = (props: {
   };
 
   const loeschen = async () => {
-    if (!props.account || !confirm(`Konto „${props.account.name}“ löschen?`)) return;
+    if (!props.account || !confirm(m.konto_loeschen_frage({ name: props.account.name }))) return;
     try {
       await api.deleteAccount(props.account.id);
       setOffen(false);
@@ -245,20 +236,20 @@ const KontoFormular = (props: {
   return (
     <Dialog
       offen={offen()}
-      titel={props.account ? "Konto bearbeiten" : "Konto anlegen"}
+      titel={props.account ? m.konto_bearbeiten() : m.konto_anlegen()}
       onSchliessen={props.onFertig}
       aktionen={
         <>
           <Show when={props.account}>
             <Button variant="ghost" class="me-auto text-danger" onClick={loeschen}>
-              Löschen
+              {m.loeschen()}
             </Button>
           </Show>
           <Button variant="outline" onClick={props.onFertig}>
-            Abbrechen
+            {m.abbrechen()}
           </Button>
           <Button type="submit" form="konto-formular">
-            Speichern
+            {m.speichern()}
           </Button>
         </>
       }
@@ -266,7 +257,7 @@ const KontoFormular = (props: {
       <form id="konto-formular" class="flex flex-col gap-4" onSubmit={speichern}>
         <Fehler text={fehler()} />
         <Select
-          label="Rezept"
+          label={m.feld_rezept()}
           name="recipeId"
           disabled={Boolean(props.account)}
           onChange={(e) => setRecipeId(e.currentTarget.value)}
@@ -274,52 +265,43 @@ const KontoFormular = (props: {
           <For each={props.recipes}>
             {(r) => (
               <option value={r.id} selected={r.id === recipeId()}>
-                {r.name} ({r.kind === "api" ? "API" : "Browser"})
+                {r.name} ({r.kind === "api" ? m.art_api() : m.art_browser()})
               </option>
             )}
           </For>
         </Select>
         <Input
-          label="Name"
+          label={m.feld_name()}
           name="name"
           required
           value={props.account?.name ?? recipe()?.name ?? ""}
         />
         <Show when={recipe()?.kind === "browser"}>
-          <p class="text-muted-foreground">
-            Nach dem Speichern meldest du dich mit „Anmelden“ im Fenster des Portals an; Abgeholt
-            merkt sich die Sitzung, nicht dein Passwort.
-          </p>
+          <p class="text-muted-foreground">{m.browser_hinweis()}</p>
         </Show>
         <Show when={recipe()?.autoLogin}>
           <fieldset class="flex flex-col gap-3 rounded-md border border-border p-3">
-            <legend class="px-1 font-medium">Automatisch anmelden (optional)</legend>
-            <p class="text-muted-foreground">
-              Mit Zugangsdaten meldet Abgeholt sich selbst neu an, wenn die Sitzung abläuft.
-              Verschlüsselt gespeichert.
-            </p>
+            <legend class="px-1 font-medium">{m.auto_login_titel()}</legend>
+            <p class="text-muted-foreground">{m.auto_login_hinweis()}</p>
             <Input
-              label="Benutzername oder E-Mail"
+              label={m.feld_benutzer()}
               name="secret:login.username"
               autocomplete="off"
               hinweis={gespeichert("login.username")}
             />
             <Input
-              label="Passwort"
+              label={m.feld_passwort()}
               name="secret:login.password"
               type="password"
               autocomplete="new-password"
               hinweis={gespeichert("login.password")}
             />
             <Input
-              label="TOTP-Geheimnis"
+              label={m.feld_totp()}
               name="secret:login.totp"
               type="password"
               autocomplete="off"
-              hinweis={
-                gespeichert("login.totp") ??
-                "Aus der Einrichtung der Authenticator-App: der Text hinter dem QR-Code (Base32) oder der otpauth://-Link."
-              }
+              hinweis={gespeichert("login.totp") ?? m.totp_hinweis()}
             />
           </fieldset>
         </Show>
@@ -331,18 +313,14 @@ const KontoFormular = (props: {
               type="password"
               autocomplete="off"
               required={!props.account}
-              hinweis={
-                props.account?.secretNames.includes(s.name)
-                  ? "Gespeichert. Leer lassen, um es zu behalten."
-                  : undefined
-              }
+              hinweis={props.account?.secretNames.includes(s.name) ? m.gespeichert() : undefined}
             />
           )}
         </For>
         <Show when={recipe()?.readme}>
           {(readme) => (
             <details class="text-muted-foreground">
-              <summary class="cursor-pointer">Voraussetzungen</summary>
+              <summary class="cursor-pointer">{m.voraussetzungen()}</summary>
               <pre class="mt-2 whitespace-pre-wrap font-sans">{readme()}</pre>
             </details>
           )}
@@ -355,9 +333,13 @@ const KontoFormular = (props: {
 const Protokoll = (props: { account: Account; onSchliessen: () => void }) => {
   const runs = createMemo(() => api.runs(props.account.id));
   return (
-    <Dialog offen titel={`Abrufe: ${props.account.name}`} onSchliessen={props.onSchliessen}>
-      <Loading fallback={<p class="text-muted-foreground">Lädt …</p>}>
-        <Show when={runs().length > 0} fallback={<Leer>Noch kein Abruf.</Leer>}>
+    <Dialog
+      offen
+      titel={m.protokoll_titel({ name: props.account.name })}
+      onSchliessen={props.onSchliessen}
+    >
+      <Loading fallback={<p class="text-muted-foreground">{m.laedt()}</p>}>
+        <Show when={runs().length > 0} fallback={<Leer>{m.abrufe_leer()}</Leer>}>
           <ol class="flex flex-col gap-3">
             <For each={runs()}>
               {(run) => (
@@ -366,20 +348,23 @@ const Protokoll = (props: { account: Account; onSchliessen: () => void }) => {
                     <RunBadge status={run.status} />
                     <span>{zeit(run.startedAt)}</span>
                     <span class="text-muted-foreground">
-                      {run.recipeId} {run.recipeVersion} · ab {datum(run.since)}
+                      {run.recipeId} {run.recipeVersion} · {m.abruf_ab({ datum: datum(run.since) })}
                     </span>
                   </div>
                   <RunSummary run={run} />
                   <For each={run.errors}>
                     {(e) => (
                       <p class="text-danger">
-                        {e.invoiceId ? `${e.invoiceId}: ` : ""}Schritt „{e.step}“ – {e.message}
+                        {e.invoiceId ? `${e.invoiceId}: ` : ""}
+                        {m.fehler_schritt({ schritt: e.step, meldung: e.message })}
                       </p>
                     )}
                   </For>
                   <Show when={run.log.length > 0}>
                     <details>
-                      <summary class="cursor-pointer text-muted-foreground">Protokoll</summary>
+                      <summary class="cursor-pointer text-muted-foreground">
+                        {m.protokoll()}
+                      </summary>
                       <pre class="mt-1 whitespace-pre-wrap font-mono text-[12px]">
                         {run.log.join("\n")}
                       </pre>
@@ -396,17 +381,20 @@ const Protokoll = (props: { account: Account; onSchliessen: () => void }) => {
 };
 
 const Anmeldung = (props: { account: Account; browser: boolean }) => (
-  <Show when={props.browser} fallback={<span class="text-muted-foreground">API-Token</span>}>
+  <Show
+    when={props.browser}
+    fallback={<span class="text-muted-foreground">{m.anmeldung_api()}</span>}
+  >
     <Show
       when={props.account.login?.status !== "open"}
-      fallback={<Badge ton="warning">Fenster offen</Badge>}
+      fallback={<Badge ton="warning">{m.fenster_offen()}</Badge>}
     >
       <span class="flex flex-col">
         <Show
           when={props.account.sessionSavedAt}
-          fallback={<span class="text-muted-foreground">nicht angemeldet</span>}
+          fallback={<span class="text-muted-foreground">{m.nicht_angemeldet()}</span>}
         >
-          {(seit) => <span>Sitzung vom {zeit(seit())}</span>}
+          {(seit) => <span>{m.sitzung_vom({ zeit: zeit(seit()) })}</span>}
         </Show>
         <Show when={props.account.login?.message}>
           {(text) => <span class="text-[12px] text-danger">{text()}</span>}
@@ -432,24 +420,24 @@ const CodeDialog = (props: { account: Account; onFertig: () => void }) => {
   return (
     <Dialog
       offen
-      titel={`${props.account.name}: Eingabe nötig`}
+      titel={m.eingabe_noetig({ name: props.account.name })}
       onSchliessen={() => {}}
       aktionen={
         <Button type="submit" form="code-formular">
-          Senden
+          {m.senden()}
         </Button>
       }
     >
       <form id="code-formular" class="flex flex-col gap-3" onSubmit={senden}>
         <Fehler text={fehler()} />
         <Input
-          label={props.account.lastRun?.prompt?.label ?? "Code"}
+          label={props.account.lastRun?.prompt?.label ?? m.feld_code()}
           name="code"
           required
           autocomplete="one-time-code"
           inputmode="numeric"
         />
-        <p class="text-muted-foreground">Der Abruf wartet bis zu 10 Minuten auf die Eingabe.</p>
+        <p class="text-muted-foreground">{m.eingabe_wartet()}</p>
       </form>
     </Dialog>
   );

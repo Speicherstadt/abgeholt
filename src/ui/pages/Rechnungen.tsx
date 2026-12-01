@@ -4,6 +4,7 @@ import { Badge } from "../components/badge.tsx";
 import { Button } from "../components/button.tsx";
 import { cn } from "../components/cn.ts";
 import { Table, Tbody, Td, Th, Thead, Tr } from "../components/table.tsx";
+import { m } from "../paraglide/messages.js";
 import { Abschnitt, Leer } from "./Teile.tsx";
 
 export const Rechnungen = () => {
@@ -11,22 +12,19 @@ export const Rechnungen = () => {
   const [gewaehlt, setGewaehlt] = createSignal<Invoice | null>(null);
 
   return (
-    <Abschnitt titel="Rechnungen">
-      <Loading fallback={<p class="text-muted-foreground">Lädt …</p>}>
-        <Show
-          when={invoices().length > 0}
-          fallback={<Leer>Noch keine Rechnung abgeholt. Starte unter „Konten“ einen Abruf.</Leer>}
-        >
-          <Table beschriftung="Abgeholte Rechnungen">
+    <Abschnitt titel={m.rechnungen_titel()}>
+      <Loading fallback={<p class="text-muted-foreground">{m.laedt()}</p>}>
+        <Show when={invoices().length > 0} fallback={<Leer>{m.rechnungen_leer()}</Leer>}>
+          <Table beschriftung={m.rechnungen_beschriftung()}>
             <Thead>
               <Tr>
-                <Th>Datum</Th>
-                <Th>Rezept</Th>
-                <Th>Nummer</Th>
-                <Th>Titel</Th>
-                <Th class="text-end">Betrag</Th>
-                <Th>Datei</Th>
-                <Th>Weitergabe</Th>
+                <Th>{m.spalte_datum()}</Th>
+                <Th>{m.spalte_rezept()}</Th>
+                <Th>{m.spalte_nummer()}</Th>
+                <Th>{m.spalte_titel()}</Th>
+                <Th class="text-end">{m.spalte_betrag()}</Th>
+                <Th>{m.spalte_datei()}</Th>
+                <Th>{m.spalte_weitergabe()}</Th>
               </Tr>
             </Thead>
             <Tbody>
@@ -67,13 +65,13 @@ export const Rechnungen = () => {
       </Loading>
       <Show when={gewaehlt()}>
         {(invoice) => (
-          <section class="flex flex-col gap-2" aria-label="Vorschau">
+          <section class="flex flex-col gap-2" aria-label={m.vorschau()}>
             <div class="flex flex-wrap items-center justify-between gap-2">
               <p>
                 <span class="font-medium">{invoice().invoiceId}</span>
                 <span class="text-muted-foreground">
                   {" "}
-                  · {datum(invoice().date)} · abgeholt {zeit(invoice().fetchedAt)}
+                  · {datum(invoice().date)} · {m.abgeholt_am({ zeit: zeit(invoice().fetchedAt) })}
                 </span>
               </p>
               <div class="flex gap-2">
@@ -81,15 +79,15 @@ export const Rechnungen = () => {
                   class="inline-flex h-8 items-center rounded-sm border border-control-border px-3 text-[12px] font-medium hover:bg-accent"
                   href={fileUrl(invoice().id, true)}
                 >
-                  Herunterladen
+                  {m.herunterladen()}
                 </a>
                 <Button size="sm" variant="ghost" onClick={() => setGewaehlt(null)}>
-                  Schließen
+                  {m.schliessen()}
                 </Button>
               </div>
             </div>
             <iframe
-              title={`Rechnung ${invoice().invoiceId}`}
+              title={m.rechnung_titel({ nummer: invoice().invoiceId })}
               src={fileUrl(invoice().id)}
               class="h-[80vh] w-full rounded-md border border-border bg-white"
             />
@@ -110,13 +108,13 @@ const Weitergabe = (props: { invoice: Invoice }) => {
     >
       <span class="flex gap-1">
         <Show when={zaehlen("sent")}>
-          <Badge ton="success">{zaehlen("sent")} zugestellt</Badge>
+          <Badge ton="success">{m.anzahl_zugestellt({ anzahl: zaehlen("sent") })}</Badge>
         </Show>
         <Show when={zaehlen("pending")}>
-          <Badge ton="warning">{zaehlen("pending")} wartet</Badge>
+          <Badge ton="warning">{m.anzahl_wartet({ anzahl: zaehlen("pending") })}</Badge>
         </Show>
         <Show when={zaehlen("failed")}>
-          <Badge ton="danger">{zaehlen("failed")} gescheitert</Badge>
+          <Badge ton="danger">{m.anzahl_gescheitert({ anzahl: zaehlen("failed") })}</Badge>
         </Show>
       </span>
     </Show>
