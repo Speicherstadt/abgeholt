@@ -18,10 +18,12 @@ ohne dass deine Zugangsdaten bei einem fremden Dienst liegen.
 [![Lizenz: AGPL-3.0](https://img.shields.io/badge/Lizenz-AGPL--3.0-blue)](LICENSE)
 [![Rezepte](https://img.shields.io/badge/Rezepte-5-16a34a)](recipes/)
 [![Doku](https://img.shields.io/badge/Doku-speicherstadt.org%2Fabgeholt-4f46e5?logo=zensical&logoColor=white)](https://speicherstadt.org/abgeholt/)
+[![Demo](https://img.shields.io/badge/Demo-speicherstadt.org%2Fabgeholt%2Fdemo-16a34a)](https://speicherstadt.org/abgeholt/demo/)
 
 [Warum?](#warum-abgeholt) •
 [Funktionen](#funktionen) •
 [Rezepte](#rezepte) •
+[Live-Demo](https://speicherstadt.org/abgeholt/demo/) •
 [Schnellstart](#schnellstart) •
 [Rezepte entwickeln](#rezepte-entwickeln) •
 [FAQ](#faq) •
@@ -113,7 +115,10 @@ Dein Portal fehlt? [Schreib ein Rezept](#rezepte-entwickeln) – mit einem Agent
 
 ## Schnellstart
 
-Voraussetzung: [Bun](https://bun.sh/) 1.4.
+Erst mal ansehen? Die [Live-Demo](https://speicherstadt.org/abgeholt/demo/) läuft ganz im Browser, mit ausgedachten
+Konten und Rechnungen: abrufen, Code eingeben, Rechnungen ansehen, an Haben weitergeben. Nichts wird gespeichert.
+
+Selbst starten, Voraussetzung: [Bun](https://bun.sh/) 1.4.
 
 ```sh
 git clone https://github.com/Speicherstadt/abgeholt && cd abgeholt

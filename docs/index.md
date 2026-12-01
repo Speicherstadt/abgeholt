@@ -13,7 +13,7 @@ Zugangsdaten bei einem fremden Dienst liegen.
 ![Abgeholt: Rechnungen von Amazon, Cloudflare, GitHub, eBay und smartmobil mit Datum, Betrag und Stand der Weitergabe an Haben](assets/screenshots/rechnungen-hell.png#only-light)
 ![Abgeholt: Rechnungen von Amazon, Cloudflare, GitHub, eBay und smartmobil, dunkles Design](assets/screenshots/rechnungen-dunkel.png#only-dark)
 
-[Schnellstart](schnellstart.md){ .md-button .md-button--primary } [Rezepte](rezepte.md){ .md-button } [Auf GitHub](https://github.com/Speicherstadt/abgeholt){ .md-button }
+[Schnellstart](schnellstart.md){ .md-button .md-button--primary } [Live-Demo](https://speicherstadt.org/abgeholt/demo/){ .md-button } [Rezepte](rezepte.md){ .md-button } [Auf GitHub](https://github.com/Speicherstadt/abgeholt){ .md-button }
 
 !!! warning "Beta"
     Abgeholt ist jung. Rezepte brechen, wenn ein Portal sich ändert; dann zeigt der Abruf, in welchem Schritt,
