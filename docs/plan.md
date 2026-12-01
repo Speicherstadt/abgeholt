@@ -7,7 +7,7 @@ Nutzer, mit seinem Browserprofil. Integrationen kommen aus der Community.
 
 1. Eigenes Browserprofil (Brave/Chrome) mit Remote-Debugging; der Nutzer loggt sich selbst ein.
 2. Agent mit Playwright MCP spielt den Klickpfad einmal durch und schreibt ein Rezept.
-3. Die App führt das Rezept deterministisch aus, ohne LLM.
+3. Die App führt das Rezept deterministisch aus, ohne LLM, und speichert die Rechnung.
 4. Bricht ein Rezept, repariert der Agent es → Pull Request.
 
 ## Rezepte
@@ -45,9 +45,9 @@ Passwörter.
 `@playwright/mcp` mit `--cdp-endpoint` in `.mcp.json`.
 
 **`recipe-author`**
-- Neu: API vorhanden? → API-Rezept. Sonst Klickpfad per MCP erforschen, Rezept schreiben, mit dem
-  Runner testen, PR.
-- Reparieren: Fehlerbericht des Runners (Rezept, Version, Schritt) → Pfad nachspielen, Rezept
+- Neu: API vorhanden? → API-Rezept. Sonst Klickpfad per MCP erforschen, Rezept schreiben, in der App
+  testen, PR.
+- Reparieren: Fehlerbericht des Abrufs (Rezept, Version, Schritt) → Pfad nachspielen, Rezept
   korrigieren, Version erhöhen, testen, PR.
 
 ## Schnittstellen
@@ -66,7 +66,7 @@ Haben: Webhook-Adresse in Abgeholt eintragen oder Feed abfragen.
 |---|---|
 | Sprache, Runtime | TypeScript strict, Bun |
 | Browser-Steuerung | `playwright` (`chromium.connectOverCDP`), `@playwright/mcp` |
-| UI (später) | Solid 2, shadcn-Stil (Kobalte), Tailwind 4 |
+| UI | Solid 2, shadcn-Stil (Kobalte), Tailwind 4 – schlicht, Funktionen zuerst |
 | REST | Hono mit `@hono/zod-openapi` |
 | Webhooks | `standardwebhooks` |
 | Validierung | Zod |
@@ -78,15 +78,15 @@ Haben: Webhook-Adresse in Abgeholt eintragen oder Feed abfragen.
 
 ## Phasen
 
-Zuerst ohne UI: Rechnungen abholen und an Haben übergeben.
+Von Anfang an eine App mit einfacher UI; wichtig sind die Funktionen, nicht die Optik.
 
 | | |
 |---|---|
-| 1 | Beide Skills, Rezept-Vertrag, Runner (CLI) lädt Rechnungen herunter |
+| 1 | Beide Skills, Rezept-Vertrag; App (Hono-Server, REST, SQLite, schlichte Solid-UI): Rezepte ausführen, Rechnungen herunterladen und anzeigen |
 | 2 | Erste Rezepte: Amazon, eBay, Smartmobil, ein API-Rezept |
-| 3 | SQLite, REST, Webhooks, Feed → Übergabe an Haben |
+| 3 | Webhooks und Feed → Übergabe an Haben |
 | 4 | Regelmäßiger Abruf, 2FA (TOTP), Rezept-CI (Schema, Lint, PII-Prüfung), Reparatur-PRs per Agent |
-| 5 | Web-UI |
+| 5 | UI ausbauen |
 | später | eigener MCP-Server, falls Agenten Abgeholt direkt nutzen sollen |
 
 ## Offen
