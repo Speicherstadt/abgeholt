@@ -37,6 +37,10 @@ den Weg einmal, das Rezept spielt ihn danach immer gleich ab. Vertrag: `src/reci
 ## Neues Rezept
 
 1. **Portal prüfen:** Gibt es eine API für Rechnungen (Doku, Entwickler-Einstellungen, Token)? → API-Rezept.
+   Liefert sie die Rechnung als PDF, nicht nur Buchungsdaten? Die OpenAPI-Beschreibung kann irren: einen
+   Endpunkt erst mit einem echten Abruf glauben; antwortet er nicht, im Dashboard mitschneiden, welchen
+   Aufruf das Portal selbst zum Herunterladen nutzt (Cloudflare: `/billing/receipts/…/pdf` statt
+   `/receipts/…/pdf`). Im README des Rezepts steht, wie man das Token mit den kleinsten Rechten anlegt.
 2. **Browser vorbereiten** (nur Browser-Rezept): Skill `browser-profile`, Nutzer meldet sich an.
 3. **Weg erforschen** mit dem Playwright MCP (`abgeholt-browser`, `.mcp.json`): Startseite → Rechnungsliste →
    eine Rechnung herunterladen. Auf Rollen und Texte achten, im Netzwerk nach JSON-Endpunkten schauen
@@ -78,7 +82,7 @@ den Weg einmal, das Rezept spielt ihn danach immer gleich ab. Vertrag: `src/reci
    ```
 
    PDF hinter einer URL ohne Download-Dialog: `ctx.fetchFile(url)` lädt sie mit der Sitzung des Kontos
-   (`{ status, contentType, bytes }`). Vorbild für ein vollständiges Browser-Rezept: `recipes/github/`.
+   (`{ status, contentType, bytes }`). Vorbilder: `recipes/github/` (Browser), `recipes/cloudflare/` (API).
 5. **README.md** daneben: Voraussetzungen (Konto-Art, 2FA, wo die Rechnungen im Portal liegen), was das Rezept
    liest, „Zuletzt geprüft: JJJJ-MM-TT“. Keine persönlichen Daten.
 6. **Testen in der App:** `bun run build && bun run start`, unter <http://localhost:4317> ein Konto mit dem
