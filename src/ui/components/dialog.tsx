@@ -1,9 +1,12 @@
 import type { JSX } from "@solidjs/web";
 import { createEffect, createUniqueId, Show } from "solid-js";
+import { cn } from "./cn.ts";
 
 export type DialogProps = {
   offen: boolean;
   titel: string;
+  /** breit: für Vorschau und Protokoll */
+  breite?: "schmal" | "breit";
   onSchliessen: () => void;
   children: JSX.Element;
   /** Buttons at the foot, the main action last */
@@ -42,15 +45,20 @@ export const Dialog = (props: DialogProps) => {
         if (aufHintergrund && event.target === element) element?.close();
         aufHintergrund = false;
       }}
-      class="m-auto max-h-[calc(100dvh-2rem)] w-[min(32rem,calc(100vw-2rem))] overflow-y-auto overscroll-contain rounded-lg border border-border bg-background p-0 text-foreground shadow-xl backdrop:bg-black/40"
+      class={cn(
+        "m-auto max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain rounded-lg border border-border bg-background p-0 text-foreground shadow-xl backdrop:bg-black/40",
+        props.breite === "breit"
+          ? "w-[min(60rem,calc(100vw-2rem))]"
+          : "w-[min(32rem,calc(100vw-2rem))]",
+      )}
     >
       <div class="flex flex-col gap-4 p-5">
-        <h2 id={id} class="font-semibold text-[15px]">
+        <h2 id={id} class="font-semibold text-titel">
           {props.titel}
         </h2>
         <div>{props.children}</div>
         <Show when={props.aktionen}>
-          <div class="flex justify-end gap-2">{props.aktionen}</div>
+          <div class="flex flex-wrap justify-end gap-2">{props.aktionen}</div>
         </Show>
       </div>
     </dialog>

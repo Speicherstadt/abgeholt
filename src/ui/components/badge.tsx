@@ -2,7 +2,7 @@ import type { JSX } from "@solidjs/web";
 import { variants } from "./variants.ts";
 
 const marke = variants({
-  base: "inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 text-[12px] font-medium",
+  base: "inline-flex items-center gap-1 whitespace-nowrap rounded-sm px-1.5 py-0.5 text-meta font-medium",
   variants: {
     ton: {
       neutral: "bg-accent text-foreground",

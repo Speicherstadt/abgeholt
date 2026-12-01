@@ -149,6 +149,7 @@ export const DeliveryListItem = Delivery.extend({
   recipeId: z.string(),
   externalInvoiceId: z.string(),
   date: z.string(),
+  accountName: z.string().nullable(),
 }).openapi("Delivery");
 
 export const idParam = z.object({ id: z.string().openapi({ param: { name: "id", in: "path" } }) });

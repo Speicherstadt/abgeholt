@@ -80,6 +80,8 @@ export function createContext(options: ServiceOptions) {
         }
       >(),
       delivering: null as Promise<void> | null,
+      /** „Alle abrufen“: die Konten nacheinander */
+      batch: null as Promise<void> | null,
     },
     recipeOrThrow(id: string) {
       const loaded = recipes.get(id);

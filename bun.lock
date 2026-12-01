@@ -12,6 +12,7 @@
         "drizzle-orm": "^0.45.4",
         "hono": "^4.13.23",
         "imapflow": "^2.12.2",
+        "lucide": "1.83.0",
         "playwright": "^1.65.1",
         "postal-mime": "^4.2.1",
         "solid-js": "^2.0.4",
@@ -464,6 +465,8 @@
     "lightningcss-win32-arm64-msvc": ["lightningcss-win32-arm64-msvc@1.33.0", "", { "os": "win32", "cpu": "arm64" }, "sha512-1K+MPfLSFVpphzpdbfkhlWk6wBrTObBzS2T6db10PNOZgR9GoVsAWzwNyuhUYYbTp23j+4RrncfujZ4uAzXvwA=="],
 
     "lightningcss-win32-x64-msvc": ["lightningcss-win32-x64-msvc@1.33.0", "", { "os": "win32", "cpu": "x64" }, "sha512-OlEICDx/Xl0FqSp4bry8zFnCvGpig3Gl4gCquvYwHuqJKEC1+n9NgDniFvqHGmMv1ZkqDJrDqKKSykTDX+ehuA=="],
+
+    "lucide": ["lucide@1.83.0", "", {}, "sha512-KdqRJfmHDHSAOYyVEVWuZCsGmPaNeQzEJ1blq78YAUuXETw5IT47fCosgEFLKtlyexODoJZDWASv+LG5MoV/ZA=="],
 
     "magic-string": ["magic-string@0.30.21", "", { "dependencies": { "@jridgewell/sourcemap-codec": "^1.5.5" } }, "sha512-vd2F4YUyEXKGcLHoq+TEyCjxueSeHnFxyyjNp80yg0XV4vUhnDer/lvvlqM/arB5bXQN5K2/3oinyCRyx8T2CQ=="],
 

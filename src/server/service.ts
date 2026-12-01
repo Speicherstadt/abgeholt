@@ -17,7 +17,15 @@ import { type Ctx, createContext, type ServiceOptions } from "./service/context.
 import { getInvoice, getInvoiceFile, listInvoices } from "./service/invoices.ts";
 import { deleteMailSettings, getMailSettings, saveMailSettings, testMail } from "./service/mail.ts";
 import { listRecipes } from "./service/recipes.ts";
-import { answerPrompt, getRun, idle, listRuns, startRun } from "./service/runs.ts";
+import {
+  answerPrompt,
+  getRun,
+  idle,
+  listRuns,
+  overview,
+  startAllRuns,
+  startRun,
+} from "./service/runs.ts";
 import {
   createWebhook,
   deleteWebhook,
@@ -56,6 +64,8 @@ export function createService(options: ServiceOptions) {
     testMail: bind(testMail),
     startLogin: bind(startLogin),
     startRun: bind(startRun),
+    startAllRuns: bind(startAllRuns),
+    overview: bind(overview),
     answerPrompt: bind(answerPrompt),
     getRun: bind(getRun),
     listRuns: bind(listRuns),

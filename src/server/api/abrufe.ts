@@ -65,7 +65,35 @@ const postRunsIdAnswer = createRoute({
   responses: { 200: json(Run), ...errors },
 });
 
+const postRunsAll = createRoute({
+  method: "post",
+  path: "/runs/all",
+  tags: ["Abrufe"],
+  summary: "Alle Konten nacheinander abrufen; läuft im Hintergrund",
+  responses: { 202: json(z.object({ queued: z.number().int() }), "Eingereiht"), ...errors },
+});
+
+const getOverview = createRoute({
+  method: "get",
+  path: "/overview",
+  tags: ["Abrufe"],
+  summary:
+    "Was Handeln braucht: Konten mit Fehler, Anmeldung oder offener Frage; gescheiterte Zustellungen",
+  responses: {
+    200: json(
+      z.object({
+        accountsNeedingAttention: z.number().int(),
+        failedDeliveries: z.number().int(),
+        fetchingAll: z.boolean(),
+      }),
+    ),
+  },
+});
+
 export function registerAbrufe(api: OpenAPIHono, service: Service) {
+  // Vor /runs/{id}: sonst nähme Hono „all“ als Kennung
+  api.openapi(postRunsAll, (c) => c.json(service.startAllRuns(), 202));
+  api.openapi(getOverview, (c) => c.json(service.overview(), 200));
   api.openapi(postAccountsIdRuns, async (c) => {
     const input = c.req.header("content-type")?.includes("json") ? c.req.valid("json") : {};
     return c.json(await service.startRun(c.req.valid("param").id, input ?? {}), 202);

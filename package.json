@@ -30,6 +30,7 @@
     "drizzle-orm": "^0.45.4",
     "hono": "^4.13.23",
     "imapflow": "^2.12.2",
+    "lucide": "1.83.0",
     "playwright": "^1.65.1",
     "postal-mime": "^4.2.1",
     "solid-js": "^2.0.4",

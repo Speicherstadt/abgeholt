@@ -3,21 +3,31 @@ import { omit } from "solid-js";
 import { cn } from "./cn.ts";
 import { variants } from "./variants.ts";
 
-const knopf = variants({
+/** Klassen eines Knopfs, auch für Links, die wie ein Knopf aussehen (Herunterladen) */
+export const knopf = variants({
   base: "inline-flex items-center justify-center gap-2 rounded-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground disabled:pointer-events-none disabled:opacity-50",
   variants: {
     variant: {
       primary: "bg-primary text-primary-foreground hover:opacity-90",
       outline: "border border-control-border bg-background hover:bg-accent",
+      danger: "border border-control-border bg-background text-danger hover:bg-accent",
       ghost: "hover:bg-accent",
       icon: "hover:bg-accent",
     },
-    size: { sm: "h-8 px-3 text-[12px]", md: "h-9 px-4", lg: "h-11 px-5 text-[15px]" },
+    size: {
+      sm: "h-8 px-3 text-meta max-md:h-11 max-md:px-4",
+      md: "h-9 px-4 max-md:h-11",
+      lg: "h-11 px-5 text-titel",
+    },
   },
   defaults: { variant: "primary", size: "md" },
 });
 
-const iconGroesse = { sm: "size-8", md: "size-9", lg: "size-11" } as const;
+const iconGroesse = {
+  sm: "size-8 max-md:size-11",
+  md: "size-9 max-md:size-11",
+  lg: "size-11",
+} as const;
 
 type Basis = Omit<JSX.ButtonHTMLAttributes<HTMLButtonElement>, "class"> & {
   size?: "sm" | "md" | "lg";
@@ -26,7 +36,7 @@ type Basis = Omit<JSX.ButtonHTMLAttributes<HTMLButtonElement>, "class"> & {
 
 /** An icon button has no text of its own, so it must carry a name (DESIGN.md, "Komponenten") */
 export type ButtonProps =
-  | (Basis & { variant?: "primary" | "outline" | "ghost" })
+  | (Basis & { variant?: "primary" | "outline" | "ghost" | "danger" })
   | (Basis & { variant: "icon"; "aria-label": string });
 
 /** One main action per view is `primary`; everything else `outline`, `ghost` or `icon` */

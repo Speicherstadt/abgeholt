@@ -204,9 +204,12 @@ export function listDeliveries(
       recipeId: invoices.recipeId,
       externalInvoiceId: invoices.invoiceId,
       date: invoices.date,
+      /** Name des Kontos, damit die Liste „Amazon privat“ statt „amazon-de“ zeigt */
+      accountName: accounts.name,
     })
     .from(deliveries)
     .innerJoin(invoices, eq(invoices.id, deliveries.invoiceId))
+    .leftJoin(accounts, eq(accounts.id, invoices.accountId))
     .where(
       and(
         filter.webhookId ? eq(deliveries.webhookId, filter.webhookId) : undefined,

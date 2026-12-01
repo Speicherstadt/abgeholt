@@ -26,18 +26,18 @@ export const Input = (props: InputProps) => {
         aria-describedby={beschreibung()}
         aria-invalid={props.fehler ? "true" : undefined}
         class={cn(
-          "h-9 rounded-md border border-control-border bg-background px-3 outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-foreground",
+          "h-9 min-w-0 rounded-md border border-control-border bg-background px-3 outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-foreground max-md:h-11",
           props.fehler && "border-danger",
         )}
         {...rest}
       />
       <Show when={props.hinweis}>
-        <p id={`${id}-hinweis`} class="text-[12px] text-muted-foreground">
+        <p id={`${id}-hinweis`} class="text-meta text-muted-foreground">
           {props.hinweis}
         </p>
       </Show>
       <Show when={props.fehler}>
-        <p id={`${id}-fehler`} class="text-[12px] text-danger">
+        <p id={`${id}-fehler`} class="text-meta text-danger">
           {props.fehler}
         </p>
       </Show>

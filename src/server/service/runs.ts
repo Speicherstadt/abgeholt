@@ -2,7 +2,7 @@
 import { and, desc, eq } from "drizzle-orm";
 import { executeRecipe } from "../../recipe/execute.ts";
 import { waitForCode } from "../../recipe/mail-code.ts";
-import { invoices, runs } from "../db/schema.ts";
+import { accounts, deliveries, invoices, runs } from "../db/schema.ts";
 import { imapSource } from "../mail.ts";
 import { storeInvoiceFile } from "../storage.ts";
 import { accountRow, loadSession, saveSession } from "./accounts.ts";
@@ -282,7 +282,64 @@ export function listRuns(c: Ctx, filter: { accountId?: string; limit?: number } 
 }
 
 /** Wartet, bis alle laufenden Abrufe und Login-Fenster fertig sind (Tests, Herunterfahren). */
+/**
+ * Ruft alle Konten nacheinander ab, eins nach dem anderen (nicht fünf Browser zugleich). Übersprungen wird, was
+ * gerade läuft oder ein offenes Login-Fenster hat. Gibt sofort zurück, wie viele Konten eingereiht sind.
+ */
+export function startAllRuns(c: Ctx) {
+  if (c.state.batch) throw new ServiceError(409, "„Alle abrufen“ läuft schon");
+  const { running, logins } = c.state;
+  const ids = c.db
+    .select({ id: accounts.id })
+    .from(accounts)
+    .orderBy(accounts.name)
+    .all()
+    .map((r) => r.id)
+    .filter((id) => !running.has(id) && logins.get(id)?.status !== "open");
+  c.state.batch = (async () => {
+    for (const id of ids) {
+      try {
+        await startRun(c, id);
+        await running.get(id);
+      } catch {
+        // Ein Konto, das nicht starten kann, hält die anderen nicht auf; sein Stand steht am Konto
+      }
+    }
+  })().finally(() => {
+    c.state.batch = null;
+  });
+  return { queued: ids.length };
+}
+
+/** Was Handeln braucht, für die Punkte in der Navigation */
+export function overview(c: Ctx) {
+  const latest = c.db
+    .select({ accountId: runs.accountId, status: runs.status, startedAt: runs.startedAt })
+    .from(runs)
+    .orderBy(desc(runs.startedAt))
+    .all();
+  const seen = new Set<string>();
+  let attention = 0;
+  for (const run of latest) {
+    if (seen.has(run.accountId)) continue;
+    seen.add(run.accountId);
+    if (run.status === "failed" || run.status === "login_required" || run.status === "waiting")
+      attention++;
+  }
+  const failedDeliveries = c.db
+    .select({ id: deliveries.id })
+    .from(deliveries)
+    .where(eq(deliveries.status, "failed"))
+    .all().length;
+  return {
+    accountsNeedingAttention: attention,
+    failedDeliveries,
+    fetchingAll: c.state.batch !== null,
+  };
+}
+
 export async function idle(c: Ctx) {
+  await c.state.batch;
   const { running, logins } = c.state;
   await Promise.all(running.values());
   await Promise.all([...logins.values()].map((l) => l.done));

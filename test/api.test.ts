@@ -115,6 +115,15 @@ describe("REST", () => {
     expect((await call("DELETE", "/settings/mail")).status).toBe(204);
   });
 
+  it("Übersicht und alle abrufen (ohne Konten: nichts eingereiht)", async () => {
+    expect((await call("GET", "/overview")).json).toEqual({
+      accountsNeedingAttention: 0,
+      failedDeliveries: 0,
+      fetchingAll: false,
+    });
+    expect(await call("POST", "/runs/all")).toMatchObject({ status: 202, json: { queued: 0 } });
+  });
+
   it("nur von localhost", async () => {
     expect((await call("GET", "/recipes", undefined, "evil.example")).status).toBe(403);
   });

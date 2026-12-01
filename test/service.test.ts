@@ -196,6 +196,8 @@ describe("Abruf und Weitergabe", () => {
     expect(r3.form.get("externalSource")).toBe("abgeholt");
     expect((r3.form.get("datei") as File).type).toBe("application/pdf");
     expect(service.listDeliveries({}).map((d) => d.status)).toEqual(["sent", "sent"]);
+    // Die Oberfläche zeigt den Namen des Kontos, nicht die Rezept-ID
+    expect(service.listDeliveries({}).map((d) => d.accountName)).toEqual(["Privat", "Privat"]);
   });
 
   it("wiederholt bei 5xx mit wachsendem Abstand und gibt bei 4xx auf", async () => {
@@ -412,6 +414,25 @@ describe("Abruf und Weitergabe", () => {
     });
     db.$client.close();
     await t.cleanup();
+  });
+
+  it("ruft alle Konten nacheinander ab und zählt, was Handeln braucht", async () => {
+    await service.createAccount({ recipeId: "beispiel", name: "Gut", secrets: { token: "t" } });
+    await service.createAccount({ recipeId: "beispiel", name: "Falsch", secrets: { token: "x" } });
+    expect(service.startAllRuns()).toEqual({ queued: 2 });
+    expect(() => service.startAllRuns()).toThrow("läuft schon");
+    expect(service.overview().fetchingAll).toBe(true);
+    await service.idle();
+    const runs = service.listRuns();
+    expect(runs.map((r) => r.status).sort()).toEqual(["failed", "ok"]);
+    // nacheinander: der zweite Abruf begann erst, als der erste fertig war
+    const [spaeter, frueher] = runs;
+    expect(spaeter!.startedAt >= frueher!.finishedAt!).toBe(true);
+    expect(service.overview()).toEqual({
+      accountsNeedingAttention: 1,
+      failedDeliveries: 0,
+      fetchingAll: false,
+    });
   });
 
   it("nimmt Zugangsdaten nur für Rezepte mit Login an", async () => {

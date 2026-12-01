@@ -1,11 +1,14 @@
+import type { JSX } from "@solidjs/web";
 import { createMemo, createSignal, For, Loading, refresh, Show } from "solid-js";
 import { api, type MailSettings } from "../api.ts";
 import { Button } from "../components/button.tsx";
 import { Input } from "../components/input.tsx";
 import { Select } from "../components/select.tsx";
 import { m } from "../paraglide/messages.js";
-import { Abschnitt, Fehler, meldung } from "./Teile.tsx";
+import { Sprachwahl } from "../sprache.tsx";
+import { aktion, Bestaetigung, Fehler, Kopf, Laedt, Meldung } from "./Teile.tsx";
 
+// i18n-ignore: Namen der Anbieter
 const anbieterNamen: Record<string, string> = {
   gmail: "Gmail",
   gmx: "GMX",
@@ -14,19 +17,36 @@ const anbieterNamen: Record<string, string> = {
   mailboxorg: "mailbox.org",
 };
 
+const Bereich = (props: { titel: string; text: string; children: JSX.Element }) => (
+  <section class="grid gap-x-10 gap-y-4 border-t border-border pt-6 first:border-0 first:pt-0 lg:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]">
+    <div class="flex flex-col gap-1">
+      <h2 class="font-semibold text-titel">{props.titel}</h2>
+      <p class="text-muted-foreground">{props.text}</p>
+    </div>
+    <div class="min-w-0 max-w-xl">{props.children}</div>
+  </section>
+);
+
 export const Einstellungen = () => {
   const mail = createMemo(() => api.mailSettings());
   return (
-    <Abschnitt titel={m.postfach_titel()}>
-      <p class="max-w-3xl text-muted-foreground">{m.postfach_intro()}</p>
-      <Loading fallback={<p class="text-muted-foreground">{m.laedt()}</p>}>
-        <PostfachFormular
-          gespeichert={mail().data}
-          presets={mail().presets}
-          onGeaendert={() => refresh(mail)}
-        />
-      </Loading>
-    </Abschnitt>
+    <>
+      <Kopf titel={m.tab_einstellungen()} />
+      <div class="flex flex-col gap-6">
+        <Bereich titel={m.postfach_titel()} text={m.postfach_intro()}>
+          <Loading fallback={<Laedt />}>
+            <PostfachFormular
+              gespeichert={mail().data}
+              presets={mail().presets}
+              onGeaendert={() => refresh(mail)}
+            />
+          </Loading>
+        </Bereich>
+        <Bereich titel={m.sprache_label()} text={m.sprache_intro()}>
+          <Sprachwahl class="max-w-xs" />
+        </Bereich>
+      </div>
+    </>
   );
 };
 
@@ -37,90 +57,59 @@ const PostfachFormular = (props: {
 }) => {
   const [host, setHost] = createSignal(props.gespeichert?.host ?? "");
   const [port, setPort] = createSignal(String(props.gespeichert?.port ?? 993));
-  const [fehler, setFehler] = createSignal<string | null>(null);
   const [hinweis, setHinweis] = createSignal<string | null>(null);
-  const anbieter = () =>
-    Object.entries(props.presets).find(([, p]) => p.host === host())?.[0] ?? "";
+  const [entfernenFragen, setEntfernenFragen] = createSignal(false);
+  const speichern = aktion();
+  const testen = aktion();
 
-  const handle = (fn: () => Promise<string | null>) => async () => {
-    setFehler(null);
+  const absenden = async (event: SubmitEvent) => {
+    event.preventDefault();
     setHinweis(null);
-    try {
-      setHinweis(await fn());
+    const form = new FormData(event.currentTarget as HTMLFormElement);
+    const ok = await speichern.ausfuehren(() =>
+      api.saveMailSettings({
+        host: host().trim(),
+        port: Number(port()),
+        user: String(form.get("user") ?? "").trim(),
+        password: String(form.get("password") ?? ""),
+        folder: String(form.get("folder") ?? "").trim(),
+      }),
+    );
+    if (ok) {
+      setHinweis(m.postfach_gespeichert());
       props.onGeaendert();
-    } catch (error) {
-      setFehler(meldung(error));
     }
   };
 
-  const speichern = (event: SubmitEvent) => {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget as HTMLFormElement);
-    return handle(async () => {
-      await api.saveMailSettings({
-        host: host(),
-        port: Number(port()),
-        user: String(form.get("user") ?? ""),
-        password: String(form.get("password") ?? ""),
-        folder: String(form.get("folder") ?? ""),
-      });
-      return m.postfach_gespeichert();
-    })();
+  const verbindungTesten = async () => {
+    setHinweis(null);
+    await testen.ausfuehren(async () => {
+      const { messages } = await api.testMail();
+      setHinweis(m.postfach_ok({ anzahl: messages }));
+    });
   };
 
   return (
-    <form class="flex max-w-xl flex-col gap-4" onSubmit={speichern}>
-      <Fehler text={fehler()} />
-      <Show when={hinweis()}>
-        <p role="status" class="text-success">
-          {hinweis()}
-        </p>
-      </Show>
+    <form class="flex flex-col gap-4" onSubmit={absenden}>
+      <Fehler text={speichern.fehler() ?? testen.fehler()} />
+      <Meldung text={hinweis()} />
       <Show when={!props.gespeichert}>
         <p class="text-muted-foreground">{m.postfach_keins()}</p>
       </Show>
-      <Select
-        label={m.postfach_anbieter()}
-        onChange={(e) => {
-          const preset = props.presets[e.currentTarget.value];
-          if (preset) {
-            setHost(preset.host);
-            setPort(String(preset.port));
-          }
-        }}
-      >
-        <option value="" selected={anbieter() === ""}>
-          {m.postfach_eigener()}
-        </option>
-        <For each={Object.keys(props.presets)}>
-          {(key) => (
-            <option value={key} selected={anbieter() === key}>
-              {anbieterNamen[key] ?? key}
-            </option>
-          )}
-        </For>
-      </Select>
-      <div class="grid grid-cols-[1fr_7rem] gap-3">
-        <Input
-          label={m.postfach_server()}
-          required
-          value={host()}
-          onInput={(e) => setHost(e.currentTarget.value)}
-        />
-        <Input
-          label={m.postfach_port()}
-          required
-          inputmode="numeric"
-          value={port()}
-          onInput={(e) => setPort(e.currentTarget.value)}
-        />
-      </div>
-      <p class="-mt-2 text-[12px] text-muted-foreground">{m.postfach_port_hinweis()}</p>
+      <ServerFelder
+        presets={props.presets}
+        host={host()}
+        port={port()}
+        onHost={setHost}
+        onPort={setPort}
+      />
       <Input
         label={m.postfach_benutzer()}
         name="user"
         required
         autocomplete="off"
+        spellcheck={false}
+        autocapitalize="off"
         value={props.gespeichert?.user ?? ""}
       />
       <Input
@@ -134,32 +123,96 @@ const PostfachFormular = (props: {
       <Input
         label={m.postfach_ordner()}
         name="folder"
+        spellcheck={false}
+        autocapitalize="off"
         value={props.gespeichert?.folder ?? "INBOX"}
       />
-      <div class="flex flex-wrap gap-2">
-        <Button type="submit">{m.speichern()}</Button>
+      <div class="flex flex-wrap gap-2 pt-1">
+        <Button type="submit" disabled={speichern.laeuft()}>
+          {m.speichern()}
+        </Button>
         <Show when={props.gespeichert}>
-          <Button
-            variant="outline"
-            onClick={handle(async () => {
-              const { messages } = await api.testMail();
-              return m.postfach_ok({ anzahl: messages });
-            })}
-          >
-            {m.postfach_testen()}
+          <Button variant="outline" disabled={testen.laeuft()} onClick={verbindungTesten}>
+            {testen.laeuft() ? m.postfach_testet() : m.postfach_testen()}
           </Button>
           <Button
             variant="ghost"
-            class="text-danger"
-            onClick={handle(async () => {
-              await api.deleteMailSettings();
-              return null;
-            })}
+            class="text-danger sm:ms-auto"
+            onClick={() => setEntfernenFragen(true)}
           >
             {m.postfach_entfernen()}
           </Button>
         </Show>
       </div>
+      <Show when={entfernenFragen()}>
+        <Bestaetigung
+          titel={m.postfach_entfernen()}
+          text={m.postfach_entfernen_frage()}
+          knopf={m.entfernen()}
+          onNein={() => setEntfernenFragen(false)}
+          onJa={async () => {
+            await api.deleteMailSettings();
+            setEntfernenFragen(false);
+            setHinweis(null);
+            props.onGeaendert();
+          }}
+        />
+      </Show>
     </form>
+  );
+};
+
+/** Anbieter-Vorlage, Server und Port; eine Vorlage füllt Server und Port aus */
+const ServerFelder = (props: {
+  presets: Record<string, { host: string; port: number }>;
+  host: string;
+  port: string;
+  onHost: (host: string) => void;
+  onPort: (port: string) => void;
+}) => {
+  const anbieter = () =>
+    Object.entries(props.presets).find(([, p]) => p.host === props.host)?.[0] ?? "";
+  return (
+    <>
+      <Select
+        label={m.postfach_anbieter()}
+        onChange={(e) => {
+          const preset = props.presets[e.currentTarget.value];
+          if (preset) {
+            props.onHost(preset.host);
+            props.onPort(String(preset.port));
+          }
+        }}
+      >
+        <option value="" selected={anbieter() === ""}>
+          {m.postfach_eigener()}
+        </option>
+        <For each={Object.keys(props.presets)}>
+          {(key) => (
+            <option value={key} selected={anbieter() === key} translate="no">
+              {anbieterNamen[key] ?? key}
+            </option>
+          )}
+        </For>
+      </Select>
+      <div class="grid grid-cols-[minmax(0,1fr)_7rem] gap-3">
+        <Input
+          label={m.postfach_server()}
+          required
+          spellcheck={false}
+          autocapitalize="off"
+          value={props.host}
+          onInput={(e) => props.onHost(e.currentTarget.value)}
+        />
+        <Input
+          label={m.postfach_port()}
+          required
+          inputmode="numeric"
+          value={props.port}
+          onInput={(e) => props.onPort(e.currentTarget.value)}
+        />
+      </div>
+      <p class="-mt-2 text-meta text-muted-foreground">{m.postfach_port_hinweis()}</p>
+    </>
   );
 };
