@@ -9,6 +9,7 @@ import { createApi, localGuard } from "./api.ts";
 import { openDb } from "./db/index.ts";
 import { loadCipher } from "./secrets.ts";
 import { createService } from "./service.ts";
+import { zugangGuard } from "./zugang-guard.ts";
 
 export interface AppConfig {
   dataDir: string;
@@ -40,7 +41,11 @@ export async function createApp(config: AppConfig) {
   });
 
   const app = new Hono();
-  app.use("*", localGuard(config.allowedHosts ?? ["localhost", "127.0.0.1", "::1"]));
+  // Mit Token (MCP unter /api/mcp, REST mit Bearer) prüft zugangGuard, sonst Host und Origin (localGuard)
+  app.use(
+    "*",
+    zugangGuard(service, localGuard(config.allowedHosts ?? ["localhost", "127.0.0.1", "::1"])),
+  );
   app.route("/api/v1", createApi(service));
   app.all("/api/*", (c) =>
     c.json({ error: { code: "not_found", message: "Unbekannter Pfad" } }, 404),

@@ -273,6 +273,21 @@ const routen: Route[] = [
   ],
   ["DELETE", /^\/settings\/mail$/, () => postfachEntfernen()],
   ["POST", /^\/settings\/mail\/test$/, () => ({ messages: 42 })],
+  ["GET", /^\/settings\/access$/, () => ({ enabled: false, tokens: [], calls: [] })],
+  [
+    "PUT",
+    /^\/settings\/access$/,
+    () => {
+      throw new DemoFehler("In der Demo gibt es keinen Zugang für KI-Assistenten");
+    },
+  ],
+  [
+    "POST",
+    /^\/settings\/access\/tokens$/,
+    () => {
+      throw new DemoFehler("In der Demo gibt es keine API-Tokens");
+    },
+  ],
 ];
 
 function kontoAnlegen(b: Body) {

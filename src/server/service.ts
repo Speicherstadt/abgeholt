@@ -1,5 +1,5 @@
 /**
- * Die Abläufe der App über der Datenbank: Konten, Abrufe, Rechnungen, Webhook-Ziele, Zustellungen.
+ * Die Abläufe der App über der Datenbank: Konten, Abrufe, Rechnungen, Webhook-Ziele, Zustellungen, Zugang.
  * REST (api.ts) und Tests rufen nur diese Funktionen. Sie stehen nach Bereich in service/ und bekommen den
  * gemeinsamen Zustand (service/context.ts) als ersten Parameter; hier werden sie daran gebunden.
  */
@@ -37,8 +37,17 @@ import {
   sendExisting,
   updateWebhook,
 } from "./service/webhooks.ts";
+import {
+  authenticate,
+  createAccessToken,
+  getAccessSettings,
+  recordCall,
+  revokeAccessToken,
+  setAccessEnabled,
+} from "./service/zugang.ts";
 
 export { retryDelaysMs, ServiceError, type ServiceOptions } from "./service/context.ts";
+export { type Access, TOKEN_SCOPES, type TokenScope } from "./service/zugang.ts";
 
 export type Service = ReturnType<typeof createService>;
 
@@ -82,5 +91,11 @@ export function createService(options: ServiceOptions) {
     listDeliveries: bind(listDeliveries),
     retryDelivery: bind(retryDelivery),
     processDueDeliveries: bind(processDueDeliveries),
+    getAccessSettings: bind(getAccessSettings),
+    setAccessEnabled: bind(setAccessEnabled),
+    createAccessToken: bind(createAccessToken),
+    revokeAccessToken: bind(revokeAccessToken),
+    authenticate: bind(authenticate),
+    recordCall: bind(recordCall),
   };
 }

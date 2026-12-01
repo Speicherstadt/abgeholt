@@ -9,6 +9,10 @@ export type Invoice = ReturnType<Service["getInvoice"]>;
 export type Webhook = Awaited<ReturnType<Service["listWebhooks"]>>[number];
 export type Delivery = ReturnType<Service["listDeliveries"]>[number];
 
+export type AccessSettings = Awaited<ReturnType<Service["getAccessSettings"]>>;
+export type AccessToken = AccessSettings["tokens"][number];
+export type TokenScope = AccessToken["scopes"][number];
+
 export type MailSettings = NonNullable<Awaited<ReturnType<Service["getMailSettings"]>>>;
 
 class ApiError extends Error {}
@@ -76,6 +80,11 @@ export const api = {
   saveMailSettings: (body: unknown) => call<MailSettings>("PUT", "/settings/mail", body),
   deleteMailSettings: () => call<void>("DELETE", "/settings/mail"),
   testMail: () => call<{ messages: number }>("POST", "/settings/mail/test"),
+  access: () => call<AccessSettings>("GET", "/settings/access"),
+  setAccess: (enabled: boolean) => call<AccessSettings>("PUT", "/settings/access", { enabled }),
+  createToken: (name: string, scopes: TokenScope[]) =>
+    call<AccessToken & { token: string }>("POST", "/settings/access/tokens", { name, scopes }),
+  revokeToken: (id: string) => call<void>("DELETE", `/settings/access/tokens/${id}`),
   deliveries: () => call<{ data: Delivery[] }>("GET", "/deliveries?limit=200").then((r) => r.data),
   retryDelivery: (id: string) => call<Delivery>("POST", `/deliveries/${id}/retry`),
 };

@@ -1,5 +1,5 @@
 ---
-description: Die REST-API von Abgeholt unter /api/v1 – Rezepte, Konten, Anmelden, Abrufe, Rechnungen, Webhooks und Zustellungen, mit OpenAPI-Beschreibung.
+description: Die REST-API von Abgeholt unter /api/v1 – Rezepte, Konten, Anmelden, Abrufe, Rechnungen, Webhooks, Zustellungen und API-Tokens, mit OpenAPI-Beschreibung.
 ---
 
 # REST-API
@@ -7,8 +7,10 @@ description: Die REST-API von Abgeholt unter /api/v1 – Rezepte, Konten, Anmeld
 Alles, was die Oberfläche kann, geht über die REST-API unter `http://localhost:4317/api/v1`. Die vollständige
 Beschreibung liefert Abgeholt als OpenAPI 3.1 unter `/api/v1/openapi.json`.
 
-- **Nur lokal, ohne Anmeldung:** Abgeholt hört auf 127.0.0.1 und lehnt Anfragen mit fremdem `Host` oder `Origin`
+- **Lokal ohne Anmeldung:** Abgeholt hört auf 127.0.0.1 und lehnt Anfragen mit fremdem `Host` oder `Origin`
   ab, damit keine Webseite im Browser die API aufrufen kann.
+- **Mit API-Token:** Programme und KI-Assistenten melden sich mit `Authorization: Bearer <Token>` an, auch von
+  einem anderen Rechner; was ein Token darf, steht unter [KI-Assistenten und API-Tokens](ki-assistenten.md).
 - **Geheimnisse gibt die API nie heraus:** Tokens, Zugangsdaten und Webhook-Header nur als Namen
   (`secretNames`, `headerNames`).
 - **Fehler** haben immer die Form `{ "error": { "code": "…", "message": "…" } }`, mit deutscher Meldung.
@@ -38,6 +40,10 @@ Beschreibung liefert Abgeholt als OpenAPI 3.1 unter `/api/v1/openapi.json`.
 | `POST /webhooks/{id}/send-existing` | Alle schon abgeholten Rechnungen an dieses Ziel schicken |
 | `GET /deliveries` | Zustellungen auflisten |
 | `POST /deliveries/{id}/retry` | Zustellung sofort erneut versuchen |
+| `GET /settings/access` | Zugang für MCP und REST: Schalter, Tokens (ohne Klartext), letzte Aufrufe; nur ohne Token |
+| `PUT /settings/access` | Zugang ein- oder ausschalten |
+| `POST /settings/access/tokens` | Token mit Rechten anlegen; der Klartext steht nur in dieser Antwort |
+| `DELETE /settings/access/tokens/{id}` | Token widerrufen |
 | `GET /settings/mail` | Postfach für Einmalcodes (ohne Passwort) und Vorlagen bekannter Anbieter |
 | `PUT /settings/mail` | Postfach speichern (leeres Passwort behält das gespeicherte) |
 | `DELETE /settings/mail` | Postfach entfernen |
