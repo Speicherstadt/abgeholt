@@ -37,6 +37,7 @@ import {
   sendExisting,
   updateWebhook,
 } from "./service/webhooks.ts";
+import { getSchedule, runScheduleIfDue, saveSchedule } from "./service/zeitplan.ts";
 import {
   authenticate,
   createAccessToken,
@@ -97,5 +98,8 @@ export function createService(options: ServiceOptions) {
     revokeAccessToken: bind(revokeAccessToken),
     authenticate: bind(authenticate),
     recordCall: bind(recordCall),
+    getSchedule: bind(getSchedule),
+    saveSchedule: bind(saveSchedule),
+    runScheduleIfDue: bind(runScheduleIfDue),
   };
 }

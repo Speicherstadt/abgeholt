@@ -116,7 +116,9 @@ Haben liest E-Rechnungen und (mit KI) PDFs aus und legt jede Datei und jede
 | Tests | Vitest für Ablauf und Weitergabe (die Anfrage an Haben geprüft gegen sein Upload-Schema); keine Fake-Portale: Rezepte werden am echten Portal im Browserprofil geprüft (Skill `recipe-author`) |
 | Lint, Format | Biome, `tsc --noEmit` |
 | Doku | Zensical wie in Haben (`mkdocs.yml`, `requirements-docs.txt`, `.github/workflows/docs.yml`) |
-| CI, Release | Workflows aus `firsttris/workflows` |
+| CI, Release | Workflows aus `firsttris/workflows`; Tests im offiziellen Playwright-Image |
+| App auf dem Rechner | eine Datei aus `bun build --compile` (`scripts/app.ts`), Oberfläche als PWA im Browser des Nutzers; kein Desktop-Framework (siehe „Als App auf dem Rechner“) |
+| KI-Assistenten | MCP-Server mit `@modelcontextprotocol/sdk` wie in Haben, API-Tokens auch für REST |
 
 ## Phasen
 
@@ -128,8 +130,38 @@ Von Anfang an eine App mit einfacher UI; wichtig sind die Funktionen, nicht die 
 | 2 | Pilot-Rezepte: GitHub, Smartmobil, Amazon.de (Browser), ein API-Rezept (Kandidat: Cloudflare) |
 | 3 | Datei-Webhook mit Wiederholung → Übergabe an Haben |
 | 4 | Regelmäßiger Abruf, 2FA (TOTP), Rezept-CI (Schema, Lint, PII-Prüfung), Reparatur-PRs per Agent |
-| 5 | UI ausbauen |
-| später | eigener MCP-Server, falls Agenten Abgeholt direkt nutzen sollen |
+| 5 | UI ausbauen; MCP-Server und API-Tokens wie in Haben (erledigt) |
+| 6 | App auf dem Rechner: eine Datei je System, `abgeholt install` mit Autostart, PWA, Zeitplan, Desktop-Meldungen, Release-Workflow (begonnen) |
+| später | eigener Download von Chromium, wenn kein Browser installiert ist; Heimserver mit Login wie in Haben und Live-Ansicht für die Portal-Anmeldung |
+
+## Als App auf dem Rechner
+
+**Entscheidung (Dezember 2026):** Abgeholt läuft beim Nutzer, nicht in der Cloud und vorerst nicht auf einem Server.
+Anmelden und Abrufen gehören an denselben Ort: Portale binden Sitzungen an Browser und IP (Cloudflare lehnte bei
+Claude eine übernommene Sitzung ab), Rechenzentrums-IPs bekommen mehr Captchas, Passkeys hängen am Gerät.
+GetMyInvoices ist denselben Weg gegangen und bietet neben der Cloud eine Desktop-App, die lokal abruft und nur die
+fertigen Rechnungen hochlädt. Bei uns gehen sie per Datei-Webhook an Haben, wo immer Haben läuft.
+
+**Form:** kein Desktop-Framework, sondern eine ausführbare Datei je System (`bun run app`, im Release für Linux,
+Windows, macOS). Sie enthält Server, Oberfläche, Rezepte und Migrationen.
+- `abgeholt install` kopiert sie an einen festen Ort und richtet den Start beim Anmelden ein (systemd-Benutzerdienst,
+  Run-Schlüssel, LaunchAgent) sowie einen Eintrag im Startmenü; `abgeholt uninstall` entfernt das, die Daten bleiben.
+- Die Oberfläche öffnet sich im Browser und lässt sich dort „als App installieren“ (PWA): eigenes Fenster, Symbol.
+- Daten im Ordner des Systems (`~/.local/share/abgeholt`, `%LOCALAPPDATA%\Abgeholt`,
+  `~/Library/Application Support/Abgeholt`).
+- Portale öffnet ein installiertes Chrome, Edge, Brave oder Chromium (für die Portale ein ganz normaler Browser),
+  sonst das Chromium von Playwright. Browser als Flatpak oder Snap lassen sich nicht fernsteuern.
+- Zeitplan „Automatisch abrufen“ (täglich zur Uhrzeit, verpasste Abrufe beim Start nachgeholt) und Desktop-Meldungen
+  mit Bordmitteln (`notify-send`, Toast über PowerShell, `osascript`), wenn ein Konto Anmeldung oder Code braucht.
+
+**Verworfen:** Tauri (wie Schreibzeug) bringt eine Rust-Werkzeugkette und einen Sidecar für den Bun-Server;
+Electrobun braucht seit Version 2 eine eigene, sehr junge Werkzeugkette (Hutch) und hängt an einem Entwickler;
+Electron hieße den Server auf Node umbauen und eine große App. Ein iframe der Portale geht nicht (Einbetten
+verboten, Cookies landeten im falschen Browser).
+
+**Offen:** Wenn kein Browser installiert ist, lädt Abgeholt noch kein Chromium selbst (Playwrights Installer läuft
+in der kompilierten Datei nicht); bis dahin nennt der Abruf, was zu installieren ist. Signieren der Dateien für
+Windows und macOS (sonst warnt das System beim ersten Start).
 
 ## Bewusst nicht in Abgeholt
 

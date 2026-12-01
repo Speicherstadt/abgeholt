@@ -67,7 +67,8 @@ Monat und wollen dafür deine Passwörter. Abgeholt macht dasselbe auf deinem ei
 | 🔌 **Rezepte** | Ein Ordner pro Portal. **API-Rezepte** nutzen die Schnittstelle des Portals mit einem Token, **Browser-Rezepte** klicken sich mit Playwright durchs Portal, headless im Hintergrund |
 | 🔐 **Anmelden** | Login-Fenster mit der echten Seite des Portals (2FA, Captcha, Passkey – alles, was du sonst auch machst); Abgeholt merkt sich die Sitzung, nicht dein Passwort. Optional automatischer Login mit hinterlegten Zugangsdaten und TOTP; Codes per E-Mail liest Abgeholt aus deinem Postfach, Codes per SMS fragt die App im Dialog ab |
 | 👥 **Konten** | Mehrere Konten beim selben Portal (privat und Firma), jedes mit eigener Sitzung |
-| 📥 **Abrufen** | Ein Klick holt alles Neue; beim ersten Mal ein Jahr zurück, danach ab dem letzten Abruf. Schon Abgeholtes wird nie doppelt geladen |
+| 📥 **Abrufen** | Ein Klick holt alles Neue; beim ersten Mal ein Jahr zurück, danach ab dem letzten Abruf. Schon Abgeholtes wird nie doppelt geladen. Auf Wunsch täglich von selbst, mit Meldung am Desktop, wenn ein Konto dich braucht |
+| 💻 **App** | Eine Datei für Linux, Windows und macOS: einmal `install`, dann startet Abgeholt beim Anmelden; die Oberfläche lässt sich im Browser als App installieren |
 | 🧾 **Rechnungen** | Liste mit Datum, Betrag und Portal, Vorschau von PDF und E-Rechnungs-XML, Download |
 | 📤 **Weitergabe** | Datei-Webhook bei jeder neuen Rechnung (`multipart/form-data`, wie die Webhook-Aktion von Paperless-ngx), mit Platzhaltern, mehreren Zielen und Wiederholung von 1 Minute bis 24 Stunden. Vorlage für [Haben](#an-haben-weitergeben) |
 | 🩺 **Fehlerbericht** | Bricht ein Rezept, nennt der Abruf Rezept, Version und Schritt – genau das, was der Agent zum Reparieren braucht |
@@ -132,14 +133,24 @@ Dein Portal fehlt? [Schreib ein Rezept](#rezepte-entwickeln) – mit einem Agent
 Erst mal ansehen? Die [Live-Demo](https://speicherstadt.org/abgeholt/demo/) läuft ganz im Browser, mit ausgedachten
 Konten und Rechnungen: abrufen, Code eingeben, Rechnungen ansehen, an Haben weitergeben. Nichts wird gespeichert.
 
-Selbst starten, Voraussetzung: [Bun](https://bun.sh/) 1.4.
+**Als App:** unter [Releases](https://github.com/Speicherstadt/abgeholt/releases/latest) die Datei für dein System
+laden und einmal installieren. Abgeholt startet dann beim Anmelden, öffnet sich unter <http://localhost:4317> und
+lässt sich im Browser „als App installieren“.
+
+```sh
+chmod +x abgeholt-linux-x64 && ./abgeholt-linux-x64 install   # Windows: abgeholt-windows-x64.exe install
+```
+
+Für die Portale braucht es ein installiertes Google Chrome, Microsoft Edge, Brave oder Chromium.
+
+**Aus dem Quellcode**, mit [Bun](https://bun.sh/) 1.4:
 
 ```sh
 git clone https://github.com/Speicherstadt/abgeholt && cd abgeholt
 bun install
-bunx playwright install chromium   # Browser für Browser-Rezepte
+bunx playwright install chromium   # falls kein Chrome installiert ist
 bun run build
-bun run start                      # http://localhost:4317
+bun run start                      # http://localhost:4317; bun run app baut die App als eine Datei
 ```
 
 Dann unter **Konten › Konto anlegen** ein Rezept wählen, anmelden bzw. Token eintragen und **Abrufen**.

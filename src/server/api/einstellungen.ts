@@ -65,6 +65,31 @@ const postSettingsMailTest = createRoute({
   responses: { 200: json(z.object({ messages: z.number().int() })), ...errors },
 });
 
+const Schedule = z
+  .object({
+    aktiv: z.boolean(),
+    uhrzeit: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "HH:MM"),
+    zuletzt: z.string().nullable(),
+  })
+  .openapi("Schedule");
+
+const getSettingsSchedule = createRoute({
+  method: "get",
+  path: "/settings/schedule",
+  tags: ["Einstellungen"],
+  summary: "Automatisch abrufen: an oder aus, Uhrzeit, letzter automatischer Abruf",
+  responses: { 200: json(Schedule) },
+});
+
+const putSettingsSchedule = createRoute({
+  method: "put",
+  path: "/settings/schedule",
+  tags: ["Einstellungen"],
+  summary: "Automatisch abrufen einstellen (täglich zur Uhrzeit alle Konten)",
+  request: body(Schedule.pick({ aktiv: true, uhrzeit: true }).strict().openapi("ScheduleInput")),
+  responses: { 200: json(Schedule), ...errors },
+});
+
 export function registerEinstellungen(api: OpenAPIHono, service: Service) {
   api.openapi(getSettingsMail, async (c) =>
     c.json({ data: await service.getMailSettings(), presets: mailPresets }, 200),
@@ -77,4 +102,8 @@ export function registerEinstellungen(api: OpenAPIHono, service: Service) {
     return c.body(null, 204);
   });
   api.openapi(postSettingsMailTest, async (c) => c.json(await service.testMail(), 200));
+  api.openapi(getSettingsSchedule, async (c) => c.json(await service.getSchedule(), 200));
+  api.openapi(putSettingsSchedule, async (c) =>
+    c.json(await service.saveSchedule(c.req.valid("json")), 200),
+  );
 }

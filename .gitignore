@@ -10,3 +10,5 @@ test-results/
 playwright-report/
 site/
 .cache/
+# App als eine Datei: erzeugter Einstieg (bun run app)
+.app/

@@ -210,5 +210,10 @@
   "aufruf_fehler": "Fehler",
   "kopieren": "Kopieren",
   "kopiert": "Kopiert",
-  "fertig": "Fertig"
+  "fertig": "Fertig",
+  "zeitplan_titel": "Automatisch abrufen",
+  "zeitplan_intro": "Einmal am Tag holt Abgeholt alle Konten ab, solange es läuft. War der Rechner zur Uhrzeit aus, holt es den Abruf beim nächsten Start nach. Braucht ein Konto dich, meldet sich Abgeholt am Desktop.",
+  "zeitplan_an": "Täglich alle Konten abrufen",
+  "zeitplan_uhrzeit": "Uhrzeit",
+  "zeitplan_zuletzt": "Zuletzt automatisch: {zeit}"
 }

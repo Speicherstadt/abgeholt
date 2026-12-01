@@ -155,7 +155,20 @@ function askCodeFor(c: Ctx, runId: string): ExecuteOptions["askCode"] {
         },
       });
       setStatus(c, runId, "waiting");
+      melden(c, runId, `Code nötig: ${label}`);
     });
+}
+
+/** Desktop-Meldung für den Abruf `runId`, mit dem Namen des Kontos */
+function melden(c: Ctx, runId: string, text: string) {
+  if (!c.options.notify) return;
+  const row = c.db
+    .select({ name: accounts.name })
+    .from(runs)
+    .innerJoin(accounts, eq(accounts.id, runs.accountId))
+    .where(eq(runs.id, runId))
+    .get();
+  c.options.notify(`Abgeholt: ${row?.name ?? "Konto"}`, text);
 }
 
 /** Code aus dem hinterlegten Postfach; null ohne Postfach oder bei einem Fehler (dann fragt der Abruf) */
@@ -250,6 +263,16 @@ function finishRun(c: Ctx, scope: Scope, result: ExecuteResult) {
     .where(eq(runs.id, scope.id))
     .run();
   if (result.downloaded > 0) void processDueDeliveries(c);
+  if (result.status === "login_required")
+    melden(c, scope.id, "Anmeldung nötig: in Abgeholt auf „Anmelden“ klicken");
+  if (result.status === "failed") {
+    const e = result.errors[0];
+    melden(
+      c,
+      scope.id,
+      e ? `Abruf fehlgeschlagen, Schritt „${e.step}“: ${e.message}` : "Abruf fehlgeschlagen",
+    );
+  }
 }
 
 /** Antwort des Nutzers auf die offene Frage eines Abrufs. */

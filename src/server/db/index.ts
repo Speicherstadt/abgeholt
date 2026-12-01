@@ -6,9 +6,10 @@ import * as schema from "./schema.ts";
 
 export type Db = ReturnType<typeof openDb>;
 
-const migrationsFolder = join(import.meta.dirname, "../../../drizzle");
+const repoMigrations = join(import.meta.dirname, "../../../drizzle");
 
-export function openDb(file: string) {
+/** `migrationsFolder`: in der App als eine Datei der entpackte Ordner (src/server/eingebettet.ts) */
+export function openDb(file: string, migrationsFolder = repoMigrations) {
   const sqlite = new Database(file, { create: true, strict: true });
   sqlite.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;");
   const db = drizzle(sqlite, { schema });

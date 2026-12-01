@@ -4,15 +4,36 @@ description: Abgeholt installieren und starten, das erste Konto anlegen und Rech
 
 # Schnellstart
 
+## Als App
+
+Unter [Releases](https://github.com/Speicherstadt/abgeholt/releases/latest) die Datei für dein System laden
+(`abgeholt-linux-x64`, `abgeholt-windows-x64.exe`, `abgeholt-darwin-arm64` …) und einmal installieren:
+
+```sh
+chmod +x abgeholt-linux-x64          # unter Linux und macOS
+./abgeholt-linux-x64 install         # Windows: abgeholt-windows-x64.exe install
+```
+
+Das kopiert Abgeholt an einen festen Ort, startet es ab jetzt beim Anmelden und öffnet die Oberfläche unter
+<http://localhost:4317>. Im Browser über **Als App installieren** bekommt sie ein eigenes Fenster und ein Symbol.
+`abgeholt uninstall` nimmt das zurück; deine Daten bleiben.
+
+Für die Portale braucht Abgeholt ein installiertes **Google Chrome, Microsoft Edge, Brave oder Chromium** (nicht
+als Flatpak oder Snap). Die Datei ist für Windows und macOS noch nicht signiert: Beim ersten Start warnt das System.
+
+## Aus dem Quellcode
+
 Voraussetzung: [Bun](https://bun.sh/) 1.4 und Git.
 
 ```sh
 git clone https://github.com/Speicherstadt/abgeholt && cd abgeholt
 bun install
-bunx playwright install chromium   # Browser für Browser-Rezepte
+bunx playwright install chromium   # Browser für Browser-Rezepte, falls kein Chrome installiert ist
 bun run build
 bun run start                      # http://localhost:4317
 ```
+
+`bun run app` baut die App als eine Datei nach `out/`.
 
 ## Das erste Konto
 
@@ -31,7 +52,9 @@ bun run start                      # http://localhost:4317
 ## Daten und Sicherheit
 
 Abgeholt hört nur auf 127.0.0.1 und hat keine eigene Anmeldung; Anfragen von fremden Webseiten (anderer Host oder
-Origin) lehnt es ab. Alle Daten liegen in `data/`:
+Origin) lehnt es ab. Alle Daten liegen im Datenordner: aus dem Quellcode `data/`, als App
+`~/.local/share/abgeholt` (Linux), `%LOCALAPPDATA%\Abgeholt` (Windows) bzw.
+`~/Library/Application Support/Abgeholt` (macOS). Die Tabelle nennt die Pfade darin:
 
 | Datei | Inhalt |
 |---|---|

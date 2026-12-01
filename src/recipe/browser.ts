@@ -40,11 +40,21 @@ export async function openBrowser(
     };
   }
   const headless = options.headless && !settings.headful;
-  const browser = await chromium.launch({
-    headless,
-    executablePath: settings.executablePath || undefined,
-    args: ["--disable-blink-features=AutomationControlled"],
-  });
+  const browser = await chromium
+    .launch({
+      headless,
+      executablePath: settings.executablePath || undefined,
+      args: ["--disable-blink-features=AutomationControlled"],
+    })
+    .catch((error: unknown) => {
+      // Ohne installierten Browser und ohne Chromium von Playwright: sagen, was zu tun ist
+      if (/Executable doesn't exist|ENOENT/.test(String(error))) {
+        throw new Error(
+          "Kein Browser gefunden: Google Chrome, Microsoft Edge, Brave oder Chromium installieren (nicht als Flatpak oder Snap), oder den Pfad in ABGEHOLT_BROWSER angeben",
+        );
+      }
+      throw error;
+    });
   // Headless meldet sich als „HeadlessChrome“; manche Portale lehnen das ab
   const userAgent = headless ? await plainUserAgent(browser) : undefined;
   return {
