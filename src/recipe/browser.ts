@@ -6,7 +6,8 @@
  * Zum Entwickeln kann statt dessen ein laufender Browser per CDP dienen (ABGEHOLT_CDP, Skill
  * browser-profile); dann trennt `close` nur die Verbindung.
  */
-import { type Browser, type BrowserContext, chromium } from "playwright";
+import type { Browser, BrowserContext } from "playwright";
+import { chromium } from "./playwright.ts";
 
 /** Cookies und Local Storage eines Kontexts, wie Playwright sie speichert. */
 export type Session = Awaited<ReturnType<BrowserContext["storageState"]>>;
@@ -31,7 +32,7 @@ export async function openBrowser(
   options: { headless: boolean },
 ): Promise<OpenBrowser> {
   if (settings.cdpEndpoint) {
-    const browser = await chromium.connectOverCDP(settings.cdpEndpoint, { timeout: 10_000 });
+    const browser = await chromium().connectOverCDP(settings.cdpEndpoint, { timeout: 10_000 });
     return {
       browser,
       newContext: (session) => contextFor(browser, session, undefined),
@@ -40,7 +41,7 @@ export async function openBrowser(
     };
   }
   const headless = options.headless && !settings.headful;
-  const browser = await chromium
+  const browser = await chromium()
     .launch({
       headless,
       executablePath: settings.executablePath || undefined,
