@@ -38,6 +38,11 @@ Abgeholt hat noch kein Board. Wer mitbauen will, sucht sich ein [Issue](https://
 
 Mit `Umgesetzt` gemergt ist ein Issue fertig gebaut; geschlossen wird es mit dem Release, das es enthält.
 
+Ein Release entsteht mit dem Knopf **Actions › Bump version › Run workflow** auf `main`: Er erhöht die Version in
+`package.json` (patch, minor, major oder ein Release Candidate), committet, taggt `vX.Y.Z` und startet
+`release.yml`. Der baut Abgeholt als eine Datei für Linux, Windows und macOS und legt das GitHub-Release mit
+Prüfsummen an.
+
 ## Mit KI-Werkzeugen { #ki-werkzeuge }
 
 Mit KI-Agenten zu arbeiten ist ausdrücklich in Ordnung, mit jedem Werkzeug. Der Transparenz halber wird es gekennzeichnet: im Commit mit `Co-Authored-By: <Werkzeug oder Modell> <Adresse>`, in der Beschreibung mit einer Zeile wie „🤖 Generated with <Werkzeug>“. Verantwortlich für den Inhalt bleibt, wer den Pull Request einreicht.

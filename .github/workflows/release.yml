@@ -1,8 +1,8 @@
 name: Release
 
 # Abgeholt als eine Datei für Linux, Windows und macOS (scripts/app.ts, `bun build --compile` mit Zielen), bei einem
-# Tag vX.Y.Z als GitHub-Release mit Notizen (github-release.yml aus firsttris/workflows). Von Hand gestartet nur bauen,
-# die Dateien liegen dann als Artefakt am Lauf. Die Version im Tag muss zu package.json passen.
+# Tag vX.Y.Z (Knopf in bump.yml) als GitHub-Release mit Notizen (github-release.yml aus firsttris/workflows).
+# Von Hand auf einem Zweig gestartet nur bauen, die Dateien liegen dann als Artefakt am Lauf. Die Version im Tag muss zu package.json passen.
 on:
   push:
     tags: ["v*"]
