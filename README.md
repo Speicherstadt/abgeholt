@@ -4,6 +4,11 @@
 
 **Schluss mit dem Portal-Marathon am Monatsende.**
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/rechnungen-dunkel.png">
+  <img src="docs/assets/screenshots/rechnungen-hell.png" alt="Abgeholt: Rechnungen von Amazon, Cloudflare, GitHub, eBay und smartmobil mit Datum, Betrag und Stand der Weitergabe an Haben" width="900">
+</picture>
+
 Abgeholt holt deine Rechnungen aus Online-Portalen, von Amazon bis zum Mobilfunkanbieter, und reicht sie weiter,
 etwa an [Haben](https://github.com/Speicherstadt/haben). Open Source, auf deinem eigenen Rechner, ohne Abo und
 ohne dass deine Zugangsdaten bei einem fremden Dienst liegen.
