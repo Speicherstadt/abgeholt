@@ -62,6 +62,18 @@ async function einstiegSchreiben(version: string) {
       `${JSON.stringify(relative(join(root, "drizzle"), datei).split("\\").join("/"))}: m${n}`,
     );
   }
+  // playwright-core als Dateien, nicht als Code: Es liest zur Laufzeit Dateien relativ zu seinem Ordner
+  const pwOrdner = join(root, "node_modules", "playwright-core");
+  const pwVersion = (
+    JSON.parse(await readFile(join(pwOrdner, "package.json"), "utf8")) as { version: string }
+  ).version;
+  const pw: string[] = [];
+  for (const [n, datei] of (await dateien(pwOrdner)).entries()) {
+    const rel = relative(pwOrdner, datei).split("\\").join("/");
+    if (rel.startsWith("types/") || rel.endsWith(".d.ts")) continue;
+    zeilen.push(`import p${n} from "${pfad(datei)}" with { type: "file" };`);
+    pw.push(`${JSON.stringify(rel)}: p${n}`);
+  }
   zeilen.push(
     "",
     "setzeEingebettet({",
@@ -69,6 +81,7 @@ async function einstiegSchreiben(version: string) {
     `  rezepte: [${rezepte.join(", ")}],`,
     `  ui: { ${ui.join(", ")} },`,
     `  migrationen: { ${migrationen.join(", ")} },`,
+    `  playwright: { version: ${JSON.stringify(pwVersion)}, dateien: { ${pw.join(", ")} } },`,
     "});",
     'await import("../src/server/main.ts");',
     "",
@@ -81,7 +94,19 @@ async function einstiegSchreiben(version: string) {
 async function bauen(ziel: string | null) {
   const exe = ziel?.startsWith("windows") || (!ziel && process.platform === "win32") ? ".exe" : "";
   const outfile = join(root, "out", `abgeholt${ziel ? `-${ziel}` : ""}${exe}`);
-  const argumente = ["build", "--compile", "--minify", join(app, "start.ts"), "--outfile", outfile];
+  // Playwright nicht mitbündeln: die App lädt es aus den eingebetteten Dateien (src/recipe/playwright.ts)
+  const argumente = [
+    "build",
+    "--compile",
+    "--minify",
+    "--external",
+    "playwright",
+    "--external",
+    "playwright-core",
+    join(app, "start.ts"),
+    "--outfile",
+    outfile,
+  ];
   if (ziel) argumente.push(`--target=bun-${ziel}`);
   // Unter Windows kein Konsolenfenster: Abgeholt läuft im Hintergrund, die Oberfläche im Browser
   if (exe) argumente.push("--windows-hide-console");

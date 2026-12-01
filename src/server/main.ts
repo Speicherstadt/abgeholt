@@ -12,8 +12,9 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { findeBrowser } from "../recipe/browser-finden.ts";
 import { recipesFromModules } from "../recipe/loader.ts";
+import { nutzePlaywrightAus } from "../recipe/playwright.ts";
 import { type AppConfig, createApp } from "./app.ts";
-import { holeEingebettet, migrationenEntpacken } from "./eingebettet.ts";
+import { holeEingebettet, migrationenEntpacken, playwrightEntpacken } from "./eingebettet.ts";
 import { deinstallieren, installieren, oeffnen } from "./installieren.ts";
 import { melden } from "./melden.ts";
 import { appDatenordner } from "./pfade.ts";
@@ -36,13 +37,16 @@ if (befehl === "install" || befehl === "uninstall") {
 
 /** Aus dem Repo: Ordner neben dem Code; in der App: alles eingebettet, Daten im Ordner des Systems */
 async function konfiguration(): Promise<AppConfig> {
+  // In der App zuerst Playwright entpacken: findeBrowser braucht es schon
+  const appDaten = eingebettet ? (process.env.ABGEHOLT_DATA ?? appDatenordner()) : null;
+  if (eingebettet && appDaten) nutzePlaywrightAus(await playwrightEntpacken(eingebettet, appDaten));
   const browser = {
     executablePath: findeBrowser(process.env.ABGEHOLT_BROWSER || undefined) ?? undefined,
     cdpEndpoint: process.env.ABGEHOLT_CDP || undefined,
     headful: process.env.ABGEHOLT_HEADFUL === "1",
   };
-  if (eingebettet) {
-    const dataDir = process.env.ABGEHOLT_DATA ?? appDatenordner();
+  if (eingebettet && appDaten) {
+    const dataDir = appDaten;
     return {
       dataDir,
       recipesDir: "",

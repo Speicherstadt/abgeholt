@@ -5,7 +5,7 @@
  */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { chromium } from "playwright";
+import { chromium } from "./playwright.ts";
 
 export function browserKandidaten(platform = process.platform, env = process.env): string[] {
   if (platform === "win32") {
@@ -42,6 +42,6 @@ export function findeBrowser(vorgabe?: string): string | null {
   if (vorgabe) return vorgabe;
   const installiert = browserKandidaten().find((pfad) => existsSync(pfad));
   if (installiert) return installiert;
-  const playwright = chromium.executablePath();
+  const playwright = chromium().executablePath();
   return existsSync(playwright) ? playwright : null;
 }
