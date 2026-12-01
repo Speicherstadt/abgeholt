@@ -1,0 +1,14 @@
+{
+  "language": "de",
+  "fileSize": {
+    "include": ["src/**/*.{ts,tsx}", "recipes/**/*.ts", "scripts/**/*.ts"]
+  },
+  "functions": {
+    "include": ["src/**/*.{ts,tsx}", "recipes/**/*.ts", "scripts/**/*.ts"]
+  },
+  "cycles": { "modules": ["src/recipe", "src/server", "src/ui"] },
+  "i18n": {
+    "project": "project.inlang",
+    "include": ["src/ui/**/*.{ts,tsx}"]
+  }
+}
