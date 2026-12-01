@@ -16,6 +16,8 @@ concurrency:
 jobs:
   kommentar:
     uses: Speicherstadt/werkbank/.github/workflows/pr-regeln-kommentar.yml@main
+    # contents: read braucht der gemeinsame Workflow; fehlt es hier, startet er gar nicht (startup_failure)
     permissions:
       actions: read
+      contents: read
       pull-requests: write
