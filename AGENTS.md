@@ -18,6 +18,7 @@ Abschnitte lesen, die die Änderung berühren.
 | Datei-Webhook | `src/server/webhook/` (Platzhalter, Zustellversuch), Wiederholung in `service/webhooks.ts` |
 | Oberfläche | Solid 2 in `src/ui/`, Komponenten in `src/ui/components/` (aus Soll), Texte in `messages/` |
 | Doku | `docs/` (Zensical, https://speicherstadt.org/abgeholt/) |
+| Aussehen | [`DESIGN.md`](DESIGN.md): Grundsätze, Farben, Maße, Aufbau, Komponenten |
 
 ## Skills
 
