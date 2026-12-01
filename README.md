@@ -16,7 +16,7 @@ ohne dass deine Zugangsdaten bei einem fremden Dienst liegen.
 ![Status: In Entwicklung](https://img.shields.io/badge/Status-In%20Entwicklung-d0683f)
 [![CI](https://github.com/Speicherstadt/abgeholt/actions/workflows/ci.yml/badge.svg)](https://github.com/Speicherstadt/abgeholt/actions/workflows/ci.yml)
 [![Lizenz: AGPL-3.0](https://img.shields.io/badge/Lizenz-AGPL--3.0-blue)](LICENSE)
-[![Rezepte](https://img.shields.io/badge/Rezepte-8-16a34a)](recipes/)
+[![Rezepte](https://img.shields.io/badge/Rezepte-14-16a34a)](recipes/)
 [![Doku](https://img.shields.io/badge/Doku-speicherstadt.org%2Fabgeholt-4f46e5?logo=zensical&logoColor=white)](https://speicherstadt.org/abgeholt/)
 [![Demo](https://img.shields.io/badge/Demo-speicherstadt.org%2Fabgeholt%2Fdemo-16a34a)](https://speicherstadt.org/abgeholt/demo/)
 
@@ -89,6 +89,12 @@ Diese Rezepte sind dabei, jedes am echten Konto getestet:
 | [Google](recipes/google/) | Browser | Rechnungen aus dem Zahlungscenter: Google One mit Gemini, Play, Store |
 | [Claude](recipes/claude/) | Browser | Rechnungen des Claude-Abos (Pro, Max) |
 | [AliExpress](recipes/aliexpress/) | Browser | Beleg jeder bezahlten Bestellung mit Zahlung, Steuern und Zoll, als PDF gedruckt |
+| [Temu](recipes/temu/) | Browser | Quittung jeder bezahlten Bestellung, als PDF gedruckt |
+| [Bambu Lab](recipes/bambulab/) | Browser | Rechnungen und Gutschriften aus dem EU Store |
+| [Tesla](recipes/tesla/) | Browser | Anzahlungs- und Abschlussrechnung, Gutschrift, Abo-Rechnungen je Fahrzeug |
+| [CHECK24](recipes/check24/) | Browser | Versicherungsschein und Beitragsrechnung der Kfz-Versicherung, Rechnungen und Abschläge für Strom und Gas |
+| [ddownload](recipes/ddownload/) | Browser | Rechnungen der Premium-Käufe |
+| [Bitwarden](recipes/bitwarden/) | API | Rechnungen des Abos, mit dem persönlichen API-Schlüssel (ohne Master-Passwort) |
 
 Dein Portal fehlt? [Schreib ein Rezept](#rezepte-entwickeln) – mit einem Agenten dauert das meist keine Stunde.
 
@@ -359,6 +365,6 @@ Weitere Open-Source-Apps für deinen eigenen Server, etwa die Buchhaltung [Haben
 Wer eine veränderte Fassung von Abgeholt für andere übers Netz betreibt, muss ihnen den Quellcode anbieten (§ 13 AGPL).<br>
 Für IT-Dienstleister und Hoster: <a href="https://speicherstadt.org/partner/">Partnerprogramm</a>.<br>
 Die Nutzungsbedingungen der Portale gelten auch für automatisierte Abrufe deiner eigenen Rechnungen.<br>
-Amazon, eBay, GitHub, Cloudflare, smartmobil.de, Google, Claude, Anthropic, AliExpress und GetMyInvoices sind Marken ihrer Inhaber; Abgeholt steht mit diesen Unternehmen nicht in Verbindung.</sub>
+Amazon, eBay, GitHub, Cloudflare, smartmobil.de, Google, Claude, Anthropic, AliExpress, Temu, Bambu Lab, Tesla, CHECK24, ddownload, Bitwarden und GetMyInvoices sind Marken ihrer Inhaber; Abgeholt steht mit diesen Unternehmen nicht in Verbindung.</sub>
 
 </div>

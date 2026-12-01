@@ -1,0 +1,112 @@
+/**
+ * ddownload.com: Rechnungen der Premium-Käufe aus „Konto › Transaktionen“. Jede Zeile der Tabelle (Datum,
+ * Transaktions-ID, Produkt, Betrag) hat einen Link „PDF“ (`/?op=invoice_download&id=…&token=…`), der die Rechnung
+ * mit der Sitzung liefert.
+ */
+import type { InvoiceRef } from "../../src/recipe/contract.ts";
+import { defineBrowserRecipe } from "../../src/recipe/contract.ts";
+
+const KONTO = "https://ddownload.com/account";
+
+const MONATE = [
+  "januar",
+  "februar",
+  "märz",
+  "april",
+  "mai",
+  "juni",
+  "juli",
+  "august",
+  "september",
+  "oktober",
+  "november",
+  "dezember",
+];
+const MONTHS = [
+  "january",
+  "february",
+  "march",
+  "april",
+  "may",
+  "june",
+  "july",
+  "august",
+  "september",
+  "october",
+  "november",
+  "december",
+];
+
+/** „18. August 2026 10:12“ oder „August 18, 2026“ → 2026-08-18 */
+export function datumAus(text: string): string | null {
+  const de = text.match(/(\d{1,2})\.\s*([A-Za-zä]+)\s+(\d{4})/);
+  const en = text.match(/([A-Za-z]+)\s+(\d{1,2}),?\s+(\d{4})/);
+  const treffer = de
+    ? { tag: de[1]!, monat: MONATE.indexOf(de[2]!.toLowerCase()), jahr: de[3]! }
+    : en
+      ? { tag: en[2]!, monat: MONTHS.indexOf(en[1]!.toLowerCase()), jahr: en[3]! }
+      : null;
+  if (!treffer || treffer.monat < 0) return null;
+  return `${treffer.jahr}-${String(treffer.monat + 1).padStart(2, "0")}-${treffer.tag.padStart(2, "0")}`;
+}
+
+/** „€29.99 EUR“ → { total: 2999, currency: "EUR" } */
+export function betragAus(text: string): { total: number; currency: string } | null {
+  const m = text.match(/[€$]\s*([\d,]+)\.(\d{2})\s*([A-Z]{3})?/);
+  if (!m) return null;
+  return {
+    total: Number(m[1]!.replace(/,/g, "")) * 100 + Number(m[2]),
+    currency: m[3] ?? (text.includes("$") ? "USD" : "EUR"),
+  };
+}
+
+export default defineBrowserRecipe({
+  id: "ddownload",
+  name: "ddownload",
+  version: "1.0.0",
+  loginUrl: "https://ddownload.com/login",
+
+  async isLoggedIn({ page }) {
+    await page.goto(KONTO);
+    await page.waitForLoadState("load");
+    // Ohne Sitzung leitet ddownload auf /login um
+    return new URL(page.url()).pathname.startsWith("/account");
+  },
+
+  async listInvoices({ page, step, log }, { since }) {
+    await step("Transaktionen öffnen", () => page.goto(`${KONTO}#sec-transactions`));
+    const zeilen = await step("Transaktionen lesen", () =>
+      page.locator('tr:has(a[href*="op=invoice_download"])').evaluateAll((trs) =>
+        trs.map((tr) => ({
+          // biome-ignore lint/performance/useDomNodeTextContent: die Zellen stehen erst gerendert getrennt
+          text: (tr as HTMLElement).innerText.replace(/\s+/g, " "),
+          url: (tr.querySelector('a[href*="op=invoice_download"]') as HTMLAnchorElement).href,
+        })),
+      ),
+    );
+    const invoices: InvoiceRef[] = [];
+    for (const z of zeilen) {
+      const date = datumAus(z.text);
+      if (!date || date < since) continue;
+      const id = z.text.match(/#(\d+)/)?.[1] ?? new URL(z.url).searchParams.get("id") ?? "";
+      const produkt = z.text.match(/#\d+\s+(.+?)\s+[€$]/)?.[1];
+      invoices.push({
+        id,
+        date,
+        ...(betragAus(z.text) ?? {}),
+        title: produkt ? `ddownload ${produkt}` : "ddownload Premium",
+        data: { url: z.url },
+      });
+    }
+    log(`${invoices.length} Rechnungen`);
+    return invoices;
+  },
+
+  async download({ step, fetchFile }, invoice) {
+    const { url } = invoice.data as { url: string };
+    const file = await step("Rechnung laden", () => fetchFile(url));
+    if (file.status !== 200 || !file.contentType.includes("pdf"))
+      throw new Error(`Rechnung: HTTP ${file.status}`);
+    return { bytes: file.bytes, filename: `ddownload-${invoice.id}.pdf` };
+  },
+});
