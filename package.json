@@ -1,0 +1,46 @@
+{
+  "name": "abgeholt",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Holt Rechnungen aus Online-Portalen und gibt sie per Datei-Webhook weiter",
+  "license": "AGPL-3.0-only",
+  "scripts": {
+    "dev": "bun run --parallel dev:server dev:ui",
+    "dev:server": "bun --watch src/server/main.ts",
+    "dev:ui": "vite",
+    "start": "bun src/server/main.ts",
+    "build": "vite build",
+    "db:generate": "drizzle-kit generate",
+    "typecheck": "tsc --noEmit",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "test": "bun --bun vitest run",
+    "check": "bun run typecheck && bun run lint && bun run test && bun run build",
+    "browser": "scripts/browser-profile.sh start"
+  },
+  "dependencies": {
+    "@fontsource-variable/geist": "5.3.0",
+    "@fontsource-variable/geist-mono": "5.3.0",
+    "@hono/zod-openapi": "^1.6.3",
+    "@solidjs/web": "^2.0.4",
+    "drizzle-orm": "^0.45.4",
+    "hono": "^4.13.23",
+    "lucide": "1.83.0",
+    "playwright": "^1.65.1",
+    "solid-js": "^2.0.4",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.9",
+    "@solidjs/vite-plugin": "^3.0.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/bun": "^1.4.5",
+    "drizzle-kit": "^0.31.11",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2"
+  },
+  "packageManager": "bun@1.4.4"
+}

@@ -1,0 +1,111 @@
+import { sql } from "drizzle-orm";
+import { index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+
+const now = sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`;
+
+/** Ein Konto: ein Rezept mit dem Zugang des Nutzers (Browserprofil oder Token). */
+export const accounts = sqliteTable("accounts", {
+  id: text("id").primaryKey(),
+  recipeId: text("recipe_id").notNull(),
+  name: text("name").notNull(),
+  /** Geheimnisse und Zugangsdaten als AES-GCM-Chiffrat (secrets.ts), nie im Klartext. */
+  secretsCiphertext: text("secrets_ciphertext"),
+  /** Browser-Rezepte: Sitzung (Playwright storageState) als Chiffrat */
+  sessionCiphertext: text("session_ciphertext"),
+  sessionSavedAt: text("session_saved_at"),
+  createdAt: text("created_at").notNull().default(now),
+});
+
+/** Ein Abruf eines Kontos. */
+export const runs = sqliteTable(
+  "runs",
+  {
+    id: text("id").primaryKey(),
+    accountId: text("account_id")
+      .notNull()
+      .references(() => accounts.id, { onDelete: "cascade" }),
+    recipeId: text("recipe_id").notNull(),
+    recipeVersion: text("recipe_version").notNull(),
+    status: text("status")
+      .$type<"running" | "waiting" | "ok" | "failed" | "login_required">()
+      .notNull(),
+    since: text("since").notNull(),
+    found: integer("found").notNull().default(0),
+    downloaded: integer("downloaded").notNull().default(0),
+    skipped: integer("skipped").notNull().default(0),
+    /** JSON: [{ step, message, invoiceId? }] */
+    errors: text("errors").notNull().default("[]"),
+    /** JSON: Protokollzeilen */
+    log: text("log").notNull().default("[]"),
+    startedAt: text("started_at").notNull().default(now),
+    finishedAt: text("finished_at"),
+  },
+  (t) => [index("runs_account_idx").on(t.accountId, t.startedAt)],
+);
+
+/** Eine abgeholte Rechnung; Rezept + Rechnungs-ID gibt es nur einmal. */
+export const invoices = sqliteTable(
+  "invoices",
+  {
+    id: text("id").primaryKey(),
+    recipeId: text("recipe_id").notNull(),
+    accountId: text("account_id").references(() => accounts.id, { onDelete: "set null" }),
+    runId: text("run_id"),
+    invoiceId: text("invoice_id").notNull(),
+    date: text("date").notNull(),
+    total: integer("total"),
+    currency: text("currency"),
+    title: text("title"),
+    kind: text("kind").$type<"pdf" | "xml">().notNull(),
+    /** Pfad relativ zum Datenordner */
+    path: text("path").notNull(),
+    sha256: text("sha256").notNull(),
+    size: integer("size").notNull(),
+    originalFilename: text("original_filename"),
+    fetchedAt: text("fetched_at").notNull().default(now),
+  },
+  (t) => [
+    uniqueIndex("invoices_recipe_invoice_uq").on(t.recipeId, t.invoiceId),
+    index("invoices_date_idx").on(t.date),
+  ],
+);
+
+/** Ziel des Datei-Webhooks (wie die Webhook-Aktion von Paperless-ngx). */
+export const webhooks = sqliteTable("webhooks", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  url: text("url").notNull(),
+  /** JSON: { Name: Wert } mit Platzhaltern; als Chiffrat, da oft ein Token darin steht */
+  headersCiphertext: text("headers_ciphertext"),
+  /** Name des Datei-Felds im multipart-Formular */
+  fileField: text("file_field").notNull().default("file"),
+  /** JSON: { Name: Wert } mit Platzhaltern */
+  params: text("params").notNull().default("{}"),
+  enabled: integer("enabled", { mode: "boolean" }).notNull().default(true),
+  createdAt: text("created_at").notNull().default(now),
+});
+
+/** Zustellung einer Rechnung an ein Ziel, mit Wiederholung. */
+export const deliveries = sqliteTable(
+  "deliveries",
+  {
+    id: text("id").primaryKey(),
+    webhookId: text("webhook_id")
+      .notNull()
+      .references(() => webhooks.id, { onDelete: "cascade" }),
+    invoiceId: text("invoice_id")
+      .notNull()
+      .references(() => invoices.id, { onDelete: "cascade" }),
+    status: text("status").$type<"pending" | "sent" | "failed">().notNull().default("pending"),
+    attempts: integer("attempts").notNull().default(0),
+    nextAttemptAt: text("next_attempt_at").notNull().default(now),
+    responseStatus: integer("response_status"),
+    lastError: text("last_error"),
+    createdAt: text("created_at").notNull().default(now),
+    deliveredAt: text("delivered_at"),
+  },
+  (t) => [
+    uniqueIndex("deliveries_webhook_invoice_uq").on(t.webhookId, t.invoiceId),
+    index("deliveries_due_idx").on(t.status, t.nextAttemptAt),
+  ],
+);

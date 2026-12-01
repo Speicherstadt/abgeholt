@@ -1,0 +1,145 @@
+#!/bin/sh
+# Eigenes Browserprofil für Abgeholt: startet einen Chromium-Browser (Brave, Chrome, Chromium, Edge;
+# nativ oder als Flatpak) mit einem getrennten Profil und Remote-Debugging nur auf 127.0.0.1.
+# Der Nutzer meldet sich in diesem Profil selbst bei den Portalen an; Abgeholt und der Playwright
+# MCP verbinden sich über CDP (http://127.0.0.1:<Port>).
+#
+#   scripts/browser-profile.sh start  [--browser brave] [--name abgeholt] [--port 9223]
+#   scripts/browser-profile.sh status [--port 9223]
+#   scripts/browser-profile.sh detect          # gefundene Browser auflisten
+#   scripts/browser-profile.sh desktop [...]   # Starter im Anwendungsmenü anlegen (Linux)
+set -eu
+
+cmd=${1:-start}
+[ $# -gt 0 ] && shift
+browser=""
+name=abgeholt
+port=9223
+while [ $# -gt 0 ]; do
+  case $1 in
+    --browser) browser=$2; shift 2 ;;
+    --name) name=$2; shift 2 ;;
+    --port) port=$2; shift 2 ;;
+    *) echo "Unbekannte Option: $1" >&2; exit 2 ;;
+  esac
+done
+
+# Bekannte Browser: Kurzname | Befehle nativ | Flatpak-ID | Profilordner unter ~/.var/app/<ID>/config
+known="brave|brave-browser brave|com.brave.Browser|BraveSoftware
+chrome|google-chrome-stable google-chrome|com.google.Chrome|google-chrome
+chromium|chromium chromium-browser|org.chromium.Chromium|chromium
+edge|microsoft-edge-stable microsoft-edge|com.microsoft.Edge|microsoft-edge
+vivaldi|vivaldi-stable vivaldi|com.vivaldi.Vivaldi|vivaldi"
+
+mac_app() {
+  case $1 in
+    brave) echo "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser" ;;
+    chrome) echo "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" ;;
+    chromium) echo "/Applications/Chromium.app/Contents/MacOS/Chromium" ;;
+    edge) echo "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge" ;;
+    vivaldi) echo "/Applications/Vivaldi.app/Contents/MacOS/Vivaldi" ;;
+  esac
+}
+
+has_flatpak() { command -v flatpak >/dev/null 2>&1 && flatpak info "$1" >/dev/null 2>&1; }
+
+# Setzt kind (native|flatpak|mac), exe bzw. app und profile für den Browser $1
+resolve() {
+  line=$(printf '%s\n' "$known" | grep "^$1|") || { echo "Unbekannter Browser: $1" >&2; exit 2; }
+  cmds=$(echo "$line" | cut -d'|' -f2)
+  app=$(echo "$line" | cut -d'|' -f3)
+  dir=$(echo "$line" | cut -d'|' -f4)
+  mac=$(mac_app "$1")
+  if [ -n "$mac" ] && [ -x "$mac" ]; then
+    kind=mac; exe=$mac
+    profile="$HOME/Library/Application Support/Abgeholt/profiles/$1-$name"
+    return 0
+  fi
+  for c in $cmds; do
+    if command -v "$c" >/dev/null 2>&1; then
+      kind=native; exe=$(command -v "$c")
+      profile="${XDG_CONFIG_HOME:-$HOME/.config}/abgeholt/profiles/$1-$name"
+      return 0
+    fi
+  done
+  if has_flatpak "$app"; then
+    # Die Flatpak-Sandbox darf nur in ihren eigenen Ordner schreiben
+    kind=flatpak; exe=$app
+    profile="$HOME/.var/app/$app/config/$dir/Abgeholt-$name"
+    return 0
+  fi
+  return 1
+}
+
+detect() {
+  printf '%s\n' "$known" | cut -d'|' -f1 | while read -r b; do
+    if resolve "$b" 2>/dev/null; then echo "$b ($kind: $exe)"; fi
+  done
+}
+
+pick() {
+  if [ -n "$browser" ]; then
+    resolve "$browser" || { echo "$browser nicht installiert" >&2; exit 1; }
+    return
+  fi
+  for b in brave chrome chromium edge vivaldi; do
+    if resolve "$b" 2>/dev/null; then browser=$b; return; fi
+  done
+  echo "Kein Chromium-Browser gefunden (Brave, Chrome, Chromium, Edge, Vivaldi)" >&2
+  exit 1
+}
+
+alive() { curl -sf "http://127.0.0.1:$port/json/version" >/dev/null 2>&1; }
+
+case $cmd in
+  detect) detect ;;
+  status)
+    if alive; then
+      curl -s "http://127.0.0.1:$port/json/version" | grep -E '"Browser"' || true
+      echo "CDP: http://127.0.0.1:$port"
+    else
+      echo "Kein Browser auf Port $port"; exit 1
+    fi
+    ;;
+  start)
+    if alive; then echo "Läuft schon: http://127.0.0.1:$port"; exit 0; fi
+    pick
+    mkdir -p "$profile"
+    set -- --remote-debugging-address=127.0.0.1 --remote-debugging-port="$port" \
+      --user-data-dir="$profile" --no-first-run --no-default-browser-check \
+      --class="abgeholt-$name"
+    case $kind in
+      flatpak) setsid flatpak run --branch=stable "$exe" "$@" </dev/null >/dev/null 2>&1 & ;;
+      *) setsid "$exe" "$@" </dev/null >/dev/null 2>&1 & ;;
+    esac
+    i=0
+    while [ $i -lt 40 ]; do
+      if alive; then
+        echo "$browser mit Profil $profile"
+        echo "CDP: http://127.0.0.1:$port"
+        exit 0
+      fi
+      sleep 0.5; i=$((i + 1))
+    done
+    echo "Browser hat Port $port nicht geöffnet (läuft dasselbe Profil schon ohne Debug-Port?)" >&2
+    exit 1
+    ;;
+  desktop)
+    pick
+    script=$(cd "$(dirname "$0")" && pwd)/browser-profile.sh
+    file="${XDG_DATA_HOME:-$HOME/.local/share}/applications/abgeholt-$name.desktop"
+    mkdir -p "$(dirname "$file")"
+    cat >"$file" <<DESKTOP
+[Desktop Entry]
+Type=Application
+Name=Abgeholt-Browser ($browser, $name)
+Comment=Browserprofil für Abgeholt (CDP-Port $port)
+Exec=$script start --browser $browser --name $name --port $port
+Icon=web-browser
+StartupWMClass=abgeholt-$name
+Categories=Network;WebBrowser;
+DESKTOP
+    echo "$file"
+    ;;
+  *) echo "Unbekannter Befehl: $cmd (start, status, detect, desktop)" >&2; exit 2 ;;
+esac
