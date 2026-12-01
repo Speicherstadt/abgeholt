@@ -1,5 +1,5 @@
 ---
-description: Die Rezepte von Abgeholt – Cloudflare per API, GitHub, Amazon.de, eBay.de, smartmobil.de, Google und Claude im Browser – mit Voraussetzungen.
+description: Die Rezepte von Abgeholt – Cloudflare per API, GitHub, Amazon.de, eBay.de, smartmobil.de, Google, Claude und AliExpress im Browser – mit Voraussetzungen.
 ---
 
 # Rezepte
@@ -16,6 +16,7 @@ Ein Rezept holt die Rechnungen eines Portals. Jedes liegt in einem eigenen Ordne
 | [smartmobil.de](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/smartmobil) | Browser | Monatsrechnungen aus der Servicewelt | Login-Fenster (Servicewelt-Zugang) |
 | [Google](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/google) | Browser | Rechnungen aus dem Zahlungscenter (pay.google.com): Google One mit Gemini, Play, Store | Login-Fenster |
 | [Claude](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/claude) | Browser | Rechnungen des Claude-Abos (Pro, Max), PDF von Stripe | Login-Fenster |
+| [AliExpress](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/aliexpress) | Browser | Beleg jeder bezahlten Bestellung (Zahlung, Steuern, Zoll), als PDF gedruckt | Login-Fenster |
 
 **API-Rezepte** nutzen eine Schnittstelle des Portals und brechen selten. **Browser-Rezepte** gehen dorthin, wo
 du selbst klicken würdest; ändert das Portal seine Seite, muss das Rezept nachziehen – der Abruf sagt dann, in

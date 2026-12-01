@@ -1,0 +1,166 @@
+/**
+ * AliExpress: der Beleg jeder bezahlten Bestellung aus „Konto › Bestellungen“. Der Knopf „Beleg“ an der Bestellung
+ * öffnet eine Übersicht mit Bestell-ID, Zahlung, Steuern und Zoll (/p/tax-ui/index.html?orderId=…); AliExpress selbst
+ * speichert sie nur als Bild, das Rezept druckt sie als PDF. Die Artikel verkaufen Dritthändler; eine Rechnung des
+ * Händlers mit Umsatzsteuer gibt es nur auf Anfrage beim Händler.
+ */
+import type { Page } from "playwright";
+import type { InvoiceRef } from "../../src/recipe/contract.ts";
+import { defineBrowserRecipe } from "../../src/recipe/contract.ts";
+
+const BESTELLUNGEN = "https://www.aliexpress.com/p/order/index.html";
+const beleg = (orderId: string) =>
+  `https://www.aliexpress.com/p/tax-ui/index.html?isGrayMatch=true&orderId=${orderId}`;
+
+const MONATE = ["jan", "feb", "mär", "apr", "mai", "jun", "jul", "aug", "sep", "okt", "nov", "dez"];
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+
+/** „9. Nov 2026“ (deutsch) oder „Nov 9, 2026“ (englisch) → 2026-11-09 */
+export function datumAus(text: string): string | null {
+  const de = text.match(/(\d{1,2})\.\s*([A-Za-zä]+)\.?\s+(\d{4})/);
+  const en = text.match(/([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2}),\s*(\d{4})/);
+  const [tag, monat, jahr] = de
+    ? [de[1]!, MONATE.indexOf(de[2]!.slice(0, 3).toLowerCase()), de[3]!]
+    : en
+      ? [en[2]!, MONTHS.indexOf(en[1]!.toLowerCase()), en[3]!]
+      : ["", -1, ""];
+  if (monat < 0) return null;
+  return `${jahr}-${String(monat + 1).padStart(2, "0")}-${tag.padStart(2, "0")}`;
+}
+
+/** „Gesamt: 1.234,56€“ bzw. „Total: €1,234.56“ → Cent */
+export function betragAus(text: string): number | undefined {
+  const m = text.match(/(?:Gesamt|Total)\s*:?\s*€?\s*([\d.,]+)/i);
+  if (!m) return undefined;
+  const zahl = m[1]!;
+  // Das letzte Trennzeichen vor zwei Ziffern ist das Dezimalzeichen
+  const d = zahl.match(/^(.*)[.,](\d{2})$/);
+  return d
+    ? Number(d[1]!.replace(/[.,]/g, "")) * 100 + Number(d[2])
+    : Number(zahl.replace(/[.,]/g, "")) * 100;
+}
+
+/** Unbezahlte und abgebrochene Bestellungen haben keinen Beleg; am Wortanfang, sonst träfe „geschlossen“ auch „Abgeschlossen“ */
+export const OHNE_BELEG = /\b(zu zahlen|awaiting payment|geschlossen|storniert|closed|cancel)/i;
+
+interface Zeile {
+  orderId: string;
+  status: string;
+  text: string;
+  shop: string;
+}
+
+async function zeilen(page: Page): Promise<Zeile[]> {
+  return page.locator(".order-item").evaluateAll((items) =>
+    items.map((item) => {
+      const link = item.querySelector<HTMLAnchorElement>('a[href*="order/detail.html"]');
+      return {
+        orderId: link ? (new URL(link.href).searchParams.get("orderId") ?? "") : "",
+        status: item.querySelector(".order-item-header-status-text")?.textContent?.trim() ?? "",
+        // biome-ignore lint/performance/useDomNodeTextContent: Datum und Betrag stehen erst im gerenderten Text am Stück
+        text: (item as HTMLElement).innerText,
+        shop:
+          item.querySelector(".order-item-store-name, [class*=store-name]")?.textContent?.trim() ??
+          "",
+      };
+    }),
+  );
+}
+
+export default defineBrowserRecipe({
+  id: "aliexpress",
+  name: "AliExpress",
+  version: "1.0.0",
+  loginUrl: "https://login.aliexpress.com/",
+
+  async isLoggedIn({ page }) {
+    await page.goto(BESTELLUNGEN);
+    await page.waitForLoadState("load");
+    // Ohne Sitzung leitet AliExpress auf login.aliexpress.com um
+    return new URL(page.url()).pathname.startsWith("/p/order");
+  },
+
+  async listInvoices({ page, step, log }, { since }) {
+    await step("Bestellungen öffnen", async () => {
+      await page.goto(BESTELLUNGEN);
+      await page.locator(".order-item").first().waitFor({ timeout: 30_000 });
+    });
+    // Neueste zuerst: weiter nachladen, bis die älteste Bestellung vor `since` liegt
+    for (let runde = 0; runde < 50; runde++) {
+      const alle = await zeilen(page);
+      const aelteste = alle
+        .map((z) => datumAus(z.text))
+        .filter(Boolean)
+        .pop();
+      const mehr = page.getByRole("button", {
+        name: /Weitere Bestellungen anzeigen|View orders|More orders/i,
+      });
+      if ((aelteste && aelteste < since) || !(await mehr.isVisible().catch(() => false))) break;
+      await step("Weitere Bestellungen laden", async () => {
+        await mehr.click();
+        for (let i = 0; i < 20 && (await zeilen(page)).length <= alle.length; i++)
+          await page.waitForTimeout(500);
+      });
+    }
+    const invoices: InvoiceRef[] = [];
+    let ohneBeleg = 0;
+    for (const z of await zeilen(page)) {
+      const date = datumAus(z.text);
+      if (!z.orderId || !date || date < since) continue;
+      if (OHNE_BELEG.test(z.status)) {
+        ohneBeleg++;
+        continue;
+      }
+      invoices.push({
+        id: z.orderId,
+        date,
+        total: betragAus(z.text),
+        currency: "EUR",
+        title: z.shop ? `AliExpress: ${z.shop}` : "AliExpress Bestellung",
+      });
+    }
+    log(`${invoices.length} Bestellungen mit Beleg, ${ohneBeleg} unbezahlt oder abgebrochen`);
+    return invoices;
+  },
+
+  async download({ page, step }, invoice) {
+    await step("Beleg öffnen", async () => {
+      const geladen = page.waitForResponse((r) => r.url().includes("queryorderreceiptinfo"), {
+        timeout: 30_000,
+      });
+      await page.goto(beleg(invoice.id));
+      const antwort = await geladen;
+      const json = (await antwort.json().catch(() => null)) as {
+        data?: { succeeded?: boolean };
+      } | null;
+      if (!json?.data?.succeeded)
+        throw new Error("AliExpress liefert zu dieser Bestellung keinen Beleg");
+      await page.waitForLoadState("networkidle").catch(() => {});
+    });
+    return step("Beleg als PDF drucken", async () => {
+      // Der Cookie-Hinweis gehört nicht in den Beleg: das fest stehende Element um seine Knöpfe ausblenden
+      await page.evaluate(() => {
+        for (const knopf of document.querySelectorAll("button, a, [role=button]")) {
+          if (!/cookie/i.test(knopf.textContent ?? "")) continue;
+          let e: HTMLElement | null = knopf as HTMLElement;
+          while (e && getComputedStyle(e).position !== "fixed") e = e.parentElement;
+          if (e) e.style.display = "none";
+        }
+        // Ebenso die Knöpfe „Herunterladen“ und „E-Mail senden“ unter dem Beleg (Divs, keine Buttons)
+        for (const el of document.querySelectorAll<HTMLElement>("body *")) {
+          const text = el.childElementCount === 0 ? (el.textContent ?? "").trim() : "";
+          if (
+            /^(herunter\s*laden|e-mail senden|download|send email)$/i.test(text) &&
+            el.parentElement
+          )
+            el.parentElement.style.visibility = "hidden";
+        }
+      });
+      await page.emulateMedia({ media: "print" });
+      // page.pdf() geht nur headless; Abgeholt ruft headless ab
+      const pdf = await page.pdf({ format: "A4", printBackground: true });
+      await page.emulateMedia({ media: null });
+      return { bytes: new Uint8Array(pdf), filename: `aliexpress-${invoice.id}.pdf` };
+    });
+  },
+});
