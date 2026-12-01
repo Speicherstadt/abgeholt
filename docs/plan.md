@@ -67,7 +67,7 @@ Haben: Webhook-Adresse in Abgeholt eintragen oder Feed abfragen.
 |---|---|
 | Sprache, Runtime | TypeScript strict, Bun |
 | Browser-Steuerung | `playwright` (`chromium.connectOverCDP`), `@playwright/mcp` |
-| UI | TanStack Start, Router, Query; Tailwind 4, shadcn-Stil |
+| UI (später) | Solid 2, shadcn-Stil (Kobalte), Tailwind 4 |
 | REST | Hono mit `@hono/zod-openapi` |
 | MCP-Server | `@modelcontextprotocol/sdk` |
 | Webhooks | `standardwebhooks` |
@@ -80,13 +80,15 @@ Haben: Webhook-Adresse in Abgeholt eintragen oder Feed abfragen.
 
 ## Phasen
 
+Zuerst ohne UI: Rechnungen abholen und an Haben übergeben.
+
 | | |
 |---|---|
-| 0 | Gerüst, Rezept-Vertrag, Runner (CLI), beide Skills |
-| 1 | Rezepte: Amazon, eBay, Smartmobil, ein API-Rezept |
-| 2 | App: SQLite, REST, MCP, Webhooks, Web-UI, regelmäßiger Abruf |
-| 3 | 2FA (TOTP), Hinweis bei fehlendem Login |
-| 4 | Rezept-CI (Schema, Lint, PII-Prüfung), Reparatur-PRs per Agent |
+| 1 | Beide Skills, Rezept-Vertrag, Runner (CLI) lädt Rechnungen herunter |
+| 2 | Erste Rezepte: Amazon, eBay, Smartmobil, ein API-Rezept |
+| 3 | SQLite, REST, MCP, Webhooks, Feed → Übergabe an Haben |
+| 4 | Regelmäßiger Abruf, 2FA (TOTP), Rezept-CI (Schema, Lint, PII-Prüfung), Reparatur-PRs per Agent |
+| 5 | Web-UI |
 
 ## Offen
 
