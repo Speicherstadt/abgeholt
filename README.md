@@ -6,7 +6,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/rechnungen-dunkel.png">
-  <img src="docs/assets/screenshots/rechnungen-hell.png" alt="Abgeholt: Rechnungen von Amazon, Cloudflare, GitHub, eBay und smartmobil mit Datum, Betrag und Stand der Weitergabe an Haben" width="900">
+  <img src="docs/assets/screenshots/rechnungen-hell.png" alt="Abgeholt: Rechnungen von Amazon, Cloudflare, GitHub, eBay und smartmobil mit Suche, Filtern, Betrag und Stand der Weitergabe an Haben" width="900">
 </picture>
 
 Abgeholt holt deine Rechnungen aus Online-Portalen, von Amazon bis zum Mobilfunkanbieter, und reicht sie weiter,
@@ -86,8 +86,12 @@ Dein Portal fehlt? [Schreib ein Rezept](#rezepte-entwickeln) – mit einem Agent
 
 <table>
   <tr>
-    <td width="50%"><a href="docs/assets/screenshots/konten-hell.png?raw=true"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/konten-dunkel.png"><img src="docs/assets/screenshots/konten-hell.png" alt="Konten in Abgeholt: Amazon, Cloudflare, GitHub, Handyvertrag und eBay mit Anmeldung, letztem Abruf und Ergebnis"></picture></a><br><sub><b>Konten</b>: Anmeldung, letzter Abruf und Ergebnis je Portal</sub></td>
-    <td width="50%"><a href="docs/assets/screenshots/rechnungen-hell.png?raw=true"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/rechnungen-dunkel.png"><img src="docs/assets/screenshots/rechnungen-hell.png" alt="Rechnungen in Abgeholt mit Datum, Portal, Nummer, Betrag und Stand der Weitergabe an Haben"></picture></a><br><sub><b>Rechnungen</b>: abgeholt, angesehen, an Haben weitergegeben</sub></td>
+    <td width="50%"><a href="docs/assets/screenshots/konten-hell.png?raw=true"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/konten-dunkel.png"><img src="docs/assets/screenshots/konten-hell.png" alt="Konten in Abgeholt: Amazon, Cloudflare, GitHub, Handyvertrag und eBay mit Anmeldung, letztem Abruf und Ergebnis, je Zeile Symbole für den nächsten Schritt"></picture></a><br><sub><b>Konten</b>: Anmeldung, letzter Abruf und der nächste Schritt je Portal</sub></td>
+    <td width="50%"><a href="docs/assets/screenshots/rechnungen-hell.png?raw=true"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/rechnungen-dunkel.png"><img src="docs/assets/screenshots/rechnungen-hell.png" alt="Rechnungen in Abgeholt mit Suche, Filter nach Konto und Monat, Summen und Stand der Weitergabe an Haben"></picture></a><br><sub><b>Rechnungen</b>: suchen, filtern, ansehen, herunterladen</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><a href="docs/assets/screenshots/weitergabe-hell.png?raw=true"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/weitergabe-dunkel.png"><img src="docs/assets/screenshots/weitergabe-hell.png" alt="Weitergabe in Abgeholt: Ziel Haben und die Zustellungen mit Stand und letzter Antwort"></picture></a><br><sub><b>Weitergabe</b>: Haben anbinden, Zustellungen im Blick</sub></td>
+    <td width="50%"><a href="docs/assets/screenshots/rezepte-hell.png?raw=true"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/rezepte-dunkel.png"><img src="docs/assets/screenshots/rezepte-hell.png" alt="Rezepte in Abgeholt: Amazon.de, Cloudflare, eBay.de, GitHub und smartmobil.de mit Art, Version und Beschreibung"></picture></a><br><sub><b>Rezepte</b>: ein Rezept je Portal, API oder Browser</sub></td>
   </tr>
 </table>
 
