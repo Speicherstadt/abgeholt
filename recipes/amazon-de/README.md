@@ -1,0 +1,13 @@
+# Amazon.de
+
+Holt aus **Meine Bestellungen** zu jeder Bestellung die Rechnungen und Gutschriften als PDF (Link
+„Rechnung“ an der Bestellung).
+
+- **Anmelden:** im Login-Fenster (mit 2FA). Ein automatischer Login ist nicht eingebaut: Amazon fragt
+  bei automatisierten Anmeldungen oft ein Captcha oder eine Bestätigung ab.
+- **Ohne Rechnung:** Bestellungen bei Marktplatz-Händlern, die noch keine Rechnung hochgeladen haben,
+  überspringt das Rezept; ein späterer Abruf holt sie nach (er schaut 31 Tage zurück).
+- **Nicht abgedeckt:** digitale Bestellungen (Kindle, Prime Video, Apps), Amazon Business (dafür gäbe es
+  eine API).
+
+Zuletzt geprüft: 2026-12-01
