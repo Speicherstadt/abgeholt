@@ -58,7 +58,7 @@ Abgeholt kennt keine anderen Apps. Abnehmer (Haben, n8n, DATEV-Tools) hängen si
 - **Webhooks** (Standard Webhooks, signiert): `document.created` mit Metadaten und Download-Link
 - **Feed** `GET /api/v1/documents?after=<cursor>`
 
-Haben: Webhook-Adresse in Abgeholt eintragen oder Feed abfragen. Abgeholt liefert Datei und die Metadaten des Rezepts; das Auslesen der Rechnungsdaten macht Haben.
+Haben: Webhook-Adresse in Abgeholt eintragen oder Feed abfragen. Abgeholt liefert Datei und die Metadaten des Rezepts; Auslesen der Rechnungsdaten und Duplikaterkennung macht Haben.
 
 ## Technologien
 
@@ -82,7 +82,7 @@ Von Anfang an eine App mit einfacher UI; wichtig sind die Funktionen, nicht die 
 
 | | |
 |---|---|
-| 1 | Beide Skills, Rezept-Vertrag; App (Hono-Server, REST, SQLite, schlichte Solid-UI): Rezepte ausführen, Rechnungen herunterladen und anzeigen; Duplikate erkennen (Rezept + Rechnungs-ID, SHA-256 der Datei) |
+| 1 | Beide Skills, Rezept-Vertrag; App (Hono-Server, REST, SQLite, schlichte Solid-UI): Rezepte ausführen, Rechnungen herunterladen und anzeigen; bereits abgeholte Rechnungen (Rezept + Rechnungs-ID) nicht erneut laden |
 | 2 | Pilot-Rezepte: GitHub, Smartmobil, Amazon.de (Browser), ein API-Rezept (Kandidat: Cloudflare) |
 | 3 | Webhooks und Feed → Übergabe an Haben |
 | 4 | E-Mail-Import (Gmail-API, IMAP): Vorfilter (PDF/XML-Anhang, E-Rechnung, Stichwörter), Absender-Regeln, LLM nur für unklare Fälle |
@@ -92,5 +92,5 @@ Von Anfang an eine App mit einfacher UI; wichtig sind die Funktionen, nicht die 
 
 ## Offen
 
-- Eingang für Webhooks/Feed in Haben; Haben liest die Rechnungsdaten aus und erkennt Duplikate über Quellen hinweg (Portal und E-Mail: andere Datei, gleiche Rechnungsnummer)
+- Eingang für Webhooks/Feed in Haben
 - Nutzungsbedingungen der Portale in der README erwähnen
