@@ -1,0 +1,72 @@
+# Dokumentation als Website: https://speicherstadt.org/abgeholt/
+# Quelle ist docs/, gebaut mit Zensical, das diese Datei unverändert liest
+# (https://zensical.org/docs/setup/basics/); .github/workflows/docs.yml veröffentlicht sie auf GitHub Pages.
+# Lokal: pip install -r requirements-docs.txt && zensical serve
+site_name: Abgeholt
+site_description: >-
+  Abgeholt holt deine Rechnungen aus Online-Portalen – per API oder im Browser mit deiner eigenen
+  Sitzung – und gibt sie per Datei-Webhook weiter, etwa an Haben. Open Source, selbst gehostet, ohne Abo.
+site_author: Tristan Teufel
+site_url: https://speicherstadt.org/abgeholt/
+repo_url: https://github.com/Speicherstadt/abgeholt
+repo_name: Speicherstadt/abgeholt
+edit_uri: edit/main/docs/
+copyright: >-
+  Lizenz AGPL-3.0 · © Tristan Teufel und Mitwirkende · Amazon, eBay, GitHub, Cloudflare,
+  smartmobil.de und GetMyInvoices sind Marken ihrer Inhaber; Abgeholt steht mit ihnen nicht in Verbindung ·
+  <a href="https://teufel-it.de/de/impressum/">Impressum</a> ·
+  <a href="https://speicherstadt.org/datenschutz/">Datenschutz</a>
+use_directory_urls: false
+# Die kopierte Solid-2.0-Referenz (docs/solid-2.0/README.md) ist für Entwickler, nicht Teil der Website
+exclude_docs: |
+  solid-2.0/
+validation:
+  anchors: warn
+theme:
+  name: material
+  language: de
+  icon:
+    repo: fontawesome/brands/github
+  features:
+    - navigation.tracking
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - search.suggest
+    - search.highlight
+    - toc.follow
+    - content.code.copy
+    - content.action.edit
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: black
+      toggle: { icon: material/weather-night, name: Dunkel }
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: black
+      toggle: { icon: material/weather-sunny, name: Hell }
+plugins:
+  - search
+markdown_extensions:
+  - admonition
+  - pymdownx.quotes:
+      callouts: true
+  - pymdownx.details
+  - attr_list
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.superfences
+nav:
+  - Abgeholt: index.md
+  - Schnellstart: schnellstart.md
+  - Anmelden: anmelden.md
+  - Rezepte: rezepte.md
+  - Weitergabe und Haben: weitergabe.md
+  - Rezepte entwickeln: rezepte-entwickeln.md
+  - REST-API: api.md
+  - FAQ: faq.md
+  - Entwicklung:
+      - Plan: plan.md
