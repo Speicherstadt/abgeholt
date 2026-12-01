@@ -8,9 +8,12 @@ Bei jeder neuen Rechnung schickt Abgeholt die Datei an jedes eingeschaltete Ziel
 wie die Workflow-Aktion „Webhook“ von Paperless-ngx. Abgeholt kennt keine andere App; jede App mit
 Upload-Schnittstelle lässt sich so beliefern.
 
+![Weitergabe in Abgeholt: Ziel Haben und die Zustellungen mit Stand und letzter Antwort](assets/screenshots/weitergabe-hell.png#only-light)
+![Weitergabe in Abgeholt, dunkles Design](assets/screenshots/weitergabe-dunkel.png#only-dark)
+
 ## Ein Ziel anlegen
 
-Unter **Weitergabe › Ziel anlegen**:
+Unter **Weitergabe › Anderes Ziel**:
 
 | Feld | Bedeutung |
 |---|---|

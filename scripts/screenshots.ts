@@ -1,7 +1,8 @@
 /**
  * Screenshots für README, Doku und speicherstadt.org, mit ausgedachten Beispieldaten (nie echte
  * Rechnungen): `bun run build && bun scripts/screenshots.ts`.
- * Schreibt docs/assets/screenshots/{konten,rechnungen}-{hell,dunkel}.png, 1280 × 800 Pixel (16:10).
+ * Schreibt docs/assets/screenshots/{konten,rechnungen,weitergabe,rezepte}-{hell,dunkel}.png, 1280 × 800 Pixel
+ * (16:10).
  */
 import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
@@ -163,6 +164,8 @@ for (const [schema, name] of [
   for (const [bereich, fertig] of [
     ["konten", "list"],
     ["rechnungen", "table"],
+    ["weitergabe", "table"],
+    ["rezepte", "list"],
   ] as const) {
     await page.goto(`http://127.0.0.1:${server.port}/#${bereich}`);
     await page.getByRole("main").getByRole(fertig).first().waitFor();
