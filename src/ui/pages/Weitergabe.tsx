@@ -4,16 +4,28 @@ import { Button } from "../components/button.tsx";
 import { Dialog } from "../components/dialog.tsx";
 import { Input } from "../components/input.tsx";
 import { Table, Tbody, Td, Th, Thead, Tr } from "../components/table.tsx";
+import { m } from "../paraglide/messages.js";
 import { Abschnitt, DeliveryBadge, Fehler, Leer, meldung, Textarea } from "./Teile.tsx";
 
 /** Einstellung für Haben (docs/plan.md): POST /api/v1/belege mit einem Token mit belege:anlegen */
-const habenVorlage = {
+const habenVorlage = () => ({
   name: "Haben",
   url: "https://<haben>/api/v1/belege",
-  headers: "Authorization: Bearer <Token mit belege:anlegen>",
+  headers: `Authorization: Bearer ${m.haben_token_platzhalter()}`,
   fileField: "datei",
   params:
     "externalSource=abgeholt\nexternalId={{recipe}}:{{invoice_id}}\ndateiname={{recipe}} {{date}} {{invoice_id}}",
+});
+
+/** Beschreibung je Platzhalter in der Sprache der Oberfläche; unbekannte zeigen den Text vom Server */
+const platzhalterText: Record<string, () => string> = {
+  recipe: m.platzhalter_recipe,
+  recipe_name: m.platzhalter_recipe_name,
+  account: m.platzhalter_account,
+  invoice_id: m.platzhalter_invoice_id,
+  date: m.platzhalter_date,
+  title: m.platzhalter_title,
+  filename: m.platzhalter_filename,
 };
 
 type Entwurf = { name: string; url: string; headers: string; fileField: string; params: string };
@@ -45,14 +57,14 @@ export const Weitergabe = () => {
   return (
     <div class="flex flex-col gap-8">
       <Abschnitt
-        titel="Datei-Webhooks"
+        titel={m.webhooks_titel()}
         aktion={
           <div class="flex gap-2">
             <Button
               variant="outline"
-              onClick={() => setFormular({ webhook: null, entwurf: { ...habenVorlage } })}
+              onClick={() => setFormular({ webhook: null, entwurf: habenVorlage() })}
             >
-              Haben anbinden
+              {m.haben_anbinden()}
             </Button>
             <Button
               onClick={() =>
@@ -62,30 +74,26 @@ export const Weitergabe = () => {
                 })
               }
             >
-              Ziel anlegen
+              {m.ziel_anlegen()}
             </Button>
           </div>
         }
       >
-        <p class="text-muted-foreground">
-          Jede neue Rechnung geht als <code>multipart/form-data</code>-POST mit der Datei an jedes
-          eingeschaltete Ziel, wie die Webhook-Aktion von Paperless-ngx. Fehlversuche wiederholt
-          Abgeholt mit wachsendem Abstand (1 min bis 24 h).
-        </p>
+        <p class="text-muted-foreground">{m.webhooks_intro()}</p>
         <Fehler text={fehler()} />
         <Show when={hinweis()}>
           <p role="status" class="text-muted-foreground">
             {hinweis()}
           </p>
         </Show>
-        <Loading fallback={<p class="text-muted-foreground">Lädt …</p>}>
-          <Show when={webhooks().data.length > 0} fallback={<Leer>Noch kein Ziel.</Leer>}>
-            <Table beschriftung="Webhook-Ziele">
+        <Loading fallback={<p class="text-muted-foreground">{m.laedt()}</p>}>
+          <Show when={webhooks().data.length > 0} fallback={<Leer>{m.webhooks_leer()}</Leer>}>
+            <Table beschriftung={m.webhooks_beschriftung()}>
               <Thead>
                 <Tr>
-                  <Th>Name</Th>
-                  <Th>URL</Th>
-                  <Th>Zustellungen</Th>
+                  <Th>{m.spalte_name()}</Th>
+                  <Th>{m.spalte_url()}</Th>
+                  <Th>{m.spalte_zustellungen()}</Th>
                   <Th class="text-end">Aktionen</Th>
                 </Tr>
               </Thead>
@@ -96,14 +104,16 @@ export const Weitergabe = () => {
                       <Td class="font-medium">
                         {webhook.name}
                         <Show when={!webhook.enabled}>
-                          <span class="text-muted-foreground"> (aus)</span>
+                          <span class="text-muted-foreground"> {m.ziel_aus()}</span>
                         </Show>
                       </Td>
                       <Td class="max-w-80 truncate font-mono text-[12px]">{webhook.url}</Td>
                       <Td class="text-muted-foreground">
-                        {webhook.deliveries.sent ?? 0} zugestellt ·{" "}
-                        {webhook.deliveries.pending ?? 0} wartend · {webhook.deliveries.failed ?? 0}{" "}
-                        gescheitert
+                        {m.zustellungen_zahlen({
+                          zugestellt: webhook.deliveries.sent ?? 0,
+                          wartend: webhook.deliveries.pending ?? 0,
+                          gescheitert: webhook.deliveries.failed ?? 0,
+                        })}
                       </Td>
                       <Td>
                         <div class="flex justify-end gap-2">
@@ -113,11 +123,11 @@ export const Weitergabe = () => {
                             onClick={handle(async () => {
                               const { queued } = await api.sendExisting(webhook.id);
                               setHinweis(
-                                `${queued} vorhandene Rechnungen an „${webhook.name}“ eingereiht.`,
+                                m.vorhandene_eingereiht({ anzahl: queued, ziel: webhook.name }),
                               );
                             })}
                           >
-                            Vorhandene senden
+                            {m.vorhandene_senden()}
                           </Button>
                           <Button
                             size="sm"
@@ -138,7 +148,7 @@ export const Weitergabe = () => {
                               })
                             }
                           >
-                            Bearbeiten
+                            {m.bearbeiten()}
                           </Button>
                         </div>
                       </Td>
@@ -165,24 +175,24 @@ export const Weitergabe = () => {
       </Abschnitt>
 
       <Abschnitt
-        titel="Zustellungen"
+        titel={m.zustellungen_titel()}
         aktion={
           <Button size="sm" variant="outline" onClick={neuLaden}>
-            Aktualisieren
+            {m.aktualisieren()}
           </Button>
         }
       >
-        <Loading fallback={<p class="text-muted-foreground">Lädt …</p>}>
-          <Show when={deliveries().length > 0} fallback={<Leer>Noch nichts zugestellt.</Leer>}>
-            <Table beschriftung="Zustellungen">
+        <Loading fallback={<p class="text-muted-foreground">{m.laedt()}</p>}>
+          <Show when={deliveries().length > 0} fallback={<Leer>{m.zustellungen_leer()}</Leer>}>
+            <Table beschriftung={m.zustellungen_titel()}>
               <Thead>
                 <Tr>
-                  <Th>Rechnung</Th>
-                  <Th>Ziel</Th>
-                  <Th>Stand</Th>
-                  <Th>Versuche</Th>
-                  <Th>Letzte Antwort</Th>
-                  <Th class="text-end">Aktion</Th>
+                  <Th>{m.spalte_rechnung()}</Th>
+                  <Th>{m.spalte_ziel()}</Th>
+                  <Th>{m.spalte_stand()}</Th>
+                  <Th>{m.spalte_versuche()}</Th>
+                  <Th>{m.spalte_antwort()}</Th>
+                  <Th class="text-end">{m.spalte_aktion()}</Th>
                 </Tr>
               </Thead>
               <Tbody>
@@ -208,7 +218,7 @@ export const Weitergabe = () => {
                             variant="outline"
                             onClick={handle(() => api.retryDelivery(d.id))}
                           >
-                            Jetzt senden
+                            {m.jetzt_senden()}
                           </Button>
                         </Show>
                       </Td>
@@ -229,8 +239,8 @@ const Antwort = (props: { delivery: Delivery }) => (
     {props.delivery.status === "sent"
       ? `HTTP ${props.delivery.responseStatus} · ${zeit(props.delivery.deliveredAt)}`
       : props.delivery.lastError
-        ? `${props.delivery.lastError}${props.delivery.status === "pending" ? ` · nächster Versuch ${zeit(props.delivery.nextAttemptAt)}` : ""}`
-        : `nächster Versuch ${zeit(props.delivery.nextAttemptAt)}`}
+        ? `${props.delivery.lastError}${props.delivery.status === "pending" ? ` · ${m.naechster_versuch({ zeit: zeit(props.delivery.nextAttemptAt) })}` : ""}`
+        : m.naechster_versuch({ zeit: zeit(props.delivery.nextAttemptAt) })}
   </span>
 );
 
@@ -276,7 +286,7 @@ const WebhookFormular = (props: {
   };
 
   const loeschen = async () => {
-    if (!props.webhook || !confirm(`Ziel „${props.webhook.name}“ löschen?`)) return;
+    if (!props.webhook || !confirm(m.ziel_loeschen_frage({ name: props.webhook.name }))) return;
     await api.deleteWebhook(props.webhook.id);
     props.onFertig();
   };
@@ -284,59 +294,60 @@ const WebhookFormular = (props: {
   return (
     <Dialog
       offen
-      titel={props.webhook ? "Ziel bearbeiten" : "Ziel anlegen"}
+      titel={props.webhook ? m.ziel_bearbeiten() : m.ziel_anlegen()}
       onSchliessen={props.onFertig}
       aktionen={
         <>
           <Show when={props.webhook}>
             <Button variant="ghost" class="me-auto text-danger" onClick={loeschen}>
-              Löschen
+              {m.loeschen()}
             </Button>
           </Show>
           <Button variant="outline" onClick={props.onFertig}>
-            Abbrechen
+            {m.abbrechen()}
           </Button>
           <Button type="submit" form="webhook-formular">
-            Speichern
+            {m.speichern()}
           </Button>
         </>
       }
     >
       <form id="webhook-formular" class="flex flex-col gap-4" onSubmit={speichern}>
         <Fehler text={fehler()} />
-        <Input label="Name" name="name" required value={props.entwurf.name} />
-        <Input label="URL" name="url" required value={props.entwurf.url} />
+        <Input label={m.feld_name()} name="name" required value={props.entwurf.name} />
+        <Input label={m.feld_url()} name="url" required value={props.entwurf.url} />
         <Textarea
-          label="Header"
+          label={m.feld_header()}
           name="headers"
           value={props.entwurf.headers}
           rows={2}
-          hinweis={
-            props.webhook
-              ? "Eine Zeile je Header, „Name: Wert“. Werte sind verschlüsselt gespeichert; leer lassen, um sie zu behalten."
-              : "Eine Zeile je Header, „Name: Wert“; verschlüsselt gespeichert."
-          }
+          hinweis={props.webhook ? m.header_hinweis_bearbeiten() : m.header_hinweis_neu()}
         />
-        <Input label="Datei-Feld" name="fileField" required value={props.entwurf.fileField} />
+        <Input
+          label={m.feld_datei_feld()}
+          name="fileField"
+          required
+          value={props.entwurf.fileField}
+        />
         <Textarea
-          label="Parameter"
+          label={m.feld_parameter()}
           name="params"
           value={props.entwurf.params}
           rows={4}
-          hinweis="Eine Zeile je Formularfeld, „name=wert“."
+          hinweis={m.parameter_hinweis()}
         />
         <label class="flex items-center gap-2">
           <input type="checkbox" name="enabled" checked={props.webhook?.enabled ?? true} />
-          Eingeschaltet
+          {m.eingeschaltet()}
         </label>
         <details class="text-muted-foreground">
-          <summary class="cursor-pointer">Platzhalter</summary>
+          <summary class="cursor-pointer">{m.platzhalter()}</summary>
           <dl class="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
             <For each={Object.entries(props.placeholders)}>
               {([name, text]) => (
                 <>
                   <dt class="font-mono text-[12px]">{`{{${name}}}`}</dt>
-                  <dd>{text}</dd>
+                  <dd>{platzhalterText[name]?.() ?? text}</dd>
                 </>
               )}
             </For>

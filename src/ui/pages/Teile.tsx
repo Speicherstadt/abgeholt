@@ -2,6 +2,7 @@
 import type { JSX } from "@solidjs/web";
 import { Show } from "solid-js";
 import { Badge } from "../components/badge.tsx";
+import { m } from "../paraglide/messages.js";
 
 export const Fehler = (props: { text: string | null }) => (
   <Show when={props.text}>
@@ -32,25 +33,25 @@ export const Abschnitt = (props: {
 );
 
 const runStatus = {
-  running: { ton: "warning", text: "läuft" },
-  waiting: { ton: "warning", text: "wartet auf dich" },
-  ok: { ton: "success", text: "erfolgreich" },
-  failed: { ton: "danger", text: "fehlgeschlagen" },
-  login_required: { ton: "warning", text: "Anmeldung nötig" },
+  running: { ton: "warning", text: m.status_running },
+  waiting: { ton: "warning", text: m.status_waiting },
+  ok: { ton: "success", text: m.status_ok },
+  failed: { ton: "danger", text: m.status_failed },
+  login_required: { ton: "warning", text: m.status_login_required },
 } as const;
 
 export const RunBadge = (props: { status: keyof typeof runStatus }) => (
-  <Badge ton={runStatus[props.status].ton}>{runStatus[props.status].text}</Badge>
+  <Badge ton={runStatus[props.status].ton}>{runStatus[props.status].text()}</Badge>
 );
 
 const deliveryStatus = {
-  pending: { ton: "warning", text: "wartet" },
-  sent: { ton: "success", text: "zugestellt" },
-  failed: { ton: "danger", text: "gescheitert" },
+  pending: { ton: "warning", text: m.zustellung_pending },
+  sent: { ton: "success", text: m.zustellung_sent },
+  failed: { ton: "danger", text: m.zustellung_failed },
 } as const;
 
 export const DeliveryBadge = (props: { status: keyof typeof deliveryStatus }) => (
-  <Badge ton={deliveryStatus[props.status].ton}>{deliveryStatus[props.status].text}</Badge>
+  <Badge ton={deliveryStatus[props.status].ton}>{deliveryStatus[props.status].text()}</Badge>
 );
 
 export const Textarea = (props: {

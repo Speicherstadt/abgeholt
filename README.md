@@ -246,7 +246,7 @@ bun run browser            # Entwickler-Browserprofil mit Debug-Port 9223
 ```
 
 TypeScript mit Bun, Hono mit `@hono/zod-openapi`, SQLite mit Drizzle, Playwright; die Oberfläche ist Solid 2 mit
-Tailwind, ohne Komponentenbibliothek. Für Solid-Code gilt die Referenz in [`docs/solid-2.0/`](docs/solid-2.0/),
+Tailwind, ohne Komponentenbibliothek, auf Deutsch und Englisch mit Paraglide JS (`messages/`). Für Solid-Code gilt die Referenz in [`docs/solid-2.0/`](docs/solid-2.0/),
 nicht das Gedächtnis eines Agenten. Der Plan steht in [`docs/plan.md`](docs/plan.md), Hinweise für Agenten in
 [`CLAUDE.md`](CLAUDE.md).
 
