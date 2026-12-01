@@ -1,0 +1,67 @@
+name: Screenshots erneuern
+
+# Die Bilder in README.md, docs/ und auf speicherstadt.org (docs/assets/screenshots/): `bun run screenshots` baut
+# die Oberfläche, legt ausgedachte Beispieldaten in einem frischen Datenordner an und fotografiert Konten,
+# Rechnungen, Weitergabe und Rezepte, hell und dunkel. Nur von Hand: Actions › Screenshots erneuern › Run workflow.
+# Die Bilder gehen als Artefakt hoch und, wenn sich eins geändert hat, in einen Pull Request zum Ansehen; nie direkt
+# auf main. Wie in Soll.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write # der Zweig des Pull Requests
+  pull-requests: write # der Pull Request
+
+concurrency:
+  group: screenshots
+  cancel-in-progress: true
+
+jobs:
+  screenshots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.x
+      - uses: actions/cache@v6
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ hashFiles('bun.lock') }}
+      - run: bun install --frozen-lockfile
+      - run: bunx playwright install --with-deps chromium
+      - run: bun run generate
+      - run: bun run screenshots
+      - uses: actions/upload-artifact@v7
+        with:
+          name: screenshots
+          path: docs/assets/screenshots/
+          retention-days: 14
+      # Ein Pull Request mit GITHUB_TOKEN startet keine eigene CI: zum Prüfen schließen und wieder öffnen
+      - name: Pull Request mit den geänderten Bildern
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BASIS: ${{ github.ref_name }}
+          ZWEIG: screenshots/${{ github.run_id }}
+          LAUF: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          git add --all docs/assets/screenshots
+          if git diff --cached --quiet; then
+            echo "Keine Änderung an den Screenshots, kein Pull Request." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch --create "$ZWEIG"
+          git commit --quiet --message "Doku: Screenshots erneuert"
+          git push --quiet origin "$ZWEIG"
+          # Darf Actions keine Pull Requests anlegen (Einstellung des Repos), bleibt der Zweig mit einem Link
+          if url="$(gh pr create --base "$BASIS" --head "$ZWEIG" \
+            --title "Doku: Screenshots erneuert" \
+            --body "Erzeugt von \`bun run screenshots\` in $LAUF. Bilder ansehen, dann mergen.")"; then
+            echo "Pull Request: $url" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Zweig $ZWEIG gepusht; Pull Request von Hand: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/$BASIS...$ZWEIG" >> "$GITHUB_STEP_SUMMARY"
+          fi

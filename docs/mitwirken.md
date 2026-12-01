@@ -17,7 +17,7 @@ Vor jedem Push dieselben Prüfungen wie in der CI; die Befehle stehen im Skill [
 - **Die Doku in `docs/`**, die das Verhalten beschreibt, im selben Pull Request, kurz und für Menschen; Schritte für Agenten gehören in einen Skill, Interna eines Skripts in seine Kommentare. Das README nur, wenn ein Bereich dazukommt oder wegfällt.
 - **Änderungen am Aussehen** mit Screenshots vorher und nachher in der Beschreibung; die Bilder für „vorher“ entstehen vor der ersten Änderung.
 - **Texte der Oberfläche in beiden Sprachen** (`messages/de.json`, `messages/en.json`).
-- **Keine echten Daten:** keine Rechnungsnummern, Namen oder Mitschnitte aus echten Konten im Repo; Screenshots nur mit Beispieldaten (`bun run screenshots`).
+- **Keine echten Daten:** keine Rechnungsnummern, Namen oder Mitschnitte aus echten Konten im Repo; Screenshots nur mit Beispieldaten (`bun run screenshots`, auf GitHub unter Actions › „Screenshots erneuern“, das einen Pull Request mit den neuen Bildern anlegt).
 - **Rezepte** am echten Portal testen und in der Beschreibung nennen, was geprüft wurde (Anzahl, Zeitraum, ohne Nummern).
 
 ## Etwas übernehmen { #etwas-uebernehmen }
