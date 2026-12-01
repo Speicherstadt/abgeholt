@@ -1,0 +1,16 @@
+name: Funktionswunsch oder neues Portal
+description: Etwas fehlt in Abgeholt, oder dein Portal hat noch kein Rezept.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: anlass
+    attributes:
+      label: Worum geht es?
+      description: Was willst du erreichen, und was hindert dich heute daran? Für ein neues Portal: welches, und wo dort die Rechnungen liegen.
+    validations:
+      required: true
+  - type: textarea
+    id: vorschlag
+    attributes:
+      label: Vorschlag
+      description: Wie könnte es aussehen? Ein Rezept kannst du mit einem Agenten meist selbst schreiben, siehe „Rezepte entwickeln“ in der Doku.
