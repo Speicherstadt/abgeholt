@@ -55,7 +55,6 @@ Passwörter.
 Abgeholt kennt keine anderen Apps. Abnehmer (Haben, n8n, DATEV-Tools) hängen sich an:
 
 - **REST** `/api/v1` mit OpenAPI
-- **MCP** mit denselben Funktionen
 - **Webhooks** (Standard Webhooks, signiert): `document.created` mit Metadaten und Download-Link
 - **Feed** `GET /api/v1/documents?after=<cursor>`
 
@@ -69,7 +68,6 @@ Haben: Webhook-Adresse in Abgeholt eintragen oder Feed abfragen.
 | Browser-Steuerung | `playwright` (`chromium.connectOverCDP`), `@playwright/mcp` |
 | UI (später) | Solid 2, shadcn-Stil (Kobalte), Tailwind 4 |
 | REST | Hono mit `@hono/zod-openapi` |
-| MCP-Server | `@modelcontextprotocol/sdk` |
 | Webhooks | `standardwebhooks` |
 | Validierung | Zod |
 | Datenbank | SQLite (`bun:sqlite`) mit Drizzle |
@@ -86,9 +84,10 @@ Zuerst ohne UI: Rechnungen abholen und an Haben übergeben.
 |---|---|
 | 1 | Beide Skills, Rezept-Vertrag, Runner (CLI) lädt Rechnungen herunter |
 | 2 | Erste Rezepte: Amazon, eBay, Smartmobil, ein API-Rezept |
-| 3 | SQLite, REST, MCP, Webhooks, Feed → Übergabe an Haben |
+| 3 | SQLite, REST, Webhooks, Feed → Übergabe an Haben |
 | 4 | Regelmäßiger Abruf, 2FA (TOTP), Rezept-CI (Schema, Lint, PII-Prüfung), Reparatur-PRs per Agent |
 | 5 | Web-UI |
+| später | eigener MCP-Server, falls Agenten Abgeholt direkt nutzen sollen |
 
 ## Offen
 
