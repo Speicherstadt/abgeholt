@@ -7,6 +7,7 @@ import { Select } from "../components/select.tsx";
 import { m } from "../paraglide/messages.js";
 import { Sprachwahl } from "../sprache.tsx";
 import { aktion, Bestaetigung, Fehler, Kopf, Laedt, Meldung } from "./Teile.tsx";
+import { Zugang } from "./Zugang.tsx";
 
 // i18n-ignore: Namen der Anbieter
 const anbieterNamen: Record<string, string> = {
@@ -41,6 +42,9 @@ export const Einstellungen = () => {
               onGeaendert={() => refresh(mail)}
             />
           </Loading>
+        </Bereich>
+        <Bereich titel={m.zugang_titel()} text={m.zugang_intro()}>
+          <Zugang />
         </Bereich>
         <Bereich titel={m.sprache_label()} text={m.sprache_intro()}>
           <Sprachwahl class="max-w-xs" />

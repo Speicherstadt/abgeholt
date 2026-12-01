@@ -11,6 +11,7 @@ import { registerKonten } from "./api/konten.ts";
 import { registerRechnungen } from "./api/rechnungen.ts";
 import { registerRezepte } from "./api/rezepte.ts";
 import { registerWebhooks } from "./api/weitergabe.ts";
+import { registerZugang } from "./api/zugang.ts";
 import { type Service, ServiceError } from "./service.ts";
 export function createApi(service: Service) {
   const api = new OpenAPIHono({
@@ -42,6 +43,7 @@ export function createApi(service: Service) {
   registerRechnungen(api, service);
   registerWebhooks(api, service);
   registerEinstellungen(api, service);
+  registerZugang(api, service);
 
   api.doc31("/openapi.json", {
     openapi: "3.1.0",

@@ -71,7 +71,8 @@ Monat und wollen dafür deine Passwörter. Abgeholt macht dasselbe auf deinem ei
 | 🧾 **Rechnungen** | Liste mit Datum, Betrag und Portal, Vorschau von PDF und E-Rechnungs-XML, Download |
 | 📤 **Weitergabe** | Datei-Webhook bei jeder neuen Rechnung (`multipart/form-data`, wie die Webhook-Aktion von Paperless-ngx), mit Platzhaltern, mehreren Zielen und Wiederholung von 1 Minute bis 24 Stunden. Vorlage für [Haben](#an-haben-weitergeben) |
 | 🩺 **Fehlerbericht** | Bricht ein Rezept, nennt der Abruf Rezept, Version und Schritt – genau das, was der Agent zum Reparieren braucht |
-| 🧩 **API** | REST unter `/api/v1`, Beschreibung als OpenAPI unter `/api/v1/openapi.json` |
+| 🤖 **KI-Assistenten** | MCP-Server unter `/api/mcp` wie in Haben: „Hol alle neuen Rechnungen“ aus Claude Code oder Claude Desktop, mit API-Tokens und Rechten ([Doku](https://speicherstadt.org/abgeholt/ki-assistenten.html)) |
+| 🧩 **API** | REST unter `/api/v1`, Beschreibung als OpenAPI unter `/api/v1/openapi.json`; mit API-Token auch von anderen Programmen |
 
 ## Rezepte
 

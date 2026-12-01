@@ -20,6 +20,7 @@ Besonders wichtig sind:
 - Wege, an gespeicherte Sitzungen, Tokens, Zugangsdaten, Webhook-Header oder das Postfach-Passwort zu kommen, ohne
   den Schlüssel in `data/secret.key` (über die API, die Oberfläche, Protokolle oder Fehlermeldungen);
 - Aufrufe der API von einer fremden Webseite im Browser (Host- und Origin-Prüfung umgehen, DNS-Rebinding, CSRF);
+- Wege, mit einem API-Token mehr zu tun als seine Rechte erlauben, oder ohne gültiges Token an MCP oder REST zu kommen;
 - Rezepte, die mehr tun können als der Vertrag erlaubt, etwa Dateien lesen oder Daten anderer Konten erreichen;
 - Rechnungsdateien oder Webhook-Ziele, über die sich Code im Browser ausführen oder auf fremde Pfade schreiben lässt.
 
@@ -29,6 +30,8 @@ Besonders wichtig sind:
   `data/secret.key`. Wer den ganzen Datenordner hat, kann entschlüsseln: `data/` gehört geschützt gesichert.
 - Der Server hört nur auf 127.0.0.1 und hat keine eigene Anmeldung; er nimmt nur Anfragen an `localhost` und von der
   eigenen Seite an.
+- API-Tokens für MCP und REST gelten nur bei eingeschaltetem Zugang, nur mit ihren Rechten und nie für Einstellungen,
+  Konten oder Ziele; gespeichert ist nur ihr SHA-256.
 - Rezepte importieren nur den Vertrag (`scripts/modulgrenzen.ts` in der CI); alles andere gibt die App über `ctx`.
 - XML-Rechnungen zeigt die Vorschau in einer Sandbox ohne Skripte.
 - Bekannte Lücken in Abhängigkeiten prüft `bun audit` in jeder CI.
