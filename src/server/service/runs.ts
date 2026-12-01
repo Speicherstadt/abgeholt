@@ -1,0 +1,290 @@
+/** Abrufe: Rezept ausführen, Rechnungen speichern, Fragen an den Nutzer. Teil von createService (../service.ts). */
+import { and, desc, eq } from "drizzle-orm";
+import { executeRecipe } from "../../recipe/execute.ts";
+import { waitForCode } from "../../recipe/mail-code.ts";
+import { invoices, runs } from "../db/schema.ts";
+import { imapSource } from "../mail.ts";
+import { storeInvoiceFile } from "../storage.ts";
+import { accountRow, loadSession, saveSession } from "./accounts.ts";
+import { type Ctx, LOGIN_KEYS, runView, ServiceError } from "./context.ts";
+import { loadMailSettings } from "./mail.ts";
+import { enqueueDeliveries, processDueDeliveries } from "./webhooks.ts";
+
+function defaultSince(c: Ctx, accountId: string): string {
+  const { db, now } = c;
+  const lastOk = db
+    .select({ startedAt: runs.startedAt })
+    .from(runs)
+    .where(and(eq(runs.accountId, accountId), eq(runs.status, "ok")))
+    .orderBy(desc(runs.startedAt))
+    .limit(1)
+    .get();
+  const d = new Date(lastOk ? lastOk.startedAt : now());
+  // Nach einem erfolgreichen Abruf 31 Tage zurück (Rechnungen erscheinen manchmal verspätet),
+  // beim ersten Abruf ein Jahr; schon Abgeholtes überspringt der Abruf ohnehin
+  d.setUTCDate(d.getUTCDate() - (lastOk ? 31 : 365));
+  return d.toISOString().slice(0, 10);
+}
+
+type AccountRow = ReturnType<typeof accountRow>;
+type Recipe = ReturnType<Ctx["recipeOrThrow"]>;
+type ExecuteOptions = Parameters<typeof executeRecipe>[0];
+type ExecuteResult = Awaited<ReturnType<typeof executeRecipe>>;
+
+/** Was ein laufender Abruf über sich weiß */
+type Scope = {
+  id: string;
+  accountId: string;
+  account: AccountRow;
+  recipe: Recipe;
+  since: string;
+  log: string[];
+};
+
+/** Startet einen Abruf im Hintergrund und gibt ihn sofort zurück. */
+export async function startRun(c: Ctx, accountId: string, input: { since?: string } = {}) {
+  const { db, iso, recipeOrThrow } = c;
+  const { running, logins } = c.state;
+  const account = accountRow(c, accountId);
+  if (running.has(accountId)) throw new ServiceError(409, "Für dieses Konto läuft schon ein Abruf");
+  if (logins.get(accountId)?.status === "open")
+    throw new ServiceError(409, "Das Login-Fenster ist noch offen");
+  const recipe = recipeOrThrow(account.recipeId);
+  const id = crypto.randomUUID();
+  const since = input.since ?? defaultSince(c, accountId);
+  db.insert(runs)
+    .values({
+      id,
+      accountId,
+      recipeId: recipe.id,
+      recipeVersion: recipe.version,
+      status: "running",
+      since,
+      startedAt: iso(),
+    })
+    .run();
+  const task = executeRun(c, { id, accountId, account, recipe, since, log: [] }).finally(() =>
+    running.delete(accountId),
+  );
+  running.set(accountId, task);
+  return getRun(c, id);
+}
+
+/** Führt das Rezept aus und schreibt das Ergebnis an den Abruf. */
+async function executeRun(c: Ctx, scope: Scope) {
+  const { account, accountId, recipe } = scope;
+  const { secrets, credentials } = await readAccess(c, account);
+  const known = knownInvoiceIds(c, recipe.id);
+  const result = await executeRecipe({
+    recipe,
+    secrets,
+    credentials,
+    session: await loadSession(c, account),
+    onSession: (session) => saveSession(c, accountId, session),
+    browser: c.options.browser,
+    since: scope.since,
+    isKnown: (invoiceId) => known.has(invoiceId),
+    askCode: askCodeFor(c, scope.id),
+    mailCode: mailCodeFor(c, scope.log),
+    log: logFor(c, scope),
+    fetch: c.options.fetch,
+    onInvoice: storeInvoiceFor(c, scope, known),
+  }).catch((error: unknown) => failedResult(error));
+  finishRun(c, scope, result);
+}
+
+/** Geheimnisse des Rezepts und Zugangsdaten für den automatischen Login */
+async function readAccess(c: Ctx, account: AccountRow) {
+  const stored = await c.cipher.decrypt(account.secretsCiphertext);
+  const secrets = Object.fromEntries(
+    Object.entries(stored).filter(([k]) => !k.startsWith("login.")),
+  );
+  const credentials = stored[LOGIN_KEYS.username]
+    ? {
+        username: stored[LOGIN_KEYS.username]!,
+        password: stored[LOGIN_KEYS.password] ?? "",
+        totpSecret: stored[LOGIN_KEYS.totp],
+      }
+    : null;
+  return { secrets, credentials };
+}
+
+/** Schon abgeholte Rechnungs-IDs des Rezepts */
+function knownInvoiceIds(c: Ctx, recipeId: string) {
+  return new Set(
+    c.db
+      .select({ invoiceId: invoices.invoiceId })
+      .from(invoices)
+      .where(eq(invoices.recipeId, recipeId))
+      .all()
+      .map((r) => r.invoiceId),
+  );
+}
+
+function setStatus(c: Ctx, runId: string, status: "running" | "waiting") {
+  c.db.update(runs).set({ status }).where(eq(runs.id, runId)).run();
+}
+
+/** Frage an den Nutzer (Dialog in der UI); der Abruf steht so lange auf „waiting“ */
+function askCodeFor(c: Ctx, runId: string): ExecuteOptions["askCode"] {
+  const { prompts } = c.state;
+  return (label, signal) =>
+    new Promise<string>((resolve, reject) => {
+      const timer = setTimeout(
+        () => {
+          prompts.delete(runId);
+          setStatus(c, runId, "running");
+          reject(new Error(`Eingabe nötig: keine Antwort auf „${label}“ in 10 Minuten`));
+        },
+        c.options.askTimeoutMs ?? 10 * 60_000,
+      );
+      signal.addEventListener("abort", () => {
+        clearTimeout(timer);
+        prompts.delete(runId);
+        reject(new Error("abgebrochen"));
+      });
+      prompts.set(runId, {
+        id: crypto.randomUUID(),
+        kind: "code",
+        label,
+        answer: (code) => {
+          clearTimeout(timer);
+          prompts.delete(runId);
+          setStatus(c, runId, "running");
+          resolve(code);
+        },
+      });
+      setStatus(c, runId, "waiting");
+    });
+}
+
+/** Code aus dem hinterlegten Postfach; null ohne Postfach oder bei einem Fehler (dann fragt der Abruf) */
+function mailCodeFor(c: Ctx, log: string[]): ExecuteOptions["mailCode"] {
+  return async (mailOptions, signal) => {
+    const mail = await loadMailSettings(c);
+    if (!mail) return null;
+    // Etwas vor jetzt: die Mail kann schon unterwegs sein, und die Uhren gehen auseinander
+    const since = new Date(c.now().getTime() - 60_000);
+    try {
+      return await waitForCode((c.options.mailSource ?? imapSource)(mail), mailOptions, {
+        since,
+        signal,
+      });
+    } catch (error) {
+      log.push(`✉ Postfach: ${error instanceof Error ? error.message : String(error)}`);
+      return null;
+    }
+  };
+}
+
+/** Protokollzeile, sofort am Abruf gespeichert */
+function logFor(c: Ctx, scope: Scope): ExecuteOptions["log"] {
+  return (line) => {
+    scope.log.push(line);
+    c.db
+      .update(runs)
+      .set({ log: JSON.stringify(scope.log) })
+      .where(eq(runs.id, scope.id))
+      .run();
+  };
+}
+
+/** Neue Rechnung: Datei ablegen, Zeile anlegen, Zustellungen einreihen */
+function storeInvoiceFor(c: Ctx, scope: Scope, known: Set<string>): ExecuteOptions["onInvoice"] {
+  const { db, dataDir, iso } = c;
+  const { recipe, accountId } = scope;
+  return async (ref, file) => {
+    const stored = await storeInvoiceFile(dataDir, recipe.id, ref.id, file.kind, file.bytes);
+    const invoiceRowId = crypto.randomUUID();
+    db.transaction((tx) => {
+      tx.insert(invoices)
+        .values({
+          id: invoiceRowId,
+          recipeId: recipe.id,
+          accountId,
+          runId: scope.id,
+          invoiceId: ref.id,
+          date: ref.date,
+          total: Number.isInteger(ref.total) ? ref.total : null,
+          currency: ref.total !== undefined ? (ref.currency ?? "EUR") : null,
+          title: ref.title ?? null,
+          kind: file.kind,
+          path: stored.path,
+          sha256: stored.sha256,
+          size: stored.size,
+          originalFilename: file.filename ?? null,
+          fetchedAt: iso(),
+        })
+        .run();
+      enqueueDeliveries(c, tx, invoiceRowId);
+    });
+    known.add(ref.id);
+  };
+}
+
+function failedResult(error: unknown): ExecuteResult {
+  return {
+    status: "failed",
+    found: 0,
+    downloaded: 0,
+    skipped: 0,
+    errors: [
+      { step: "unbekannt", message: error instanceof Error ? error.message : String(error) },
+    ],
+  };
+}
+
+function finishRun(c: Ctx, scope: Scope, result: ExecuteResult) {
+  c.state.prompts.delete(scope.id);
+  c.db
+    .update(runs)
+    .set({
+      status: result.status,
+      found: result.found,
+      downloaded: result.downloaded,
+      skipped: result.skipped,
+      errors: JSON.stringify(result.errors),
+      log: JSON.stringify(scope.log),
+      finishedAt: c.iso(),
+    })
+    .where(eq(runs.id, scope.id))
+    .run();
+  if (result.downloaded > 0) void processDueDeliveries(c);
+}
+
+/** Antwort des Nutzers auf die offene Frage eines Abrufs. */
+export function answerPrompt(c: Ctx, runId: string, input: { promptId: string; code: string }) {
+  const { prompts } = c.state;
+  const prompt = prompts.get(runId);
+  if (!prompt || prompt.id !== input.promptId)
+    throw new ServiceError(409, "Diese Frage ist nicht mehr offen");
+  prompt.answer(input.code.trim());
+  return getRun(c, runId);
+}
+
+export function getRun(c: Ctx, id: string) {
+  const { db } = c;
+  const row = db.select().from(runs).where(eq(runs.id, id)).get();
+  if (!row) throw new ServiceError(404, "Abruf nicht gefunden");
+  return runView(c, row);
+}
+
+export function listRuns(c: Ctx, filter: { accountId?: string; limit?: number } = {}) {
+  const { db } = c;
+  return db
+    .select()
+    .from(runs)
+    .where(filter.accountId ? eq(runs.accountId, filter.accountId) : undefined)
+    .orderBy(desc(runs.startedAt))
+    .limit(filter.limit ?? 50)
+    .all()
+    .map((row) => runView(c, row));
+}
+
+/** Wartet, bis alle laufenden Abrufe und Login-Fenster fertig sind (Tests, Herunterfahren). */
+export async function idle(c: Ctx) {
+  const { running, logins } = c.state;
+  await Promise.all(running.values());
+  await Promise.all([...logins.values()].map((l) => l.done));
+  await c.state.delivering;
+}

@@ -1,0 +1,103 @@
+/** Gemeinsamer Zustand der Teile von createService (../service.ts). */
+import type { BrowserSettings } from "../../recipe/browser.ts";
+import type { LoadedRecipe, RecipeLoadError } from "../../recipe/loader.ts";
+import type { interactiveLogin } from "../../recipe/login-window.ts";
+import type { MailSource } from "../../recipe/mail-code.ts";
+import type { Db } from "../db/index.ts";
+import type { runs } from "../db/schema.ts";
+import type { MailSettings } from "../mail.ts";
+import type { Cipher } from "../secrets.ts";
+
+/** Wartezeit vor dem n-ten Wiederholungsversuch; danach gilt die Zustellung als gescheitert. */
+export const retryDelaysMs = [
+  60_000,
+  5 * 60_000,
+  30 * 60_000,
+  2 * 3600_000,
+  6 * 3600_000,
+  24 * 3600_000,
+];
+
+export class ServiceError extends Error {
+  constructor(
+    readonly status: 400 | 404 | 409,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+export interface ServiceOptions {
+  db: Db;
+  dataDir: string;
+  recipes: Map<string, LoadedRecipe>;
+  recipeErrors?: RecipeLoadError[];
+  cipher: Cipher;
+  browser?: BrowserSettings;
+  fetch?: typeof fetch;
+  now?: () => Date;
+  /** Login-Fenster; in Tests ersetzbar */
+  interactiveLogin?: typeof interactiveLogin;
+  /** Wie lange ein Abruf auf eine Eingabe wartet */
+  askTimeoutMs?: number;
+  /** Postfach für Einmalcodes; in Tests ersetzbar */
+  mailSource?: (settings: MailSettings) => MailSource;
+  testMailbox?: (settings: MailSettings) => Promise<{ messages: number }>;
+}
+
+/** Zugangsdaten liegen mit diesen Schlüsseln bei den Geheimnissen des Kontos. */
+export const LOGIN_KEYS = {
+  username: "login.username",
+  password: "login.password",
+  totp: "login.totp",
+};
+
+export function createContext(options: ServiceOptions) {
+  const { db, dataDir, recipes, cipher } = options;
+  const now = options.now ?? (() => new Date());
+  return {
+    db,
+    dataDir,
+    recipes,
+    cipher,
+    options,
+    now,
+    iso: () => now().toISOString(),
+    state: {
+      running: new Map<string, Promise<void>>(),
+      /** Offene Fragen laufender Abrufe an den Nutzer, je Abruf höchstens eine */
+      prompts: new Map<
+        string,
+        { id: string; kind: "code"; label: string; answer(code: string): void }
+      >(),
+      /** Login-Fenster je Konto */
+      logins: new Map<
+        string,
+        {
+          status: "open" | "ok" | "cancelled" | "timeout" | "failed";
+          message: string | null;
+          done: Promise<void>;
+        }
+      >(),
+      delivering: null as Promise<void> | null,
+    },
+    recipeOrThrow(id: string) {
+      const loaded = recipes.get(id);
+      if (!loaded) throw new ServiceError(400, `Unbekanntes Rezept „${id}“`);
+      return loaded.recipe;
+    },
+  };
+}
+
+export type Ctx = ReturnType<typeof createContext>;
+
+export function runView(c: Ctx, row: typeof runs.$inferSelect) {
+  const prompt = c.state.prompts.get(row.id);
+  return {
+    ...row,
+    errors: JSON.parse(row.errors) as { step: string; message: string; invoiceId?: string }[],
+    log: JSON.parse(row.log) as string[],
+    /** Offene Frage an den Nutzer (Status „waiting“) */
+    prompt: prompt ? { id: prompt.id, kind: prompt.kind, label: prompt.label } : null,
+  };
+}
