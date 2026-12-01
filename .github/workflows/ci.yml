@@ -36,6 +36,9 @@ jobs:
       - run: bun run typecheck
       - run: bunx biome ci .
       - run: bun run test
+      # Gemeinsame Checks aus firsttris/workflows (checks.json): Dateien über 400 Zeilen, Importringe,
+      # jeder Text übersetzt und benutzt
+      - run: bun add --dev --no-save "github:firsttris/workflows#v1" && bunx checks
       - run: bun run build
       - run: sh -n scripts/browser-profile.sh
       - run: bun audit --audit-level=high

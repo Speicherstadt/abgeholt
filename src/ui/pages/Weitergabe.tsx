@@ -94,7 +94,7 @@ export const Weitergabe = () => {
                   <Th>{m.spalte_name()}</Th>
                   <Th>{m.spalte_url()}</Th>
                   <Th>{m.spalte_zustellungen()}</Th>
-                  <Th class="text-end">Aktionen</Th>
+                  <Th class="text-end">{m.spalte_aktionen()}</Th>
                 </Tr>
               </Thead>
               <Tbody>

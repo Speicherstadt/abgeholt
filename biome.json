@@ -18,6 +18,15 @@
       "preset": "recommended",
       "style": {
         "noNonNullAssertion": "off"
+      },
+      "complexity": {
+        "noExcessiveLinesPerFunction": {
+          "level": "info",
+          "options": {
+            "maxLines": 80,
+            "skipBlankLines": true
+          }
+        }
       }
     }
   },
@@ -31,5 +40,17 @@
     "parser": {
       "tailwindDirectives": true
     }
-  }
+  },
+  "overrides": [
+    {
+      "includes": ["**/*.test.ts", "test/**"],
+      "linter": {
+        "rules": {
+          "complexity": {
+            "noExcessiveLinesPerFunction": "off"
+          }
+        }
+      }
+    }
+  ]
 }

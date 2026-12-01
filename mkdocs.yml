@@ -69,4 +69,5 @@ nav:
   - REST-API: api.md
   - FAQ: faq.md
   - Entwicklung:
+      - Mitwirken: mitwirken.md
       - Plan: plan.md
