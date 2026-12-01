@@ -16,7 +16,7 @@ ohne dass deine Zugangsdaten bei einem fremden Dienst liegen.
 ![Status: In Entwicklung](https://img.shields.io/badge/Status-In%20Entwicklung-d0683f)
 [![CI](https://github.com/Speicherstadt/abgeholt/actions/workflows/ci.yml/badge.svg)](https://github.com/Speicherstadt/abgeholt/actions/workflows/ci.yml)
 [![Lizenz: AGPL-3.0](https://img.shields.io/badge/Lizenz-AGPL--3.0-blue)](LICENSE)
-[![Rezepte](https://img.shields.io/badge/Rezepte-5-16a34a)](recipes/)
+[![Rezepte](https://img.shields.io/badge/Rezepte-7-16a34a)](recipes/)
 [![Doku](https://img.shields.io/badge/Doku-speicherstadt.org%2Fabgeholt-4f46e5?logo=zensical&logoColor=white)](https://speicherstadt.org/abgeholt/)
 [![Demo](https://img.shields.io/badge/Demo-speicherstadt.org%2Fabgeholt%2Fdemo-16a34a)](https://speicherstadt.org/abgeholt/demo/)
 
@@ -84,6 +84,8 @@ Diese Rezepte sind dabei, jedes am echten Konto getestet:
 | [Amazon.de](recipes/amazon-de/) | Browser | Rechnungen und Gutschriften je Bestellung |
 | [eBay.de](recipes/ebay-de/) | Browser | Rechnungen gewerblicher Verkäufer, als PDF gedruckt |
 | [smartmobil.de](recipes/smartmobil/) | Browser | Monatsrechnungen aus der Servicewelt |
+| [Google](recipes/google/) | Browser | Rechnungen aus dem Zahlungscenter: Google One mit Gemini, Play, Store |
+| [Claude](recipes/claude/) | Browser | Rechnungen des Claude-Abos (Pro, Max) |
 
 Dein Portal fehlt? [Schreib ein Rezept](#rezepte-entwickeln) – mit einem Agenten dauert das meist keine Stunde.
 
@@ -344,6 +346,6 @@ Weitere Open-Source-Apps für deinen eigenen Server, etwa die Buchhaltung [Haben
 Wer eine veränderte Fassung von Abgeholt für andere übers Netz betreibt, muss ihnen den Quellcode anbieten (§ 13 AGPL).<br>
 Für IT-Dienstleister und Hoster: <a href="https://speicherstadt.org/partner/">Partnerprogramm</a>.<br>
 Die Nutzungsbedingungen der Portale gelten auch für automatisierte Abrufe deiner eigenen Rechnungen.<br>
-Amazon, eBay, GitHub, Cloudflare, smartmobil.de und GetMyInvoices sind Marken ihrer Inhaber; Abgeholt steht mit diesen Unternehmen nicht in Verbindung.</sub>
+Amazon, eBay, GitHub, Cloudflare, smartmobil.de, Google, Claude, Anthropic und GetMyInvoices sind Marken ihrer Inhaber; Abgeholt steht mit diesen Unternehmen nicht in Verbindung.</sub>
 
 </div>
