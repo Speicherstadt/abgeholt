@@ -86,7 +86,7 @@ Haben liest E-Rechnungen und (mit KI) PDFs aus und legt jede Datei und jede
 | REST | Hono mit `@hono/zod-openapi` |
 | Validierung | Zod |
 | Datenbank | SQLite (`bun:sqlite`) mit Drizzle |
-| Tests | Vitest, Playwright E2E gegen ein Fake-Portal |
+| Tests | Vitest für Ablauf und Weitergabe (die Anfrage an Haben geprüft gegen sein Upload-Schema); keine Fake-Portale: Rezepte werden am echten Portal im Browserprofil geprüft (Skill `recipe-author`) |
 | Lint, Format | Biome, `tsc --noEmit` |
 | Doku | Zensical wie in Haben (`mkdocs.yml`, `requirements-docs.txt`, `.github/workflows/docs.yml`) |
 | CI, Release | Workflows aus `firsttris/workflows` |
