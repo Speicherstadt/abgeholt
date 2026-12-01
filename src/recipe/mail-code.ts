@@ -28,7 +28,7 @@ export interface MailMessage {
 /** Liefert die Mails, die seit `since` eingegangen sind (neueste zuerst genügt nicht: die Reihenfolge prüft waitForCode). */
 export type MailSource = (since: Date, signal: AbortSignal) => Promise<MailMessage[]>;
 
-export const DEFAULT_PATTERN = /(?<![\d-])\d{4,8}(?![\d-])/;
+const DEFAULT_PATTERN = /(?<![\d-])\d{4,8}(?![\d-])/;
 
 /** Der Code in einer Mail, oder null. Betreffzeile zuerst: dort steht er oft allein. */
 export function extractCode(
