@@ -14,8 +14,8 @@ Abschnitte lesen, die die Änderung berühren.
 | --- | --- |
 | Rezept-Vertrag | `src/recipe/contract.ts`, Ausführung `execute.ts`, Laden `loader.ts` |
 | Browser, Login | `src/recipe/browser.ts` (headless, Kontext je Konto), `login-window.ts`, `totp.ts`, `mail-code.ts` |
-| Server | Hono + `@hono/zod-openapi` (`src/server/api.ts`), Abläufe `service.ts`, SQLite/Drizzle `src/server/db/`, Postfach `mail.ts` |
-| Datei-Webhook | `src/server/webhook/` (Platzhalter, Zustellversuch), Wiederholung in `service.ts` |
+| Server | Hono + `@hono/zod-openapi` (`src/server/api.ts`, Routen je Bereich in `api/`), Abläufe `service.ts` mit den Bereichen in `service/` (gemeinsamer Zustand `service/context.ts`), SQLite/Drizzle `src/server/db/`, Postfach `mail.ts` |
+| Datei-Webhook | `src/server/webhook/` (Platzhalter, Zustellversuch), Wiederholung in `service/webhooks.ts` |
 | Oberfläche | Solid 2 in `src/ui/`, Komponenten in `src/ui/components/` (aus Soll), Texte in `messages/` |
 | Doku | `docs/` (Zensical, https://speicherstadt.org/abgeholt/) |
 
