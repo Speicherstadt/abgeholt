@@ -210,5 +210,10 @@
   "aufruf_fehler": "error",
   "kopieren": "Copy",
   "kopiert": "Copied",
-  "fertig": "Done"
+  "fertig": "Done",
+  "zeitplan_titel": "Fetch automatically",
+  "zeitplan_intro": "Once a day Abgeholt fetches all accounts while it is running. If the computer was off at that time, it catches up at the next start. If an account needs you, Abgeholt notifies you on the desktop.",
+  "zeitplan_an": "Fetch all accounts daily",
+  "zeitplan_uhrzeit": "Time",
+  "zeitplan_zuletzt": "Last automatic run: {zeit}"
 }

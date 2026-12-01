@@ -13,6 +13,8 @@ export type AccessSettings = Awaited<ReturnType<Service["getAccessSettings"]>>;
 export type AccessToken = AccessSettings["tokens"][number];
 export type TokenScope = AccessToken["scopes"][number];
 
+export type Schedule = Awaited<ReturnType<Service["getSchedule"]>>;
+
 export type MailSettings = NonNullable<Awaited<ReturnType<Service["getMailSettings"]>>>;
 
 class ApiError extends Error {}
@@ -80,6 +82,9 @@ export const api = {
   saveMailSettings: (body: unknown) => call<MailSettings>("PUT", "/settings/mail", body),
   deleteMailSettings: () => call<void>("DELETE", "/settings/mail"),
   testMail: () => call<{ messages: number }>("POST", "/settings/mail/test"),
+  schedule: () => call<Schedule>("GET", "/settings/schedule"),
+  saveSchedule: (aktiv: boolean, uhrzeit: string) =>
+    call<Schedule>("PUT", "/settings/schedule", { aktiv, uhrzeit }),
   access: () => call<AccessSettings>("GET", "/settings/access"),
   setAccess: (enabled: boolean) => call<AccessSettings>("PUT", "/settings/access", { enabled }),
   createToken: (name: string, scopes: TokenScope[]) =>

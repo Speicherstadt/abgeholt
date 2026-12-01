@@ -7,6 +7,7 @@ import { Select } from "../components/select.tsx";
 import { m } from "../paraglide/messages.js";
 import { Sprachwahl } from "../sprache.tsx";
 import { aktion, Bestaetigung, Fehler, Kopf, Laedt, Meldung } from "./Teile.tsx";
+import { Zeitplan } from "./Zeitplan.tsx";
 import { Zugang } from "./Zugang.tsx";
 
 // i18n-ignore: Namen der Anbieter
@@ -34,6 +35,9 @@ export const Einstellungen = () => {
     <>
       <Kopf titel={m.tab_einstellungen()} />
       <div class="flex flex-col gap-6">
+        <Bereich titel={m.zeitplan_titel()} text={m.zeitplan_intro()}>
+          <Zeitplan />
+        </Bereich>
         <Bereich titel={m.postfach_titel()} text={m.postfach_intro()}>
           <Loading fallback={<Laedt />}>
             <PostfachFormular

@@ -43,6 +43,8 @@ export interface ServiceOptions {
   /** Postfach für Einmalcodes; in Tests ersetzbar */
   mailSource?: (settings: MailSettings) => MailSource;
   testMailbox?: (settings: MailSettings) => Promise<{ messages: number }>;
+  /** Meldung am Desktop, wenn ein Konto dich braucht (Anmeldung, Code, Fehler); in der App als eine Datei an */
+  notify?: (titel: string, text: string) => void;
 }
 
 /** Zugangsdaten liegen mit diesen Schlüsseln bei den Geheimnissen des Kontos. */

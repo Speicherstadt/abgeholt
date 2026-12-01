@@ -4,7 +4,7 @@ import { join, resolve } from "node:path";
 import { Hono } from "hono";
 import { serveStatic } from "hono/bun";
 import type { BrowserSettings } from "../recipe/browser.ts";
-import { loadRecipes } from "../recipe/loader.ts";
+import { type LoadedRecipe, loadRecipes, type RecipeLoadError } from "../recipe/loader.ts";
 import { createApi, localGuard } from "./api.ts";
 import { openDb } from "./db/index.ts";
 import { loadCipher } from "./secrets.ts";
@@ -16,6 +16,14 @@ export interface AppConfig {
   recipesDir: string;
   /** Gebaute UI (vite build); fehlt sie, gibt es nur die API. */
   uiDir?: string;
+  /** Statt uiDir: Dateien der UI nach Pfad (/index.html → Datei), in der App als eine Datei eingebettet */
+  uiFiles?: Map<string, string>;
+  /** Statt recipesDir: schon geladene Rezepte (eingebaut) */
+  recipes?: { recipes: Map<string, LoadedRecipe>; errors: RecipeLoadError[] };
+  /** Ordner der Migrationen, falls nicht drizzle/ im Repo */
+  migrationsFolder?: string;
+  /** Desktop-Meldung, wenn ein Konto dich braucht */
+  notify?: (titel: string, text: string) => void;
   allowedHosts?: string[];
   browser?: BrowserSettings;
   fetch?: typeof fetch;
@@ -26,9 +34,9 @@ export interface AppConfig {
 export async function createApp(config: AppConfig) {
   const dataDir = resolve(config.dataDir);
   await mkdir(dataDir, { recursive: true, mode: 0o700 });
-  const db = openDb(join(dataDir, "abgeholt.db"));
+  const db = openDb(join(dataDir, "abgeholt.db"), config.migrationsFolder);
   const cipher = await loadCipher(dataDir);
-  const { recipes, errors } = await loadRecipes(resolve(config.recipesDir));
+  const { recipes, errors } = config.recipes ?? (await loadRecipes(resolve(config.recipesDir)));
   for (const e of errors) console.warn(`Rezept ${e.id} nicht geladen: ${e.message}`);
   const service = createService({
     db,
@@ -38,6 +46,7 @@ export async function createApp(config: AppConfig) {
     cipher,
     browser: config.browser,
     fetch: config.fetch,
+    notify: config.notify,
   });
 
   const app = new Hono();
@@ -50,7 +59,8 @@ export async function createApp(config: AppConfig) {
   app.all("/api/*", (c) =>
     c.json({ error: { code: "not_found", message: "Unbekannter Pfad" } }, 404),
   );
-  if (config.uiDir) {
+  if (config.uiFiles) serveEmbedded(app, config.uiFiles);
+  else if (config.uiDir) {
     const root = config.uiDir;
     app.use("/*", serveStatic({ root }));
     app.get("*", serveStatic({ root, path: "index.html" }));
@@ -62,13 +72,34 @@ export async function createApp(config: AppConfig) {
   // Was vor einem Neustart noch fällig war, gleich nachholen
   if (timer) void service.processDueDeliveries();
 
+  // Zeitplan „Automatisch abrufen“: jede Minute schauen, ob er fällig ist (auch gleich nach dem Start)
+  const zeitplan =
+    interval > 0
+      ? setInterval(() => void service.runScheduleIfDue().catch(console.error), 60_000)
+      : null;
+  if (zeitplan) void service.runScheduleIfDue().catch(console.error);
+
   return {
     app,
     service,
     async close() {
       if (timer) clearInterval(timer);
+      if (zeitplan) clearInterval(zeitplan);
       await service.idle();
       db.$client.close();
     },
   };
+}
+
+/** Die eingebettete UI: bekannte Pfade als Datei, alles andere (Anker-Navigation) bekommt index.html */
+function serveEmbedded(app: Hono, files: Map<string, string>) {
+  app.get("*", (c) => {
+    const path = new URL(c.req.url).pathname;
+    const datei = files.get(path === "/" ? "/index.html" : path) ?? files.get("/index.html");
+    if (!datei) return c.notFound();
+    const file = Bun.file(datei);
+    // Dateien mit Hash im Namen ändern sich nie; index.html immer frisch
+    const cache = path.startsWith("/assets/") ? "public, max-age=31536000, immutable" : "no-cache";
+    return new Response(file, { headers: { "Content-Type": file.type, "Cache-Control": cache } });
+  });
 }

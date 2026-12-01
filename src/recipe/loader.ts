@@ -60,7 +60,29 @@ export async function loadRecipes(
 }
 
 async function loadRecipe(folder: string, id: string): Promise<Recipe> {
-  const mod = (await import(join(folder, "recipe.ts"))) as { default?: unknown };
+  return checkRecipe((await import(join(folder, "recipe.ts"))) as { default?: unknown }, id);
+}
+
+/**
+ * Rezepte, die schon als Module vorliegen: in der App als eine Datei sind sie eingebaut (scripts/app.ts),
+ * statt aus recipes/ geladen zu werden. Dieselben Prüfungen wie beim Laden aus dem Ordner.
+ */
+export function recipesFromModules(
+  modules: { id: string; mod: { default?: unknown }; readme: string | null }[],
+): { recipes: Map<string, LoadedRecipe>; errors: RecipeLoadError[] } {
+  const recipes = new Map<string, LoadedRecipe>();
+  const errors: RecipeLoadError[] = [];
+  for (const { id, mod, readme } of modules) {
+    try {
+      recipes.set(id, { recipe: checkRecipe(mod, id), readme });
+    } catch (error) {
+      errors.push({ id, message: error instanceof Error ? error.message : String(error) });
+    }
+  }
+  return { recipes, errors };
+}
+
+function checkRecipe(mod: { default?: unknown }, id: string): Recipe {
   const parsed = recipeSchema.safeParse(mod.default);
   if (!parsed.success) {
     const issues = parsed.error.issues.map((i) => `${i.path.join(".") || "export"}: ${i.message}`);

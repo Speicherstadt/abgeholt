@@ -20,7 +20,8 @@
     "browser": "scripts/browser-profile.sh start",
     "generate": "paraglide-js compile --silent --project ./project.inlang --outdir ./src/ui/paraglide --strategy localStorage preferredLanguage baseLocale",
     "screenshots": "bun run build && bun scripts/screenshots.ts",
-    "knip": "bunx knip@5"
+    "knip": "bunx knip@5",
+    "app": "bun run build && bun scripts/app.ts"
   },
   "dependencies": {
     "@fontsource-variable/geist": "5.3.0",

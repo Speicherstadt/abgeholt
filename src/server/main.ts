@@ -1,27 +1,70 @@
 /**
- * Start: bun src/server/main.ts
- * ABGEHOLT_DATA (Vorgabe ./data), ABGEHOLT_RECIPES (./recipes), ABGEHOLT_PORT (4317),
- * ABGEHOLT_HOST (127.0.0.1 – nur lokal; die API hat keine Anmeldung),
- * ABGEHOLT_BROWSER (Pfad zu Chrome/Brave; Vorgabe: Chromium von Playwright),
+ * Start: bun src/server/main.ts (aus dem Repo) oder die App als eine Datei (scripts/app.ts): `abgeholt`,
+ * `abgeholt install`, `abgeholt uninstall`, `abgeholt --version`.
+ *
+ * ABGEHOLT_DATA (Vorgabe: ./data im Repo, in der App der Datenordner des Systems), ABGEHOLT_RECIPES (./recipes),
+ * ABGEHOLT_PORT (4317), ABGEHOLT_HOST (127.0.0.1 – nur lokal),
+ * ABGEHOLT_BROWSER (Pfad zu Chrome, Edge, Brave; Vorgabe: ein installierter, sonst Chromium von Playwright),
  * ABGEHOLT_HEADFUL=1 (Abrufe mit Fenster, zur Fehlersuche),
  * ABGEHOLT_CDP (nur zum Entwickeln: laufender Browser mit Remote-Debugging, z. B. http://127.0.0.1:9223).
  */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { createApp } from "./app.ts";
+import { findeBrowser } from "../recipe/browser-finden.ts";
+import { recipesFromModules } from "../recipe/loader.ts";
+import { type AppConfig, createApp } from "./app.ts";
+import { holeEingebettet, migrationenEntpacken } from "./eingebettet.ts";
+import { deinstallieren, installieren, oeffnen } from "./installieren.ts";
+import { melden } from "./melden.ts";
+import { appDatenordner } from "./pfade.ts";
 
-const root = join(import.meta.dirname, "../..");
-const uiDir = join(root, "dist");
-const { app, close } = await createApp({
-  dataDir: process.env.ABGEHOLT_DATA ?? join(root, "data"),
-  recipesDir: process.env.ABGEHOLT_RECIPES ?? join(root, "recipes"),
-  uiDir: existsSync(join(uiDir, "index.html")) ? uiDir : undefined,
-  browser: {
-    executablePath: process.env.ABGEHOLT_BROWSER || undefined,
+const eingebettet = holeEingebettet();
+const befehl = process.argv[2];
+
+if (befehl === "--version") {
+  console.log(eingebettet?.version ?? "aus dem Repo");
+  process.exit(0);
+}
+if (befehl === "install" || befehl === "uninstall") {
+  if (!eingebettet) {
+    console.error("install und uninstall gibt es nur in der App als eine Datei (bun run app).");
+    process.exit(2);
+  }
+  await (befehl === "install" ? installieren() : deinstallieren());
+  process.exit(0);
+}
+
+/** Aus dem Repo: Ordner neben dem Code; in der App: alles eingebettet, Daten im Ordner des Systems */
+async function konfiguration(): Promise<AppConfig> {
+  const browser = {
+    executablePath: findeBrowser(process.env.ABGEHOLT_BROWSER || undefined) ?? undefined,
     cdpEndpoint: process.env.ABGEHOLT_CDP || undefined,
     headful: process.env.ABGEHOLT_HEADFUL === "1",
-  },
-});
+  };
+  if (eingebettet) {
+    const dataDir = process.env.ABGEHOLT_DATA ?? appDatenordner();
+    return {
+      dataDir,
+      recipesDir: "",
+      recipes: recipesFromModules(eingebettet.rezepte),
+      uiFiles: new Map(Object.entries(eingebettet.ui)),
+      migrationsFolder: await migrationenEntpacken(eingebettet, dataDir),
+      browser,
+      notify: melden,
+    };
+  }
+  const root = join(import.meta.dirname, "../..");
+  const uiDir = join(root, "dist");
+  return {
+    dataDir: process.env.ABGEHOLT_DATA ?? join(root, "data"),
+    recipesDir: process.env.ABGEHOLT_RECIPES ?? join(root, "recipes"),
+    uiDir: existsSync(join(uiDir, "index.html")) ? uiDir : undefined,
+    browser,
+  };
+}
+
+const config = await konfiguration();
+const { app, close } = await createApp(config);
 
 const hostname = process.env.ABGEHOLT_HOST ?? "127.0.0.1";
 const server = Bun.serve({
@@ -34,6 +77,11 @@ const server = Bun.serve({
 console.log(
   `Abgeholt läuft auf http://${hostname === "127.0.0.1" ? "localhost" : hostname}:${server.port}`,
 );
+console.log(
+  `Daten: ${config.dataDir}; Browser: ${config.browser?.executablePath ?? "keiner gefunden"}`,
+);
+// Von Hand gestartet (nicht vom Autostart): gleich die Oberfläche öffnen
+if (eingebettet && befehl !== "--hintergrund") oeffnen();
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.on(signal, async () => {

@@ -273,6 +273,14 @@ const routen: Route[] = [
   ],
   ["DELETE", /^\/settings\/mail$/, () => postfachEntfernen()],
   ["POST", /^\/settings\/mail\/test$/, () => ({ messages: 42 })],
+  ["GET", /^\/settings\/schedule$/, () => ({ aktiv: false, uhrzeit: "07:00", zuletzt: null })],
+  [
+    "PUT",
+    /^\/settings\/schedule$/,
+    () => {
+      throw new DemoFehler("In der Demo läuft nichts automatisch");
+    },
+  ],
   ["GET", /^\/settings\/access$/, () => ({ enabled: false, tokens: [], calls: [] })],
   [
     "PUT",
