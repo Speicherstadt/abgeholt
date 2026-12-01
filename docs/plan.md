@@ -86,7 +86,7 @@ Haben liest E-Rechnungen und (mit KI) PDFs aus und legt jede Datei und jede
 | Datenbank | SQLite (`bun:sqlite`) mit Drizzle |
 | Tests | Vitest, Playwright E2E gegen ein Fake-Portal |
 | Lint, Format | Biome, `tsc --noEmit` |
-| Doku | Zensical (Nachfolger von Material for MkDocs) |
+| Doku | Zensical wie in Haben (`mkdocs.yml`, `requirements-docs.txt`, `.github/workflows/docs.yml`) |
 | CI, Release | Workflows aus `firsttris/workflows` |
 
 ## Phasen
