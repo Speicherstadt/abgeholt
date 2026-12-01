@@ -82,6 +82,17 @@ Diese Rezepte sind dabei, jedes am echten Konto getestet:
 
 Dein Portal fehlt? [Schreib ein Rezept](#rezepte-entwickeln) – mit einem Agenten dauert das meist keine Stunde.
 
+## Screenshots
+
+<table>
+  <tr>
+    <td width="50%"><a href="docs/assets/screenshots/konten-hell.png?raw=true"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/konten-dunkel.png"><img src="docs/assets/screenshots/konten-hell.png" alt="Konten in Abgeholt: Amazon, Cloudflare, GitHub, Handyvertrag und eBay mit Anmeldung, letztem Abruf und Ergebnis"></picture></a><br><sub><b>Konten</b>: Anmeldung, letzter Abruf und Ergebnis je Portal</sub></td>
+    <td width="50%"><a href="docs/assets/screenshots/rechnungen-hell.png?raw=true"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/rechnungen-dunkel.png"><img src="docs/assets/screenshots/rechnungen-hell.png" alt="Rechnungen in Abgeholt mit Datum, Portal, Nummer, Betrag und Stand der Weitergabe an Haben"></picture></a><br><sub><b>Rechnungen</b>: abgeholt, angesehen, an Haben weitergegeben</sub></td>
+  </tr>
+</table>
+
+<sub>Mit ausgedachten Beispieldaten (`bun run screenshots`).</sub>
+
 ## So funktioniert's
 
 ```
@@ -236,25 +247,87 @@ Portale, die du nutzt.
 </details>
 
 <details>
+<summary><b>Ist das sicher?</b></summary>
+
+Der Code ist offen; ein unabhängiges Audit gibt es bisher nicht.
+
+- **Abgesichert:** Sitzungen, Tokens, Zugangsdaten und Webhook-Header liegen nur verschlüsselt (AES-256-GCM) in deinem
+  Datenordner, die API gibt sie nie heraus. Abgeholt hört nur auf 127.0.0.1 und lehnt Anfragen fremder Webseiten
+  (anderer Host oder Origin) ab. Rezepte dürfen nur den Rezept-Vertrag importieren; das prüft die CI.
+- **Wenige Abhängigkeiten:** elf Pakete zur Laufzeit, ohne Komponentenbibliothek; bekannte Lücken prüft `bun audit`
+  in jeder CI.
+- **Offen für alle:** Lücken bitte vertraulich melden, wie in [SECURITY.md](SECURITY.md) beschrieben.
+</details>
+
+<details>
+<summary><b>Wird Abgeholt mit KI entwickelt?</b></summary>
+
+Ja, mit Coding-Agenten, aber nicht ungeprüft: Jede Änderung bringt Tests mit, die Regeln am Pull Request prüft die
+[Werkbank](https://github.com/Speicherstadt/werkbank), und gemergt wird von einem Menschen. Jedes Rezept ist am echten
+Portal getestet. Zur Laufzeit gibt es keine KI.
+</details>
+
+<details>
 <summary><b>Brauche ich Haben?</b></summary>
 
 Nein. Abgeholt kennt keine andere App: Die Rechnungen liegen in deinem Datenordner und in der App, und der
 Datei-Webhook liefert an jedes Ziel mit Upload-Schnittstelle. Mit Haben ist es nur besonders einfach.
 </details>
 
-## Entwickeln
+## Dokumentation
+
+Alles im Detail: **https://speicherstadt.org/abgeholt/**. Zum Einstieg [Schnellstart](https://speicherstadt.org/abgeholt/schnellstart.html)
+und [Anmelden](https://speicherstadt.org/abgeholt/anmelden.html), zum Weitergeben [Weitergabe und Haben](https://speicherstadt.org/abgeholt/weitergabe.html),
+für eigene Rezepte [Rezepte entwickeln](https://speicherstadt.org/abgeholt/rezepte-entwickeln.html), dazu die
+[REST-API](https://speicherstadt.org/abgeholt/api.html) und der [Plan](docs/plan.md).
+
+## Entwicklung
+
+[![TypeScript](https://img.shields.io/badge/TypeScript-3178c6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
+[![Bun](https://img.shields.io/badge/Bun-000000?logo=bun&logoColor=white)](https://bun.sh)
+[![Hono](https://img.shields.io/badge/Hono-OpenAPI-e36002?logo=hono&logoColor=white)](https://hono.dev)
+[![Solid](https://img.shields.io/badge/Solid-2-2c4f7c?logo=solid&logoColor=white)](https://www.solidjs.com)
+[![Playwright](https://img.shields.io/badge/Playwright-2ead33?logo=playwright&logoColor=white)](https://playwright.dev)
+[![SQLite](https://img.shields.io/badge/SQLite-Drizzle-003b57?logo=sqlite&logoColor=white)](https://orm.drizzle.team)
+
+Voraussetzungen: Bun 1.4 und Git; Chromium bringt Playwright mit (`bunx playwright install chromium`).
 
 ```sh
+bun install
 bun run dev                # Server mit --watch und Vite auf http://localhost:5173
-bun run check              # Typen, Biome, Vitest, Build
-bun run browser            # Entwickler-Browserprofil mit Debug-Port 9223
+bun run check              # Typen, Biome, Modulgrenzen, Solid 2, Vitest, Build
+bun run browser            # Entwickler-Browserprofil mit Debug-Port 9223 für den Agenten
 ```
 
-TypeScript mit Bun, Hono mit `@hono/zod-openapi`, SQLite mit Drizzle, Playwright; die Oberfläche ist Solid 2 mit
-Tailwind, ohne Komponentenbibliothek, auf Deutsch und Englisch mit Paraglide JS (`messages/`). Für Solid-Code gilt die Referenz in [`docs/solid-2.0/`](docs/solid-2.0/),
-nicht das Gedächtnis eines Agenten. Der Plan steht in [`docs/plan.md`](docs/plan.md), Hinweise für Agenten in
-[`CLAUDE.md`](CLAUDE.md).
+| Teil | Inhalt |
+|---|---|
+| `src/recipe` | Rezept-Vertrag, Ausführung, Browser und Login-Fenster, TOTP, Codes aus Mails |
+| `src/server` | Hono mit REST und OpenAPI (`api/`), Abläufe je Bereich (`service/`), SQLite mit Drizzle, Datei-Webhook, Postfach |
+| `src/ui` | Oberfläche in Solid 2 mit eigenen Komponenten, auf Deutsch und Englisch (`messages/`) |
+| `recipes` | ein Ordner je Portal |
+| `.agents/skills` | `recipe-author`, `browser-profile`, `checks` und die gemeinsamen Skills der Werkbank |
 
-## Lizenz
+Regeln für Agenten in [`AGENTS.md`](AGENTS.md), Gestaltung in [`DESIGN.md`](DESIGN.md), für Solid-Code die Referenz in
+[`docs/solid-2.0/`](docs/solid-2.0/).
 
-[AGPL-3.0](LICENSE)
+## Mitwirken
+
+Fehler und Ideen gern als [Issue](https://github.com/Speicherstadt/abgeholt/issues). Am meisten hilft ein **neues Rezept**
+für ein Portal, das du nutzt: Skill `recipe-author` oder [von Hand](#von-hand). Was vor einem Pull Request laufen muss
+und was er enthält, steht unter [Mitwirken](https://speicherstadt.org/abgeholt/mitwirken.html).
+
+---
+
+<div align="center">
+
+⭐ **Gefällt dir Abgeholt?** Ein [Stern auf GitHub](https://github.com/Speicherstadt/abgeholt) hilft anderen, es zu finden.
+
+[Fehler melden](https://github.com/Speicherstadt/abgeholt/issues/new)
+
+Weitere Open-Source-Apps für deinen eigenen Server, etwa die Buchhaltung [Haben](https://haben.app/): **[speicherstadt.org](https://speicherstadt.org)**
+
+<sub>Lizenz: <a href="LICENSE">AGPL-3.0</a> · © Tristan Teufel und Mitwirkende<br>
+Die Nutzungsbedingungen der Portale gelten auch für automatisierte Abrufe deiner eigenen Rechnungen.<br>
+Amazon, eBay, GitHub, Cloudflare, smartmobil.de und GetMyInvoices sind Marken ihrer Inhaber; Abgeholt steht mit diesen Unternehmen nicht in Verbindung.</sub>
+
+</div>
