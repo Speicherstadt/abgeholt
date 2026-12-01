@@ -1,0 +1,94 @@
+# Abgeholt – Plan
+
+Holt Rechnungen aus Online-Portalen und gibt sie über offene Schnittstellen weiter. Läuft beim
+Nutzer, mit seinem Browserprofil. Integrationen kommen aus der Community.
+
+## Ablauf
+
+1. Eigenes Browserprofil (Brave/Chrome) mit Remote-Debugging; der Nutzer loggt sich selbst ein.
+2. Agent mit Playwright MCP spielt den Klickpfad einmal durch und schreibt ein Rezept.
+3. Die App führt das Rezept deterministisch aus, ohne LLM.
+4. Bricht ein Rezept, repariert der Agent es → Pull Request.
+
+## Rezepte
+
+Ein Ordner pro Portal, keine zentrale Liste:
+
+```
+recipes/amazon-de/
+  recipe.ts
+  README.md    Voraussetzungen (2FA …), zuletzt geprüft
+```
+
+| Art | Wann | Technik |
+|---|---|---|
+| API-Rezept | Portal hat eine API | `fetch`, Token als Geheimnis – immer bevorzugt |
+| Browser-Rezept | keine API | Playwright über CDP am Nutzerprofil |
+
+Vertrag:
+
+```ts
+listInvoices(ctx, { since })  // → [{ id, date, total?, title?, data }]
+download(ctx, invoice)        // → PDF oder XML (XRechnung)
+isLoggedIn(ctx)               // nur Browser-Rezepte
+// dazu: id, name, version
+```
+
+Regeln: kein LLM zur Laufzeit · Selektoren über Rolle/Text oder interne JSON-Endpunkte ·
+benannte Schritte (Fehler sagt, wo) · keine persönlichen Daten im Repo · Agent tippt keine
+Passwörter.
+
+## Skills
+
+**`browser-profile`** – eigenes Profil anlegen (Brave-Flatpak: unter
+`~/.var/app/com.brave.Browser/`), Browser mit `--remote-debugging-port` auf 127.0.0.1 starten,
+`@playwright/mcp` mit `--cdp-endpoint` in `.mcp.json`.
+
+**`recipe-author`**
+- Neu: API vorhanden? → API-Rezept. Sonst Klickpfad per MCP erforschen, Rezept schreiben, mit dem
+  Runner testen, PR.
+- Reparieren: Fehlerbericht des Runners (Rezept, Version, Schritt) → Pfad nachspielen, Rezept
+  korrigieren, Version erhöhen, testen, PR.
+
+## Schnittstellen
+
+Abgeholt kennt keine anderen Apps. Abnehmer (Haben, n8n, DATEV-Tools) hängen sich an:
+
+- **REST** `/api/v1` mit OpenAPI
+- **MCP** mit denselben Funktionen
+- **Webhooks** (Standard Webhooks, signiert): `document.created` mit Metadaten und Download-Link
+- **Feed** `GET /api/v1/documents?after=<cursor>`
+
+Haben: Webhook-Adresse in Abgeholt eintragen oder Feed abfragen.
+
+## Technologien
+
+| Zweck | Wahl |
+|---|---|
+| Sprache, Runtime | TypeScript strict, Bun |
+| Browser-Steuerung | `playwright` (`chromium.connectOverCDP`), `@playwright/mcp` |
+| UI | TanStack Start, Router, Query; Tailwind 4, shadcn-Stil |
+| REST | Hono mit `@hono/zod-openapi` |
+| MCP-Server | `@modelcontextprotocol/sdk` |
+| Webhooks | `standardwebhooks` |
+| Validierung | Zod |
+| Datenbank | SQLite (`bun:sqlite`) mit Drizzle |
+| Tests | Vitest, Playwright E2E gegen ein Fake-Portal |
+| Lint, Format | Biome, `tsc --noEmit` |
+| Doku | MkDocs Material |
+| CI, Release | Workflows aus `firsttris/workflows` |
+
+## Phasen
+
+| | |
+|---|---|
+| 0 | Gerüst, Rezept-Vertrag, Runner (CLI), beide Skills |
+| 1 | Rezepte: Amazon, eBay, Smartmobil, ein API-Rezept |
+| 2 | App: SQLite, REST, MCP, Webhooks, Web-UI, regelmäßiger Abruf |
+| 3 | 2FA (TOTP), Hinweis bei fehlendem Login |
+| 4 | Rezept-CI (Schema, Lint, PII-Prüfung), Reparatur-PRs per Agent |
+
+## Offen
+
+- Eingang für Webhooks/Feed in Haben
+- Nutzungsbedingungen der Portale in der README erwähnen
