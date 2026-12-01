@@ -22,7 +22,7 @@ body:
     id: erwartet
     attributes:
       label: Was hast du erwartet, was ist stattdessen passiert?
-      description: Meldungen bitte im genauen Wortlaut, bei einem Rezept mit dem Schritt aus dem Protokoll („Schritt ‚…‘: …“).
+      description: "Meldungen bitte im genauen Wortlaut, bei einem Rezept mit dem Schritt aus dem Protokoll („Schritt ‚…‘: …“)."
   - type: dropdown
     id: bereich
     attributes:

@@ -6,7 +6,7 @@ body:
     id: anlass
     attributes:
       label: Worum geht es?
-      description: Was willst du erreichen, und was hindert dich heute daran? Für ein neues Portal: welches, und wo dort die Rechnungen liegen.
+      description: "Was willst du erreichen, und was hindert dich heute daran? Für ein neues Portal: welches, und wo dort die Rechnungen liegen."
     validations:
       required: true
   - type: textarea
