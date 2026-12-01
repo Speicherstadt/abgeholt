@@ -41,6 +41,10 @@ jobs:
     container:
       image: ${{ needs.image.outputs.image }}
       options: --ipc=host
+    # Im Container ist die Standard-Shell sh (dash), die kein „set -o pipefail“ kennt
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v7
         with:
