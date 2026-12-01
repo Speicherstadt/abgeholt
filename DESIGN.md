@@ -29,12 +29,12 @@ dunkel, dem System folgend.
 | Token | Hell | Dunkel | Wofür |
 | --- | --- | --- | --- |
 | `--background` | `#ffffff` | `#09090b` | Fläche |
-| `--muted` | `#fafafa` | `#18181b` | Leiste der Reiter, ruhige Flächen |
+| `--muted` | `#fafafa` | `#18181b` | Seitenleiste, Protokoll, ruhige Flächen |
 | `--accent` | `#f4f4f5` | `#27272a` | gewählte Zeile, Hover |
 | `--border` | `#e4e4e7` | `#27272a` | Linien, Rahmen von Karten und Tabellen |
 | `--control-border` | `#878790` | `#71717a` | Rahmen interaktiver Felder und Outline-Knöpfe (mindestens 3:1) |
 | `--foreground` | `#09090b` | `#fafafa` | Text |
-| `--muted-foreground` | `#71717a` | `#a1a1aa` | Nebentext (mindestens 4,5:1) |
+| `--muted-foreground` | `#6b6b74` | `#a1a1aa` | Nebentext (mindestens 4,5:1, auch auf `--muted`) |
 | `--primary` | `#18181b` | `#fafafa` | Hauptknopf |
 | `--primary-foreground` | `#fafafa` | `#18181b` | Text auf `--primary` |
 | `--success` | `#15803d` | `#4ade80` | Abruf erfolgreich, zugestellt |
@@ -49,7 +49,9 @@ Kein Rot/Grün als einziges Merkmal: dazu immer Text. Text auf `--warning-surfac
 
 - **Geist** für Text, **Geist Mono** für Kennungen, URLs und Protokolle; selbst ausgeliefert. Ziffern in Tabellen
   gleich breit (`tabular-nums`), Beträge rechtsbündig.
-- Größen: 12 px Nebentext, 13 px Text am Desktop, 15 px am Handy, 15 px Abschnittstitel, 18 px Name im Kopf.
+- Größen als Tokens in `styles.css`, keine freien Pixelwerte: `text-mini` 11 px (Leiste am Handy), `text-meta` 12 px
+  (Nebentext), 13 px Text am Desktop und 15 px am Handy, `text-titel` 15 px (Abschnitte, Dialoge), `text-marke` 18 px,
+  `text-seite` 22 px (Titel der Seite).
 - Abstände im 4-px-Raster (Tailwind-Stufen), keine freien Pixelwerte; Radien 6 px Knöpfe, 8 px Felder, 12 px Karten
   und Dialoge.
 - Datum, Uhrzeit und Beträge über `datum`, `zeit` und `euro` (`src/ui/api.ts`), im Format der Sprache.
@@ -58,21 +60,25 @@ Kein Rot/Grün als einziges Merkmal: dazu immer Text. Text auf `--warning-surfac
 
 ## Aufbau
 
-- **Kopf**: Name „Abgeholt“, Untertitel, rechts die Sprache. Darunter die Reiter Konten, Rechnungen, Weitergabe,
-  Rezepte, Einstellungen; der gewählte steht im Anker der Adresse (`#rechnungen`).
-- **Inhalt** höchstens 72 rem breit, mittig; je Abschnitt Titel links, Hauptaktion rechts, darunter ein Satz zur
-  Einordnung, wo er nötig ist, dann Tabelle oder Formular.
+- **Navigation wie in den anderen Speicherstadt-Apps**: ab `md` eine Seitenleiste (`--muted`) mit Marke, den Bereichen
+  Konten, Rechnungen, Weitergabe, Rezepte und unten Einstellungen und Sprache; darunter eine Leiste am unteren Rand mit
+  allen fünf Bereichen (Icon und Wort, mindestens 56 px hoch). Der gewählte Bereich steht im Anker der Adresse
+  (`#rechnungen`), Zurück und Neuladen funktionieren. Ein Punkt (`--warning`) am Bereich zeigt, dass dort etwas auf
+  dich wartet (Konto mit Fehler, Anmeldung oder Code; gescheiterte Zustellung).
+- **Kopf der Seite**: Titel (`text-seite`), ein Satz zur Einordnung, rechts die Aktionen; höchstens eine `primary`.
+- **Inhalt** höchstens 72 rem breit, mittig; Listen in einer umrandeten Fläche, Abschnitte mit Titel links und
+  Aktion rechts. Ein Link „Zum Inhalt springen“ steht als erstes im Tab-Ablauf.
 - **Leer**: gestrichelter Kasten mit einem Satz, was hier erscheint und wie es dahin kommt.
-- **Handy (unter `md`)**: Reiter umbrechen statt abschneiden; Tabellen scrollen waagerecht in ihrem Rahmen, die
-  Seite nicht. Berührungsziele mindestens 44 px.
+- **Handy (unter `md`)**: Zeilen der Kontenliste stapeln sich, Aktionen brechen um; Tabellen scrollen waagerecht in
+  ihrem Rahmen, die Seite nie. Berührungsziele mindestens 44 px.
 
 | Bereich | Inhalt |
 | --- | --- |
-| Konten | Tabelle: Name, Rezept, Anmeldung, letzter Abruf, Ergebnis, Aktionen (Abrufen, Anmelden, Protokoll, Bearbeiten); Hauptaktion „Konto anlegen“; Dialoge für Konto, Protokoll und Code |
-| Rechnungen | Tabelle neueste zuerst: Datum, Rezept, Nummer, Titel, Betrag, Datei, Weitergabe; Klick zeigt darunter die Vorschau mit Herunterladen |
-| Weitergabe | Ziele (Hauptaktion „Ziel anlegen“, daneben „Haben anbinden“), darunter die Zustellungen mit Stand und „Jetzt senden“ |
-| Rezepte | Karten je Rezept mit Art (API, Browser), Version und Voraussetzungen; Ladefehler oben |
-| Einstellungen | Postfach für Einmalcodes als Formular mit Anbieter-Vorlagen und „Verbindung testen“ |
+| Konten | Liste: Name mit Rezept, Anmeldung, letzter Abruf mit Ergebnis; je Zeile der nächste Schritt als Knopf (Abrufen, Erneut abrufen, Anmelden, Code eingeben), dazu Icons für Neu anmelden, Protokoll, Bearbeiten; „Alle abrufen“ und Hauptaktion „Konto anlegen“ |
+| Rechnungen | Suche, Filter nach Konto und Monat, Anzahl und Summe je Währung; Tabelle neueste zuerst: Datum, Konto, Nummer, Titel, Betrag, Weitergabe, Herunterladen; Klick öffnet die Vorschau im breiten Dialog; 100 Zeilen, dann „weitere anzeigen“ |
+| Weitergabe | Hauptaktion „Haben anbinden“ (Adresse und Token), daneben „Anderes Ziel“ für jeden Datei-Webhook; Ziele als Liste, darunter die Zustellungen, Gescheiterte und Wartende zuerst |
+| Rezepte | Karten je Rezept mit Art (API, Browser), Version und README als Text mit Listen und Links (eigene kleine Darstellung, kein HTML); Ladefehler oben |
+| Einstellungen | Je Bereich Erklärung links, Formular rechts: Postfach für Einmalcodes mit Anbieter-Vorlagen und „Verbindung testen“, Sprache |
 
 ## Komponenten
 
@@ -83,9 +89,13 @@ Eigene Komponenten in `src/ui/components/`, ohne Bibliothek, auf nativen Element
 | Button | `<button>` | Varianten `primary`, `outline`, `ghost`, `icon`; Größen `sm`, `md`, `lg` |
 | Badge | `<span>` | Ton `neutral`, `success`, `warning`, `danger`, immer mit Wort |
 | Eingabe, Auswahl | `<input>`, `<select>` mit `<label>` | Hinweis und Fehler darunter, per `aria-describedby` verbunden |
-| Dialog | `<dialog>` mit `showModal()` | Fokusfalle und Esc vom Browser; Hauptaktion rechts unten, Löschen links |
-| Reiter | Rollen `tablist`/`tab`/`tabpanel` | Pfeiltasten, Home/End |
+| Dialog | `<dialog>` mit `showModal()` | Fokusfalle und Esc vom Browser; Hauptaktion rechts unten, Löschen links; `breite="breit"` für Vorschau und Protokoll |
+| Rückfrage | Dialog `Bestaetigung` | vor Löschen und Entfernen, nie `confirm()` |
+| Mehrzeiliges Feld | `<textarea>` mit `<label>` | Mono, ohne Rechtschreibprüfung; für Header und Parameter |
 | Tabelle | `<table>` mit `<caption>` (unsichtbar) | dicht, Zeilen mit Linie, waagerecht scrollbar |
+
+Aktionen sperren sich, solange sie laufen (kein doppelter Klick), und melden Erfolg in einer bleibenden
+Live-Region (`role="status"`), Fehler mit `role="alert"`.
 
 Zustände eines Abrufs und einer Zustellung als Badge: läuft (`warning`), wartet auf dich (`warning`), erfolgreich
 (`success`), Anmeldung nötig (`warning`), fehlgeschlagen (`danger`); wartet, zugestellt, gescheitert.

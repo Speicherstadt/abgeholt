@@ -18,7 +18,7 @@ export const Select = (props: SelectProps) => {
       </label>
       <select
         id={id}
-        class="h-9 rounded-md border border-control-border bg-background px-3 outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-foreground"
+        class="h-9 min-w-0 rounded-md border border-control-border bg-background px-3 outline-hidden max-md:h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-foreground"
         {...rest}
       >
         {props.children}

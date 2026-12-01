@@ -160,15 +160,14 @@ for (const [schema, name] of [
     colorScheme: schema,
     locale: "de-DE",
   });
-  await page.goto(`http://127.0.0.1:${server.port}/`);
-  for (const [tab, label] of [
-    ["konten", "Konten"],
-    ["rechnungen", "Rechnungen"],
+  for (const [bereich, fertig] of [
+    ["konten", "list"],
+    ["rechnungen", "table"],
   ] as const) {
-    await page.getByRole("tab", { name: label }).click();
-    await page.getByRole("tabpanel").getByRole("table").first().waitFor();
+    await page.goto(`http://127.0.0.1:${server.port}/#${bereich}`);
+    await page.getByRole("main").getByRole(fertig).first().waitFor();
     await page.waitForTimeout(300);
-    await page.screenshot({ path: join(outDir, `${tab}-${name}.png`) });
+    await page.screenshot({ path: join(outDir, `${bereich}-${name}.png`) });
   }
   await page.close();
 }

@@ -25,6 +25,9 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
   return data as T;
 }
 
+/** So viele Rechnungen lädt die Oberfläche auf einmal; Suche und Filter laufen über diese */
+export const RECHNUNGEN_GRENZE = 500;
+
 export const api = {
   recipes: () =>
     call<{ data: Recipe[]; errors: { id: string; message: string }[] }>("GET", "/recipes"),
@@ -36,6 +39,12 @@ export const api = {
   forgetSession: (id: string) => call<Account>("DELETE", `/accounts/${id}/session`),
   answer: (runId: string, promptId: string, code: string) =>
     call<Run>("POST", `/runs/${runId}/answer`, { promptId, code }),
+  startAll: () => call<{ queued: number }>("POST", "/runs/all"),
+  overview: () =>
+    call<{ accountsNeedingAttention: number; failedDeliveries: number; fetchingAll: boolean }>(
+      "GET",
+      "/overview",
+    ),
   startRun: (accountId: string, since?: string) =>
     call<Run>("POST", `/accounts/${accountId}/runs`, since ? { since } : {}),
   runs: (accountId: string) =>
@@ -43,7 +52,7 @@ export const api = {
       (r) => r.data,
     ),
   invoices: () =>
-    call<{ data: Invoice[]; total: number }>("GET", "/invoices?limit=500").then((r) => r.data),
+    call<{ data: Invoice[]; total: number }>("GET", `/invoices?limit=${RECHNUNGEN_GRENZE}`),
   webhooks: () =>
     call<{ data: Webhook[]; placeholders: Record<string, string> }>("GET", "/webhooks"),
   createWebhook: (body: unknown) => call<Webhook>("POST", "/webhooks", body),
@@ -65,8 +74,14 @@ export const api = {
 export const fileUrl = (invoiceId: string, download = false) =>
   `/api/v1/invoices/${invoiceId}/file${download ? "?download=1" : ""}`;
 
-/** Sprache der Oberfläche als Locale für Datum und Betrag (Englisch mit europäischem Datum) */
+/** Sprache der Oberfläche als Locale für Datum und Betrag */
 const intl = () => (getLocale() === "en" ? "en-GB" : "de-DE");
+
+/** Ein Datumsformat überall: 01.12.2026, auf Englisch 1 Dec 2026 (eindeutig, anders als 01/12/2026) */
+const datumsFormat = (): Intl.DateTimeFormatOptions =>
+  getLocale() === "en"
+    ? { day: "numeric", month: "short", year: "numeric" }
+    : { day: "2-digit", month: "2-digit", year: "numeric" };
 
 export const euro = (cents: number | null, currency: string | null) =>
   cents === null
@@ -76,7 +91,25 @@ export const euro = (cents: number | null, currency: string | null) =>
       );
 
 export const datum = (iso: string | null) =>
-  iso ? new Date(iso.length === 10 ? `${iso}T00:00:00` : iso).toLocaleDateString(intl()) : "";
+  iso
+    ? new Date(iso.length === 10 ? `${iso}T00:00:00` : iso).toLocaleDateString(
+        intl(),
+        datumsFormat(),
+      )
+    : "";
 
 export const zeit = (iso: string | null) =>
-  iso ? new Date(iso).toLocaleString(intl(), { dateStyle: "short", timeStyle: "short" }) : "";
+  iso
+    ? new Date(iso).toLocaleString(intl(), {
+        ...datumsFormat(),
+        hour: "2-digit",
+        minute: "2-digit",
+      })
+    : "";
+
+/** Monat einer Rechnung als Schlüssel (2026-11) und lesbar (November 2026) */
+export const monat = (iso: string) =>
+  new Date(`${iso.slice(0, 7)}-01T00:00:00`).toLocaleDateString(intl(), {
+    month: "long",
+    year: "numeric",
+  });
