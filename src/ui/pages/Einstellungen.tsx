@@ -4,6 +4,7 @@ import { api, type MailSettings } from "../api.ts";
 import { Button } from "../components/button.tsx";
 import { Input } from "../components/input.tsx";
 import { Select } from "../components/select.tsx";
+import { Themawahl } from "../darstellung.tsx";
 import { m } from "../paraglide/messages.js";
 import { Sprachwahl } from "../sprache.tsx";
 import { aktion, Bestaetigung, Fehler, Kopf, Laedt, Meldung } from "./Teile.tsx";
@@ -50,8 +51,14 @@ export const Einstellungen = () => {
         <Bereich titel={m.zugang_titel()} text={m.zugang_intro()}>
           <Zugang />
         </Bereich>
-        <Bereich titel={m.sprache_label()} text={m.sprache_intro()}>
-          <Sprachwahl class="max-w-xs" />
+        <Bereich titel={m.darstellung_titel()} text={m.darstellung_intro()}>
+          <div class="flex max-w-xs flex-col gap-3">
+            <Themawahl />
+            <Sprachwahl />
+            <p class="text-meta text-muted-foreground tabular-nums" translate="no">
+              {m.version({ version: __APP_VERSION__ })}
+            </p>
+          </div>
         </Bereich>
       </div>
     </>

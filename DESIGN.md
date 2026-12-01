@@ -61,7 +61,7 @@ Kein Rot/Grün als einziges Merkmal: dazu immer Text. Text auf `--warning-surfac
 ## Aufbau
 
 - **Navigation wie in den anderen Speicherstadt-Apps**: ab `md` eine Seitenleiste (`--muted`) mit Marke, den Bereichen
-  Konten, Rechnungen, Weitergabe, Rezepte und unten Einstellungen und Sprache; darunter eine Leiste am unteren Rand mit
+  Konten, Rechnungen, Weitergabe, Rezepte und unten Einstellungen, Farben (System, Hell, Dunkel als drei Knöpfe wie in Soll, je Browser gemerkt), Sprache und Version; darunter eine Leiste am unteren Rand mit
   allen fünf Bereichen (Icon und Wort, mindestens 56 px hoch). Der gewählte Bereich steht im Anker der Adresse
   (`#rechnungen`), Zurück und Neuladen funktionieren. Ein Punkt (`--warning`) am Bereich zeigt, dass dort etwas auf
   dich wartet (Konto mit Fehler, Anmeldung oder Code; gescheiterte Zustellung).
