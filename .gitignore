@@ -1,3 +1,10 @@
 node_modules/
+dist/
 out/
 .env
+# Laufzeitdaten der App (Datenbank, Rechnungen, Schlüssel)
+data/
+# Testdaten und Berichte
+.test-data/
+test-results/
+playwright-report/

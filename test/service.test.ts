@@ -1,0 +1,306 @@
+/**
+ * Ablauf ohne Browser: API-Rezept im Speicher → Abruf → Datei im Datenordner → Datei-Webhook mit
+ * der Einstellung für Haben aus docs/plan.md. Die gesendete Anfrage wird gegen das Upload-Schema
+ * von Haben geprüft (apps/web/src/server/modules/api/belege-schemas.ts in Speicherstadt/haben).
+ */
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { defineApiRecipe } from "../src/recipe/contract.ts";
+import { openDb } from "../src/server/db/index.ts";
+import { loadCipher } from "../src/server/secrets.ts";
+import { createService, retryDelaysMs, type Service } from "../src/server/service.ts";
+import { testDir, until } from "./helpers.ts";
+
+const pdf = (text: string) => new TextEncoder().encode(`%PDF-1.4\n% ${text}\n%%EOF\n`);
+
+const portal = [
+  { id: "R-3", date: "2026-11-02", total: 1999, title: "November" },
+  { id: "R-2", date: "2026-10-02", total: 1999, title: "Oktober" },
+  { id: "R-1", date: "2025-01-02", total: 2499, title: "Alt" },
+];
+let downloads: string[] = [];
+
+const recipe = defineApiRecipe({
+  id: "beispiel",
+  name: "Beispiel",
+  version: "1.2.0",
+  secrets: [{ name: "token", label: "API-Token" }],
+  async listInvoices({ secrets, step }) {
+    return step("Rechnungen abfragen", () => {
+      if (secrets.token !== "t") throw new Error("HTTP 401");
+      return portal;
+    });
+  },
+  async download({ step }, invoice) {
+    return step("PDF herunterladen", () => {
+      downloads.push(invoice.id);
+      return { bytes: pdf(invoice.id), filename: `${invoice.id}.pdf` };
+    });
+  },
+});
+
+/** Prüft eine Anfrage wie Haben: Token, multipart, nur bekannte Felder, Referenz-Regeln. */
+async function habenAccepts(request: Request): Promise<string[]> {
+  const problems: string[] = [];
+  if (request.headers.get("authorization") !== "Bearer hb_test") problems.push("Token");
+  if (!/^multipart\/form-data\b/i.test(request.headers.get("content-type") ?? ""))
+    problems.push("multipart");
+  const form = await request.formData();
+  const allowed = new Set(["datei", "file", "dateiname", "note", "externalSource", "externalId"]);
+  for (const key of form.keys()) if (!allowed.has(key)) problems.push(`unbekanntes Feld ${key}`);
+  if (!(form.get("datei") instanceof File)) problems.push("datei fehlt");
+  const source = String(form.get("externalSource") ?? "");
+  const id = String(form.get("externalId") ?? "");
+  if (!/^[a-z0-9][a-z0-9._-]*$/.test(source) || source.length > 40) problems.push("externalSource");
+  if (!id || id.length > 100) problems.push("externalId");
+  if (String(form.get("dateiname") ?? "").length > 200) problems.push("dateiname");
+  return problems;
+}
+
+describe("Abruf und Weitergabe", () => {
+  let service: Service;
+  let cleanup: () => Promise<void>;
+  let close: () => void;
+  let now: Date;
+  let sent: { url: string; form: FormData; problems: string[] }[];
+  let answer: () => number;
+
+  beforeEach(async () => {
+    const t = await testDir("service");
+    cleanup = t.cleanup;
+    downloads = [];
+    sent = [];
+    answer = () => 201;
+    now = new Date("2026-12-01T10:00:00Z");
+    const db = openDb(`${t.dir}/abgeholt.db`);
+    close = () => db.$client.close();
+    service = createService({
+      db,
+      dataDir: t.dir,
+      recipes: new Map([["beispiel", { recipe, readme: null }]]),
+      cipher: await loadCipher(t.dir),
+      now: () => now,
+      fetch: (async (input: RequestInfo | URL, init?: RequestInit) => {
+        const request = new Request(input, init);
+        const problems = await habenAccepts(request.clone());
+        sent.push({ url: request.url, form: await request.formData(), problems });
+        return new Response("{}", { status: answer() });
+      }) as typeof fetch,
+    });
+  });
+
+  afterEach(async () => {
+    await service.idle();
+    close();
+    await cleanup();
+  });
+
+  async function runAndWait(accountId: string, since?: string) {
+    const run = await service.startRun(accountId, since ? { since } : {});
+    await service.idle();
+    return service.getRun(run.id);
+  }
+
+  it("holt neue Rechnungen ab dem Stichtag und lädt keine doppelt", async () => {
+    const account = await service.createAccount({
+      recipeId: "beispiel",
+      name: "Privat",
+      secrets: { token: "t" },
+    });
+    expect(account.secretNames).toEqual(["token"]);
+    expect(JSON.stringify(account)).not.toContain('"t"');
+
+    const first = await runAndWait(account.id);
+    expect(first).toMatchObject({
+      status: "ok",
+      since: "2025-12-01",
+      found: 3,
+      downloaded: 2,
+      skipped: 1,
+    });
+    expect(downloads).toEqual(["R-3", "R-2"]);
+
+    const second = await runAndWait(account.id, "2025-01-01");
+    expect(second).toMatchObject({ status: "ok", downloaded: 1, skipped: 2 });
+    expect(downloads).toEqual(["R-3", "R-2", "R-1"]);
+
+    const list = service.listInvoices({});
+    expect(list.total).toBe(3);
+    expect(list.data[0]).toMatchObject({
+      invoiceId: "R-3",
+      kind: "pdf",
+      total: 1999,
+      currency: "EUR",
+    });
+    const file = await service.getInvoiceFile(list.data[0]!.id);
+    expect(new TextDecoder().decode(file.bytes)).toContain("R-3");
+    expect(file.filename).toBe("beispiel_2026-11-02_R-3.pdf");
+  });
+
+  it("nach erfolgreichem Abruf beginnt der nächste 31 Tage davor", async () => {
+    const account = await service.createAccount({
+      recipeId: "beispiel",
+      name: "Privat",
+      secrets: { token: "t" },
+    });
+    await runAndWait(account.id);
+    now = new Date("2027-01-15T10:00:00Z");
+    expect((await runAndWait(account.id)).since).toBe("2026-10-31");
+  });
+
+  it("meldet Rezept, Version und Schritt, wenn ein Schritt bricht", async () => {
+    const account = await service.createAccount({
+      recipeId: "beispiel",
+      name: "Falsch",
+      secrets: { token: "x" },
+    });
+    const run = await runAndWait(account.id);
+    expect(run).toMatchObject({ status: "failed", recipeId: "beispiel", recipeVersion: "1.2.0" });
+    expect(run.errors).toEqual([{ step: "Rechnungen abfragen", message: "HTTP 401" }]);
+  });
+
+  it("fehlendes Geheimnis bricht vor dem Rezept ab", async () => {
+    const account = await service.createAccount({ recipeId: "beispiel", name: "Leer" });
+    const run = await runAndWait(account.id);
+    expect(run.errors).toEqual([{ step: "Konto prüfen", message: "Geheimnis fehlt: API-Token" }]);
+  });
+
+  it("gibt jede neue Rechnung so an Haben weiter, wie Haben sie annimmt", async () => {
+    const hook = await service.createWebhook({
+      name: "Haben",
+      url: "https://haben.example/api/v1/belege",
+      headers: { Authorization: "Bearer hb_test" },
+      fileField: "datei",
+      params: {
+        externalSource: "abgeholt",
+        externalId: "{{recipe}}:{{invoice_id}}",
+        dateiname: "{{recipe}} {{date}} {{invoice_id}}",
+      },
+    });
+    expect(hook.headerNames).toEqual(["Authorization"]);
+    expect(JSON.stringify(hook)).not.toContain("hb_test");
+
+    const account = await service.createAccount({
+      recipeId: "beispiel",
+      name: "Privat",
+      secrets: { token: "t" },
+    });
+    await runAndWait(account.id);
+
+    expect(sent.map((s) => s.problems)).toEqual([[], []]);
+    expect(sent.map((s) => s.form.get("externalId")).sort()).toEqual([
+      "beispiel:R-2",
+      "beispiel:R-3",
+    ]);
+    const r3 = sent.find((s) => s.form.get("externalId") === "beispiel:R-3")!;
+    expect(r3.form.get("dateiname")).toBe("beispiel 2026-11-02 R-3");
+    expect(r3.form.get("externalSource")).toBe("abgeholt");
+    expect((r3.form.get("datei") as File).type).toBe("application/pdf");
+    expect(service.listDeliveries({}).map((d) => d.status)).toEqual(["sent", "sent"]);
+  });
+
+  it("wiederholt bei 5xx mit wachsendem Abstand und gibt bei 4xx auf", async () => {
+    await service.createWebhook({
+      name: "Haben",
+      url: "https://haben.example/api/v1/belege",
+      headers: { Authorization: "Bearer hb_test" },
+      fileField: "datei",
+      params: { externalSource: "abgeholt", externalId: "{{recipe}}:{{invoice_id}}" },
+    });
+    answer = () => 503;
+    const account = await service.createAccount({
+      recipeId: "beispiel",
+      name: "Privat",
+      secrets: { token: "t" },
+    });
+    await runAndWait(account.id, "2026-11-01");
+    let [delivery] = service.listDeliveries({});
+    expect(delivery).toMatchObject({ status: "pending", attempts: 1, responseStatus: 503 });
+    expect(delivery!.nextAttemptAt).toBe(new Date(now.getTime() + retryDelaysMs[0]!).toISOString());
+
+    // Noch nicht fällig: kein Versuch
+    await service.processDueDeliveries();
+    expect(sent).toHaveLength(1);
+
+    now = new Date(now.getTime() + retryDelaysMs[0]!);
+    answer = () => 201;
+    await service.processDueDeliveries();
+    [delivery] = service.listDeliveries({});
+    expect(delivery).toMatchObject({
+      status: "sent",
+      attempts: 2,
+      responseStatus: 201,
+      lastError: null,
+    });
+
+    // 401 (Token abgelaufen): endgültig, bis jemand es von Hand erneut versucht
+    const run = await service.startRun(account.id, { since: "2025-01-01" });
+    answer = () => 401;
+    await service.idle();
+    await until(
+      () => service.listDeliveries({ status: "failed" }),
+      (d) => d.length === 2,
+    );
+    expect(service.getRun(run.id).status).toBe("ok");
+    const failed = service.listDeliveries({ status: "failed" })[0]!;
+    answer = () => 200;
+    expect(await service.retryDelivery(failed.id)).toMatchObject({
+      status: "sent",
+      responseStatus: 200,
+    });
+  });
+
+  it("weist unbekannte Platzhalter und ungültige URLs zurück", async () => {
+    await expect(
+      service.createWebhook({ name: "x", url: "https://a/{{doc_id}}", params: {} }),
+    ).rejects.toThrow("{{doc_id}}");
+    await expect(service.createWebhook({ name: "x", url: "ftp://a" })).rejects.toThrow("http");
+  });
+
+  it("schickt vorhandene Rechnungen an ein neues Ziel", async () => {
+    const account = await service.createAccount({
+      recipeId: "beispiel",
+      name: "Privat",
+      secrets: { token: "t" },
+    });
+    await runAndWait(account.id);
+    const hook = await service.createWebhook({
+      name: "Haben",
+      url: "https://haben.example/api/v1/belege",
+      headers: { Authorization: "Bearer hb_test" },
+      fileField: "datei",
+      params: { externalSource: "abgeholt", externalId: "{{recipe}}:{{invoice_id}}" },
+    });
+    expect(service.sendExisting(hook.id)).toEqual({ queued: 2 });
+    await service.idle();
+    await until(
+      () => service.listDeliveries({ status: "sent" }),
+      (d) => d.length === 2,
+    );
+    expect(service.sendExisting(hook.id)).toEqual({ queued: 0 });
+  });
+
+  it("leere Werte beim Ändern behalten gespeicherte Geheimnisse und Header", async () => {
+    const account = await service.createAccount({
+      recipeId: "beispiel",
+      name: "Privat",
+      secrets: { token: "t" },
+    });
+    await service.updateAccount(account.id, { name: "Neu", secrets: { token: "" } });
+    expect((await runAndWait(account.id)).status).toBe("ok");
+
+    const hook = await service.createWebhook({
+      name: "Haben",
+      url: "https://haben.example/api/v1/belege",
+      headers: { Authorization: "Bearer hb_test" },
+      fileField: "datei",
+      params: { externalSource: "abgeholt", externalId: "{{recipe}}:{{invoice_id}}" },
+    });
+    await service.updateWebhook(hook.id, { headers: { Authorization: "" } });
+    service.sendExisting(hook.id);
+    await service.idle();
+    await until(
+      () => service.listDeliveries({ status: "sent" }),
+      (d) => d.length === 2,
+    );
+  });
+});
