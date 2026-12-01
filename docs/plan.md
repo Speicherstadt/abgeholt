@@ -1,3 +1,7 @@
+---
+description: Der Plan hinter Abgeholt – Rezepte, Skills, Browser und Anmeldung, Schnittstellen, Technologien und Phasen.
+---
+
 # Abgeholt – Plan
 
 Holt Rechnungen aus Online-Portalen und gibt sie über offene Schnittstellen weiter. Läuft beim

@@ -12,13 +12,15 @@ ohne dass deine Zugangsdaten bei einem fremden Dienst liegen.
 [![CI](https://github.com/Speicherstadt/abgeholt/actions/workflows/ci.yml/badge.svg)](https://github.com/Speicherstadt/abgeholt/actions/workflows/ci.yml)
 [![Lizenz: AGPL-3.0](https://img.shields.io/badge/Lizenz-AGPL--3.0-blue)](LICENSE)
 [![Rezepte](https://img.shields.io/badge/Rezepte-5-16a34a)](recipes/)
+[![Doku](https://img.shields.io/badge/Doku-speicherstadt.org%2Fabgeholt-4f46e5?logo=zensical&logoColor=white)](https://speicherstadt.org/abgeholt/)
 
 [Warum?](#warum-abgeholt) •
 [Funktionen](#funktionen) •
 [Rezepte](#rezepte) •
 [Schnellstart](#schnellstart) •
 [Rezepte entwickeln](#rezepte-entwickeln) •
-[FAQ](#faq)
+[FAQ](#faq) •
+[Dokumentation](https://speicherstadt.org/abgeholt/)
 
 <sub>English: Abgeholt ("picked up") fetches your invoices from online portals – by API or by a headless browser
 with your own session – and hands them on via file webhook, e.g. to the bookkeeping app Haben. Self-hosted,
