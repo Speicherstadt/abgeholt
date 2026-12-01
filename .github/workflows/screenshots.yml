@@ -4,7 +4,8 @@ name: Screenshots erneuern
 # die Oberfläche, legt ausgedachte Beispieldaten in einem frischen Datenordner an und fotografiert Konten,
 # Rechnungen, Weitergabe und Rezepte, hell und dunkel. Nur von Hand: Actions › Screenshots erneuern › Run workflow.
 # Geänderte Bilder gehen als „Screenshots erneuert“ direkt auf den Zweig, auf dem der Lauf startet; gepusht wird mit
-# PROJECT_TOKEN der Organisation, wie in den anderen Speicherstadt-Repos.
+# dem GITHUB_TOKEN (contents: write), wie screenshots.yml in firsttris/workflows. Das PROJECT_TOKEN der Organisation
+# darf nur Projekte und Boards bearbeiten, nicht in Repos pushen.
 on:
   workflow_dispatch:
 
@@ -36,6 +37,9 @@ jobs:
   screenshots:
     needs: image
     runs-on: ubuntu-latest
+    # Push mit dem GITHUB_TOKEN, wie screenshots.yml in firsttris/workflows; main hat keinen Ruleset
+    permissions:
+      contents: write
     timeout-minutes: 15
     # Browser und Schriften aus dem Image: gleiche Bilder bei jedem Lauf, kein playwright install
     container:
@@ -47,8 +51,6 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v7
-        with:
-          token: ${{ secrets.PROJECT_TOKEN }}
       - run: npm install --global bun@1.4
       - run: bun install --frozen-lockfile
       - run: bun run generate
