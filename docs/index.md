@@ -10,6 +10,9 @@ Abgeholt holt deine Rechnungen aus Online-Portalen, von Amazon bis zum Mobilfunk
 etwa an [Haben](https://haben.app/). Open Source, auf deinem eigenen Rechner, ohne Abo und ohne dass deine
 Zugangsdaten bei einem fremden Dienst liegen.
 
+![Abgeholt: Rechnungen von Amazon, Cloudflare, GitHub, eBay und smartmobil mit Datum, Betrag und Stand der Weitergabe an Haben](assets/screenshots/rechnungen-hell.png#only-light)
+![Abgeholt: Rechnungen von Amazon, Cloudflare, GitHub, eBay und smartmobil, dunkles Design](assets/screenshots/rechnungen-dunkel.png#only-dark)
+
 [Schnellstart](schnellstart.md){ .md-button .md-button--primary } [Rezepte](rezepte.md){ .md-button } [Auf GitHub](https://github.com/Speicherstadt/abgeholt){ .md-button }
 
 !!! warning "Beta"

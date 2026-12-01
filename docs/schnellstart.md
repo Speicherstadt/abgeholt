@@ -25,6 +25,9 @@ bun run start                      # http://localhost:4317
 4. Unter **Rechnungen** liegen sie dann zum Ansehen und Herunterladen; unter **Weitergabe** schickst du sie
    [an Haben oder eine andere App](weitergabe.md).
 
+![Konten in Abgeholt: Amazon, Cloudflare, GitHub, Handyvertrag und eBay mit Anmeldung, letztem Abruf und Ergebnis](assets/screenshots/konten-hell.png#only-light)
+![Konten in Abgeholt, dunkles Design](assets/screenshots/konten-dunkel.png#only-dark)
+
 ## Daten und Sicherheit
 
 Abgeholt hört nur auf 127.0.0.1 und hat keine eigene Anmeldung; Anfragen von fremden Webseiten (anderer Host oder
