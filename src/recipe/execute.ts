@@ -18,6 +18,7 @@ import {
   RecipeStepError,
 } from "./contract.ts";
 import { detectFileKind, type FileKind } from "./file-kind.ts";
+import type { MailCodeOptions } from "./mail-code.ts";
 import { parseTotpSecret, totp } from "./totp.ts";
 
 export interface ExecuteOptions {
@@ -38,6 +39,8 @@ export interface ExecuteOptions {
   onInvoice(invoice: InvoiceRef, file: InvoiceFile & { kind: FileKind }): Promise<void>;
   /** Fragt den Nutzer nach einem Code (UI-Dialog); fehlt es, scheitert ctx.ask.code. */
   askCode?(label: string, signal: AbortSignal): Promise<string>;
+  /** Code aus dem hinterlegten Postfach; null, wenn keins da ist oder keine Mail kam. */
+  mailCode?(options: MailCodeOptions, signal: AbortSignal): Promise<string | null>;
   log?(line: string): void;
   signal?: AbortSignal;
   fetch?: typeof fetch;
@@ -55,11 +58,20 @@ const isoDate = /^\d{4}-\d{2}-\d{2}$/;
 /** Kontext ohne Browser; Browser-Rezepte ergänzen page, context und die Downloads. */
 export function baseContext(
   recipe: Recipe,
-  options: Pick<ExecuteOptions, "secrets" | "credentials" | "askCode" | "log" | "signal">,
+  options: Pick<
+    ExecuteOptions,
+    "secrets" | "credentials" | "askCode" | "mailCode" | "log" | "signal"
+  >,
 ): BaseContext {
   const log = options.log ?? (() => {});
   const signal = options.signal ?? new AbortController().signal;
   const totpSecret = options.credentials?.totpSecret?.trim();
+  const askCode = async (label: string) => {
+    if (!options.askCode)
+      throw new Error(`Eingabe nötig („${label}“), aber niemand kann antworten`);
+    log(`? ${label}`);
+    return options.askCode(label, signal);
+  };
   return {
     secrets: Object.freeze({ ...options.secrets }),
     signal,
@@ -69,12 +81,16 @@ export function baseContext(
       if (!totpSecret) throw new Error("Kein TOTP-Geheimnis am Konto hinterlegt");
       return totp(parseTotpSecret(totpSecret));
     },
-    ask: {
-      async code(label) {
-        if (!options.askCode)
-          throw new Error(`Eingabe nötig („${label}“), aber niemand kann antworten`);
-        log(`? ${label}`);
-        return options.askCode(label, signal);
+    ask: { code: askCode },
+    mail: {
+      async code(mailOptions) {
+        log(`✉ ${mailOptions.label}`);
+        const code = options.mailCode ? await options.mailCode(mailOptions, signal) : null;
+        if (code) {
+          log("✉ Code aus dem Postfach gelesen");
+          return code;
+        }
+        return askCode(mailOptions.label);
       },
     },
     async step(name, fn) {

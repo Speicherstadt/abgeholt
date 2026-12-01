@@ -80,7 +80,8 @@ Der Kontext eines Rezepts (`ctx`) bietet:
 | `fetchFile(url)` | Lädt eine URL mit der Sitzung: `{ status, contentType, bytes }` |
 | `download(trigger)` | Löst einen Download im Browser aus und liefert die Datei |
 | `totp()`, `hasTotp` | TOTP-Code aus dem hinterlegten Geheimnis (für `login`) |
-| `ask.code(label)` | Fragt den Nutzer in der App nach einem Code per SMS oder E-Mail |
+| `mail.code({ from, subject?, pattern?, label })` | Code aus einer E-Mail: liest ihn aus dem Postfach unter Einstellungen; ohne Postfach oder ohne Mail fragt es wie `ask.code`. Erst aufrufen, wenn das Portal die Mail ausgelöst hat |
+| `ask.code(label)` | Fragt den Nutzer in der App nach einem Code, etwa per SMS |
 
 Testen: `bun run start`, Konto anlegen, abrufen, im Protokoll jeden Schritt ansehen. Dann `bun run check` und ein
 Pull Request.

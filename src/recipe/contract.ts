@@ -5,6 +5,9 @@
  * Fehlerbericht sagt, wo es bricht: Rezept, Version, Schritt.
  */
 import type { BrowserContext, Page } from "playwright";
+import type { MailCodeOptions } from "./mail-code.ts";
+
+export type { MailCodeOptions };
 
 /** Eine Rechnung, wie das Portal sie auflistet. */
 export interface InvoiceRef {
@@ -53,6 +56,14 @@ export interface BaseContext {
   ask: {
     /** Wartet bis zu 10 Minuten auf die Eingabe; danach scheitert der Schritt. */
     code(label: string): Promise<string>;
+  };
+  /**
+   * Einmalcode aus einer E-Mail: wartet im hinterlegten Postfach auf eine neue Mail des Absenders
+   * und liest den Code heraus. Ohne Postfach, oder wenn keine Mail kommt, fragt es wie `ask.code`.
+   * Erst aufrufen, nachdem das Portal die Mail ausgelöst hat.
+   */
+  mail: {
+    code(options: MailCodeOptions): Promise<string>;
   };
 }
 

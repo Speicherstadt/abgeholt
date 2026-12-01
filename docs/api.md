@@ -38,6 +38,10 @@ Beschreibung liefert Abgeholt als OpenAPI 3.1 unter `/api/v1/openapi.json`.
 | `POST /webhooks/{id}/send-existing` | Alle schon abgeholten Rechnungen an dieses Ziel schicken |
 | `GET /deliveries` | Zustellungen auflisten |
 | `POST /deliveries/{id}/retry` | Zustellung sofort erneut versuchen |
+| `GET /settings/mail` | Postfach für Einmalcodes (ohne Passwort) und Vorlagen bekannter Anbieter |
+| `PUT /settings/mail` | Postfach speichern (leeres Passwort behält das gespeicherte) |
+| `DELETE /settings/mail` | Postfach entfernen |
+| `POST /settings/mail/test` | Am Postfach anmelden und den Ordner öffnen |
 
 Beispiel: alle Rechnungen eines Kontos seit Anfang 2024 abholen und den Stand abfragen.
 

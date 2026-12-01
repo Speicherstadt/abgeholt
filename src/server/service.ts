@@ -9,9 +9,11 @@ import type { Recipe } from "../recipe/contract.ts";
 import { executeRecipe } from "../recipe/execute.ts";
 import type { LoadedRecipe, RecipeLoadError } from "../recipe/loader.ts";
 import { interactiveLogin } from "../recipe/login-window.ts";
+import { type MailSource, waitForCode } from "../recipe/mail-code.ts";
 import { parseTotpSecret } from "../recipe/totp.ts";
 import type { Db } from "./db/index.ts";
-import { accounts, deliveries, invoices, runs, webhooks } from "./db/schema.ts";
+import { accounts, deliveries, invoices, runs, settings, webhooks } from "./db/schema.ts";
+import { imapSource, type MailSettings, testMailbox } from "./mail.ts";
 import type { Cipher } from "./secrets.ts";
 import { resolveInDataDir, safeName, storeInvoiceFile } from "./storage.ts";
 import { attemptDelivery } from "./webhook/deliver.ts";
@@ -49,6 +51,9 @@ export interface ServiceOptions {
   interactiveLogin?: typeof interactiveLogin;
   /** Wie lange ein Abruf auf eine Eingabe wartet */
   askTimeoutMs?: number;
+  /** Postfach für Einmalcodes; in Tests ersetzbar */
+  mailSource?: (settings: MailSettings) => MailSource;
+  testMailbox?: (settings: MailSettings) => Promise<{ messages: number }>;
 }
 
 /** Zugangsdaten liegen mit diesen Schlüsseln bei den Geheimnissen des Kontos. */
@@ -276,6 +281,70 @@ export function createService(options: ServiceOptions) {
     return getAccount(accountId);
   }
 
+  // --- Postfach für Einmalcodes ------------------------------------------------------------------
+
+  async function loadMailSettings(): Promise<MailSettings | null> {
+    const row = db.select().from(settings).where(eq(settings.key, "mail")).get();
+    if (!row) return null;
+    const v = await cipher.decrypt(row.valueCiphertext);
+    return {
+      host: v.host ?? "",
+      port: Number(v.port),
+      user: v.user ?? "",
+      password: v.password ?? "",
+      folder: v.folder || "INBOX",
+    };
+  }
+
+  /** Einstellungen ohne Passwort, für die Oberfläche */
+  async function getMailSettings() {
+    const mail = await loadMailSettings();
+    if (!mail) return null;
+    const { password, ...rest } = mail;
+    return { ...rest, hasPassword: password !== "" };
+  }
+
+  async function saveMailSettings(input: {
+    host: string;
+    port: number;
+    user: string;
+    password?: string;
+    folder?: string;
+  }) {
+    const current = await loadMailSettings();
+    const password = input.password || current?.password || "";
+    if (!password) throw new ServiceError(400, "Passwort fehlt");
+    const value = {
+      host: input.host.trim(),
+      port: String(input.port),
+      user: input.user.trim(),
+      password,
+      folder: input.folder?.trim() || "INBOX",
+    };
+    db.insert(settings)
+      .values({ key: "mail", valueCiphertext: await cipher.encrypt(value), updatedAt: iso() })
+      .onConflictDoUpdate({
+        target: settings.key,
+        set: { valueCiphertext: await cipher.encrypt(value), updatedAt: iso() },
+      })
+      .run();
+    return getMailSettings();
+  }
+
+  function deleteMailSettings() {
+    db.delete(settings).where(eq(settings.key, "mail")).run();
+  }
+
+  async function testMail() {
+    const mail = await loadMailSettings();
+    if (!mail) throw new ServiceError(400, "Kein Postfach hinterlegt");
+    try {
+      return await (options.testMailbox ?? testMailbox)(mail);
+    } catch (error) {
+      throw new ServiceError(400, error instanceof Error ? error.message : String(error));
+    }
+  }
+
   // --- Abrufe ----------------------------------------------------------------------------------
 
   function runView(row: typeof runs.$inferSelect) {
@@ -387,6 +456,21 @@ export function createService(options: ServiceOptions) {
             });
             setStatus("waiting");
           }),
+        mailCode: async (mailOptions, signal) => {
+          const mail = await loadMailSettings();
+          if (!mail) return null;
+          // Etwas vor jetzt: die Mail kann schon unterwegs sein, und die Uhren gehen auseinander
+          const since = new Date(now().getTime() - 60_000);
+          try {
+            return await waitForCode((options.mailSource ?? imapSource)(mail), mailOptions, {
+              since,
+              signal,
+            });
+          } catch (error) {
+            log.push(`✉ Postfach: ${error instanceof Error ? error.message : String(error)}`);
+            return null;
+          }
+        },
         log: (line) => {
           log.push(line);
           db.update(runs)
@@ -856,6 +940,10 @@ export function createService(options: ServiceOptions) {
     deleteAccount,
     forgetSession,
     importSession,
+    getMailSettings,
+    saveMailSettings,
+    deleteMailSettings,
+    testMail,
     startLogin,
     startRun,
     answerPrompt,

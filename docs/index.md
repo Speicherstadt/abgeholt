@@ -36,7 +36,7 @@ Monat und wollen dafür deine Passwörter. Abgeholt macht dasselbe auf deinem ei
 | Bereich | Was Abgeholt kann |
 |---|---|
 | 🔌 [Rezepte](rezepte.md) | Ein Ordner pro Portal: API-Rezepte mit Token, Browser-Rezepte headless im Hintergrund |
-| 🔐 [Anmelden](anmelden.md) | Login-Fenster mit der echten Seite des Portals; optional automatisch mit Zugangsdaten und TOTP; Codes per SMS oder E-Mail im Dialog |
+| 🔐 [Anmelden](anmelden.md) | Login-Fenster mit der echten Seite des Portals; optional automatisch mit Zugangsdaten und TOTP; Codes per E-Mail aus deinem Postfach, per SMS im Dialog |
 | 👥 Konten | Mehrere Konten beim selben Portal, jedes mit eigener Sitzung |
 | 📥 Abrufen | Ein Klick holt alles Neue; schon Abgeholtes wird nie doppelt geladen |
 | 🧾 Rechnungen | Liste, Vorschau von PDF und E-Rechnungs-XML, Download |

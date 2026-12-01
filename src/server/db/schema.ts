@@ -109,3 +109,10 @@ export const deliveries = sqliteTable(
     index("deliveries_due_idx").on(t.status, t.nextAttemptAt),
   ],
 );
+
+/** Einstellungen der App, je Schlüssel ein Chiffrat (etwa das Postfach für Einmalcodes). */
+export const settings = sqliteTable("settings", {
+  key: text("key").primaryKey(),
+  valueCiphertext: text("value_ciphertext").notNull(),
+  updatedAt: text("updated_at").notNull().default(now),
+});

@@ -322,6 +322,98 @@ describe("Abruf und Weitergabe", () => {
     await t.cleanup();
   });
 
+  it("liest einen Einmalcode aus dem Postfach, ohne Postfach fragt es im Dialog", async () => {
+    const t = await testDir("mail");
+    const db = openDb(`${t.dir}/abgeholt.db`);
+    const mailRecipe = defineApiRecipe({
+      id: "mailcode",
+      name: "Mailcode",
+      version: "1.0.0",
+      async listInvoices({ mail, step }) {
+        const code = await step("Code aus der Mail", () =>
+          mail.code({ from: "portal.example", label: "Code aus der E-Mail" }),
+        );
+        return [{ id: `R-${code}`, date: "2026-11-30" }];
+      },
+      async download() {
+        return { bytes: pdf("x") };
+      },
+    });
+    const gelesen: string[] = [];
+    const svc = createService({
+      db,
+      dataDir: t.dir,
+      recipes: new Map([["mailcode", { recipe: mailRecipe, readme: null }]]),
+      cipher: await loadCipher(t.dir),
+      now: () => now,
+      mailSource: (settings) => async () => {
+        gelesen.push(settings.user);
+        return [
+          {
+            from: "Werbung <news@shop.example>",
+            subject: "Sale",
+            date: now,
+            text: "Nur 999999 Stück",
+          },
+          {
+            from: "Portal <noreply@portal.example>",
+            subject: "Ihr Code",
+            date: now,
+            text: "Code: 731942",
+          },
+        ];
+      },
+    });
+    const account = await svc.createAccount({ recipeId: "mailcode", name: "A" });
+
+    // Ohne Postfach: Dialog
+    const first = await svc.startRun(account.id);
+    const waiting = await until(
+      () => svc.getRun(first.id),
+      (r) => r.status === "waiting",
+    );
+    expect(waiting.prompt?.label).toBe("Code aus der E-Mail");
+    svc.answerPrompt(first.id, { promptId: waiting.prompt!.id, code: "1111" });
+    await svc.idle();
+    expect(svc.listInvoices({}).data.map((i) => i.invoiceId)).toEqual(["R-1111"]);
+
+    // Mit Postfach: liest den Code selbst, Passwort bleibt verborgen
+    const saved = await svc.saveMailSettings({
+      host: "imap.example",
+      port: 993,
+      user: "ich@example",
+      password: "geheim",
+    });
+    expect(saved).toEqual({
+      host: "imap.example",
+      port: 993,
+      user: "ich@example",
+      folder: "INBOX",
+      hasPassword: true,
+    });
+    const second = await svc.startRun(account.id, { since: "2026-01-01" });
+    await svc.idle();
+    expect(svc.getRun(second.id).status).toBe("ok");
+    expect(gelesen).toEqual(["ich@example"]);
+    expect(
+      svc
+        .listInvoices({})
+        .data.map((i) => i.invoiceId)
+        .sort(),
+    ).toEqual(["R-1111", "R-731942"]);
+    expect(svc.getRun(second.id).log).toContain("✉ Code aus dem Postfach gelesen");
+
+    // Leeres Passwort behält das gespeicherte
+    expect(
+      await svc.saveMailSettings({ host: "imap.example", port: 143, user: "ich@example" }),
+    ).toMatchObject({
+      port: 143,
+      hasPassword: true,
+    });
+    db.$client.close();
+    await t.cleanup();
+  });
+
   it("nimmt Zugangsdaten nur für Rezepte mit Login an", async () => {
     const account = await service.createAccount({
       recipeId: "beispiel",

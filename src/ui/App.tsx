@@ -1,5 +1,6 @@
 import { For } from "solid-js";
 import { Tabs } from "./components/tabs.tsx";
+import { Einstellungen } from "./pages/Einstellungen.tsx";
 import { Konten } from "./pages/Konten.tsx";
 import { Rechnungen } from "./pages/Rechnungen.tsx";
 import { Rezepte } from "./pages/Rezepte.tsx";
@@ -12,6 +13,7 @@ const tabs = [
   { id: "rechnungen", label: m.tab_rechnungen(), inhalt: () => <Rechnungen /> },
   { id: "weitergabe", label: m.tab_weitergabe(), inhalt: () => <Weitergabe /> },
   { id: "rezepte", label: m.tab_rezepte(), inhalt: () => <Rezepte /> },
+  { id: "einstellungen", label: m.tab_einstellungen(), inhalt: () => <Einstellungen /> },
 ];
 
 /** Name jeder Sprache in ihr selbst, damit man sie auch in der fremden Oberfläche findet */
