@@ -7,7 +7,6 @@
   "tab_weitergabe": "Weitergabe",
   "tab_rezepte": "Rezepte",
   "sprache_label": "Sprache",
-
   "laedt": "Lädt …",
   "abbrechen": "Abbrechen",
   "speichern": "Speichern",
@@ -19,7 +18,6 @@
   "aktualisieren": "Aktualisieren",
   "art_api": "API",
   "art_browser": "Browser",
-
   "status_running": "läuft",
   "status_waiting": "wartet auf dich",
   "status_ok": "erfolgreich",
@@ -28,7 +26,6 @@
   "zustellung_pending": "wartet",
   "zustellung_sent": "zugestellt",
   "zustellung_failed": "gescheitert",
-
   "konten_titel": "Konten",
   "konto_anlegen": "Konto anlegen",
   "konto_bearbeiten": "Konto bearbeiten",
@@ -68,7 +65,6 @@
   "eingabe_noetig": "{name}: Eingabe nötig",
   "eingabe_wartet": "Der Abruf wartet bis zu 10 Minuten auf die Eingabe.",
   "feld_code": "Code",
-
   "rechnungen_titel": "Rechnungen",
   "rechnungen_beschriftung": "Abgeholte Rechnungen",
   "rechnungen_leer": "Noch keine Rechnung abgeholt. Starte unter „Konten“ einen Abruf.",
@@ -84,12 +80,10 @@
   "anzahl_zugestellt": "{anzahl} zugestellt",
   "anzahl_wartet": "{anzahl} wartet",
   "anzahl_gescheitert": "{anzahl} gescheitert",
-
   "rezepte_titel": "Rezepte",
   "rezepte_intro": "Ein Ordner pro Portal unter recipes/. Neue Rezepte und Reparaturen schreibt ein Agent mit dem Skill recipe-author.",
   "rezept_nicht_geladen": "Rezept {id} nicht geladen: {meldung}",
   "rezepte_leer": "Noch keine Rezepte.",
-
   "webhooks_titel": "Datei-Webhooks",
   "webhooks_intro": "Jede neue Rechnung geht als multipart/form-data-POST mit der Datei an jedes eingeschaltete Ziel, wie die Webhook-Aktion von Paperless-ngx. Fehlversuche wiederholt Abgeholt mit wachsendem Abstand (1 min bis 24 h).",
   "webhooks_leer": "Noch kein Ziel.",
@@ -130,5 +124,22 @@
   "platzhalter_invoice_id": "Rechnungs-ID im Portal",
   "platzhalter_date": "Rechnungsdatum JJJJ-MM-TT",
   "platzhalter_title": "Titel der Rechnung (leer, wenn das Portal keinen nennt)",
-  "platzhalter_filename": "Dateiname der Rechnung mit Endung"
+  "platzhalter_filename": "Dateiname der Rechnung mit Endung",
+  "tab_einstellungen": "Einstellungen",
+  "postfach_titel": "Postfach für Einmalcodes",
+  "postfach_intro": "Schickt ein Portal beim Anmelden einen Code per E-Mail, liest Abgeholt ihn hier selbst aus, statt dich zu fragen. Es liest nur die neuesten Mails des jeweiligen Absenders und ändert nichts im Postfach. Ohne Postfach fragt die App im Dialog.",
+  "postfach_anbieter": "Anbieter",
+  "postfach_eigener": "Anderer Server",
+  "postfach_server": "IMAP-Server",
+  "postfach_port": "Port",
+  "postfach_port_hinweis": "993 mit TLS; andere Ports nur mit STARTTLS.",
+  "postfach_benutzer": "Benutzername",
+  "postfach_passwort": "Passwort",
+  "postfach_passwort_hinweis": "Gmail, GMX und web.de brauchen ein App-Passwort bzw. freigeschaltetes IMAP.",
+  "postfach_ordner": "Ordner",
+  "postfach_testen": "Verbindung testen",
+  "postfach_entfernen": "Postfach entfernen",
+  "postfach_ok": "Verbunden: {anzahl} Mails im Ordner.",
+  "postfach_gespeichert": "Gespeichert.",
+  "postfach_keins": "Noch kein Postfach hinterlegt."
 }

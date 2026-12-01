@@ -33,8 +33,15 @@ gespeicherten Wert, `-` löscht ihn.
 
 ## Codes während eines Abrufs
 
-Fragt ein Portal nach einem Code per SMS oder E-Mail, steht der Abruf auf **„wartet auf dich“** und die App
-zeigt einen Dialog. Er wartet bis zu 10 Minuten, dann endet der Abruf mit „Eingabe nötig“.
+**Per E-Mail, automatisch:** Unter **Einstellungen › Postfach für Einmalcodes** hinterlegst du ein Postfach per
+IMAP (Vorlagen für Gmail, GMX, web.de, Posteo und mailbox.org; Gmail, GMX und web.de brauchen ein App-Passwort).
+Schickt ein Portal beim Anmelden einen Code per Mail, wartet Abgeholt bis zu zwei Minuten auf die neue Mail des
+Absenders und liest den Code heraus. Es öffnet den Ordner nur lesend, liest nur die neuesten Mails und ändert
+nichts. Das Passwort liegt verschlüsselt wie die übrigen Zugänge. Am besten nimmst du ein Postfach oder einen
+Ordner, in dem nur solche Mails landen.
+
+**Per SMS, oder ohne Postfach:** Der Abruf steht auf **„wartet auf dich“** und die App zeigt einen Dialog. Er
+wartet bis zu 10 Minuten, dann endet der Abruf mit „Eingabe nötig“.
 
 ## Auf einem Server
 

@@ -55,7 +55,7 @@ Monat und wollen dafür deine Passwörter. Abgeholt macht dasselbe auf deinem ei
 | Bereich | Was Abgeholt kann |
 |---|---|
 | 🔌 **Rezepte** | Ein Ordner pro Portal. **API-Rezepte** nutzen die Schnittstelle des Portals mit einem Token, **Browser-Rezepte** klicken sich mit Playwright durchs Portal, headless im Hintergrund |
-| 🔐 **Anmelden** | Login-Fenster mit der echten Seite des Portals (2FA, Captcha, Passkey – alles, was du sonst auch machst); Abgeholt merkt sich die Sitzung, nicht dein Passwort. Optional automatischer Login mit hinterlegten Zugangsdaten und TOTP; Codes per SMS oder E-Mail fragt die App im Dialog ab |
+| 🔐 **Anmelden** | Login-Fenster mit der echten Seite des Portals (2FA, Captcha, Passkey – alles, was du sonst auch machst); Abgeholt merkt sich die Sitzung, nicht dein Passwort. Optional automatischer Login mit hinterlegten Zugangsdaten und TOTP; Codes per E-Mail liest Abgeholt aus deinem Postfach, Codes per SMS fragt die App im Dialog ab |
 | 👥 **Konten** | Mehrere Konten beim selben Portal (privat und Firma), jedes mit eigener Sitzung |
 | 📥 **Abrufen** | Ein Klick holt alles Neue; beim ersten Mal ein Jahr zurück, danach ab dem letzten Abruf. Schon Abgeholtes wird nie doppelt geladen |
 | 🧾 **Rechnungen** | Liste mit Datum, Betrag und Portal, Vorschau von PDF und E-Rechnungs-XML, Download |

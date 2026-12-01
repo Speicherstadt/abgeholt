@@ -27,8 +27,10 @@
     "@solidjs/web": "^2.0.4",
     "drizzle-orm": "^0.45.4",
     "hono": "^4.13.23",
+    "imapflow": "^2.12.2",
     "lucide": "1.83.0",
     "playwright": "^1.65.1",
+    "postal-mime": "^4.2.1",
     "solid-js": "^2.0.4",
     "zod": "^4.6.7"
   },
@@ -39,6 +41,7 @@
     "@solidjs/vite-plugin": "^3.0.1",
     "@tailwindcss/vite": "^4.3.5",
     "@types/bun": "^1.4.5",
+    "@types/imapflow": "^1.0.23",
     "drizzle-kit": "^0.31.11",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",

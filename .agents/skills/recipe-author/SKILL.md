@@ -20,7 +20,9 @@ den Weg einmal, das Rezept spielt ihn danach immer gleich ab. Vertrag: `src/reci
 - **Anmelden in drei Stufen** (App, nicht Rezept): Sitzung gültig → abrufen; sonst `login` mit
   hinterlegten Zugangsdaten; sonst „Anmeldung nötig“ und der Nutzer meldet sich im Login-Fenster an
   (`loginUrl`). Captchas löst das Rezept nie: dann einen Fehler werfen.
-- **Zweiter Faktor:** TOTP mit `ctx.hasTotp` / `ctx.totp()`; einen Code per SMS oder E-Mail fragt
+- **Zweiter Faktor:** TOTP mit `ctx.hasTotp` / `ctx.totp()`; einen Code per E-Mail liest
+  `ctx.mail.code({ from: "absender.example", label: "…" })` aus dem Postfach des Nutzers (sonst fragt es
+  im Dialog) – erst aufrufen, wenn das Portal die Mail ausgelöst hat; einen Code per SMS fragt
   `ctx.ask.code("…")` in der UI ab. Passkey oder Push-App: wenn das Portal eine Alternative anbietet
   (meist die Authenticator-App), dorthin wechseln, sonst Fehler.
 - **Selektoren über Rolle und Text** (`getByRole`, `getByLabel`, `getByText`) oder **interne JSON-Endpunkte**

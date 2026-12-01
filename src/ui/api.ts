@@ -9,6 +9,8 @@ export type Invoice = ReturnType<Service["getInvoice"]>;
 export type Webhook = Awaited<ReturnType<Service["listWebhooks"]>>[number];
 export type Delivery = ReturnType<Service["listDeliveries"]>[number];
 
+export type MailSettings = NonNullable<Awaited<ReturnType<Service["getMailSettings"]>>>;
+
 export class ApiError extends Error {}
 
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -48,6 +50,14 @@ export const api = {
   updateWebhook: (id: string, body: unknown) => call<Webhook>("PATCH", `/webhooks/${id}`, body),
   deleteWebhook: (id: string) => call<void>("DELETE", `/webhooks/${id}`),
   sendExisting: (id: string) => call<{ queued: number }>("POST", `/webhooks/${id}/send-existing`),
+  mailSettings: () =>
+    call<{ data: MailSettings | null; presets: Record<string, { host: string; port: number }> }>(
+      "GET",
+      "/settings/mail",
+    ),
+  saveMailSettings: (body: unknown) => call<MailSettings>("PUT", "/settings/mail", body),
+  deleteMailSettings: () => call<void>("DELETE", "/settings/mail"),
+  testMail: () => call<{ messages: number }>("POST", "/settings/mail/test"),
   deliveries: () => call<{ data: Delivery[] }>("GET", "/deliveries?limit=200").then((r) => r.data),
   retryDelivery: (id: string) => call<Delivery>("POST", `/deliveries/${id}/retry`),
 };

@@ -1,0 +1,100 @@
+/**
+ * Postfach für Einmalcodes per IMAP (imapflow). Öffnet den Ordner nur lesend, liest nur die
+ * neuesten Mails und ändert nichts (keine Flags, nichts löschen).
+ */
+import { ImapFlow } from "imapflow";
+import PostalMime from "postal-mime";
+import type { MailMessage, MailSource } from "../recipe/mail-code.ts";
+
+export interface MailSettings {
+  host: string;
+  port: number;
+  user: string;
+  password: string;
+  /** Ordner, in dem die Codes ankommen; Vorgabe INBOX */
+  folder: string;
+}
+
+/** Höchstens so viele der neuesten Mails je Abfrage; Codes sind immer ganz oben */
+const NEWEST = 20;
+/** Größere Mails sind keine Code-Mails */
+const MAX_BYTES = 512 * 1024;
+
+async function connect(settings: MailSettings): Promise<ImapFlow> {
+  const client = new ImapFlow({
+    host: settings.host,
+    port: settings.port,
+    // 993: TLS von Anfang an; sonst STARTTLS, und ohne STARTTLS keine Verbindung
+    secure: settings.port === 993,
+    doSTARTTLS: settings.port === 993 ? undefined : true,
+    auth: { user: settings.user, pass: settings.password },
+    logger: false,
+    emitLogs: false,
+  });
+  try {
+    await client.connect();
+  } catch (error) {
+    const refused = Boolean((error as { authenticationFailed?: boolean }).authenticationFailed);
+    throw new Error(refused ? "Anmeldung am Postfach abgelehnt" : (error as Error).message);
+  }
+  return client;
+}
+
+/** Quelle für waitForCode: die Mails des Ordners seit `since`. */
+export function imapSource(settings: MailSettings): MailSource {
+  return async (since) => {
+    const client = await connect(settings);
+    try {
+      const box = await client.mailboxOpen(settings.folder || "INBOX", { readOnly: true });
+      if (box.exists === 0) return [];
+      // SINCE vergleicht nur Tage; das genaue Datum prüft waitForCode
+      const day = new Date(since.getTime() - 24 * 3600_000);
+      const found = await client.search({ since: day }, { uid: true });
+      const uids = (found || []).slice(-NEWEST);
+      if (uids.length === 0) return [];
+      const messages: MailMessage[] = [];
+      for await (const message of client.fetch(
+        uids,
+        { uid: true, internalDate: true, size: true, source: { maxLength: MAX_BYTES } },
+        { uid: true },
+      )) {
+        if (!message.source || (message.size ?? 0) > MAX_BYTES) continue;
+        const parsed = await PostalMime.parse(message.source);
+        const text =
+          parsed.text ?? (parsed.html ?? "").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ");
+        messages.push({
+          from: `${parsed.from?.name ?? ""} <${parsed.from?.address ?? ""}>`,
+          subject: parsed.subject ?? "",
+          date:
+            message.internalDate instanceof Date
+              ? message.internalDate
+              : new Date(message.internalDate ?? 0),
+          text,
+        });
+      }
+      return messages;
+    } finally {
+      await client.logout().catch(() => {});
+    }
+  };
+}
+
+/** Prüft die Einstellungen: anmelden und den Ordner öffnen. */
+export async function testMailbox(settings: MailSettings): Promise<{ messages: number }> {
+  const client = await connect(settings);
+  try {
+    const box = await client.mailboxOpen(settings.folder || "INBOX", { readOnly: true });
+    return { messages: box.exists };
+  } finally {
+    await client.logout().catch(() => {});
+  }
+}
+
+/** Vorbelegte Server bekannter Anbieter (wie in Haben); Gmail, GMX und web.de brauchen ein App-Passwort bzw. freigeschaltetes IMAP */
+export const mailPresets = {
+  gmail: { host: "imap.gmail.com", port: 993 },
+  gmx: { host: "imap.gmx.net", port: 993 },
+  webde: { host: "imap.web.de", port: 993 },
+  posteo: { host: "posteo.de", port: 993 },
+  mailboxorg: { host: "imap.mailbox.org", port: 993 },
+} as const;

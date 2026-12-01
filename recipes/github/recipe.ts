@@ -17,7 +17,7 @@ interface GithubInvoiceData {
 export default defineBrowserRecipe({
   id: "github",
   name: "GitHub",
-  version: "1.0.0",
+  version: "1.1.0",
   loginUrl: "https://github.com/login",
 
   async isLoggedIn({ page }) {
@@ -26,7 +26,7 @@ export default defineBrowserRecipe({
     return new URL(page.url()).pathname === "/account/billing/history";
   },
 
-  async login({ page, step, hasTotp, totp, ask }, { username, password }) {
+  async login({ page, step, hasTotp, totp, ask, mail }, { username, password }) {
     await step("Login-Seite öffnen", () => page.goto("https://github.com/login"));
     await step("Zugangsdaten eingeben", async () => {
       await page.getByRole("textbox", { name: "Username or email address" }).fill(username);
@@ -65,7 +65,12 @@ export default defineBrowserRecipe({
       });
     }
     if (path() === "/sessions/verified-device") {
-      const code = await ask.code("Bestätigungscode aus der E-Mail von GitHub");
+      // GitHub hat die Mail gerade geschickt: aus dem Postfach lesen, sonst im Dialog fragen
+      const code = await mail.code({
+        from: "github.com",
+        subject: /verify|device|gerät/i,
+        label: "Bestätigungscode aus der E-Mail von GitHub",
+      });
       await step("Gerät bestätigen", async () => {
         await page.getByRole("textbox", { name: /verification code/i }).fill(code);
         await page.getByRole("button", { name: "Verify" }).click();
