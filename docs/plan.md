@@ -1,14 +1,35 @@
 # Abgeholt – Plan
 
 Holt Rechnungen aus Online-Portalen und gibt sie über offene Schnittstellen weiter. Läuft beim
-Nutzer, mit seinem Browserprofil. Integrationen kommen aus der Community.
+Nutzer, headless im Hintergrund. Integrationen kommen aus der Community.
 
 ## Ablauf
 
-1. Eigenes Browserprofil (Brave/Chrome) mit Remote-Debugging; der Nutzer loggt sich selbst ein.
-2. Agent mit Playwright MCP spielt den Klickpfad einmal durch und schreibt ein Rezept.
-3. Die App führt das Rezept deterministisch aus, ohne LLM, und speichert die Rechnung.
-4. Bricht ein Rezept, repariert der Agent es → Pull Request.
+1. Entwickeln: Agent mit Playwright MCP am Entwickler-Browserprofil (Remote-Debugging) spielt den
+   Klickpfad einmal durch und schreibt ein Rezept.
+2. Nutzen: Die App startet selbst einen Chromium und führt das Rezept headless aus, deterministisch,
+   ohne LLM, und speichert die Rechnung.
+3. Bricht ein Rezept, repariert der Agent es → Pull Request.
+
+## Browser und Anmeldung
+
+- **Abrufe laufen headless.** Abgeholt startet den Browser selbst (Chromium von Playwright, wahlweise
+  installierter Chrome/Brave) und beendet ihn danach; der Nutzer startet nichts.
+- **Sitzung pro Konto:** jedes Konto hat einen eigenen Browser-Kontext; Cookies und Local Storage
+  (`storageState`) liegen verschlüsselt am Konto. So gehen auch mehrere Konten beim selben Portal.
+- **Anmelden, in dieser Reihenfolge:**
+  1. Sitzung gültig (`isLoggedIn`) → abrufen.
+  2. Zugangsdaten am Konto hinterlegt und Rezept kann `login` → automatisch und unsichtbar anmelden;
+     den TOTP-Code erzeugt Abgeholt aus dem hinterlegten Geheimnis.
+  3. Sonst, oder bei Captcha, SMS-Code, Passkey → „Anmeldung nötig“. Der Knopf „Anmelden“ öffnet ein
+     sichtbares Fenster mit der Login-Seite des Portals; der Nutzer meldet sich selbst an, Abgeholt
+     speichert die Sitzung und schließt das Fenster.
+- Standard ist das Login-Fenster (kein Passwort in der App); Zugangsdaten sind optional, für
+  vollautomatische Abrufe. Einen Code per SMS/Mail während eines Abrufs fragt die UI in einem Dialog ab
+  (`ctx.ask.code`).
+- Blockt ein Portal headless, markiert sich das Rezept mit `headless: false`.
+- Später auf einem Server: Abrufe headless; zum Anmelden die Sitzung vom eigenen Rechner übertragen
+  oder das Login-Fenster aus der Ferne zeigen.
 
 ## Rezepte
 
@@ -23,7 +44,7 @@ recipes/amazon-de/
 | Art | Wann | Technik |
 |---|---|---|
 | API-Rezept | Portal hat eine API | `fetch`, Token als Geheimnis – immer bevorzugt |
-| Browser-Rezept | keine API | Playwright über CDP am Nutzerprofil |
+| Browser-Rezept | keine API | Playwright, eigener Kontext je Konto, headless |
 
 Vertrag:
 
@@ -31,16 +52,18 @@ Vertrag:
 listInvoices(ctx, { since })  // → [{ id, date, total?, title?, data }]
 download(ctx, invoice)        // → PDF oder XML (XRechnung)
 isLoggedIn(ctx)               // nur Browser-Rezepte
-// dazu: id, name, version
+loginUrl                      // Browser-Rezepte: Login-Seite für das Fenster
+login(ctx, zugang)            // optional: Benutzer, Passwort, ctx.totp()
+// dazu: id, name, version, headless?
 ```
 
 Regeln: kein LLM zur Laufzeit · Selektoren über Rolle/Text oder interne JSON-Endpunkte ·
-benannte Schritte (Fehler sagt, wo) · keine persönlichen Daten im Repo · Agent tippt keine
-Passwörter.
+benannte Schritte (Fehler sagt, wo) · keine persönlichen Daten im Repo · Zugangsdaten nur
+verschlüsselt am Konto, der Agent sieht sie nicht.
 
 ## Skills
 
-**`browser-profile`** – eigenes Profil für jeden Chromium-Browser (Brave, Chrome, Chromium, Edge;
+**`browser-profile`** (zum Entwickeln, nicht für Nutzer) – eigenes Profil für jeden Chromium-Browser (Brave, Chrome, Chromium, Edge;
 nativ oder als Flatpak, etwa Brave unter `~/.var/app/com.brave.Browser/`) anlegen, Browser mit
 `--remote-debugging-port` auf 127.0.0.1 starten, `@playwright/mcp` mit `--cdp-endpoint` in
 `.mcp.json`. Vorbild ist das Brave-Agent-Profil auf Tristans PC; die ersten Rezepte entstehen damit.
