@@ -47,6 +47,36 @@ und API** ein Token nur mit dem Recht „Belege anlegen“ (`belege:anlegen`) an
 
 Haben legt jede Datei und jede Referenz nur einmal an; erneutes Senden ist gefahrlos.
 
+## Rezepte entwickeln
+
+Es gibt zwei Arten von Rezepten. Beide liegen in einem eigenen Ordner unter `recipes/<id>/` mit
+`recipe.ts` und `README.md` und erfüllen den Vertrag in `src/recipe/contract.ts`.
+
+| Art | Wann | Wie |
+| --- | --- | --- |
+| **API-Rezept** (`defineApiRecipe`) | Das Portal hat eine API mit Rechnungen | `ctx.fetch` mit einem Token, das der Nutzer am Konto hinterlegt (`secrets`). Immer bevorzugt. |
+| **Browser-Rezept** (`defineBrowserRecipe`) | Keine API | Playwright im Portal: `isLoggedIn`, `loginUrl`, optional `login`; Abgeholt startet den Browser headless mit der Sitzung des Kontos. |
+
+Beide liefern `listInvoices` (Liste mit `id`, `date`, `total` in Cent …) und `download` (PDF oder
+E-Rechnungs-XML). Jeder Schritt bekommt mit `ctx.step("…")` einen Namen, damit ein Fehler sagt, wo es
+bricht. Zur Laufzeit gibt es keine KI; keine persönlichen Daten ins Repo.
+
+**Mit einem Agenten** (Claude Code o. Ä.): den Skill `recipe-author` aufrufen, etwa „Schreib ein Rezept für
+Beispiel.de“. Er prüft, ob es eine API gibt, erkundet sonst das Portal im Entwickler-Browserprofil
+(`bun run browser`, dort meldest du dich selbst an), schreibt das Rezept und testet es in der App.
+Die Schritte stehen in `.agents/skills/recipe-author/SKILL.md`, auch zum Nachlesen ohne Agent.
+
+**Von Hand:**
+
+1. `recipes/<id>/recipe.ts` nach dem Muster von `recipes/github/` (Browser) bzw. dem API-Gerüst im
+   Skill anlegen, `README.md` mit Voraussetzungen und „Zuletzt geprüft“ daneben.
+2. `bun run build && bun run start`, unter <http://localhost:4317> ein Konto mit dem Rezept anlegen,
+   anmelden bzw. Token eintragen, „Abrufen“. Das Protokoll zeigt jeden Schritt.
+3. `bun run check`, dann ein Pull Request „Rezept: <Portal>“.
+
+Bricht ein Rezept später, steht im Protokoll des Abrufs Rezept, Version und Schritt; damit repariert
+der Skill es (Version erhöhen, testen, Pull Request).
+
 ## Entwickeln
 
 ```sh
