@@ -40,9 +40,10 @@ Passwörter.
 
 ## Skills
 
-**`browser-profile`** – eigenes Profil anlegen (Brave-Flatpak: unter
-`~/.var/app/com.brave.Browser/`), Browser mit `--remote-debugging-port` auf 127.0.0.1 starten,
-`@playwright/mcp` mit `--cdp-endpoint` in `.mcp.json`.
+**`browser-profile`** – eigenes Profil für jeden Chromium-Browser (Brave, Chrome, Chromium, Edge;
+nativ oder als Flatpak, etwa Brave unter `~/.var/app/com.brave.Browser/`) anlegen, Browser mit
+`--remote-debugging-port` auf 127.0.0.1 starten, `@playwright/mcp` mit `--cdp-endpoint` in
+`.mcp.json`. Vorbild ist das Brave-Agent-Profil auf Tristans PC; die ersten Rezepte entstehen damit.
 
 **`recipe-author`**
 - Neu: API vorhanden? → API-Rezept. Sonst Klickpfad per MCP erforschen, Rezept schreiben, in der App
@@ -80,7 +81,8 @@ Haben liest E-Rechnungen und (mit KI) PDFs aus und legt jede Datei und jede
 |---|---|
 | Sprache, Runtime | TypeScript strict, Bun |
 | Browser-Steuerung | `playwright` (`chromium.connectOverCDP`), `@playwright/mcp` |
-| UI | Solid 2, shadcn-Stil (Kobalte), Tailwind 4 – schlicht, Funktionen zuerst |
+| UI | Solid 2, shadcn-Stil ohne Komponentenbibliothek wie in Soll: eigene Komponenten auf nativen Elementen (`<dialog>`, Popover-API), eigene `cn()` und `variants()`, Icons aus `lucide` über eine eigene `Icon`-Komponente (`lucide-solid` kennt nur Solid 1), Tailwind 4, Geist, Zinc – schlicht, Funktionen zuerst |
+| Solid-Referenz | `docs/solid-2.0/` – RFCs, `MIGRATION.md`, `CHEATSHEET.md` aus `solidjs/solid` unverändert kopiert wie in Soll; Solid-Code stützt sich darauf, nicht aufs Gedächtnis (1.x); nicht Teil der Website |
 | REST | Hono mit `@hono/zod-openapi` |
 | Validierung | Zod |
 | Datenbank | SQLite (`bun:sqlite`) mit Drizzle |
