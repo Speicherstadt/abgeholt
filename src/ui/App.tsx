@@ -4,6 +4,7 @@
  */
 import { PackageCheck } from "lucide";
 import { createEffect, For, Match, onSettled, Show, Switch } from "solid-js";
+import { istDemo } from "./api.ts";
 import { Icon, type IconNode } from "./components/icon.tsx";
 import { type BereichId, bereich, bereiche } from "./navigation.ts";
 import { Einstellungen } from "./pages/Einstellungen.tsx";
@@ -124,6 +125,11 @@ export const App = () => {
       </button>
       <Seitenleiste />
       <div class="flex min-w-0 flex-1 flex-col">
+        <Show when={istDemo()}>
+          <p class="border-b border-border bg-warning-surface px-4 py-2 text-center text-foreground md:px-8">
+            {m.demo_hinweis()}
+          </p>
+        </Show>
         <header class="flex h-14 shrink-0 items-center border-b border-border px-4 md:hidden">
           <Marke />
         </header>

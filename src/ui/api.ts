@@ -13,7 +13,16 @@ export type MailSettings = NonNullable<Awaited<ReturnType<Service["getMailSettin
 
 class ApiError extends Error {}
 
+/** Die Demo (Build mit VITE_DEMO=1) beantwortet die Aufrufe im Browser; main.tsx lädt sie vor dem Start */
+type Demo = typeof import("./demo/api.ts");
+let demo: Demo | null = null;
+export const demoStarten = (modul: Demo) => {
+  demo = modul;
+};
+export const istDemo = () => demo !== null;
+
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+  if (demo) return demo.demoAntwort<T>(method, path, body);
   const response = await fetch(`/api/v1${path}`, {
     method,
     headers: body === undefined ? {} : { "Content-Type": "application/json" },
@@ -72,7 +81,9 @@ export const api = {
 };
 
 export const fileUrl = (invoiceId: string, download = false) =>
-  `/api/v1/invoices/${invoiceId}/file${download ? "?download=1" : ""}`;
+  demo
+    ? demo.demoDatei(invoiceId)
+    : `/api/v1/invoices/${invoiceId}/file${download ? "?download=1" : ""}`;
 
 /** Sprache der Oberfläche als Locale für Datum und Betrag */
 const intl = () => (getLocale() === "en" ? "en-GB" : "de-DE");

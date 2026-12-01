@@ -6,9 +6,19 @@
   "functions": {
     "include": ["src/**/*.{ts,tsx}", "recipes/**/*.ts", "scripts/**/*.ts"]
   },
-  "cycles": { "modules": ["src/recipe", "src/server", "src/ui"] },
+  "cycles": {
+    "modules": ["src/recipe", "src/server", "src/ui"]
+  },
   "i18n": {
     "project": "project.inlang",
-    "include": ["src/ui/**/*.{ts,tsx}"]
+    "include": ["src/ui/**/*.{ts,tsx}"],
+    "exclude": [
+      "**/*.test.*",
+      "**/*.spec.*",
+      "**/*.d.ts",
+      "**/paraglide/**",
+      "**/node_modules/**",
+      "src/ui/demo/**"
+    ]
   }
 }

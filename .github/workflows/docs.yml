@@ -1,5 +1,6 @@
 # Baut docs/ mit Zensical und veröffentlicht sie auf GitHub Pages: https://speicherstadt.org/abgeholt/
 # (Projektseite unter der Domain der Organisation; eine eigene Domain käme unter Settings → Pages → Custom domain).
+# Dazu die Demo unter /abgeholt/demo/: die Oberfläche mit VITE_DEMO=1, die API läuft im Browser (src/ui/demo/).
 # In Pull Requests nur bauen (--strict), damit kaputte Links vor dem Merge auffallen.
 # Einmalig: Settings → Pages → Source „GitHub Actions“ (configure-pages mit enablement schaltet das beim ersten Lauf selbst ein).
 name: Docs
@@ -9,12 +10,20 @@ on:
     branches: [main]
     paths:
       - "docs/**"
+      - "src/ui/**"
+      - "messages/**"
+      - "recipes/*/README.md"
+      - "vite.config.ts"
       - "mkdocs.yml"
       - "requirements-docs.txt"
       - ".github/workflows/docs.yml"
   pull_request:
     paths:
       - "docs/**"
+      - "src/ui/**"
+      - "messages/**"
+      - "recipes/*/README.md"
+      - "vite.config.ts"
       - "mkdocs.yml"
       - "requirements-docs.txt"
       - ".github/workflows/docs.yml"
@@ -48,6 +57,14 @@ jobs:
       - run: zensical build --strict
       # Jede Seite hat eine eigene Beschreibung für Suchmaschinen
       - run: test -z "$(grep -L '^description:' docs/*.md)"
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.x
+      - run: bun install --frozen-lockfile
+      - name: Demo bauen
+        env:
+          VITE_DEMO: "1"
+        run: bunx vite build --outDir site/demo --emptyOutDir
       - uses: actions/upload-pages-artifact@v5
         if: github.event_name != 'pull_request'
         with:

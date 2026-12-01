@@ -181,5 +181,6 @@
   "postfach_testet": "Testing …",
   "postfach_entfernen_frage": "Abgeholt forgets server, user and password. It then asks for e-mailed codes in a dialog again.",
   "entfernen": "Remove",
-  "schritt_fuer": "{schritt}: {name}"
+  "schritt_fuer": "{schritt}: {name}",
+  "demo_hinweis": "Demo with made-up data: fetching, sign-in and forwarding are only simulated; reloading resets everything."
 }

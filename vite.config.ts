@@ -4,6 +4,8 @@ import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "vite";
 
 export default defineConfig({
+  // Die Demo (VITE_DEMO=1) liegt unter speicherstadt.org/abgeholt/demo/: Pfade relativ zur Seite
+  base: process.env.VITE_DEMO === "1" ? "./" : "/",
   plugins: [
     // Texte auf Deutsch und Englisch (messages/*.json); Sprache aus localStorage, sonst vom Browser
     paraglideVitePlugin({

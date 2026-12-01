@@ -181,5 +181,6 @@
   "postfach_testet": "Teste …",
   "postfach_entfernen_frage": "Abgeholt vergisst Server, Benutzer und Passwort. Codes per E-Mail fragt die App dann wieder im Dialog ab.",
   "entfernen": "Entfernen",
-  "schritt_fuer": "{schritt}: {name}"
+  "schritt_fuer": "{schritt}: {name}",
+  "demo_hinweis": "Demo mit ausgedachten Daten: Abrufe, Anmeldung und Weitergabe laufen nur zum Schein, Neuladen setzt alles zurück."
 }
