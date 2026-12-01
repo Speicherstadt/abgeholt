@@ -83,10 +83,11 @@ Von Anfang an eine App mit einfacher UI; wichtig sind die Funktionen, nicht die 
 | | |
 |---|---|
 | 1 | Beide Skills, Rezept-Vertrag; App (Hono-Server, REST, SQLite, schlichte Solid-UI): Rezepte ausführen, Rechnungen herunterladen und anzeigen |
-| 2 | Erste Rezepte: Amazon, eBay, Smartmobil, ein API-Rezept |
+| 2 | Pilot-Rezepte: GitHub, Smartmobil, Amazon.de (Browser), ein API-Rezept (Kandidat: Cloudflare) |
 | 3 | Webhooks und Feed → Übergabe an Haben |
-| 4 | Regelmäßiger Abruf, 2FA (TOTP), Rezept-CI (Schema, Lint, PII-Prüfung), Reparatur-PRs per Agent |
-| 5 | UI ausbauen |
+| 4 | E-Mail-Import (Gmail-API, IMAP): Vorfilter (PDF/XML-Anhang, E-Rechnung, Stichwörter), Absender-Regeln, LLM nur für unklare Fälle |
+| 5 | Regelmäßiger Abruf, 2FA (TOTP), Rezept-CI (Schema, Lint, PII-Prüfung), Reparatur-PRs per Agent |
+| 6 | UI ausbauen |
 | später | eigener MCP-Server, falls Agenten Abgeholt direkt nutzen sollen |
 
 ## Offen
