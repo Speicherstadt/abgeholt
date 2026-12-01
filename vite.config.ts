@@ -2,8 +2,11 @@ import { paraglideVitePlugin } from "@inlang/paraglide-js";
 import solid from "@solidjs/vite-plugin";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "vite";
+import { version } from "./package.json";
 
 export default defineConfig({
+  // Version in der Seitenleiste und unter Einstellungen
+  define: { __APP_VERSION__: JSON.stringify(version) },
   // Die Demo (VITE_DEMO=1) liegt unter speicherstadt.org/abgeholt/demo/: Pfade relativ zur Seite
   base: process.env.VITE_DEMO === "1" ? "./" : "/",
   plugins: [

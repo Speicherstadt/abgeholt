@@ -6,6 +6,7 @@ import { PackageCheck } from "lucide";
 import { createEffect, For, Match, onSettled, Show, Switch } from "solid-js";
 import { istDemo } from "./api.ts";
 import { Icon, type IconNode } from "./components/icon.tsx";
+import { Themawahl } from "./darstellung.tsx";
 import { type BereichId, bereich, bereiche } from "./navigation.ts";
 import { Einstellungen } from "./pages/Einstellungen.tsx";
 import { Konten } from "./pages/Konten.tsx";
@@ -76,7 +77,11 @@ const Seitenleiste = () => (
     </For>
     <div class="mt-auto flex flex-col gap-3 border-t border-border pt-3">
       <Eintrag id="einstellungen" name={m.tab_einstellungen()} icon={bereiche[4].icon} />
+      <Themawahl />
       <Sprachwahl />
+      <p class="px-1 text-mini text-muted-foreground tabular-nums" translate="no">
+        {produkt} {__APP_VERSION__}
+      </p>
     </div>
   </nav>
 );

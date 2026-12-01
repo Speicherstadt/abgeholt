@@ -177,7 +177,6 @@
   "haben_token": "API token",
   "haben_token_hinweis": "Create it in Haben under Einstellungen › KI-Assistenten und API › API-Tokens with the right “Belege lesen und hochladen”. Stored encrypted.",
   "haben_platzhalter_fehler": "Please fill in address and token, without angle brackets.",
-  "sprache_intro": "The language of the interface. Invoices and recipes stay as they are.",
   "postfach_testet": "Testing …",
   "postfach_entfernen_frage": "Abgeholt forgets server, user and password. It then asks for e-mailed codes in a dialog again.",
   "entfernen": "Remove",
@@ -215,5 +214,12 @@
   "zeitplan_intro": "Once a day Abgeholt fetches all accounts while it is running. If the computer was off at that time, it catches up at the next start. If an account needs you, Abgeholt notifies you on the desktop.",
   "zeitplan_an": "Fetch all accounts daily",
   "zeitplan_uhrzeit": "Time",
-  "zeitplan_zuletzt": "Last automatic run: {zeit}"
+  "zeitplan_zuletzt": "Last automatic run: {zeit}",
+  "thema_label": "Colours",
+  "thema_system": "Like the system",
+  "thema_hell": "Light",
+  "thema_dunkel": "Dark",
+  "darstellung_titel": "Appearance and language",
+  "darstellung_intro": "Light, dark or like your system, and the language of the interface. Invoices and recipes stay as they are.",
+  "version": "Abgeholt {version}"
 }

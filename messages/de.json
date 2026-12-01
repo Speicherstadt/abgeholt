@@ -177,7 +177,6 @@
   "haben_token": "API-Token",
   "haben_token_hinweis": "In Haben unter Einstellungen › KI-Assistenten und API › API-Tokens mit dem Recht „Belege lesen und hochladen“ erstellen. Verschlüsselt gespeichert.",
   "haben_platzhalter_fehler": "Bitte Adresse und Token ausfüllen, ohne spitze Klammern.",
-  "sprache_intro": "Die Sprache der Oberfläche. Rechnungen und Rezepte bleiben, wie sie sind.",
   "postfach_testet": "Teste …",
   "postfach_entfernen_frage": "Abgeholt vergisst Server, Benutzer und Passwort. Codes per E-Mail fragt die App dann wieder im Dialog ab.",
   "entfernen": "Entfernen",
@@ -215,5 +214,12 @@
   "zeitplan_intro": "Einmal am Tag holt Abgeholt alle Konten ab, solange es läuft. War der Rechner zur Uhrzeit aus, holt es den Abruf beim nächsten Start nach. Braucht ein Konto dich, meldet sich Abgeholt am Desktop.",
   "zeitplan_an": "Täglich alle Konten abrufen",
   "zeitplan_uhrzeit": "Uhrzeit",
-  "zeitplan_zuletzt": "Zuletzt automatisch: {zeit}"
+  "zeitplan_zuletzt": "Zuletzt automatisch: {zeit}",
+  "thema_label": "Farben",
+  "thema_system": "Wie das System",
+  "thema_hell": "Hell",
+  "thema_dunkel": "Dunkel",
+  "darstellung_titel": "Darstellung und Sprache",
+  "darstellung_intro": "Hell, dunkel oder wie dein System, und die Sprache der Oberfläche. Rechnungen und Rezepte bleiben, wie sie sind.",
+  "version": "Abgeholt {version}"
 }
