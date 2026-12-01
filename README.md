@@ -5,7 +5,7 @@ deinem eigenen Browserprofil. Integrationen („Rezepte“) kommen aus der Commu
 
 - **Rezepte:** ein Ordner pro Portal unter `recipes/`. API-Rezepte nutzen die API des Portals mit einem
   Token, Browser-Rezepte klicken sich per Playwright durchs Portal, headless im Hintergrund. Zur Laufzeit
-  ohne KI. Dabei: GitHub (Browser), Cloudflare (API).
+  ohne KI. Dabei: Cloudflare (API), GitHub, Amazon.de, smartmobil.de (Browser).
 - **Anmelden:** Standard ist ein Login-Fenster mit der echten Seite des Portals; Abgeholt merkt sich
   danach die Sitzung (verschlüsselt, pro Konto), nicht dein Passwort. Optional meldet es sich mit
   hinterlegten Zugangsdaten und TOTP selbst neu an. Codes per SMS oder E-Mail fragt die App ab.
