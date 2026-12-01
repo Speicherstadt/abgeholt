@@ -13,13 +13,14 @@
     "build": "vite build",
     "db:generate": "drizzle-kit generate",
     "typecheck": "bun run generate && tsc --noEmit",
-    "lint": "biome check .",
+    "lint": "biome check --error-on-warnings . && bun scripts/modulgrenzen.ts && bun scripts/solid2.ts",
     "format": "biome check --write .",
     "test": "bun --bun vitest run",
     "check": "bun run typecheck && bun run lint && bun run test && bun run build",
     "browser": "scripts/browser-profile.sh start",
     "generate": "paraglide-js compile --silent --project ./project.inlang --outdir ./src/ui/paraglide --strategy localStorage preferredLanguage baseLocale",
-    "screenshots": "bun run build && bun scripts/screenshots.ts"
+    "screenshots": "bun run build && bun scripts/screenshots.ts",
+    "knip": "bunx knip@5"
   },
   "dependencies": {
     "@fontsource-variable/geist": "5.3.0",
@@ -29,7 +30,6 @@
     "drizzle-orm": "^0.45.4",
     "hono": "^4.13.23",
     "imapflow": "^2.12.2",
-    "lucide": "1.83.0",
     "playwright": "^1.65.1",
     "postal-mime": "^4.2.1",
     "solid-js": "^2.0.4",
@@ -42,7 +42,6 @@
     "@solidjs/vite-plugin": "^3.0.1",
     "@tailwindcss/vite": "^4.3.5",
     "@types/bun": "^1.4.5",
-    "@types/imapflow": "^1.0.23",
     "drizzle-kit": "^0.31.11",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",

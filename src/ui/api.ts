@@ -11,7 +11,7 @@ export type Delivery = ReturnType<Service["listDeliveries"]>[number];
 
 export type MailSettings = NonNullable<Awaited<ReturnType<Service["getMailSettings"]>>>;
 
-export class ApiError extends Error {}
+class ApiError extends Error {}
 
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
   const response = await fetch(`/api/v1${path}`, {

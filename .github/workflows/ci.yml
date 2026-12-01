@@ -34,7 +34,11 @@ jobs:
       # Chromium für die Browser-Tests (test/browser.test.ts)
       - run: bunx playwright install --with-deps chromium
       - run: bun run typecheck
-      - run: bunx biome ci .
+      - run: bunx biome ci --error-on-warnings .
+      # Rezepte nur mit dem Vertrag, Oberfläche nur mit Typen vom Server; keine Formen aus Solid 1.x
+      - run: bun scripts/modulgrenzen.ts && bun scripts/solid2.ts
+      # Unbenutzte Dateien, Exporte und Pakete (knip.json)
+      - run: bun run knip
       - run: bun run test
       # Gemeinsame Checks aus firsttris/workflows (checks.json): Dateien über 400 Zeilen, Importringe,
       # jeder Text übersetzt und benutzt

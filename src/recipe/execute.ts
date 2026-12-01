@@ -297,7 +297,7 @@ async function run<C extends ApiContext | BrowserContextForRecipe>(
   return { status: "ok", found: valid.length, downloaded, skipped, errors: [] };
 }
 
-export function stepError(error: unknown): { step: string; message: string } {
+function stepError(error: unknown): { step: string; message: string } {
   if (error instanceof RecipeStepError)
     return { step: error.step, message: errorMessage(error.cause) };
   return { step: "unbekannt", message: errorMessage(error) };

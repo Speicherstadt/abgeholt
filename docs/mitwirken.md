@@ -58,7 +58,7 @@ Der Workflow „PR-Regeln“ aus der Werkbank prüft jeden Pull Request, auch En
 | Funktion über der Grenze neu oder gewachsen, alte große Datei wächst deutlich, Doku-Seite zu lang | Hinweis |
 | Fachlich heikle Pfade (`heikel`): Merge erst nach „OK“ des Maintainers | Hinweis |
 | Pull Request von außen: Selbstprüfung und unabhängiges Review mitbringen | Hinweis |
-| CI: Typen, Biome, Tests, Build, gemeinsame Checks (Dateigröße, Importringe, Texte übersetzt) | Fehler |
+| CI: Typen, Biome (Warnungen sind Fehler), Modulgrenzen, keine Solid-1.x-Formen, knip, Tests, Build, gemeinsame Checks (Dateigröße, Importringe, Texte übersetzt) | Fehler |
 
 Vor dem Push meldet `bun <werkbank>/werkzeug/pr-regeln/pruefen.ts --titel "…" --beschreibung <datei>` dasselbe in unter einer Sekunde (Skill `beitrag`).
 
