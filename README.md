@@ -5,7 +5,7 @@ deinem eigenen Browserprofil. Integrationen („Rezepte“) kommen aus der Commu
 
 - **Rezepte:** ein Ordner pro Portal unter `recipes/`. API-Rezepte nutzen die API des Portals mit einem
   Token, Browser-Rezepte klicken sich per Playwright durchs Portal, headless im Hintergrund. Zur Laufzeit
-  ohne KI. Dabei: GitHub.
+  ohne KI. Dabei: GitHub (Browser), Cloudflare (API).
 - **Anmelden:** Standard ist ein Login-Fenster mit der echten Seite des Portals; Abgeholt merkt sich
   danach die Sitzung (verschlüsselt, pro Konto), nicht dein Passwort. Optional meldet es sich mit
   hinterlegten Zugangsdaten und TOTP selbst neu an. Codes per SMS oder E-Mail fragt die App ab.
@@ -68,8 +68,8 @@ Die Schritte stehen in `.agents/skills/recipe-author/SKILL.md`, auch zum Nachles
 
 **Von Hand:**
 
-1. `recipes/<id>/recipe.ts` nach dem Muster von `recipes/github/` (Browser) bzw. dem API-Gerüst im
-   Skill anlegen, `README.md` mit Voraussetzungen und „Zuletzt geprüft“ daneben.
+1. `recipes/<id>/recipe.ts` nach dem Muster von `recipes/cloudflare/` (API) bzw. `recipes/github/`
+   (Browser) anlegen, `README.md` mit Voraussetzungen und „Zuletzt geprüft“ daneben.
 2. `bun run build && bun run start`, unter <http://localhost:4317> ein Konto mit dem Rezept anlegen,
    anmelden bzw. Token eintragen, „Abrufen“. Das Protokoll zeigt jeden Schritt.
 3. `bun run check`, dann ein Pull Request „Rezept: <Portal>“.
