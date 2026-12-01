@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Dokumentation
+    url: https://speicherstadt.org/abgeholt/
+    about: Schnellstart, Anmelden, Rezepte, Weitergabe an Haben und die REST-API. Viele Fragen sind dort schon beantwortet.

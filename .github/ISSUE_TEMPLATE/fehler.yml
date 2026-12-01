@@ -1,0 +1,48 @@
+name: Fehler melden
+description: Etwas funktioniert nicht, ein Rezept bricht ab oder eine Rechnung fehlt.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Danke für die Meldung. Bitte **keine echten Rechnungen, Rechnungsnummern, Adressen, Sitzungen oder Zugangsdaten** ins Issue. Ersetze sie durch Platzhalter und schwärze Screenshots. Sicherheitslücken bitte privat melden, siehe SECURITY.md.
+  - type: textarea
+    id: was
+    attributes:
+      label: Was ist passiert?
+    validations:
+      required: true
+  - type: textarea
+    id: schritte
+    attributes:
+      label: Schritte zum Nachstellen
+      placeholder: |
+        Beispiel: Konten › Amazon privat › Abrufen
+  - type: textarea
+    id: erwartet
+    attributes:
+      label: Was hast du erwartet, was ist stattdessen passiert?
+      description: Meldungen bitte im genauen Wortlaut, bei einem Rezept mit dem Schritt aus dem Protokoll („Schritt ‚…‘: …“).
+  - type: dropdown
+    id: bereich
+    attributes:
+      label: Bereich
+      options:
+        - Rezept (bitte unten das Portal nennen)
+        - Anmeldung, Login-Fenster, Codes
+        - Rechnungen, Vorschau, Herunterladen
+        - Weitergabe, Haben, Datei-Webhook
+        - Postfach für Einmalcodes
+        - REST-API
+        - Installation und Betrieb
+        - Etwas anderes
+  - type: input
+    id: rezept
+    attributes:
+      label: Portal und Rezept-Version
+      description: Etwa „amazon-de 1.0.0“ (steht unter Rezepte und im Protokoll)
+  - type: input
+    id: version
+    attributes:
+      label: Version von Abgeholt
+      description: Commit oder Release

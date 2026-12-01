@@ -13,7 +13,7 @@ Abgeholt holt deine Rechnungen aus Online-Portalen, von Amazon bis zum Mobilfunk
 etwa an [Haben](https://github.com/Speicherstadt/haben). Open Source, auf deinem eigenen Rechner, ohne Abo und
 ohne dass deine Zugangsdaten bei einem fremden Dienst liegen.
 
-![Status: Beta](https://img.shields.io/badge/Status-Beta-orange)
+![Status: In Entwicklung](https://img.shields.io/badge/Status-In%20Entwicklung-d0683f)
 [![CI](https://github.com/Speicherstadt/abgeholt/actions/workflows/ci.yml/badge.svg)](https://github.com/Speicherstadt/abgeholt/actions/workflows/ci.yml)
 [![Lizenz: AGPL-3.0](https://img.shields.io/badge/Lizenz-AGPL--3.0-blue)](LICENSE)
 [![Rezepte](https://img.shields.io/badge/Rezepte-5-16a34a)](recipes/)
@@ -23,21 +23,24 @@ ohne dass deine Zugangsdaten bei einem fremden Dienst liegen.
 [Warum?](#warum-abgeholt) •
 [Funktionen](#funktionen) •
 [Rezepte](#rezepte) •
-[Live-Demo](https://speicherstadt.org/abgeholt/demo/) •
 [Schnellstart](#schnellstart) •
 [Rezepte entwickeln](#rezepte-entwickeln) •
 [FAQ](#faq) •
-[Dokumentation](https://speicherstadt.org/abgeholt/)
+[Dokumentation](https://speicherstadt.org/abgeholt/) •
+[Entwicklung](#entwicklung)
+
+🖱️ **[Demo ausprobieren](https://speicherstadt.org/abgeholt/demo/)**: mit Beispieldaten, im Browser, ohne Installation •
+🖼️ **[Rundgang in Bildern](https://speicherstadt.org/abgeholt/#rundgang)**: Konten, Rechnungen, Weitergabe und Rezepte
 
 <sub>English: Abgeholt ("picked up") fetches your invoices from online portals – by API or by a headless browser
 with your own session – and hands them on via file webhook, e.g. to the bookkeeping app Haben. Self-hosted,
 open source, no subscription. Integrations ("recipes") are written with an AI agent and come from the community.
-The app is in German.</sub>
+The app is in German and English; the [documentation](https://speicherstadt.org/abgeholt/) is in German. Try the [demo](https://speicherstadt.org/abgeholt/demo/) in your browser.</sub>
 
 </div>
 
 > [!WARNING]
-> **Beta:** Abgeholt ist jung. Rezepte brechen, wenn ein Portal sich ändert; dann zeigt der Abruf, in welchem
+> **In Entwicklung:** Abgeholt ist jung. Rezepte brechen, wenn ein Portal sich ändert; dann zeigt der Abruf, in welchem
 > Schritt, und ein Agent repariert das Rezept. Prüf die ersten Abrufe eines neuen Rezepts von Hand.
 
 ## Warum Abgeholt?
@@ -112,6 +115,14 @@ Dein Portal fehlt? [Schreib ein Rezept](#rezepte-entwickeln) – mit einem Agent
    des Kontos. Ist sie abgelaufen, meldet Abgeholt sich mit hinterlegten Zugangsdaten neu an oder bittet dich
    um einen Klick auf „Anmelden“.
 3. Jede neue Rechnung landet als PDF oder XML in deinem Datenordner und geht an alle eingeschalteten Ziele.
+
+## Abgeholt und die Alternativen
+
+| | Was es ist | Abgeholt |
+|---|---|---|
+| Rechnungs-Abholdienste wie GetMyInvoices | Cloud-Dienst im Abo; deine Portal-Zugänge liegen beim Anbieter | Läuft bei dir, kostenlos, Zugänge verschlüsselt in deinem Datenordner |
+| Rechnungen per E-Mail | Kommen von selbst, aber nicht von jedem Portal; viele schicken nur „Ihre Rechnung ist da“ mit Link | Holt sie dort, wo sie wirklich liegen. Für die per E-Mail hat Haben einen eigenen [E-Mail-Import](https://haben.app/belege.html#belege-per-e-mail) |
+| Von Hand | Jeden Monat einloggen, klicken, herunterladen, umbenennen, hochladen | Einmal einrichten |
 
 ## Schnellstart
 
@@ -205,14 +216,6 @@ Weg nach, passt das Rezept an, erhöht die Version und testet.
 **Regeln:** keine KI zur Laufzeit · Selektoren über Rolle und Text oder interne JSON-Endpunkte · keine
 persönlichen Daten im Repo · nur lesen, nie bestellen oder kündigen · Captchas löst das Rezept nicht, dafür gibt
 es das Login-Fenster.
-
-## Abgeholt und die Alternativen
-
-| | Was es ist | Abgeholt |
-|---|---|---|
-| Rechnungs-Abholdienste wie GetMyInvoices | Cloud-Dienst im Abo; deine Portal-Zugänge liegen beim Anbieter | Läuft bei dir, kostenlos, Zugänge verschlüsselt in deinem Datenordner |
-| Rechnungen per E-Mail | Kommen von selbst, aber nicht von jedem Portal; viele schicken nur „Ihre Rechnung ist da“ mit Link | Holt sie dort, wo sie wirklich liegen. Für die per E-Mail hat Haben einen eigenen [E-Mail-Import](https://haben.app/belege.html#belege-per-e-mail) |
-| Von Hand | Jeden Monat einloggen, klicken, herunterladen, umbenennen, hochladen | Einmal einrichten |
 
 ## FAQ
 
@@ -321,9 +324,11 @@ Regeln für Agenten in [`AGENTS.md`](AGENTS.md), Gestaltung in [`DESIGN.md`](DES
 
 ## Mitwirken
 
-Fehler und Ideen gern als [Issue](https://github.com/Speicherstadt/abgeholt/issues). Am meisten hilft ein **neues Rezept**
-für ein Portal, das du nutzt: Skill `recipe-author` oder [von Hand](#von-hand). Was vor einem Pull Request laufen muss
-und was er enthält, steht unter [Mitwirken](https://speicherstadt.org/abgeholt/mitwirken.html).
+Fehler und Ideen gern als Issue, mit dem [Formular für Fehlerberichte](https://github.com/Speicherstadt/abgeholt/issues/new?template=fehler.yml)
+oder für [Funktionswünsche und neue Portale](https://github.com/Speicherstadt/abgeholt/issues/new?template=funktionswunsch.yml).
+Sicherheitslücken bitte privat melden, siehe [SECURITY.md](SECURITY.md). Am meisten hilft ein **neues Rezept** für ein
+Portal, das du nutzt: Skill `recipe-author` oder [von Hand](#von-hand). Wie es weitergeht, steht in
+[CONTRIBUTING.md](CONTRIBUTING.md) und unter [Mitwirken](https://speicherstadt.org/abgeholt/mitwirken.html).
 
 ---
 
@@ -331,11 +336,13 @@ und was er enthält, steht unter [Mitwirken](https://speicherstadt.org/abgeholt/
 
 ⭐ **Gefällt dir Abgeholt?** Ein [Stern auf GitHub](https://github.com/Speicherstadt/abgeholt) hilft anderen, es zu finden.
 
-[Fehler melden](https://github.com/Speicherstadt/abgeholt/issues/new)
+[Fehler melden](https://github.com/Speicherstadt/abgeholt/issues/new?template=fehler.yml) &nbsp;·&nbsp; [Idee vorschlagen](https://github.com/Speicherstadt/abgeholt/issues/new?template=funktionswunsch.yml) &nbsp;·&nbsp; [Demo ausprobieren](https://speicherstadt.org/abgeholt/demo/)
 
 Weitere Open-Source-Apps für deinen eigenen Server, etwa die Buchhaltung [Haben](https://haben.app/): **[speicherstadt.org](https://speicherstadt.org)**
 
 <sub>Lizenz: <a href="LICENSE">AGPL-3.0</a> · © Tristan Teufel und Mitwirkende<br>
+Wer eine veränderte Fassung von Abgeholt für andere übers Netz betreibt, muss ihnen den Quellcode anbieten (§ 13 AGPL).<br>
+Für IT-Dienstleister und Hoster: <a href="https://speicherstadt.org/partner/">Partnerprogramm</a>.<br>
 Die Nutzungsbedingungen der Portale gelten auch für automatisierte Abrufe deiner eigenen Rechnungen.<br>
 Amazon, eBay, GitHub, Cloudflare, smartmobil.de und GetMyInvoices sind Marken ihrer Inhaber; Abgeholt steht mit diesen Unternehmen nicht in Verbindung.</sub>
 

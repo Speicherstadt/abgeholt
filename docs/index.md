@@ -15,9 +15,29 @@ Zugangsdaten bei einem fremden Dienst liegen.
 
 [Schnellstart](schnellstart.md){ .md-button .md-button--primary } [Live-Demo](https://speicherstadt.org/abgeholt/demo/){ .md-button } [Rezepte](rezepte.md){ .md-button } [Auf GitHub](https://github.com/Speicherstadt/abgeholt){ .md-button }
 
-!!! warning "Beta"
+!!! warning "In Entwicklung"
     Abgeholt ist jung. Rezepte brechen, wenn ein Portal sich ändert; dann zeigt der Abruf, in welchem Schritt,
     und ein Agent repariert das Rezept. Prüf die ersten Abrufe eines neuen Rezepts von Hand.
+
+## Rundgang
+
+In der [Demo](https://speicherstadt.org/abgeholt/demo/) kannst du alles selbst ausprobieren, mit Beispieldaten und
+ohne Installation.
+
+**Konten**: Anmeldung, letzter Abruf und der nächste Schritt je Portal.
+
+![Konten in Abgeholt: Amazon, Cloudflare, GitHub, Handyvertrag und eBay mit Anmeldung, letztem Abruf und Ergebnis](assets/screenshots/konten-hell.png#only-light)
+![Konten in Abgeholt, dunkles Design](assets/screenshots/konten-dunkel.png#only-dark)
+
+**Weitergabe**: Haben anbinden und die Zustellungen im Blick.
+
+![Weitergabe in Abgeholt: Ziel Haben und die Zustellungen mit Stand und letzter Antwort](assets/screenshots/weitergabe-hell.png#only-light)
+![Weitergabe in Abgeholt, dunkles Design](assets/screenshots/weitergabe-dunkel.png#only-dark)
+
+**Rezepte**: ein Rezept je Portal, per API oder im Browser.
+
+![Rezepte in Abgeholt: Amazon.de, Cloudflare, eBay.de, GitHub und smartmobil.de mit Art, Version und Beschreibung](assets/screenshots/rezepte-hell.png#only-light)
+![Rezepte in Abgeholt, dunkles Design](assets/screenshots/rezepte-dunkel.png#only-dark)
 
 ## Warum Abgeholt?
 
