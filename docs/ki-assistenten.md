@@ -63,4 +63,4 @@ ist (`ABGEHOLT_HOST`): `Authorization: Bearer <Token>`. Mit **Lesen** jede `GET`
 - **Grenze:** höchstens 120 MCP-Nachrichten je Token und Minute.
 - **Rezepte entwickeln heißt Code ausführen:** Ein eigenes Rezept läuft mit den Rechten von Abgeholt, eine Sandbox
   gibt es nicht. Darum ist das Recht nie vorausgewählt, und jedes eigene Rezept steht im Katalog unter „Eigene“ mit
-  Quelltext und Löschen. Löschen geht nur in der Oberfläche, nie mit einem Token.
+  Quelltext und Löschen. Löschen und Einreichen als Pull Request gehen nur in der Oberfläche, nie mit einem Token.

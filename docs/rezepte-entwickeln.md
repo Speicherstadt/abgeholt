@@ -28,6 +28,12 @@ Ohne Repo und ohne Entwicklungsumgebung: unter **Rezepte › Rezept erstellen**.
    API-Rezepte testet er mit einem Konto, an dem du das Token eingetragen hast.
 5. Das Rezept steht im Katalog unter **Eigene**. Leg ein Konto damit an und melde dich dort einmal mit **Anmelden** an
    (bei API-Rezepten: Token eintragen); dann holt es ab wie jedes andere.
+6. **Für alle einreichen:** In den Details des Rezepts unter **Testen und für alle einreichen**. Abgeholt prüft vorher:
+   eine README ist da, der aktuelle Stand hat einen bestandenen Testlauf, und im Rezept stehen keine persönlichen Daten
+   (deine Rechnungsnummern, IBAN, E-Mail-Adressen, lange Ziffernfolgen; Funde siehst du und bestätigst sie selbst).
+   Dann meldest du dich mit einem Code bei GitHub an; Abgeholt legt einen Fork an, schreibt `recipe.ts` und
+   `README.md` in einem Commit und öffnet den Pull Request „Rezept: Name“ (bei einer Reparatur „Rezept Name:
+   Reparatur“). Das Token ist danach verworfen. Einreichen geht nur in der Oberfläche, nie über MCP oder ein Token.
 
 ```mermaid
 sequenceDiagram

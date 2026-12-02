@@ -14,6 +14,8 @@ export type AccessToken = AccessSettings["tokens"][number];
 export type TokenScope = AccessToken["scopes"][number];
 
 export type Schedule = Awaited<ReturnType<Service["getSchedule"]>>;
+export type RecipeTest = Awaited<ReturnType<Service["testRecipe"]>>;
+export type RecipeSubmission = Awaited<ReturnType<Service["getSubmission"]>>;
 export type WindowSettings = Awaited<ReturnType<Service["getWindowSettings"]>>;
 
 export type MailSettings = NonNullable<Awaited<ReturnType<Service["getMailSettings"]>>>;
@@ -52,6 +54,14 @@ export const api = {
       "GET",
       `/recipes/${encodeURIComponent(id)}/source`,
     ),
+  testRecipe: (id: string) =>
+    call<RecipeTest>("POST", `/recipes/${encodeURIComponent(id)}/test`, {}),
+  submission: (id: string) =>
+    call<RecipeSubmission>("GET", `/recipes/${encodeURIComponent(id)}/submission`),
+  startSubmission: (id: string, fundeGeprueft: boolean) =>
+    call<RecipeSubmission>("POST", `/recipes/${encodeURIComponent(id)}/submission`, {
+      fundeGeprueft,
+    }),
   deleteRecipe: (id: string) => call<void>("DELETE", `/recipes/${encodeURIComponent(id)}`),
   accounts: () => call<{ data: Account[] }>("GET", "/accounts").then((r) => r.data),
   createAccount: (body: unknown) => call<Account>("POST", "/accounts", body),

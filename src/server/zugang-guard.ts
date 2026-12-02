@@ -19,6 +19,8 @@ const ABRUFEN = [
 /** Das Recht, das eine REST-Anfrage braucht; null: mit einem Token gar nicht */
 export function benoetigtesRecht(method: string, path: string): TokenScope | null {
   if (!path.startsWith("/api/v1/") || path.startsWith("/api/v1/settings")) return null;
+  // Einreichen als Pull Request nur aus der Oberfläche; der Stand enthält den Code für GitHub
+  if (/^\/api\/v1\/recipes\/[^/]+\/submission$/.test(path)) return null;
   if (method === "GET") return "lesen";
   if (method === "POST" && ABRUFEN.some((r) => r.test(path))) return "abrufen";
   return null;

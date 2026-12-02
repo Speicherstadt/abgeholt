@@ -132,7 +132,7 @@ Von Anfang an eine App mit einfacher UI; wichtig sind die Funktionen, nicht die 
 | 4 | Regelmäßiger Abruf, 2FA (TOTP), Rezept-CI (Schema, Lint, PII-Prüfung), Reparatur-PRs per Agent |
 | 5 | UI ausbauen; MCP-Server und API-Tokens wie in Haben (erledigt) |
 | 6 | App auf dem Rechner: eine Datei je System, `abgeholt install` mit Autostart, Fenster im App-Modus, Zeitplan, Desktop-Meldungen, Release-Workflow (erledigt) |
-| 7 | Rezepte aus der App entwickeln: Katalog, eigene Rezepte im Datenordner, MCP-Werkzeuge `rezept_*` und `portal_*` mit dem Recht „entwickeln“ (erledigt); Einreichen als Pull Request aus der App (offen) |
+| 7 | Rezepte aus der App entwickeln: Katalog, eigene Rezepte im Datenordner, MCP-Werkzeuge `rezept_*` und `portal_*` mit dem Recht „entwickeln“ (erledigt); Einreichen als Pull Request aus der App mit Device Flow (erledigt) |
 | später | eigener Download von Chromium, wenn kein Browser installiert ist; Heimserver mit Login wie in Haben und Live-Ansicht für die Portal-Anmeldung |
 
 ## Als App auf dem Rechner

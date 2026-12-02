@@ -15,6 +15,7 @@ import { Input } from "../components/input.tsx";
 import { farbton, kurzbeschreibung, passt } from "../katalog.ts";
 import { geheZu, kontoAnlegenFuer } from "../navigation.ts";
 import { m } from "../paraglide/messages.js";
+import { Einreichen } from "./Einreichen.tsx";
 import { Markdown } from "./Markdown.tsx";
 import { aktion, Bestaetigung, Fehler, Kopf, Kopierfeld, Laedt } from "./Teile.tsx";
 
@@ -278,6 +279,9 @@ const Details = (props: { recipe: Recipe; konten: number; onSchliessen: () => vo
           </p>
         </Show>
         <Fehler text={laden.fehler()} />
+        <Show when={eigen()}>
+          <Einreichen id={props.recipe.id} />
+        </Show>
         <Show when={props.recipe.hosts.length > 0}>
           <p class="text-meta text-muted-foreground">
             {m.katalog_hosts()}{" "}
