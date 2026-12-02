@@ -68,7 +68,7 @@ Monat und wollen dafür deine Passwörter. Abgeholt macht dasselbe auf deinem ei
 | 🔐 **Anmelden** | Login-Fenster mit der echten Seite des Portals (2FA, Captcha, Passkey – alles, was du sonst auch machst); Abgeholt merkt sich die Sitzung, nicht dein Passwort. Optional automatischer Login mit hinterlegten Zugangsdaten und TOTP; Codes per E-Mail liest Abgeholt aus deinem Postfach, Codes per SMS fragt die App im Dialog ab |
 | 👥 **Konten** | Mehrere Konten beim selben Portal (privat und Firma), jedes mit eigener Sitzung |
 | 📥 **Abrufen** | Ein Klick holt alles Neue; beim ersten Mal ein Jahr zurück, danach ab dem letzten Abruf. Schon Abgeholtes wird nie doppelt geladen. Auf Wunsch täglich von selbst, mit Meldung am Desktop, wenn ein Konto dich braucht |
-| 💻 **App** | Eine Datei für Linux, Windows und macOS: einmal `install`, dann startet Abgeholt beim Anmelden; die Oberfläche lässt sich im Browser als App installieren |
+| 💻 **App** | Eine Datei für Linux, Windows und macOS: einmal `install`, dann startet Abgeholt beim Anmelden; die Oberfläche öffnet als eigenes Fenster oder im Browser |
 | 🧾 **Rechnungen** | Liste mit Datum, Betrag und Portal, Vorschau von PDF und E-Rechnungs-XML, Download |
 | 📤 **Weitergabe** | Datei-Webhook bei jeder neuen Rechnung (`multipart/form-data`, wie die Webhook-Aktion von Paperless-ngx), mit Platzhaltern, mehreren Zielen und Wiederholung von 1 Minute bis 24 Stunden. Vorlage für [Haben](#an-haben-weitergeben) |
 | 🩺 **Fehlerbericht** | Bricht ein Rezept, nennt der Abruf Rezept, Version und Schritt – genau das, was der Agent zum Reparieren braucht |

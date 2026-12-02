@@ -1,0 +1,127 @@
+/**
+ * Öffnen als eigenes Fenster (App-Modus) oder Tab: welcher Browser das Fenster bekommt und die Einstellung dazu.
+ */
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createApp } from "../src/server/app.ts";
+import { fensterBefehl, fensterKlasse } from "../src/server/fenster.ts";
+import { desktopEintrag } from "../src/server/installieren.ts";
+import { testDir } from "./helpers.ts";
+
+const URL = "http://localhost:4317";
+
+describe("fensterBefehl", () => {
+  it("nimmt einen installierten Chromium-Browser mit eigenem Profil im Datenordner", () => {
+    const befehl = fensterBefehl(
+      URL,
+      "/daten",
+      null,
+      "linux",
+      (p) => p === "/usr/bin/chromium",
+      () => [],
+    );
+    expect(befehl?.[0]).toBe("/usr/bin/chromium");
+    expect(befehl?.[1]).toContain(`--app=${URL}`);
+    expect(befehl?.[1]).toContain("--user-data-dir=/daten/fenster");
+    expect(befehl?.[1]).toContain("--class=Abgeholt");
+  });
+
+  it("nimmt sonst ein Flatpak, mit Profil im Datenordner des Flatpaks", () => {
+    const befehl = fensterBefehl(
+      URL,
+      "/daten",
+      null,
+      "linux",
+      () => false,
+      () => ["org.gnome.Calculator", "com.brave.Browser"],
+    );
+    expect(befehl?.[0]).toBe("flatpak");
+    expect(befehl?.[1].slice(0, 2)).toEqual(["run", "com.brave.Browser"]);
+    expect(befehl?.[1]).toContain(
+      `--user-data-dir=${join(homedir(), ".var", "app", "com.brave.Browser", "data", "abgeholt-fenster")}`,
+    );
+  });
+
+  it("nimmt zuletzt den Browser, den Abgeholt für die Portale gefunden hat", () => {
+    const befehl = fensterBefehl(
+      URL,
+      "/daten",
+      "/pw/chrome",
+      "linux",
+      (p) => p === "/pw/chrome",
+      () => [],
+    );
+    expect(befehl?.[0]).toBe("/pw/chrome");
+  });
+
+  it("gibt null ohne Chromium-Browser (dann öffnet ein Tab)", () => {
+    expect(
+      fensterBefehl(
+        URL,
+        "/daten",
+        null,
+        "linux",
+        () => false,
+        () => [],
+      ),
+    ).toBeNull();
+    // Flatpaks nur unter Linux
+    expect(
+      fensterBefehl(
+        URL,
+        "/daten",
+        null,
+        "darwin",
+        () => false,
+        () => ["com.google.Chrome"],
+      ),
+    ).toBeNull();
+  });
+});
+
+it("Startmenü-Eintrag startet `abgeholt oeffnen` und passt zur Fensterklasse", () => {
+  const eintrag = desktopEintrag("/home/a/.local/bin/abgeholt", "/icons/abgeholt.png", "Abgeholt");
+  expect(eintrag).toContain('Exec="/home/a/.local/bin/abgeholt" oeffnen');
+  expect(eintrag).toContain("StartupWMClass=Abgeholt");
+  expect(eintrag).toContain("Icon=/icons/abgeholt.png");
+});
+
+it("Fensterklasse: unter Wayland die App-ID, die Chrome vergibt", () => {
+  expect(fensterKlasse({ XDG_SESSION_TYPE: "wayland" })).toBe("chrome-localhost__-Default");
+  expect(fensterKlasse({ XDG_SESSION_TYPE: "x11" })).toBe("Abgeholt");
+});
+
+describe("Einstellung Öffnen als", () => {
+  let app: Awaited<ReturnType<typeof createApp>>;
+  let cleanup: () => Promise<void>;
+  beforeAll(async () => {
+    const t = await testDir("fenster");
+    cleanup = t.cleanup;
+    app = await createApp({ dataDir: t.dir, recipesDir: "recipes", deliveryIntervalMs: 0 });
+  });
+  afterAll(async () => {
+    await app.close();
+    await cleanup();
+  });
+  const anfrage = async (method: string, body?: unknown) => {
+    const response = await app.app.request("http://localhost/api/v1/settings/window", {
+      method,
+      headers: { host: "localhost", ...(body ? { "content-type": "application/json" } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    return { status: response.status, json: await response.json() };
+  };
+
+  it("ist ohne Einstellung das eigene Fenster, als Server nicht lokal", async () => {
+    const { status, json } = await anfrage("GET");
+    expect(status).toBe(200);
+    expect(json).toMatchObject({ oeffnen: "app", lokal: false });
+  });
+
+  it("speichert Tab im Browser und lehnt Unbekanntes ab", async () => {
+    expect((await anfrage("PUT", { oeffnen: "browser" })).json.oeffnen).toBe("browser");
+    expect((await anfrage("GET")).json.oeffnen).toBe("browser");
+    expect((await anfrage("PUT", { oeffnen: "kiosk" })).status).toBe(400);
+  });
+});

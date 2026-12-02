@@ -14,8 +14,11 @@ chmod +x abgeholt-linux-x64          # unter Linux und macOS
 ./abgeholt-linux-x64 install         # Windows: abgeholt-windows-x64.exe install
 ```
 
-Das kopiert Abgeholt an einen festen Ort, startet es ab jetzt beim Anmelden und öffnet die Oberfläche unter
-<http://localhost:4317>. Im Browser über **Als App installieren** bekommt sie ein eigenes Fenster und ein Symbol.
+Das kopiert Abgeholt an einen festen Ort, startet es ab jetzt beim Anmelden, legt einen Eintrag im Startmenü an und
+öffnet die Oberfläche als eigenes Fenster, ohne Adressleiste und mit eigenem Symbol in der Taskleiste. Dafür reicht
+jedes Chrome, Edge, Brave oder Chromium, unter Linux auch als Flatpak; ohne einen davon öffnet sich ein Tab im
+Browser. Unter **Einstellungen › Darstellung und Sprache › Öffnen als** stellst du das um. Die Oberfläche liegt
+immer unter <http://localhost:4317>; `abgeholt oeffnen` öffnet sie und startet Abgeholt, falls es nicht läuft.
 `abgeholt uninstall` nimmt das zurück; deine Daten bleiben.
 
 Für die Portale braucht Abgeholt ein installiertes **Google Chrome, Microsoft Edge, Brave oder Chromium** (nicht

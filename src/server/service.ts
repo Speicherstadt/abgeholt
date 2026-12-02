@@ -16,6 +16,7 @@ import {
 import { type Ctx, createContext, type ServiceOptions } from "./service/context.ts";
 import { getInvoice, getInvoiceFile, listInvoices } from "./service/invoices.ts";
 import { deleteMailSettings, getMailSettings, saveMailSettings, testMail } from "./service/mail.ts";
+import { getWindowSettings, saveWindowSettings } from "./service/oberflaeche.ts";
 import { listRecipes } from "./service/recipes.ts";
 import {
   answerPrompt,
@@ -101,5 +102,7 @@ export function createService(options: ServiceOptions) {
     getSchedule: bind(getSchedule),
     saveSchedule: bind(saveSchedule),
     runScheduleIfDue: bind(runScheduleIfDue),
+    getWindowSettings: bind(getWindowSettings),
+    saveWindowSettings: bind(saveWindowSettings),
   };
 }

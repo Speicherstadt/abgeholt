@@ -7,6 +7,7 @@ import { Select } from "../components/select.tsx";
 import { Themawahl } from "../darstellung.tsx";
 import { m } from "../paraglide/messages.js";
 import { Sprachwahl } from "../sprache.tsx";
+import { Fensterwahl } from "./Fensterwahl.tsx";
 import { aktion, Bestaetigung, Fehler, Kopf, Laedt, Meldung } from "./Teile.tsx";
 import { Zeitplan } from "./Zeitplan.tsx";
 import { Zugang } from "./Zugang.tsx";
@@ -55,6 +56,7 @@ export const Einstellungen = () => {
           <div class="flex max-w-xs flex-col gap-3">
             <Themawahl />
             <Sprachwahl />
+            <Fensterwahl />
             <p class="text-meta text-muted-foreground tabular-nums" translate="no">
               {m.version({ version: __APP_VERSION__ })}
             </p>

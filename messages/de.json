@@ -221,5 +221,9 @@
   "thema_dunkel": "Dunkel",
   "darstellung_titel": "Darstellung und Sprache",
   "darstellung_intro": "Hell, dunkel oder wie dein System, und die Sprache der Oberfläche. Rechnungen und Rezepte bleiben, wie sie sind.",
-  "version": "Abgeholt {version}"
+  "version": "Abgeholt {version}",
+  "oeffnen_label": "Öffnen als",
+  "oeffnen_app": "Eigenes Fenster",
+  "oeffnen_browser": "Tab im Browser",
+  "oeffnen_hinweis": "Gilt fürs Startmenü und den Start von Hand. Das Fenster braucht Chrome, Edge, Brave oder Chromium, sonst öffnet sich ein Tab."
 }

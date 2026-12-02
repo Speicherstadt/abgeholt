@@ -120,6 +120,14 @@
     background-color: var(--background);
     color: var(--foreground);
   }
+  /* Tailwind 4 zeigt bei Knöpfen den Pfeil; die Hand zeigt wie bei Links, dass etwas klickbar ist (auch im App-Fenster) */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  select:not(:disabled),
+  summary,
+  label:has(> input[type="checkbox"]:not(:disabled)) {
+    cursor: pointer;
+  }
   @media (min-width: 768px) {
     body {
       font-size: 13px;

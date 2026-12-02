@@ -1,6 +1,7 @@
 /**
  * Start: bun src/server/main.ts (aus dem Repo) oder die App als eine Datei (scripts/app.ts): `abgeholt`,
- * `abgeholt install`, `abgeholt uninstall`, `abgeholt --version`.
+ * `abgeholt oeffnen` (Oberfläche als Fenster oder Tab, startet bei Bedarf den Dienst), `abgeholt install`,
+ * `abgeholt uninstall`, `abgeholt --version`.
  *
  * ABGEHOLT_DATA (Vorgabe: ./data im Repo, in der App der Datenordner des Systems), ABGEHOLT_RECIPES (./recipes),
  * ABGEHOLT_PORT (4317), ABGEHOLT_HOST (127.0.0.1 – nur lokal),
@@ -15,8 +16,10 @@ import { recipesFromModules } from "../recipe/loader.ts";
 import { nutzePlaywrightAus } from "../recipe/playwright.ts";
 import { type AppConfig, createApp } from "./app.ts";
 import { holeEingebettet, migrationenEntpacken, playwrightEntpacken } from "./eingebettet.ts";
-import { deinstallieren, installieren, oeffnen } from "./installieren.ts";
+import { oeffnenAls } from "./fenster.ts";
+import { deinstallieren, installieren } from "./installieren.ts";
 import { melden } from "./melden.ts";
+import { oeffnenBefehl } from "./oeffnen.ts";
 import { appDatenordner } from "./pfade.ts";
 
 const eingebettet = holeEingebettet();
@@ -24,6 +27,10 @@ const befehl = process.argv[2];
 
 if (befehl === "--version") {
   console.log(eingebettet?.version ?? "aus dem Repo");
+  process.exit(0);
+}
+if (befehl === "oeffnen") {
+  await oeffnenBefehl(process.env.ABGEHOLT_DATA ?? appDatenordner());
   process.exit(0);
 }
 if (befehl === "install" || befehl === "uninstall") {
@@ -68,7 +75,7 @@ async function konfiguration(): Promise<AppConfig> {
 }
 
 const config = await konfiguration();
-const { app, close } = await createApp(config);
+const { app, service, close } = await createApp(config);
 
 const hostname = process.env.ABGEHOLT_HOST ?? "127.0.0.1";
 const server = Bun.serve({
@@ -84,8 +91,16 @@ console.log(
 console.log(
   `Daten: ${config.dataDir}; Browser: ${config.browser?.executablePath ?? "keiner gefunden"}`,
 );
-// Von Hand gestartet (nicht vom Autostart): gleich die Oberfläche öffnen
-if (eingebettet && befehl !== "--hintergrund") oeffnen();
+// Von Hand gestartet (nicht vom Autostart): gleich die Oberfläche öffnen, als Fenster oder Tab wie eingestellt
+if (eingebettet && befehl !== "--hintergrund") {
+  const { oeffnen } = await service.getWindowSettings();
+  oeffnenAls(
+    oeffnen,
+    `http://localhost:${server.port}`,
+    config.dataDir,
+    config.browser?.executablePath,
+  );
+}
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.on(signal, async () => {
