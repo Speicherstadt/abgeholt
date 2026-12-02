@@ -10,7 +10,7 @@
 </picture>
 
 Abgeholt holt deine Rechnungen aus Online-Portalen, von Amazon bis zum Mobilfunkanbieter, und reicht sie weiter,
-etwa an [Haben](https://github.com/Speicherstadt/haben). Open Source, auf deinem eigenen Rechner, ohne Abo und
+etwa ins Dokumentenarchiv [Belegt](https://belegt.store/) oder in die Buchhaltung [Haben](https://haben.app/). Open Source, auf deinem eigenen Rechner, ohne Abo und
 ohne dass deine Zugangsdaten bei einem fremden Dienst liegen.
 
 ![Status: In Entwicklung](https://img.shields.io/badge/Status-In%20Entwicklung-d0683f)
@@ -33,7 +33,7 @@ ohne dass deine Zugangsdaten bei einem fremden Dienst liegen.
 🖼️ **[Rundgang in Bildern](https://speicherstadt.org/abgeholt/#rundgang)**: Konten, Rechnungen, Weitergabe und Rezepte
 
 <sub>English: Abgeholt ("picked up") fetches your invoices from online portals – by API or by a headless browser
-with your own session – and hands them on via file webhook, e.g. to the bookkeeping app Haben. Self-hosted,
+with your own session – and hands them on via file webhook, e.g. to the document archive Belegt or the bookkeeping app Haben. Self-hosted,
 open source, no subscription. Integrations ("recipes") are written with an AI agent and come from the community.
 The app is in German and English; the [documentation](https://speicherstadt.org/abgeholt/) is in German. Try the [demo](https://speicherstadt.org/abgeholt/demo/) in your browser.</sub>
 
@@ -57,8 +57,9 @@ Monat und wollen dafür deine Passwörter. Abgeholt macht dasselbe auf deinem ei
   Datenordner. Kein Konto bei uns, keine Cloud dazwischen.
 - **Ohne KI zur Laufzeit**: Ein Rezept spielt einen festen Weg ab, Schritt für Schritt. Das ist schnell,
   nachvollziehbar und kostet keine Tokens. Die KI hilft nur beim Schreiben und Reparieren der Rezepte.
-- **Offen nach allen Seiten**: REST-API mit OpenAPI und Datei-Webhooks wie bei Paperless-ngx. Abgeholt kennt keine
-  andere App, aber jede App mit Upload-Schnittstelle kann von ihm beliefert werden.
+- **Offen nach allen Seiten**: REST-API mit OpenAPI und Datei-Webhooks. Fertige Vorlagen für das Dokumentenarchiv
+  [Belegt](https://belegt.store/) und die Buchhaltung [Haben](https://haben.app/); jede andere App mit
+  Upload-Schnittstelle, etwa Paperless-ngx, lässt sich genauso beliefern.
 
 ## Funktionen
 
@@ -70,7 +71,7 @@ Monat und wollen dafür deine Passwörter. Abgeholt macht dasselbe auf deinem ei
 | 📥 **Abrufen** | Ein Klick holt alles Neue; beim ersten Mal ein Jahr zurück, danach ab dem letzten erfolgreichen Abruf mit einem Monat Überlappung. Schon Abgeholtes wird nie doppelt geladen. Auf Wunsch täglich von selbst, mit Meldung am Desktop, wenn ein Konto dich braucht |
 | 💻 **App** | Eine Datei für Linux, Windows und macOS: einmal `install`, dann startet Abgeholt beim Anmelden; die Oberfläche öffnet als eigenes Fenster oder im Browser |
 | 🧾 **Rechnungen** | Liste mit Datum, Betrag und Portal, Vorschau von PDF und E-Rechnungs-XML, Download |
-| 📤 **Weitergabe** | Datei-Webhook bei jeder neuen Rechnung (`multipart/form-data`, wie die Webhook-Aktion von Paperless-ngx), mit Platzhaltern, mehreren Zielen und Wiederholung von 1 Minute bis 24 Stunden. Vorlage für [Haben](#an-haben-weitergeben) |
+| 📤 **Weitergabe** | Datei-Webhook bei jeder neuen Rechnung (`multipart/form-data`) mit fertigen Vorlagen für Belegt und Haben, mit Platzhaltern, mehreren Zielen und Wiederholung von 1 Minute bis 24 Stunden. Vorlage für [Haben](#an-haben-weitergeben) |
 | 🩺 **Fehlerbericht** | Bricht ein Rezept, nennt der Abruf Rezept, Version und Schritt – genau das, was der Agent zum Reparieren braucht |
 | 🤖 **KI-Assistenten** | MCP-Server unter `/api/mcp` wie in Haben: „Hol alle neuen Rechnungen“ aus Claude Code oder Claude Desktop, mit API-Tokens und Rechten ([Doku](https://speicherstadt.org/abgeholt/ki-assistenten.html)) |
 | 🧪 **Eigene Rezepte** | Fehlt ein Portal, baut dein Agent das Rezept mit dir aus der App: Fenster öffnen, du meldest dich an, er schreibt und testet ([Doku](https://speicherstadt.org/abgeholt/rezepte-entwickeln.html#aus-der-app)) |
@@ -120,7 +121,7 @@ Dein Portal fehlt? [Schreib ein Rezept](#rezepte-entwickeln) – mit einem Agent
 flowchart LR
   Portal["🌐 Portal<br/>Amazon, Tesla, Cloudflare …"] -->|"API oder Browser"| Rezept["📜 Rezept"]
   Rezept --> App["📥 Abgeholt<br/>Rechnungen im Datenordner"]
-  App -->|"Datei-Webhook,<br/>mit Wiederholung"| Ziele["📒 Haben, Paperless-ngx …"]
+  App -->|"Datei-Webhook,<br/>mit Wiederholung"| Ziele["🗄️ Belegt, 📒 Haben<br/>oder jede App mit Upload"]
   Du(["👤 du"]) -.->|"einmal anmelden"| Portal
   Agent(["🤖 dein Agent"]) -.->|"schreibt und repariert"| Rezept
 ```
@@ -142,7 +143,7 @@ flowchart LR
 ## Schnellstart
 
 Erst mal ansehen? Die [Live-Demo](https://speicherstadt.org/abgeholt/demo/) läuft ganz im Browser, mit ausgedachten
-Konten und Rechnungen: abrufen, Code eingeben, Rechnungen ansehen, an Haben weitergeben. Nichts wird gespeichert.
+Konten und Rechnungen: abrufen, Code eingeben, Rechnungen ansehen, an Belegt und Haben weitergeben. Nichts wird gespeichert.
 
 **Als App:** unter [Releases](https://github.com/Speicherstadt/abgeholt/releases/latest) die Datei für dein System
 laden und einmal installieren. Abgeholt startet dann beim Anmelden und öffnet die Oberfläche als eigenes Fenster
@@ -172,9 +173,14 @@ Abgeholt hört nur auf 127.0.0.1 und hat keine eigene Anmeldung. Die Daten liege
 Rezepte und, verschlüsselt mit dem Schlüssel `secret.key`, Sitzungen, Tokens und Zugangsdaten. Alle Einstellungen
 (Port, Datenordner, Browser …) stehen im [Schnellstart](https://speicherstadt.org/abgeholt/schnellstart.html#einstellungen).
 
-## An Haben weitergeben
+## An Belegt und Haben weitergeben
 
-Unter **Weitergabe › Haben anbinden** Adresse und Token eintragen. In Haben legst du unter **Einstellungen ›
+**Belegt**, das Dokumentenarchiv der Speicherstadt: Unter **Weitergabe › Belegt anbinden** Adresse und Token
+eintragen. In [Belegt](https://belegt.store/) legst du unter **Quellen › Schnittstelle** ein API-Token mit dem Recht
+„schreiben“ an. Jede Rechnung kommt dort revisionssicher als Original an, mit Texterkennung und Aufbewahrungsfrist;
+dieselbe Datei legt Belegt nur einmal an ([Doku](https://speicherstadt.org/abgeholt/weitergabe.html#an-belegt)).
+
+**Haben**, die Buchhaltung: Unter **Weitergabe › Haben anbinden** Adresse und Token eintragen. In Haben legst du unter **Einstellungen ›
 KI-Assistenten und API** ein Token nur mit dem Recht „Belege anlegen“ (`belege:anlegen`) an.
 
 | Einstellung | Wert |
@@ -340,7 +346,7 @@ Datei-Webhook liefert an jedes Ziel mit Upload-Schnittstelle. Mit Haben ist es n
 ## Dokumentation
 
 Alles im Detail: **https://speicherstadt.org/abgeholt/**. Zum Einstieg [Schnellstart](https://speicherstadt.org/abgeholt/schnellstart.html)
-und [Anmelden](https://speicherstadt.org/abgeholt/anmelden.html), zum Weitergeben [Weitergabe und Haben](https://speicherstadt.org/abgeholt/weitergabe.html),
+und [Anmelden](https://speicherstadt.org/abgeholt/anmelden.html), zum Weitergeben [Weitergabe an Belegt und Haben](https://speicherstadt.org/abgeholt/weitergabe.html),
 für eigene Rezepte [Rezepte entwickeln](https://speicherstadt.org/abgeholt/rezepte-entwickeln.html), dazu die
 [REST-API](https://speicherstadt.org/abgeholt/api.html) und der [Plan](https://speicherstadt.org/abgeholt/plan.html).
 

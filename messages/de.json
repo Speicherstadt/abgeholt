@@ -78,7 +78,7 @@
   "rezepte_titel": "Rezepte",
   "rezepte_intro": "Für jedes Portal ein Rezept. Such dein Portal und leg ein Konto an. Fehlt eins, baut dein Agent es mit dir.",
   "rezept_nicht_geladen": "Rezept {id} nicht geladen: {meldung}",
-  "webhooks_leer": "Noch kein Ziel. Binde Haben an oder lege ein anderes Ziel an.",
+  "webhooks_leer": "Noch kein Ziel. Binde Belegt oder Haben an oder lege ein anderes Ziel an.",
   "haben_anbinden": "Haben anbinden",
   "ziel_anlegen": "Ziel anlegen",
   "ziel_bearbeiten": "Ziel bearbeiten",
@@ -163,7 +163,7 @@
   "mehr_anzeigen": "{anzahl} weitere anzeigen",
   "herunterladen_nummer": "Rechnung {nummer} herunterladen",
   "weitergabe_titel": "Weitergabe",
-  "weitergabe_intro": "Jede neue Rechnung schickt Abgeholt von selbst an deine Ziele, etwa an Haben. Klappt das nicht, versucht es Abgeholt bis zu einen Tag lang erneut.",
+  "weitergabe_intro": "Jede neue Rechnung schickt Abgeholt von selbst an deine Ziele, etwa ins Archiv Belegt oder in die Buchhaltung Haben. Klappt das nicht, versucht es Abgeholt bis zu einen Tag lang erneut.",
   "anderes_ziel": "Anderes Ziel",
   "ziele_titel": "Ziele",
   "ziel_intro": "Abgeholt schickt jede Rechnung als Formular mit der Datei (multipart/form-data) per POST an diese Adresse, wie die Webhook-Aktion von Paperless-ngx.",
@@ -262,5 +262,10 @@
   "ueber_intro": "Wie sich die Oberfläche öffnet, welche Version läuft und wo du mehr findest.",
   "ueber_doku": "Dokumentation",
   "ueber_quelltext": "Quelltext auf GitHub",
-  "ueber_lizenz": "Lizenz (AGPL-3.0)"
+  "ueber_lizenz": "Lizenz (AGPL-3.0)",
+  "belegt_anbinden": "Belegt anbinden",
+  "belegt_intro": "Belegt legt jede Rechnung revisionssicher im Dokumentenarchiv ab, mit Texterkennung und Aufbewahrungsfrist. Doppelte erkennt Belegt selbst.",
+  "belegt_adresse": "Adresse von Belegt",
+  "belegt_adresse_hinweis": "So, wie du Belegt im Browser öffnest.",
+  "belegt_token_hinweis": "In Belegt unter Quellen › Schnittstelle ein API-Token mit dem Recht „schreiben“ anlegen. Verschlüsselt gespeichert."
 }

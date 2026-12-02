@@ -11,7 +11,7 @@ Ein Rezept holt die Rechnungen eines Portals. Jedes liegt in einem eigenen Ordne
 flowchart LR
   Portal["🌐 Portal"] -->|"API oder Browser"| Rezept["📜 Rezept"]
   Rezept --> App["📥 Abgeholt<br/>Rechnungen im Datenordner"]
-  App -->|"Datei-Webhook"| Ziele["📒 Haben, Paperless-ngx …"]
+  App -->|"Datei-Webhook"| Ziele["🗄️ Belegt, 📒 Haben …"]
   Du(["👤 du"]) -.->|"einmal anmelden"| Portal
 ```
 

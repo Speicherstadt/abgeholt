@@ -78,7 +78,7 @@
   "rezepte_titel": "Recipes",
   "rezepte_intro": "One recipe per portal. Find your portal and add an account. If one is missing, your agent builds it with you.",
   "rezept_nicht_geladen": "Recipe {id} not loaded: {meldung}",
-  "webhooks_leer": "No destination yet. Connect Haben or add another destination.",
+  "webhooks_leer": "No destination yet. Connect Belegt or Haben, or add another destination.",
   "haben_anbinden": "Connect Haben",
   "ziel_anlegen": "Add target",
   "ziel_bearbeiten": "Edit target",
@@ -163,7 +163,7 @@
   "mehr_anzeigen": "Show {anzahl} more",
   "herunterladen_nummer": "Download invoice {nummer}",
   "weitergabe_titel": "Forwarding",
-  "weitergabe_intro": "Abgeholt sends every new invoice to your destinations on its own, for example to Haben. If that fails, it keeps trying for up to a day.",
+  "weitergabe_intro": "Abgeholt sends every new invoice to your destinations on its own, for example to the Belegt archive or the Haben bookkeeping. If that fails, it keeps trying for up to a day.",
   "anderes_ziel": "Other destination",
   "ziele_titel": "Destinations",
   "ziel_intro": "Abgeholt POSTs every invoice as a form with the file (multipart/form-data) to this address, like the webhook action of Paperless-ngx.",
@@ -262,5 +262,10 @@
   "ueber_intro": "How the interface opens, which version runs and where to find more.",
   "ueber_doku": "Documentation",
   "ueber_quelltext": "Source on GitHub",
-  "ueber_lizenz": "License (AGPL-3.0)"
+  "ueber_lizenz": "License (AGPL-3.0)",
+  "belegt_anbinden": "Connect Belegt",
+  "belegt_intro": "Belegt files every invoice in its audit-proof document archive, with text recognition and retention period. Belegt detects duplicates itself.",
+  "belegt_adresse": "Belegt address",
+  "belegt_adresse_hinweis": "As you open Belegt in the browser.",
+  "belegt_token_hinweis": "In Belegt under Sources › Interface, create an API token with the “write” permission. Stored encrypted."
 }

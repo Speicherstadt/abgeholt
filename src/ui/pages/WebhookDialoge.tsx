@@ -1,4 +1,4 @@
-/** Dialoge der Weitergabe: „Haben anbinden“ mit zwei Feldern und das allgemeine Ziel für jeden Datei-Webhook. */
+/** Dialoge der Weitergabe: „Haben anbinden“ und „Belegt anbinden“ mit zwei Feldern und das allgemeine Ziel für jeden Datei-Webhook. */
 import { createSignal, For, Show } from "solid-js";
 import { api, type Webhook } from "../api.ts";
 import { Button } from "../components/button.tsx";
@@ -32,17 +32,51 @@ const zeilen = (text: string, trenner: ":" | "=") =>
       }),
   ) as Record<string, string>;
 
-// i18n-ignore: Beispieladresse
-const beispielAdresse = "https://haben.example.de";
-
 /** Ein Wert, der noch wie ein Platzhalter der Vorlage aussieht („<haben>“), ist nicht ausgefüllt */
 const unausgefuellt = (text: string) => /<[^>]*>/.test(text);
 
+export type Vorlage = "haben" | "belegt";
+
 /**
- * Haben (docs/plan.md, „Weitergabe“) nimmt Belege per POST /api/v1/belege an, mit einem Token, das `belege:anlegen`
- * darf. Abgeholt kennzeichnet jede Rechnung, damit Haben doppelte erkennt.
+ * Fertige Ziele aus der Speicherstadt, je mit Adresse und Token:
+ * - Haben (Buchhaltung) nimmt Belege per POST /api/v1/belege an, mit einem Token, das `belege:anlegen` darf.
+ *   Abgeholt kennzeichnet jede Rechnung, damit Haben doppelte erkennt.
+ * - Belegt (Dokumentenarchiv) nimmt Originale per POST /api/dokumente an (Feld `datei`), mit einem Token mit dem Recht
+ *   `schreiben`; dieselbe Datei beantwortet es mit 409, das gilt hier als zugestellt.
  */
-export const HabenDialog = (props: { onFertig: () => void }) => {
+const VORLAGEN = {
+  haben: {
+    name: "Haben",
+    // i18n-ignore: Beispieladresse
+    beispiel: "https://haben.example.de",
+    pfad: "/api/v1/belege",
+    params: {
+      externalSource: "abgeholt",
+      externalId: "{{recipe}}:{{invoice_id}}",
+      dateiname: "{{recipe}} {{date}} {{invoice_id}}",
+    },
+    titel: m.haben_anbinden,
+    intro: m.haben_intro,
+    adresse: m.haben_adresse,
+    adresseHinweis: m.haben_adresse_hinweis,
+    tokenHinweis: m.haben_token_hinweis,
+  },
+  belegt: {
+    name: "Belegt",
+    // i18n-ignore: Beispieladresse
+    beispiel: "https://belegt.example.de",
+    pfad: "/api/dokumente",
+    params: {},
+    titel: m.belegt_anbinden,
+    intro: m.belegt_intro,
+    adresse: m.belegt_adresse,
+    adresseHinweis: m.belegt_adresse_hinweis,
+    tokenHinweis: m.belegt_token_hinweis,
+  },
+} satisfies Record<Vorlage, unknown>;
+
+export const VorlageDialog = (props: { vorlage: Vorlage; onFertig: () => void }) => {
+  const v = () => VORLAGEN[props.vorlage];
   const speichern = aktion();
   const absenden = async (event: SubmitEvent) => {
     event.preventDefault();
@@ -53,15 +87,11 @@ export const HabenDialog = (props: { onFertig: () => void }) => {
       if (unausgefuellt(adresse) || unausgefuellt(token))
         throw new Error(m.haben_platzhalter_fehler());
       await api.createWebhook({
-        name: "Haben",
-        url: `${adresse}/api/v1/belege`,
+        name: v().name,
+        url: `${adresse}${v().pfad}`,
         fileField: "datei",
         headers: { Authorization: `Bearer ${token}` },
-        params: {
-          externalSource: "abgeholt",
-          externalId: "{{recipe}}:{{invoice_id}}",
-          dateiname: "{{recipe}} {{date}} {{invoice_id}}",
-        },
+        params: v().params,
         enabled: true,
       });
     });
@@ -70,31 +100,31 @@ export const HabenDialog = (props: { onFertig: () => void }) => {
   return (
     <Dialog
       offen
-      titel={m.haben_anbinden()}
+      titel={v().titel()}
       onSchliessen={props.onFertig}
       aktionen={
         <>
           <Button variant="outline" onClick={props.onFertig}>
             {m.abbrechen()}
           </Button>
-          <Button type="submit" form="haben-formular" disabled={speichern.laeuft()}>
+          <Button type="submit" form="vorlage-formular" disabled={speichern.laeuft()}>
             {m.anbinden()}
           </Button>
         </>
       }
     >
-      <form id="haben-formular" class="flex flex-col gap-4" onSubmit={absenden}>
-        <p class="text-muted-foreground">{m.haben_intro()}</p>
+      <form id="vorlage-formular" class="flex flex-col gap-4" onSubmit={absenden}>
+        <p class="text-muted-foreground">{v().intro()}</p>
         <Fehler text={speichern.fehler()} />
         <Input
-          label={m.haben_adresse()}
+          label={v().adresse()}
           name="adresse"
           type="url"
           required
-          placeholder={beispielAdresse}
+          placeholder={v().beispiel}
           spellcheck={false}
           autocapitalize="off"
-          hinweis={m.haben_adresse_hinweis()}
+          hinweis={v().adresseHinweis()}
         />
         <Input
           label={m.haben_token()}
@@ -104,7 +134,7 @@ export const HabenDialog = (props: { onFertig: () => void }) => {
           autocomplete="off"
           spellcheck={false}
           autocapitalize="off"
-          hinweis={m.haben_token_hinweis()}
+          hinweis={v().tokenHinweis()}
         />
       </form>
     </Dialog>

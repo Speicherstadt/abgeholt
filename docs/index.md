@@ -1,8 +1,8 @@
 ---
 title: Rechnungen aus Online-Portalen abholen, selbst gehostet
 description: >-
-  Abgeholt holt deine Rechnungen aus Online-Portalen wie Amazon, eBay, Google oder Tesla und gibt sie an Haben oder
-  andere Apps weiter. Open Source, auf deinem eigenen Rechner, ohne Abo.
+  Abgeholt holt deine Rechnungen aus Online-Portalen wie Amazon, eBay, Google oder Tesla und gibt sie an das
+  Dokumentenarchiv Belegt, die Buchhaltung Haben oder andere Apps weiter. Open Source, auf deinem eigenen Rechner, ohne Abo.
 hide:
   - navigation
   - toc
@@ -18,7 +18,8 @@ hide:
 # Deine Rechnungen? <span class="showcase-akzent">Abgeholt.</span>
 
 <p class="showcase-claim">Schluss mit dem Portal-Marathon am Monatsende. Abgeholt holt deine Rechnungen aus Online-Portalen,
-von Amazon bis zum Mobilfunkanbieter, und reicht sie weiter, etwa an Haben. Deine Zugänge bleiben dabei bei dir.</p>
+von Amazon bis zum Mobilfunkanbieter, und reicht sie weiter, etwa ins Archiv Belegt oder in die Buchhaltung Haben. Deine Zugänge bleiben
+dabei bei dir.</p>
 
 [Demo ausprobieren](https://speicherstadt.org/abgeholt/demo/){ .md-button .md-button--primary } [Installieren](schnellstart.md){ .md-button } [Rundgang](#rundgang){ .md-button }
 
@@ -96,13 +97,13 @@ ihn, jeden Monat gleich.
 <div markdown>
 <span class="showcase-kicker">Weitergabe</span>
 
-## Direkt in Haben, oder wohin du willst
+## Direkt ins Archiv und in die Buchhaltung
 
-Jede neue Rechnung geht als Datei an deine Ziele: an [Haben](https://haben.app/) mit fertiger Vorlage, an
-Paperless-ngx oder an jeden anderen Dienst, der Dateien annimmt. Scheitert eine Zustellung, versucht Abgeholt es
-später noch einmal.
+Jede neue Rechnung geht als Datei an deine Ziele: revisionssicher ins Dokumentenarchiv [Belegt](https://belegt.store/)
+und als Beleg in die Buchhaltung [Haben](https://haben.app/), beides mit fertiger Vorlage, oder an jeden anderen
+Dienst, der Dateien annimmt. Scheitert eine Zustellung, versucht Abgeholt es später noch einmal.
 
-[Weitergabe und Haben](weitergabe.md)
+[Weitergabe an Belegt und Haben](weitergabe.md)
 </div>
 <div class="showcase-shot" markdown>
 ![Weitergabe in Abgeholt: Ziel Haben und die Zustellungen mit Stand und letzter Antwort](assets/screenshots/weitergabe-hell.png#only-light){ width="1280" height="800" loading="lazy" }
@@ -165,7 +166,7 @@ Für Linux, Windows und macOS: einmal installieren, startet beim Anmelden, öffn
 <div markdown>
 **🧩 Offen nach allen Seiten**
 
-[REST-API](api.md) mit OpenAPI, [Datei-Webhooks](weitergabe.md) und [MCP](ki-assistenten.md) für Assistenten.
+[REST-API](api.md) mit OpenAPI, [Datei-Webhooks](weitergabe.md) mit Vorlagen für Belegt und Haben und [MCP](ki-assistenten.md) für Assistenten.
 </div>
 </div>
 
@@ -188,9 +189,10 @@ Linux, Windows oder macOS. Die Datei aus dem Release laden und einmal `install` 
 Chrome, Edge, Brave oder Chromium für die Portale im Browser. API-Rezepte brauchen keinen.
 </div>
 <div markdown>
-**📒 Ein Ziel, wenn du willst**
+**🗄️ Ein Ziel, wenn du willst**
 
-[Haben](https://haben.app/), Paperless-ngx oder ein eigener Dienst. Ohne Ziel bleiben die Rechnungen in Abgeholt.
+[Belegt](https://belegt.store/) als Archiv, [Haben](https://haben.app/) für die Buchhaltung oder ein eigener Dienst.
+Ohne Ziel bleiben die Rechnungen in Abgeholt.
 </div>
 </div>
 

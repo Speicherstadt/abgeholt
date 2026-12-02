@@ -95,6 +95,58 @@ export type Zustand = {
 };
 
 /** Der Anfangszustand; jedes Neuladen der Seite beginnt wieder hier */
+/** Belegt als Archiv und Haben als Buchhaltung, wie nach „Belegt anbinden“ und „Haben anbinden“ */
+const ziele = (): Zustand["webhooks"] => [
+  {
+    id: "belegt",
+    name: "Belegt",
+    url: "https://belegt.example/api/dokumente",
+    headerNames: ["Authorization"],
+    fileField: "datei",
+    params: {},
+    enabled: true,
+    createdAt: vor(40),
+  },
+  {
+    id: "haben",
+    name: "Haben",
+    url: "https://haben.example/api/v1/belege",
+    headerNames: ["Authorization"],
+    fileField: "datei",
+    params: { externalSource: "abgeholt", externalId: "{{recipe}}:{{invoice_id}}" },
+    enabled: true,
+    createdAt: vor(40),
+  },
+];
+
+/** Zustellungen einer Rechnung: an Haben (die jüngsten warten noch), ins Archiv Belegt sofort */
+const zustellungen = (nummer: string, id: string, alter: number): Zustand["deliveries"] => [
+  {
+    id: `zustellung-${nummer}`,
+    webhookId: "haben",
+    invoiceId: id,
+    status: alter < 2 ? "pending" : "sent",
+    attempts: 1,
+    nextAttemptAt: vor(-0.01),
+    responseStatus: alter < 2 ? null : 201,
+    lastError: alter < 2 ? "Haben nicht erreichbar (Zeitüberschreitung)" : null,
+    createdAt: vor(alter),
+    deliveredAt: alter < 2 ? null : vor(alter - 0.5),
+  },
+  {
+    id: `archiv-${nummer}`,
+    webhookId: "belegt",
+    invoiceId: id,
+    status: "sent",
+    attempts: 1,
+    nextAttemptAt: vor(-0.01),
+    responseStatus: 201,
+    lastError: null,
+    createdAt: vor(alter),
+    deliveredAt: vor(alter > 10 ? alter - 1 : 0.1),
+  },
+];
+
 export function anfang(): Zustand {
   const z: Zustand = {
     accounts: [],
@@ -104,16 +156,7 @@ export function anfang(): Zustand {
     deliveries: [],
     mail: null,
   };
-  z.webhooks.push({
-    id: "haben",
-    name: "Haben",
-    url: "https://haben.example/api/v1/belege",
-    headerNames: ["Authorization"],
-    fileField: "datei",
-    params: { externalSource: "abgeholt", externalId: "{{recipe}}:{{invoice_id}}" },
-    enabled: true,
-    createdAt: vor(40),
-  });
+  z.webhooks.push(...ziele());
   for (const [i, konto] of beispiel.entries()) {
     const accountId = `konto-${konto.recipe}`;
     const runId = `lauf-${konto.recipe}`;
@@ -168,18 +211,7 @@ export function anfang(): Zustand {
         originalFilename: null,
         fetchedAt: vor(alter > 10 ? alter - 1 : 0.1),
       });
-      z.deliveries.push({
-        id: `zustellung-${nummer}`,
-        webhookId: "haben",
-        invoiceId: id,
-        status: alter < 2 ? "pending" : "sent",
-        attempts: 1,
-        nextAttemptAt: vor(-0.01),
-        responseStatus: alter < 2 ? null : 201,
-        lastError: alter < 2 ? "Haben nicht erreichbar (Zeitüberschreitung)" : null,
-        createdAt: vor(alter),
-        deliveredAt: alter < 2 ? null : vor(alter - 0.5),
-      });
+      z.deliveries.push(...zustellungen(nummer, id, alter));
     }
   }
   return z;

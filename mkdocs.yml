@@ -5,7 +5,7 @@
 site_name: Abgeholt
 site_description: >-
   Abgeholt holt deine Rechnungen aus Online-Portalen – per API oder im Browser mit deiner eigenen
-  Sitzung – und gibt sie per Datei-Webhook weiter, etwa an Haben. Open Source, selbst gehostet, ohne Abo.
+  Sitzung – und gibt sie per Datei-Webhook weiter, etwa ins Dokumentenarchiv Belegt oder in die Buchhaltung Haben. Open Source, selbst gehostet, ohne Abo.
 site_author: Tristan Teufel
 site_url: https://speicherstadt.org/abgeholt/
 repo_url: https://github.com/Speicherstadt/abgeholt
@@ -74,7 +74,7 @@ nav:
   - Schnellstart: schnellstart.md
   - Anmelden: anmelden.md
   - Rezepte: rezepte.md
-  - Weitergabe und Haben: weitergabe.md
+  - Weitergabe an Belegt und Haben: weitergabe.md
   - Rezepte entwickeln: rezepte-entwickeln.md
   - REST-API: api.md
   - KI-Assistenten: ki-assistenten.md
