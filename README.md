@@ -98,7 +98,7 @@ Diese Rezepte sind dabei, jedes am echten Konto getestet:
 | [ddownload](recipes/ddownload/) | Browser | Rechnungen der Premium-Käufe |
 | [Bitwarden](recipes/bitwarden/) | API | Rechnungen des Abos, mit dem persönlichen API-Schlüssel (ohne Master-Passwort) |
 
-Dein Portal fehlt? [Schreib ein Rezept](#rezepte-entwickeln) – mit einem Agenten dauert das meist keine Stunde.
+Dein Portal fehlt? Unter **Rezepte › Rezept erstellen** baut es dein Agent mit dir ([Rezepte entwickeln](#rezepte-entwickeln)), meist in ein paar Minuten.
 
 ## Screenshots
 
@@ -211,11 +211,16 @@ ohne KI, jeden Monat gleich.
 
 ### Aus der App, ohne Repo
 
-Unter **Rezepte › Rezept erstellen** baut dein eigener Agent das Rezept über MCP, mit einem Token mit dem Recht
-„Rezepte entwickeln“. Anmelden, Captchas und Bestätigungen machst du selbst im Fenster; das Rezept liegt danach in
-deinem Datenordner. **Für alle einreichen** prüft es auf persönliche Daten und einen bestandenen Testlauf, meldet
-dich mit einem Code bei GitHub an und öffnet den Pull Request
-([Doku](https://speicherstadt.org/abgeholt/rezepte-entwickeln.html#aus-der-app)).
+Mit der App aus dem Release baut dein eigener Agent das Rezept über MCP
+([Doku](https://speicherstadt.org/abgeholt/rezepte-entwickeln.html#aus-der-app)):
+
+1. **Einstellungen › KI und API:** Zugang einschalten, Token mit dem Recht „Rezepte entwickeln“ anlegen und den
+   angezeigten Befehl `claude mcp add …` ausführen (oder deinen Agenten per MCP verbinden).
+2. **Rezepte › Rezept erstellen:** Portal eintragen und den Auftrag an deinen Agenten geben. Er öffnet das Portal in
+   einem Fenster; anmelden, Captchas und Bestätigungen machst du selbst. Dann schreibt und testet er das Rezept, bis
+   eine Rechnung als PDF ankommt. Es steht danach im Katalog unter **Eigene** und holt ab wie jedes andere.
+3. **Für alle einreichen** in den Details des Rezepts: prüft auf persönliche Daten und einen bestandenen Testlauf,
+   meldet dich mit einem Code bei GitHub an und öffnet den Pull Request.
 
 ```mermaid
 sequenceDiagram

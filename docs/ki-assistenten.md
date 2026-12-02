@@ -10,7 +10,7 @@ deinen Rechnungen oder startet Abrufe: „Hol alle neuen Rechnungen“, „Was h
 
 ## Einrichten
 
-1. In Abgeholt unter **Einstellungen › KI-Assistenten und API** den Zugang einschalten.
+1. In Abgeholt unter **Einstellungen › KI und API** den Zugang einschalten.
 2. **Token anlegen**, einen Namen geben (etwa „Claude Code“) und die Rechte wählen:
     - **Lesen:** Konten, Rechnungen und Zustellungen ansehen, Rechnungen herunterladen.
     - **Abrufen:** Abrufe starten, einen genannten Code eingeben, Zustellungen erneut senden.
