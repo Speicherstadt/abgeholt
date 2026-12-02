@@ -5,9 +5,9 @@
  * macOS: LaunchAgent.
  */
 import { spawn, spawnSync } from "node:child_process";
-import { chmod, copyFile, mkdir, rm, writeFile } from "node:fs/promises";
+import { chmod, copyFile, mkdir, realpath, rename, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { holeEingebettet } from "./eingebettet.ts";
 import { fensterKlasse } from "./fenster.ts";
 import { oeffnenBefehl } from "./oeffnen.ts";
@@ -103,11 +103,35 @@ Categories=Office;Finance;
 `;
 }
 
+/** Derselbe Ort, auch über einen Symlink (Fedora Atomic: /home → /var/home) */
+async function gleicheDatei(a: string, b: string) {
+  const echt = (p: string) => realpath(p).catch(() => resolve(p));
+  return (await echt(a)) === (await echt(b));
+}
+
+/**
+ * Legt die App an ihren Ort, auch über eine laufende ältere Version (Update): neben das Ziel kopieren und umbenennen.
+ * Linux und macOS ersetzen so auch eine Datei, die gerade läuft; copyFile darüber scheitert unter Linux mit
+ * „text file busy“. Unter Windows beendet installieren() die laufende Version vorher. false: schon an seinem Ort.
+ */
+export async function dateiErsetzen(quelle: string, ziel: string): Promise<boolean> {
+  if (await gleicheDatei(quelle, ziel)) return false;
+  await mkdir(dirname(ziel), { recursive: true });
+  const neu = `${ziel}.neu`;
+  await copyFile(quelle, neu);
+  await chmod(neu, 0o755).catch(() => {});
+  await rename(neu, ziel);
+  return true;
+}
+
 export async function installieren() {
   const ziel = installationsZiel();
-  await mkdir(dirname(ziel.datei), { recursive: true });
-  if (process.execPath !== ziel.datei) await copyFile(process.execPath, ziel.datei);
-  await chmod(ziel.datei, 0o755).catch(() => {});
+  // Eine laufende ältere Version unter Windows erst beenden: Dort lässt sich eine laufende .exe nicht ersetzen
+  if (process.platform === "win32" && !(await gleicheDatei(process.execPath, ziel.datei))) {
+    laeuft("taskkill", ["/im", "abgeholt.exe", "/f"]);
+    await Bun.sleep(1000);
+  }
+  await dateiErsetzen(process.execPath, ziel.datei);
 
   if (process.platform === "win32") {
     laeuft("reg", [
@@ -126,6 +150,8 @@ export async function installieren() {
   } else if (process.platform === "darwin") {
     await mkdir(dirname(ziel.autostart), { recursive: true });
     await writeFile(ziel.autostart, launchAgent(ziel.datei));
+    // Neu laden, damit nach einem Update die neue Version läuft
+    laeuft("launchctl", ["unload", ziel.autostart]);
     laeuft("launchctl", ["load", "-w", ziel.autostart]);
   } else {
     await mkdir(dirname(ziel.autostart), { recursive: true });
@@ -133,7 +159,9 @@ export async function installieren() {
     if (
       !(
         laeuft("systemctl", ["--user", "daemon-reload"]) &&
-        laeuft("systemctl", ["--user", "enable", "--now", "abgeholt"])
+        laeuft("systemctl", ["--user", "enable", "abgeholt"]) &&
+        // restart statt start: Nach einem Update läuft sonst die alte Version weiter
+        laeuft("systemctl", ["--user", "restart", "abgeholt"])
       )
     ) {
       // Ohne systemd: Autostart der Desktop-Umgebung
@@ -183,7 +211,7 @@ export async function deinstallieren() {
   const alt = ziel.startmenue?.endsWith(".lnk") ? ziel.startmenue.replace(/\.lnk$/, ".url") : null;
   for (const datei of [ziel.autostart, ziel.startmenue, alt])
     if (datei && !datei.startsWith("HKCU")) await rm(datei, { force: true });
-  if (process.execPath !== ziel.datei) await rm(ziel.datei, { force: true });
+  if (!(await gleicheDatei(process.execPath, ziel.datei))) await rm(ziel.datei, { force: true });
   console.log(
     "Abgeholt ist entfernt. Deine Daten (Rechnungen, Konten) liegen weiter im Datenordner.",
   );
