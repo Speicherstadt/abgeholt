@@ -343,7 +343,7 @@ const Erstellen = (props: { portal: string; onSchliessen: () => void }) => {
             variant="outline"
             onClick={() => {
               props.onSchliessen();
-              geheZu("einstellungen");
+              geheZu("einstellungen", "ki");
             }}
           >
             {m.erstellen_zugang()}

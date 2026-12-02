@@ -5,6 +5,7 @@ import { Button } from "../components/button.tsx";
 import { Input } from "../components/input.tsx";
 import { Select } from "../components/select.tsx";
 import { Themawahl } from "../darstellung.tsx";
+import { geheZu, teil } from "../navigation.ts";
 import { m } from "../paraglide/messages.js";
 import { Sprachwahl } from "../sprache.tsx";
 import { Fensterwahl } from "./Fensterwahl.tsx";
@@ -31,37 +32,125 @@ const Bereich = (props: { titel: string; text: string; children: JSX.Element }) 
   </section>
 );
 
+type Tab = "abrufen" | "ki" | "ueber";
+
+const TABS: { id: Tab; name: () => string }[] = [
+  { id: "abrufen", name: m.einstellungen_abrufen },
+  { id: "ki", name: m.einstellungen_ki },
+  { id: "ueber", name: m.einstellungen_ueber },
+];
+
+// i18n-ignore: Adressen
+const LINKS = [
+  { name: m.ueber_doku, url: "https://speicherstadt.org/abgeholt/" },
+  { name: m.ueber_quelltext, url: "https://github.com/Speicherstadt/abgeholt" },
+  { name: m.ueber_lizenz, url: "https://github.com/Speicherstadt/abgeholt/blob/main/LICENSE" },
+];
+
+/** Einstellungen in Tabs; der Tab steht im Anker (#einstellungen/ki), damit Links und Zurück dorthin führen */
 export const Einstellungen = () => {
   const mail = createMemo(() => api.mailSettings());
+  const offen = (): Tab => TABS.find((t) => t.id === teil())?.id ?? "abrufen";
+  const tabs: HTMLButtonElement[] = [];
+  const wechseln = (index: number) => {
+    const t = TABS[(index + TABS.length) % TABS.length]!;
+    geheZu("einstellungen", t.id);
+    tabs[TABS.indexOf(t)]?.focus();
+  };
   return (
     <>
       <Kopf titel={m.tab_einstellungen()} />
-      <div class="flex flex-col gap-6">
-        <Bereich titel={m.zeitplan_titel()} text={m.zeitplan_intro()}>
-          <Zeitplan />
-        </Bereich>
-        <Bereich titel={m.postfach_titel()} text={m.postfach_intro()}>
-          <Loading fallback={<Laedt />}>
-            <PostfachFormular
-              gespeichert={mail().data}
-              presets={mail().presets}
-              onGeaendert={() => refresh(mail)}
-            />
-          </Loading>
-        </Bereich>
-        <Bereich titel={m.zugang_titel()} text={m.zugang_intro()}>
-          <Zugang />
-        </Bereich>
-        <Bereich titel={m.darstellung_titel()} text={m.darstellung_intro()}>
-          <div class="flex max-w-xs flex-col gap-3">
-            <Themawahl />
-            <Sprachwahl />
-            <Fensterwahl />
-            <p class="text-meta text-muted-foreground tabular-nums" translate="no">
-              {m.version({ version: __APP_VERSION__ })}
-            </p>
-          </div>
-        </Bereich>
+      <div
+        role="tablist"
+        aria-label={m.tab_einstellungen()}
+        class="flex gap-1 overflow-x-auto border-b border-border"
+      >
+        <For each={TABS}>
+          {(t, i) => (
+            <button
+              type="button"
+              role="tab"
+              id={`tab-${t.id}`}
+              aria-controls={`tabinhalt-${t.id}`}
+              aria-selected={offen() === t.id ? "true" : "false"}
+              tabindex={offen() === t.id ? 0 : -1}
+              ref={(el) => {
+                tabs[i()] = el;
+              }}
+              onClick={() => geheZu("einstellungen", t.id)}
+              onKeyDown={(e) => {
+                if (e.key === "ArrowRight") wechseln(i() + 1);
+                else if (e.key === "ArrowLeft") wechseln(i() - 1);
+                else return;
+                e.preventDefault();
+              }}
+              class="-mb-px whitespace-nowrap border-b-2 px-3 py-2 font-medium transition-colors focus-visible:outline-2 focus-visible:outline-foreground aria-selected:border-foreground aria-selected:text-foreground border-transparent text-muted-foreground hover:text-foreground max-md:py-3"
+            >
+              {t.name()}
+            </button>
+          )}
+        </For>
+      </div>
+      <div
+        role="tabpanel"
+        id={`tabinhalt-${offen()}`}
+        aria-labelledby={`tab-${offen()}`}
+        class="flex flex-col gap-6"
+      >
+        <Show when={offen() === "abrufen"}>
+          <Bereich titel={m.zeitplan_titel()} text={m.zeitplan_intro()}>
+            <Zeitplan />
+          </Bereich>
+          <Bereich titel={m.postfach_titel()} text={m.postfach_intro()}>
+            <Loading fallback={<Laedt />}>
+              <PostfachFormular
+                gespeichert={mail().data}
+                presets={mail().presets}
+                onGeaendert={() => refresh(mail)}
+              />
+            </Loading>
+          </Bereich>
+        </Show>
+        <Show when={offen() === "ki"}>
+          <Bereich titel={m.zugang_titel()} text={m.zugang_intro()}>
+            <Zugang />
+          </Bereich>
+        </Show>
+        <Show when={offen() === "ueber"}>
+          <Bereich titel={m.ueber_titel()} text={m.ueber_intro()}>
+            <div class="flex max-w-xs flex-col gap-4">
+              <Fensterwahl />
+              <p class="tabular-nums" translate="no">
+                {m.version({ version: __APP_VERSION__ })}
+              </p>
+              <ul class="flex flex-col gap-1.5">
+                <For each={LINKS}>
+                  {(l) => (
+                    <li>
+                      <a
+                        href={l.url}
+                        target="_blank"
+                        rel="noopener"
+                        class="underline underline-offset-4 hover:text-muted-foreground"
+                      >
+                        {l.name()}
+                      </a>
+                    </li>
+                  )}
+                </For>
+              </ul>
+            </div>
+          </Bereich>
+        </Show>
+        {/* Am Handy fehlt die Seitenleiste mit Farben und Sprache: dort stehen sie hier, unter jedem Tab */}
+        <div class="md:hidden">
+          <Bereich titel={m.darstellung_titel()} text={m.darstellung_intro()}>
+            <div class="flex max-w-xs flex-col gap-3">
+              <Themawahl />
+              <Sprachwahl />
+            </div>
+          </Bereich>
+        </div>
       </div>
     </>
   );

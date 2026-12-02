@@ -1,5 +1,5 @@
 ---
-description: Rezepte für Abgeholt entwickeln – mit einem KI-Agenten und den Skills browser-profile und recipe-author oder von Hand. API- und Browser-Rezepte, Vertrag und Regeln.
+description: Rezepte für Abgeholt entwickeln – aus der App mit deinem Agenten (MCP), im Repo mit den Skills browser-profile und recipe-author oder von Hand. API- und Browser-Rezepte, Vertrag und Regeln.
 ---
 
 # Rezepte entwickeln
@@ -26,16 +26,38 @@ Ohne Repo und ohne Entwicklungsumgebung: unter **Rezepte › Rezept erstellen**.
    Bestätigungen machst du selbst**, er wartet so lange und liest dann Seite und Netzwerk.
 4. Er speichert das Rezept mit `rezept_speichern` und testet es mit `rezept_testen`, bis eine Rechnung als PDF ankommt.
    API-Rezepte testet er mit einem Konto, an dem du das Token eingetragen hast.
-5. Das Rezept steht im Katalog unter **Eigene**. Leg ein Konto damit an, und es holt ab wie jedes andere.
+5. Das Rezept steht im Katalog unter **Eigene**. Leg ein Konto damit an und melde dich dort einmal mit **Anmelden** an
+   (bei API-Rezepten: Token eintragen); dann holt es ab wie jedes andere.
+
+```mermaid
+sequenceDiagram
+  actor Du
+  participant Agent as Dein Agent
+  participant App as Abgeholt
+  participant Portal
+  Du->>Agent: „Bau ein Rezept für stadtwerke-xy.de“
+  Agent->>App: portal_oeffnen
+  App->>Portal: sichtbares Fenster auf deinem Rechner
+  Du->>Portal: anmelden, Captcha, zweiter Faktor
+  Agent->>App: portal_seite, portal_netzwerk
+  Agent->>App: rezept_speichern
+  loop bis eine Rechnung als PDF ankommt
+    Agent->>App: rezept_testen
+    App-->>Agent: Rechnungen, Proben, Fehler mit Schritt
+  end
+  App-->>Du: Rezept unter „Eigene“, Konto anlegen
+```
 
 Eigene Rezepte liegen im Datenordner unter `recipes/<id>/`, aufgebaut wie im Repo: `recipe.ts` importiert den Vertrag
 über `../../src/recipe/contract.ts`, den Abgeholt dafür in den Datenordner legt. Erlaubt sind nur dieser Import und
 Typen aus `playwright`; so lässt sich ein eigenes Rezept unverändert einreichen. Gleiche Kennung wie ein eingebautes
-Rezept überdeckt dieses, etwa für eine Reparatur; gelöscht gilt wieder das eingebaute.
+Rezept überdeckt dieses, etwa für eine Reparatur; gelöscht (nur in der Oberfläche, unter **Eigene**) gilt wieder
+das eingebaute.
 
 !!! warning "Ein Rezept ist Code"
     Ein eigenes Rezept läuft mit den Rechten von Abgeholt; eine Sandbox gibt es nicht. Nutze nur Rezepte, die du
-    oder dein eigener Agent geschrieben haben. Für alle anderen kommt ein Rezept erst nach Review und Release.
+    oder dein eigener Agent geschrieben hat. Rezepte anderer kommen erst nach Review und Release als eingebautes Rezept
+    zu dir.
 
 ## Mit einem Agenten
 
@@ -97,6 +119,7 @@ Der Kontext eines Rezepts (`ctx`) bietet:
 |---|---|
 | `step(name, fn)` | Benannter Schritt; ein Fehler darin nennt Rezept, Version und Schritt |
 | `log(text)` | Zeile ins Protokoll des Abrufs (ohne persönliche Daten) |
+| `signal` | `AbortSignal`, wenn der Abruf abgebrochen wird |
 | `secrets` | Geheimnisse des Kontos (API-Rezepte, etwa `token`) |
 | `fetch` | Nur API-Rezepte |
 | `page`, `context` | Nur Browser-Rezepte: eigener Tab und Kontext mit der Sitzung des Kontos |

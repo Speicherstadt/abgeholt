@@ -1,81 +1,201 @@
 ---
-description: Abgeholt holt deine Rechnungen aus Online-Portalen wie Amazon, eBay, GitHub oder Cloudflare und gibt sie an Haben oder andere Apps weiter. Open Source, selbst gehostet, ohne Abo.
+title: Rechnungen aus Online-Portalen abholen, selbst gehostet
+description: >-
+  Abgeholt holt deine Rechnungen aus Online-Portalen wie Amazon, eBay, Google oder Tesla und gibt sie an Haben oder
+  andere Apps weiter. Open Source, auf deinem eigenen Rechner, ohne Abo.
+hide:
+  - navigation
+  - toc
 ---
 
-# Deine Rechnungen? Abgeholt.
+<!-- Die Seite zum Weitergeben: was Abgeholt kann, in Bildern. Details stehen auf den verlinkten Seiten; die Bilder
+     entstehen mit bun run screenshots (scripts/screenshots.ts), aus ausgedachten Daten. -->
 
-**Schluss mit dem Portal-Marathon am Monatsende.**
+<div class="showcase-hero" markdown>
 
-Abgeholt holt deine Rechnungen aus Online-Portalen, von Amazon bis zum Mobilfunkanbieter, und reicht sie weiter,
-etwa an [Haben](https://haben.app/). Open Source, auf deinem eigenen Rechner, ohne Abo und ohne dass deine
-Zugangsdaten bei einem fremden Dienst liegen.
+<p class="showcase-kicker">Open Source · auf deinem Rechner · ohne Abo</p>
 
-![Abgeholt: Rechnungen von Amazon, Cloudflare, GitHub, eBay und smartmobil mit Datum, Betrag und Stand der Weitergabe an Haben](assets/screenshots/rechnungen-hell.png#only-light)
-![Abgeholt: Rechnungen von Amazon, Cloudflare, GitHub, eBay und smartmobil, dunkles Design](assets/screenshots/rechnungen-dunkel.png#only-dark)
+# Deine Rechnungen? <span class="showcase-akzent">Abgeholt.</span>
 
-[Schnellstart](schnellstart.md){ .md-button .md-button--primary } [Live-Demo](https://speicherstadt.org/abgeholt/demo/){ .md-button } [Rezepte](rezepte.md){ .md-button } [Auf GitHub](https://github.com/Speicherstadt/abgeholt){ .md-button }
+<p class="showcase-claim">Schluss mit dem Portal-Marathon am Monatsende. Abgeholt holt deine Rechnungen aus Online-Portalen,
+von Amazon bis zum Mobilfunkanbieter, und reicht sie weiter, etwa an Haben. Deine Zugänge bleiben dabei bei dir.</p>
 
-!!! warning "In Entwicklung"
-    Abgeholt ist jung. Rezepte brechen, wenn ein Portal sich ändert; dann zeigt der Abruf, in welchem Schritt,
-    und ein Agent repariert das Rezept. Prüf die ersten Abrufe eines neuen Rezepts von Hand.
+[Demo ausprobieren](https://speicherstadt.org/abgeholt/demo/){ .md-button .md-button--primary } [Installieren](schnellstart.md){ .md-button } [Rundgang](#rundgang){ .md-button }
 
-## Rundgang
+<p class="showcase-hinweis">Abgeholt ist jung: Prüf die ersten Abrufe eines neuen Rezepts von Hand.</p>
 
-In der [Demo](https://speicherstadt.org/abgeholt/demo/) kannst du alles selbst ausprobieren, mit Beispieldaten und
-ohne Installation.
+</div>
 
-**Konten**: Anmeldung, letzter Abruf und der nächste Schritt je Portal.
+<div class="showcase-shot showcase-shot--hero" markdown>
+![Rechnungen in Abgeholt: Amazon, Cloudflare, GitHub, eBay und smartmobil mit Datum, Betrag und Stand der Weitergabe an Haben](assets/screenshots/rechnungen-hell.png#only-light){ width="1280" height="800" }
+![Rechnungen in Abgeholt: Amazon, Cloudflare, GitHub, eBay und smartmobil mit Datum, Betrag und Stand der Weitergabe an Haben](assets/screenshots/rechnungen-dunkel.png#only-dark){ width="1280" height="800" }
+</div>
 
-![Konten in Abgeholt: Amazon, Cloudflare, GitHub, Handyvertrag und eBay mit Anmeldung, letztem Abruf und Ergebnis](assets/screenshots/konten-hell.png#only-light)
-![Konten in Abgeholt, dunkles Design](assets/screenshots/konten-dunkel.png#only-dark)
+<ul class="showcase-portale" aria-label="Portale mit Rezept">
+  <li>Amazon.de</li><li>eBay.de</li><li>AliExpress</li><li>Temu</li><li>CHECK24</li><li>Google</li>
+  <li>Claude</li><li>GitHub</li><li>Cloudflare</li><li>Tesla</li><li>Bambu Lab</li><li>Bitwarden</li>
+  <li>ddownload</li><li>smartmobil.de</li>
+  <li class="showcase-portale--neu"><a href="rezepte-entwickeln.html#aus-der-app">+ dein Portal</a></li>
+</ul>
 
-**Weitergabe**: Haben anbinden und die Zustellungen im Blick.
+<div class="showcase-feature" id="rundgang" markdown>
+<div markdown>
+<span class="showcase-kicker">Konten</span>
 
-![Weitergabe in Abgeholt: Ziel Haben und die Zustellungen mit Stand und letzter Antwort](assets/screenshots/weitergabe-hell.png#only-light)
-![Weitergabe in Abgeholt, dunkles Design](assets/screenshots/weitergabe-dunkel.png#only-dark)
+## Einmal anmelden, dann holt es allein
 
-**Rezepte**: ein Rezept je Portal, per API oder im Browser.
+Du meldest dich im echten Fenster des Portals an, mit zweitem Faktor, Captcha oder Passkey. Abgeholt merkt sich die
+Sitzung, nicht dein Passwort, und holt jeden Tag zur eingestellten Uhrzeit ab. Codes per E-Mail liest es aus deinem
+Postfach; braucht ein Konto dich, meldet es sich am Desktop.
 
-![Rezepte in Abgeholt als Katalog: Suche, Filter und eine Karte je Portal](assets/screenshots/rezepte-hell.png#only-light)
-![Rezepte in Abgeholt, dunkles Design](assets/screenshots/rezepte-dunkel.png#only-dark)
+[Anmelden](anmelden.md)
+</div>
+<div class="showcase-shot" markdown>
+![Konten in Abgeholt: Amazon, Cloudflare, GitHub, Handyvertrag und eBay mit Anmeldung, letztem Abruf und dem nächsten Schritt](assets/screenshots/konten-hell.png#only-light){ width="1280" height="800" loading="lazy" }
+![Konten in Abgeholt: Amazon, Cloudflare, GitHub, Handyvertrag und eBay mit Anmeldung, letztem Abruf und dem nächsten Schritt](assets/screenshots/konten-dunkel.png#only-dark){ width="1280" height="800" loading="lazy" }
+</div>
+</div>
 
-## Warum Abgeholt?
+<div class="showcase-feature showcase-feature--flip" markdown>
+<div markdown>
+<span class="showcase-kicker">Rezepte</span>
 
-Telefon, Hosting, Amazon, eBay, Cloud-Dienste: Jede Rechnung liegt in einem anderen Portal, hinter einem anderen
-Login, im Menü „Konto › Abrechnung › Belege › Herunterladen“. Dienste, die das für dich erledigen, kosten jeden
-Monat und wollen dafür deine Passwörter. Abgeholt macht dasselbe auf deinem eigenen Rechner.
+## Für jedes Portal ein Rezept
 
-- **Einmal einrichten, dann läuft's**: Konto anlegen, einmal anmelden, „Abrufen“. Jede Rechnung kommt genau
-  einmal, auch beim hundertsten Abruf.
-- **Deine Zugänge bleiben bei dir**: Sitzungen, Tokens und (optional) Passwörter liegen verschlüsselt in deinem
-  Datenordner.
-- **Ohne KI zur Laufzeit**: Ein Rezept spielt einen festen Weg ab, Schritt für Schritt. Die KI hilft nur beim
-  [Schreiben und Reparieren](rezepte-entwickeln.md) der Rezepte.
-- **Offen nach allen Seiten**: [REST-API](api.md) mit OpenAPI und [Datei-Webhooks](weitergabe.md) wie bei
-  Paperless-ngx.
+Ein Rezept kennt den Weg zu den Rechnungen: über die API des Portals oder im Browser, Schritt für Schritt, ohne KI
+zur Laufzeit. Jede Rechnung kommt genau einmal, auch beim hundertsten Abruf. Im Katalog suchst du dein Portal und
+legst mit einem Klick ein Konto an.
 
-## Funktionen
+[Rezepte](rezepte.md)
+</div>
+<div class="showcase-shot" markdown>
+![Rezepte in Abgeholt als Katalog: Suche, Filter und eine Karte je Portal](assets/screenshots/rezepte-hell.png#only-light){ width="1280" height="800" loading="lazy" }
+![Rezepte in Abgeholt als Katalog: Suche, Filter und eine Karte je Portal](assets/screenshots/rezepte-dunkel.png#only-dark){ width="1280" height="800" loading="lazy" }
+</div>
+</div>
 
-| Bereich | Was Abgeholt kann |
-|---|---|
-| 🔌 [Rezepte](rezepte.md) | Ein Ordner pro Portal: API-Rezepte mit Token, Browser-Rezepte headless im Hintergrund |
-| 🔐 [Anmelden](anmelden.md) | Login-Fenster mit der echten Seite des Portals; optional automatisch mit Zugangsdaten und TOTP; Codes per E-Mail aus deinem Postfach, per SMS im Dialog |
-| 👥 Konten | Mehrere Konten beim selben Portal, jedes mit eigener Sitzung |
-| 📥 Abrufen | Ein Klick holt alles Neue; schon Abgeholtes wird nie doppelt geladen |
-| 🧾 Rechnungen | Liste, Vorschau von PDF und E-Rechnungs-XML, Download |
-| 📤 [Weitergabe](weitergabe.md) | Datei-Webhook mit Platzhaltern und Wiederholung, Vorlage für Haben |
-| 🩺 Fehlerbericht | Rezept, Version und Schritt, wenn ein Abruf bricht |
-| 🧩 [REST-API](api.md) | Alles, was die Oberfläche kann, unter `/api/v1` |
+<div class="showcase-feature" markdown>
+<div markdown>
+<span class="showcase-kicker">Dein Portal fehlt?</span>
 
-## So funktioniert's
+## Dein Agent baut das Rezept mit dir
 
-```
- Portal ──► Rezept ──► Abgeholt ──► Datei-Webhook ──► Haben, Paperless-ngx, …
-          (API oder      (SQLite,      (mit Wiederholung)
-           Browser)       Rechnungen)
-```
+Aus der App heraus, ohne Entwicklungsumgebung: Dein Agent öffnet das Portal in einem Fenster, du meldest dich an, er
+sucht den Weg zu den Rechnungen, schreibt das Rezept und testet es, bis das erste PDF ankommt. Danach läuft es ohne
+ihn, jeden Monat gleich.
 
-1. Du legst ein **Konto** an: ein Rezept plus dein Zugang (Token oder Anmeldung im Login-Fenster).
-2. **Abrufen** startet das Rezept, Browser-Rezepte in einem eigenen, unsichtbaren Chromium mit der Sitzung des
-   Kontos.
-3. Jede neue Rechnung landet als PDF oder XML in deinem Datenordner und geht an alle eingeschalteten Ziele.
+[Rezepte entwickeln](rezepte-entwickeln.md#aus-der-app)
+</div>
+<div class="showcase-shot" markdown>
+![Dialog „Rezept mit deinem Agenten erstellen“: Agent verbinden, Portal eintragen, Auftrag kopieren, selbst im Fenster anmelden](assets/screenshots/rezept-erstellen-hell.png#only-light){ width="1280" height="800" loading="lazy" }
+![Dialog „Rezept mit deinem Agenten erstellen“: Agent verbinden, Portal eintragen, Auftrag kopieren, selbst im Fenster anmelden](assets/screenshots/rezept-erstellen-dunkel.png#only-dark){ width="1280" height="800" loading="lazy" }
+</div>
+</div>
+
+<div class="showcase-feature showcase-feature--flip" markdown>
+<div markdown>
+<span class="showcase-kicker">Weitergabe</span>
+
+## Direkt in Haben, oder wohin du willst
+
+Jede neue Rechnung geht als Datei an deine Ziele: an [Haben](https://haben.app/) mit fertiger Vorlage, an
+Paperless-ngx oder an jeden anderen Dienst, der Dateien annimmt. Scheitert eine Zustellung, versucht Abgeholt es
+später noch einmal.
+
+[Weitergabe und Haben](weitergabe.md)
+</div>
+<div class="showcase-shot" markdown>
+![Weitergabe in Abgeholt: Ziel Haben und die Zustellungen mit Stand und letzter Antwort](assets/screenshots/weitergabe-hell.png#only-light){ width="1280" height="800" loading="lazy" }
+![Weitergabe in Abgeholt: Ziel Haben und die Zustellungen mit Stand und letzter Antwort](assets/screenshots/weitergabe-dunkel.png#only-dark){ width="1280" height="800" loading="lazy" }
+</div>
+</div>
+
+<div class="showcase-feature" markdown>
+<div markdown>
+<span class="showcase-kicker">KI-Assistenten</span>
+
+## „Hol alle neuen Rechnungen“
+
+Claude Code, Claude Desktop und andere Assistenten fragen Abgeholt per MCP: Was hat Google dieses Jahr abgebucht,
+warum ist der Abruf bei Amazon gescheitert? Jedes Token hat nur die Rechte, die du ihm gibst.
+
+[KI-Assistenten](ki-assistenten.md)
+</div>
+<div class="showcase-shot" markdown>
+![Dialog „Token anlegen“ mit den Rechten Lesen, Abrufen und Rezepte entwickeln](assets/screenshots/ki-hell.png#only-light){ width="1280" height="800" loading="lazy" }
+![Dialog „Token anlegen“ mit den Rechten Lesen, Abrufen und Rezepte entwickeln](assets/screenshots/ki-dunkel.png#only-dark){ width="1280" height="800" loading="lazy" }
+</div>
+</div>
+
+<div class="showcase-center" markdown>
+
+## Und warum Abgeholt?
+
+<p class="showcase-claim">Deine Rechnungen gehören dir. Deine Passwörter auch.</p>
+
+</div>
+
+<div class="showcase-cards" markdown>
+<div markdown>
+**🏠 Deine Zugänge bleiben bei dir**
+
+Sitzungen, Tokens und, wenn du willst, Passwörter liegen verschlüsselt in deinem Datenordner. Kein fremder Dienst
+meldet sich in deinem Namen an.
+</div>
+<div markdown>
+**💶 Kein Abo**
+
+Open Source unter AGPL-3.0. Abholdienste wie GetMyInvoices kosten jeden Monat; Abgeholt läuft auf deinem Rechner.
+</div>
+<div markdown>
+**🎯 Jede Rechnung genau einmal**
+
+Schon Abgeholtes lädt es nie doppelt, auch nicht beim hundertsten Abruf.
+</div>
+<div markdown>
+**⚙️ Ohne KI zur Laufzeit**
+
+Ein Rezept spielt einen festen Weg ab. Bricht er, sagt der Abruf, in welchem Schritt.
+</div>
+<div markdown>
+**🪟 Eine Datei, eigenes Fenster**
+
+Für Linux, Windows und macOS: einmal installieren, startet beim Anmelden, öffnet sich wie eine App.
+</div>
+<div markdown>
+**🧩 Offen nach allen Seiten**
+
+[REST-API](api.md) mit OpenAPI, [Datei-Webhooks](weitergabe.md) und [MCP](ki-assistenten.md) für Assistenten.
+</div>
+</div>
+
+<div class="showcase-center" markdown>
+
+## Was du brauchst
+
+</div>
+
+<div class="showcase-cards" markdown>
+<div markdown>
+**💻 Deinen Rechner**
+
+Linux, Windows oder macOS. Die Datei aus dem Release laden und einmal `install` aufrufen.
+[Schnellstart](schnellstart.md)
+</div>
+<div markdown>
+**🌐 Einen Chromium-Browser**
+
+Chrome, Edge, Brave oder Chromium für die Portale im Browser. API-Rezepte brauchen keinen.
+</div>
+<div markdown>
+**📒 Ein Ziel, wenn du willst**
+
+[Haben](https://haben.app/), Paperless-ngx oder ein eigener Dienst. Ohne Ziel bleiben die Rechnungen in Abgeholt.
+</div>
+</div>
+
+<div class="showcase-center" markdown>
+
+[Demo ausprobieren](https://speicherstadt.org/abgeholt/demo/){ .md-button .md-button--primary } [Auf GitHub](https://github.com/Speicherstadt/abgeholt){ .md-button }
+
+</div>

@@ -1,0 +1,39 @@
+/* Farben der App (src/ui/components/styles.css): fast schwarz für Knöpfe und Links, Grün als Akzent */
+:root {
+  --md-primary-fg-color: #18181b;
+  --md-primary-fg-color--light: #3f3f46;
+  --md-primary-fg-color--dark: #09090b;
+  --md-accent-fg-color: #15803d;
+  --md-accent-fg-color--transparent: rgb(21 128 61 / 0.1);
+}
+
+[data-md-color-scheme="slate"] {
+  --md-primary-fg-color: #fafafa;
+  --md-primary-fg-color--light: #d4d4d8;
+  --md-primary-bg-color: #18181b;
+  --md-accent-fg-color: #4ade80;
+  --md-accent-fg-color--transparent: rgb(74 222 128 / 0.15);
+  --md-typeset-a-color: #d4d4d8;
+}
+
+/* Bilder in der Doku: Ecken, feine Kante und Schatten, nie breiter als der Text. Die Screenshots (scripts/screenshots.ts)
+   kommen ohne Rahmen; im dunklen Schema verschwindet ein schwarzer Schatten, dort trägt eine helle Kante mit Schein. */
+.md-typeset img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 10px;
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.08),
+    0 1px 3px rgb(0 0 0 / 0.12);
+}
+
+[data-md-color-scheme="slate"] .md-typeset img {
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / 0.16),
+    0 0 20px 1px rgb(255 255 255 / 0.08);
+}
+
+/* Diagramme (```mermaid) mittig */
+.md-typeset .mermaid {
+  text-align: center;
+}

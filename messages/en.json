@@ -254,5 +254,13 @@
   "katalog_loeschen_titel": "Delete “{name}”?",
   "katalog_loeschen_text": "The recipe disappears from your data folder. If it overrides a built-in one, the built-in one applies again. Accounts using it stay.",
   "recht_entwickeln": "Develop recipes",
-  "recht_entwickeln_hinweis": "Write and test your own recipes, open portals in a window. A recipe is code that runs with Abgeholt's permissions: only give this to your own agent."
+  "recht_entwickeln_hinweis": "Write and test your own recipes, open portals in a window. A recipe is code that runs with Abgeholt's permissions: only give this to your own agent.",
+  "einstellungen_abrufen": "Fetching",
+  "einstellungen_ki": "AI and API",
+  "einstellungen_ueber": "About",
+  "ueber_titel": "About Abgeholt",
+  "ueber_intro": "How the interface opens, which version runs and where to find more.",
+  "ueber_doku": "Documentation",
+  "ueber_quelltext": "Source on GitHub",
+  "ueber_lizenz": "License (AGPL-3.0)"
 }

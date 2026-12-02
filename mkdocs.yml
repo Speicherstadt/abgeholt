@@ -25,6 +25,8 @@ validation:
 theme:
   name: material
   language: de
+  # Vorschaubild beim Teilen eines Links und strukturierte Daten der Startseite (overrides/main.html)
+  custom_dir: overrides
   icon:
     repo: fontawesome/brands/github
   features:
@@ -58,7 +60,15 @@ markdown_extensions:
   - tables
   - toc:
       permalink: true
-  - pymdownx.superfences
+  # Diagramme als ```mermaid, wie auf GitHub
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+extra_css:
+  - assets/stylesheets/extra.css
+  - assets/stylesheets/startseite.css
 nav:
   - Abgeholt: index.md
   - Schnellstart: schnellstart.md

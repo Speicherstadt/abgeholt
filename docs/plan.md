@@ -17,8 +17,8 @@ Nutzer, headless im Hintergrund. Integrationen kommen aus der Community.
 
 ## Browser und Anmeldung
 
-- **Abrufe laufen headless.** Abgeholt startet den Browser selbst (Chromium von Playwright, wahlweise
-  installierter Chrome/Brave) und beendet ihn danach; der Nutzer startet nichts.
+- **Abrufe laufen headless.** Abgeholt startet den Browser selbst (ein installiertes Chrome, Edge, Brave oder
+  Chromium, sonst das Chromium von Playwright) und beendet ihn danach; der Nutzer startet nichts.
 - **Sitzung pro Konto:** jedes Konto hat einen eigenen Browser-Kontext; Cookies und Local Storage
   (`storageState`) liegen verschlüsselt am Konto. So gehen auch mehrere Konten beim selben Portal.
 - **Anmelden, in dieser Reihenfolge:**
@@ -58,7 +58,7 @@ download(ctx, invoice)        // → PDF oder XML (XRechnung)
 isLoggedIn(ctx)               // nur Browser-Rezepte
 loginUrl                      // Browser-Rezepte: Login-Seite für das Fenster
 login(ctx, zugang)            // optional: Benutzer, Passwort, ctx.totp()
-// dazu: id, name, version, headless?
+// dazu: id, name, version, secrets?, hosts?, headless?
 ```
 
 Regeln: kein LLM zur Laufzeit · Selektoren über Rolle/Text oder interne JSON-Endpunkte ·
@@ -70,7 +70,7 @@ verschlüsselt am Konto, der Agent sieht sie nicht.
 **`browser-profile`** (zum Entwickeln, nicht für Nutzer) – eigenes Profil für jeden Chromium-Browser (Brave, Chrome, Chromium, Edge;
 nativ oder als Flatpak, etwa Brave unter `~/.var/app/com.brave.Browser/`) anlegen, Browser mit
 `--remote-debugging-port` auf 127.0.0.1 starten, `@playwright/mcp` mit `--cdp-endpoint` in
-`.mcp.json`. Vorbild ist das Brave-Agent-Profil auf Tristans PC; die ersten Rezepte entstehen damit.
+`.mcp.json`.
 
 **`recipe-author`**
 - Neu: API vorhanden? → API-Rezept. Sonst Klickpfad per MCP erforschen, Rezept schreiben, in der App
@@ -107,7 +107,7 @@ Haben liest E-Rechnungen und (mit KI) PDFs aus und legt jede Datei und jede
 | Zweck | Wahl |
 |---|---|
 | Sprache, Runtime | TypeScript strict, Bun |
-| Browser-Steuerung | `playwright` (`chromium.connectOverCDP`), `@playwright/mcp` |
+| Browser-Steuerung | `playwright` (`chromium.launch`, zum Entwickeln `connectOverCDP`), `@playwright/mcp` |
 | UI | Solid 2, shadcn-Stil ohne Komponentenbibliothek wie in Soll: eigene Komponenten auf nativen Elementen (`<dialog>`, Popover-API), eigene `cn()` und `variants()`, Icons aus `lucide` über eine eigene `Icon`-Komponente (`lucide-solid` kennt nur Solid 1), Tailwind 4, Geist, Zinc – schlicht, Funktionen zuerst |
 | Solid-Referenz | `docs/solid-2.0/` – RFCs, `MIGRATION.md`, `CHEATSHEET.md` aus `solidjs/solid` unverändert kopiert wie in Soll; Solid-Code stützt sich darauf, nicht aufs Gedächtnis (1.x); nicht Teil der Website |
 | REST | Hono mit `@hono/zod-openapi` |
@@ -117,7 +117,7 @@ Haben liest E-Rechnungen und (mit KI) PDFs aus und legt jede Datei und jede
 | Lint, Format | Biome, `tsc --noEmit` |
 | Doku | Zensical wie in Haben (`mkdocs.yml`, `requirements-docs.txt`, `.github/workflows/docs.yml`) |
 | CI, Release | Workflows aus `firsttris/workflows`; Tests im offiziellen Playwright-Image |
-| App auf dem Rechner | eine Datei aus `bun build --compile` (`scripts/app.ts`), Oberfläche als PWA im Browser des Nutzers; kein Desktop-Framework (siehe „Als App auf dem Rechner“) |
+| App auf dem Rechner | eine Datei aus `bun build --compile` (`scripts/app.ts`), Oberfläche als eigenes Fenster im App-Modus eines installierten Chromium (auch Flatpak) oder als Tab; kein Desktop-Framework (siehe „Als App auf dem Rechner“) |
 | KI-Assistenten | MCP-Server mit `@modelcontextprotocol/sdk` wie in Haben, API-Tokens auch für REST |
 
 ## Phasen
@@ -131,7 +131,8 @@ Von Anfang an eine App mit einfacher UI; wichtig sind die Funktionen, nicht die 
 | 3 | Datei-Webhook mit Wiederholung → Übergabe an Haben |
 | 4 | Regelmäßiger Abruf, 2FA (TOTP), Rezept-CI (Schema, Lint, PII-Prüfung), Reparatur-PRs per Agent |
 | 5 | UI ausbauen; MCP-Server und API-Tokens wie in Haben (erledigt) |
-| 6 | App auf dem Rechner: eine Datei je System, `abgeholt install` mit Autostart, PWA, Zeitplan, Desktop-Meldungen, Release-Workflow (begonnen) |
+| 6 | App auf dem Rechner: eine Datei je System, `abgeholt install` mit Autostart, Fenster im App-Modus, Zeitplan, Desktop-Meldungen, Release-Workflow (erledigt) |
+| 7 | Rezepte aus der App entwickeln: Katalog, eigene Rezepte im Datenordner, MCP-Werkzeuge `rezept_*` und `portal_*` mit dem Recht „entwickeln“ (erledigt); Einreichen als Pull Request aus der App (offen) |
 | später | eigener Download von Chromium, wenn kein Browser installiert ist; Heimserver mit Login wie in Haben und Live-Ansicht für die Portal-Anmeldung |
 
 ## Als App auf dem Rechner
@@ -146,11 +147,12 @@ fertigen Rechnungen hochlädt. Bei uns gehen sie per Datei-Webhook an Haben, wo 
 Windows, macOS). Sie enthält Server, Oberfläche, Rezepte und Migrationen.
 - `abgeholt install` kopiert sie an einen festen Ort und richtet den Start beim Anmelden ein (systemd-Benutzerdienst,
   Run-Schlüssel, LaunchAgent) sowie einen Eintrag im Startmenü (`abgeholt oeffnen`: Oberfläche als Fenster im App-Modus von Chromium oder als Tab, einstellbar); `abgeholt uninstall` entfernt das, die Daten bleiben.
-- Die Oberfläche öffnet sich im Browser und lässt sich dort „als App installieren“ (PWA): eigenes Fenster, Symbol.
+- Die Oberfläche öffnet sich als eigenes Fenster (`--app`, eigenes Profil im Datenordner) oder als Tab, einstellbar.
 - Daten im Ordner des Systems (`~/.local/share/abgeholt`, `%LOCALAPPDATA%\Abgeholt`,
   `~/Library/Application Support/Abgeholt`).
 - Portale öffnet ein installiertes Chrome, Edge, Brave oder Chromium (für die Portale ein ganz normaler Browser),
-  sonst das Chromium von Playwright. Browser als Flatpak oder Snap lassen sich nicht fernsteuern.
+  sonst das Chromium von Playwright. Browser als Flatpak oder Snap lassen sich nicht fernsteuern; fürs
+  Fenster der Oberfläche reicht auch ein Flatpak.
 - Zeitplan „Automatisch abrufen“ (täglich zur Uhrzeit, verpasste Abrufe beim Start nachgeholt) und Desktop-Meldungen
   mit Bordmitteln (`notify-send`, Toast über PowerShell, `osascript`), wenn ein Konto Anmeldung oder Code braucht.
 
@@ -167,7 +169,3 @@ Windows und macOS (sonst warnt das System beim ersten Start).
 
 - **E-Mail-Import:** Haben holt Belege schon selbst per IMAP, mit Absender-Freigabe.
 - **Auslesen der Rechnungsdaten, Duplikate, Archiv:** macht Haben.
-
-## Offen
-
-- Nutzungsbedingungen der Portale in der README erwähnen
