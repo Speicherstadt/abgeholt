@@ -7,9 +7,24 @@ description: Die Rezepte von Abgeholt – Cloudflare und Bitwarden per API, GitH
 Ein Rezept holt die Rechnungen eines Portals. Jedes liegt in einem eigenen Ordner unter
 [`recipes/`](https://github.com/Speicherstadt/abgeholt/tree/main/recipes) mit einer README zu den Voraussetzungen.
 
+```mermaid
+flowchart LR
+  Portal["🌐 Portal"] -->|"API oder Browser"| Rezept["📜 Rezept"]
+  Rezept --> App["📥 Abgeholt<br/>Rechnungen im Datenordner"]
+  App -->|"Datei-Webhook"| Ziele["📒 Haben, Paperless-ngx …"]
+  Du(["👤 du"]) -.->|"einmal anmelden"| Portal
+```
+
+In der App steht unter **Rezepte** ein Katalog: Suche, Filter (Alle, In Benutzung, Eigene, Browser, API), je Portal
+eine Karte, im Detail die README und „Konto anlegen“. Dazu kommen eigene Rezepte aus deinem Datenordner
+([Rezepte entwickeln › Aus der App](rezepte-entwickeln.md#aus-der-app)); gleiche Kennung überdeckt ein eingebautes.
+
+![Rezepte in Abgeholt als Katalog: Suche, Filter und eine Karte je Portal](assets/screenshots/rezepte-hell.png#only-light)
+![Rezepte in Abgeholt als Katalog: Suche, Filter und eine Karte je Portal](assets/screenshots/rezepte-dunkel.png#only-dark)
+
 | Portal | Art | Was abgeholt wird | Anmelden |
 |---|---|---|---|
-| [Cloudflare](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/cloudflare) | API | Rechnungen aller Konten, die das Token sieht | API-Token mit „Rechnungsstellungsinformationen lesen“ (Billing Read) |
+| [Cloudflare](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/cloudflare) | API | Rechnungen aller Konten, die das Token sieht | API-Token mit „Rechnungsstellungsinformationen lesen“ (Account › Billing › Read) |
 | [GitHub](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/github) | Browser | Rechnungen aus der Zahlungshistorie, bei Erstattungen die Quittung | Login-Fenster oder automatisch mit Passwort und TOTP |
 | [Amazon.de](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/amazon-de) | Browser | Rechnungen und Gutschriften je Bestellung | Login-Fenster |
 | [eBay.de](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/ebay-de) | Browser | Rechnungen gewerblicher Verkäufer, als PDF gedruckt | Login-Fenster |
@@ -28,4 +43,4 @@ Ein Rezept holt die Rechnungen eines Portals. Jedes liegt in einem eigenen Ordne
 du selbst klicken würdest; ändert das Portal seine Seite, muss das Rezept nachziehen – der Abruf sagt dann, in
 welchem Schritt.
 
-Dein Portal fehlt? [Schreib ein Rezept](rezepte-entwickeln.md).
+Dein Portal fehlt? Unter **Rezepte › Rezept erstellen** baut es dein Agent mit dir ([Rezepte entwickeln](rezepte-entwickeln.md#aus-der-app)).

@@ -1,6 +1,7 @@
 /**
  * Die Bereiche der App und welcher gerade offen ist. Der Bereich steht im Anker der Adresse (`#rechnungen`), damit
- * Zurück, Lesezeichen und Neuladen funktionieren; ein fremder Anker lässt den Bereich, wie er ist.
+ * Zurück, Lesezeichen und Neuladen funktionieren; ein fremder Anker lässt den Bereich, wie er ist. Nach einem / folgt
+ * ein Teil des Bereichs, etwa der Tab der Einstellungen (`#einstellungen/ki`).
  */
 import { BookOpen, KeyRound, Receipt, Send, Settings } from "lucide";
 import { createSignal } from "solid-js";
@@ -17,23 +18,29 @@ export const bereiche = [
 
 export type BereichId = (typeof bereiche)[number]["id"];
 
-const ausAnker = (): BereichId | null => {
-  const hash = location.hash.slice(1);
-  return bereiche.find((b) => b.id === hash)?.id ?? null;
+const ausAnker = (): { id: BereichId; teil: string | null } | null => {
+  const [hash = "", teil] = location.hash.slice(1).split("/");
+  const id = bereiche.find((b) => b.id === hash)?.id;
+  return id ? { id, teil: teil || null } : null;
 };
 
-const [bereich, setBereich] = createSignal<BereichId>(ausAnker() ?? "konten");
+const start = ausAnker();
+const [bereich, setBereich] = createSignal<BereichId>(start?.id ?? "konten");
+const [teil, setTeil] = createSignal<string | null>(start?.teil ?? null);
 
-export { bereich };
+/** Der Teil des Bereichs aus dem Anker (`#einstellungen/ki` → „ki“), sonst null */
+export { bereich, teil };
 
 addEventListener("hashchange", () => {
   const neu = ausAnker();
-  if (neu) setBereich(neu);
+  if (!neu) return;
+  setBereich(neu.id);
+  setTeil(neu.teil);
 });
 
-/** Zu einem Bereich wechseln, auch aus einer Seite heraus („Zu den Konten“) */
-export const geheZu = (id: BereichId) => {
-  location.hash = id;
+/** Zu einem Bereich wechseln, auch aus einer Seite heraus („Zu den Konten“), wahlweise zu einem Teil davon */
+export const geheZu = (id: BereichId, zuTeil?: string) => {
+  location.hash = zuTeil ? `${id}/${zuTeil}` : id;
 };
 
 /** Aus dem Katalog: Konto für ein Rezept anlegen; die Seite Konten öffnet das Formular damit */

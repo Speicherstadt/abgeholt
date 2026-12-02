@@ -1,5 +1,5 @@
 ---
-description: Häufige Fragen zu Abgeholt – Kosten, Passwörter, umgebaute Portale, Betrieb auf einem Server, Nutzungsbedingungen und ob man Haben braucht.
+description: Häufige Fragen zu Abgeholt – Kosten, Passwörter, umgebaute Portale, Betrieb auf einem Server, Nutzungsbedingungen, Sicherheit, KI in der Entwicklung und ob man Haben braucht.
 ---
 
 # FAQ
@@ -32,6 +32,25 @@ automatischen Login.
 Du holst deine eigenen Rechnungen aus deinen eigenen Konten, so wie du es von Hand tun würdest. Die
 Nutzungsbedingungen der Portale gelten trotzdem; manche schließen automatisierte Zugriffe aus. Lies sie für die
 Portale, die du nutzt.
+
+## Ist das sicher?
+
+Der Code ist offen; ein unabhängiges Audit gibt es bisher nicht.
+
+- **Abgesichert:** Sitzungen, Tokens, Zugangsdaten und Webhook-Header liegen nur verschlüsselt (AES-256-GCM) in
+  deinem Datenordner, die API gibt sie nie heraus. Abgeholt hört nur auf 127.0.0.1 und lehnt Anfragen fremder
+  Webseiten (anderer Host oder Origin) ab.
+- **Eigene Rezepte sind Code:** Sie laufen ohne Sandbox mit den Rechten von Abgeholt. Darum ist das Recht „Rezepte
+  entwickeln“ für Tokens nie vorausgewählt, und Löschen geht nur in der Oberfläche
+  ([KI-Assistenten](ki-assistenten.md#sicherheit)).
+- **Lücken** bitte vertraulich melden, wie in
+  [SECURITY.md](https://github.com/Speicherstadt/abgeholt/blob/main/SECURITY.md) beschrieben.
+
+## Wird Abgeholt mit KI entwickelt?
+
+Ja, mit Coding-Agenten, aber nicht ungeprüft: Jede Änderung bringt Tests mit, die Regeln am Pull Request prüft die
+[Werkbank](https://github.com/Speicherstadt/werkbank), und gemergt wird von einem Menschen. Jedes Rezept ist am
+echten Portal getestet. Zur Laufzeit gibt es keine KI.
 
 ## Brauche ich Haben?
 

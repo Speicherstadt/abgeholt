@@ -1,8 +1,8 @@
 /**
  * Screenshots für README, Doku und speicherstadt.org, mit ausgedachten Beispieldaten (nie echte
  * Rechnungen): `bun run build && bun scripts/screenshots.ts`.
- * Schreibt docs/assets/screenshots/{konten,rechnungen,weitergabe,rezepte}-{hell,dunkel}.png, 1280 × 800 Pixel
- * (16:10).
+ * Schreibt docs/assets/screenshots/{konten,rechnungen,weitergabe,rezepte,rezept-erstellen,ki}-{hell,dunkel}.png,
+ * 1280 × 800 Pixel (16:10).
  */
 import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
@@ -151,6 +151,10 @@ for (const [i, konto] of beispiel.entries()) {
   }
 }
 
+// Zugang für KI-Assistenten: eingeschaltet, ein Token für Claude Code
+await service.setAccessEnabled(true);
+await service.createAccessToken({ name: "Claude Code", scopes: ["lesen", "abrufen"] });
+
 const browser = await chromium.launch();
 for (const [schema, name] of [
   ["light", "hell"],
@@ -172,6 +176,22 @@ for (const [schema, name] of [
     await page.waitForTimeout(300);
     await page.screenshot({ path: join(outDir, `${bereich}-${name}.png`) });
   }
+  // Rezept erstellen: der Weg mit dem eigenen Agenten
+  await page.goto(`http://127.0.0.1:${server.port}/#rezepte`);
+  await page.getByRole("main").getByRole("list").first().waitFor();
+  await page.getByRole("button", { name: "Rezept erstellen" }).first().click();
+  await page.getByLabel("Portal").fill("stadtwerke-musterstadt.de");
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: join(outDir, `rezept-erstellen-${name}.png`) });
+  // KI-Assistenten: Token anlegen mit den Rechten, dahinter der Abschnitt unter Einstellungen
+  await page.goto(`http://127.0.0.1:${server.port}/#einstellungen/ki`);
+  const ki = page.getByRole("heading", { name: "KI-Assistenten und API" });
+  await ki.waitFor();
+  await page.getByText("Claude Code").first().waitFor();
+  await page.getByRole("button", { name: "Token anlegen" }).click();
+  await page.getByRole("dialog").getByLabel("Name").fill("Claude Desktop");
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: join(outDir, `ki-${name}.png`) });
   await page.close();
 }
 await browser.close();

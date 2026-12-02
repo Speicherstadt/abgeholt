@@ -14,12 +14,13 @@ chmod +x abgeholt-linux-x64          # unter Linux und macOS
 ./abgeholt-linux-x64 install         # Windows: abgeholt-windows-x64.exe install
 ```
 
-Das kopiert Abgeholt an einen festen Ort, startet es ab jetzt beim Anmelden, legt einen Eintrag im Startmenü an und
-öffnet die Oberfläche als eigenes Fenster, ohne Adressleiste und mit eigenem Symbol in der Taskleiste. Dafür reicht
-jedes Chrome, Edge, Brave oder Chromium, unter Linux auch als Flatpak; ohne einen davon öffnet sich ein Tab im
-Browser. Unter **Einstellungen › Darstellung und Sprache › Öffnen als** stellst du das um. Die Oberfläche liegt
-immer unter <http://localhost:4317>; `abgeholt oeffnen` öffnet sie und startet Abgeholt, falls es nicht läuft.
-`abgeholt uninstall` nimmt das zurück; deine Daten bleiben.
+Das kopiert Abgeholt an einen festen Ort (`~/.local/bin/abgeholt`, unter Windows
+`%LOCALAPPDATA%\Programs\Abgeholt\abgeholt.exe`), startet es ab jetzt beim Anmelden, legt unter Linux und Windows
+einen Eintrag im Startmenü an und öffnet die Oberfläche als eigenes Fenster, ohne Adressleiste und mit eigenem
+Symbol in der Taskleiste. Dafür reicht ein Chrome, Edge, Brave oder Chromium (unter Windows Chrome, Edge oder Brave),
+unter Linux auch als Flatpak; ohne einen davon öffnet sich ein Tab im Browser. Unter **Einstellungen › Über
+Abgeholt › Öffnen als** stellst du das um. Die Oberfläche liegt immer unter <http://localhost:4317>; `abgeholt oeffnen` öffnet
+sie und startet Abgeholt, falls es nicht läuft. `abgeholt uninstall` nimmt das zurück; deine Daten bleiben.
 
 Für die Portale braucht Abgeholt ein installiertes **Google Chrome, Microsoft Edge, Brave oder Chromium** (nicht
 als Flatpak oder Snap). Die Datei ist für Windows und macOS noch nicht signiert: Beim ersten Start warnt das System.
@@ -48,6 +49,9 @@ bun run start                      # http://localhost:4317
    Tagen Überlappung, für verspätete Rechnungen). Unter **Protokoll** siehst du jeden Schritt.
 4. Unter **Rechnungen** liegen sie dann zum Ansehen und Herunterladen; unter **Weitergabe** schickst du sie
    [an Haben oder eine andere App](weitergabe.md).
+5. Unter **Einstellungen › Abrufen › Automatisch abrufen** holt Abgeholt täglich zur gewählten Uhrzeit alle Konten
+   ab, solange es läuft, und holt einen verpassten Abruf beim nächsten Start nach. Braucht ein Konto dich
+   (Anmeldung, Code, Fehler), meldet es sich am Desktop.
 
 ![Konten in Abgeholt: Amazon, Cloudflare, GitHub, Handyvertrag und eBay mit Anmeldung, letztem Abruf und Ergebnis](assets/screenshots/konten-hell.png#only-light)
 ![Konten in Abgeholt, dunkles Design](assets/screenshots/konten-dunkel.png#only-dark)
@@ -61,20 +65,22 @@ Origin) lehnt es ab. Alle Daten liegen im Datenordner: aus dem Quellcode `data/`
 
 | Datei | Inhalt |
 |---|---|
-| `data/abgeholt.db` | SQLite: Konten, Abrufe, Rechnungen, Webhook-Ziele, Zustellungen |
-| `data/invoices/<rezept>/` | Die Rechnungen als PDF oder XML |
-| `data/secret.key` | Schlüssel, mit dem Sitzungen, Tokens, Zugangsdaten und Webhook-Header (AES-GCM) in der Datenbank verschlüsselt sind |
+| `abgeholt.db` | SQLite: Konten, Abrufe, Rechnungen, Webhook-Ziele, Zustellungen, Einstellungen |
+| `invoices/<rezept>/` | Die Rechnungen als PDF oder XML |
+| `secret.key` | Schlüssel, mit dem Sitzungen, Tokens, Zugangsdaten und Webhook-Header (AES-256-GCM) in der Datenbank verschlüsselt sind |
+| `recipes/<id>/` | Eigene Rezepte, von dir oder deinem Agenten ([Rezepte entwickeln](rezepte-entwickeln.md#aus-der-app)); daneben `src/recipe/contract.ts`, den Vertrag, den sie importieren |
+| `fenster/` | Browserprofil des App-Fensters (Größe, Position) |
 
-Sichere `data/` als Ganzes; ohne `secret.key` sind die gespeicherten Zugänge verloren, die Rechnungen nicht.
+Sichere den Datenordner als Ganzes; ohne `secret.key` sind die gespeicherten Zugänge verloren, die Rechnungen nicht.
 
 ## Einstellungen
 
 | Umgebungsvariable | Vorgabe | Wofür |
 |---|---|---|
-| `ABGEHOLT_DATA` | `./data` | Datenordner |
-| `ABGEHOLT_RECIPES` | `./recipes` | Ordner mit den Rezepten |
+| `ABGEHOLT_DATA` | `./data`, als App der Ordner des Systems | Datenordner |
+| `ABGEHOLT_RECIPES` | `./recipes` | Nur aus dem Quellcode: Ordner mit den eingebauten Rezepten (eigene liegen im Datenordner) |
 | `ABGEHOLT_PORT` | `4317` | Port |
-| `ABGEHOLT_HOST` | `127.0.0.1` | Adresse; die API hat keine Anmeldung, also nur lokal |
+| `ABGEHOLT_HOST` | `127.0.0.1` | Adresse; von außen nur mit [API-Token](ki-assistenten.md#rest-mit-token), ohne Token nur von localhost |
 | `ABGEHOLT_BROWSER` | – | Pfad zu Chrome oder Brave statt des Chromiums von Playwright |
 | `ABGEHOLT_HEADFUL` | – | `1`: Abrufe sichtbar laufen lassen, zur Fehlersuche |
 | `ABGEHOLT_CDP` | – | Nur zum Entwickeln: einen laufenden Browser mit Remote-Debugging nutzen |

@@ -67,7 +67,7 @@ Monat und wollen dafür deine Passwörter. Abgeholt macht dasselbe auf deinem ei
 | 🔌 **Rezepte** | Ein Ordner pro Portal. **API-Rezepte** nutzen die Schnittstelle des Portals mit einem Token, **Browser-Rezepte** klicken sich mit Playwright durchs Portal, headless im Hintergrund |
 | 🔐 **Anmelden** | Login-Fenster mit der echten Seite des Portals (2FA, Captcha, Passkey – alles, was du sonst auch machst); Abgeholt merkt sich die Sitzung, nicht dein Passwort. Optional automatischer Login mit hinterlegten Zugangsdaten und TOTP; Codes per E-Mail liest Abgeholt aus deinem Postfach, Codes per SMS fragt die App im Dialog ab |
 | 👥 **Konten** | Mehrere Konten beim selben Portal (privat und Firma), jedes mit eigener Sitzung |
-| 📥 **Abrufen** | Ein Klick holt alles Neue; beim ersten Mal ein Jahr zurück, danach ab dem letzten Abruf. Schon Abgeholtes wird nie doppelt geladen. Auf Wunsch täglich von selbst, mit Meldung am Desktop, wenn ein Konto dich braucht |
+| 📥 **Abrufen** | Ein Klick holt alles Neue; beim ersten Mal ein Jahr zurück, danach ab dem letzten erfolgreichen Abruf mit einem Monat Überlappung. Schon Abgeholtes wird nie doppelt geladen. Auf Wunsch täglich von selbst, mit Meldung am Desktop, wenn ein Konto dich braucht |
 | 💻 **App** | Eine Datei für Linux, Windows und macOS: einmal `install`, dann startet Abgeholt beim Anmelden; die Oberfläche öffnet als eigenes Fenster oder im Browser |
 | 🧾 **Rechnungen** | Liste mit Datum, Betrag und Portal, Vorschau von PDF und E-Rechnungs-XML, Download |
 | 📤 **Weitergabe** | Datei-Webhook bei jeder neuen Rechnung (`multipart/form-data`, wie die Webhook-Aktion von Paperless-ngx), mit Platzhaltern, mehreren Zielen und Wiederholung von 1 Minute bis 24 Stunden. Vorlage für [Haben](#an-haben-weitergeben) |
@@ -116,14 +116,17 @@ Dein Portal fehlt? [Schreib ein Rezept](#rezepte-entwickeln) – mit einem Agent
 
 ## So funktioniert's
 
-```
- Portal ──► Rezept ──► Abgeholt ──► Datei-Webhook ──► Haben, Paperless-ngx, …
-          (API oder      (SQLite,      (mit Wiederholung)
-           Browser)       Rechnungen)
+```mermaid
+flowchart LR
+  Portal["🌐 Portal<br/>Amazon, Tesla, Cloudflare …"] -->|"API oder Browser"| Rezept["📜 Rezept"]
+  Rezept --> App["📥 Abgeholt<br/>Rechnungen im Datenordner"]
+  App -->|"Datei-Webhook,<br/>mit Wiederholung"| Ziele["📒 Haben, Paperless-ngx …"]
+  Du(["👤 du"]) -.->|"einmal anmelden"| Portal
+  Agent(["🤖 dein Agent"]) -.->|"schreibt und repariert"| Rezept
 ```
 
 1. Du legst ein **Konto** an: ein Rezept plus dein Zugang (Token oder Anmeldung im Login-Fenster).
-2. **Abrufen** startet das Rezept. Browser-Rezepte laufen in einem eigenen, unsichtbaren Chromium mit der Sitzung
+2. **Abrufen** startet das Rezept. Browser-Rezepte laufen in einem eigenen, unsichtbaren Browser (Chrome, Edge, Brave oder Chromium) mit der Sitzung
    des Kontos. Ist sie abgelaufen, meldet Abgeholt sich mit hinterlegten Zugangsdaten neu an oder bittet dich
    um einen Klick auf „Anmelden“.
 3. Jede neue Rechnung landet als PDF oder XML in deinem Datenordner und geht an alle eingeschalteten Ziele.
@@ -142,14 +145,15 @@ Erst mal ansehen? Die [Live-Demo](https://speicherstadt.org/abgeholt/demo/) läu
 Konten und Rechnungen: abrufen, Code eingeben, Rechnungen ansehen, an Haben weitergeben. Nichts wird gespeichert.
 
 **Als App:** unter [Releases](https://github.com/Speicherstadt/abgeholt/releases/latest) die Datei für dein System
-laden und einmal installieren. Abgeholt startet dann beim Anmelden, öffnet sich unter <http://localhost:4317> und
-lässt sich im Browser „als App installieren“.
+laden und einmal installieren. Abgeholt startet dann beim Anmelden und öffnet die Oberfläche als eigenes Fenster
+oder als Tab im Browser (Einstellungen › Über Abgeholt › Öffnen als); sie liegt immer unter <http://localhost:4317>.
 
 ```sh
-chmod +x abgeholt-linux-x64 && ./abgeholt-linux-x64 install   # Windows: abgeholt-windows-x64.exe install
+chmod +x abgeholt-linux-x64 && ./abgeholt-linux-x64 install   # macOS: abgeholt-darwin-arm64, Windows: abgeholt-windows-x64.exe install
 ```
 
-Für die Portale braucht es ein installiertes Google Chrome, Microsoft Edge, Brave oder Chromium.
+Für die Portale braucht es ein installiertes Google Chrome, Microsoft Edge, Brave oder Chromium (nicht als Flatpak oder
+Snap; fürs Fenster der Oberfläche geht auch ein Flatpak).
 
 **Aus dem Quellcode**, mit [Bun](https://bun.sh/) 1.4:
 
@@ -163,14 +167,10 @@ bun run start                      # http://localhost:4317; bun run app baut die
 
 Dann unter **Konten › Konto anlegen** ein Rezept wählen, anmelden bzw. Token eintragen und **Abrufen**.
 
-Abgeholt hört nur auf 127.0.0.1 und hat keine eigene Anmeldung. Daten liegen in `data/`: Datenbank, Rechnungen,
-und – verschlüsselt mit dem Schlüssel `data/secret.key` – Sitzungen, Tokens und Zugangsdaten.
-
-| Einstellung | Wofür |
-|---|---|
-| `ABGEHOLT_DATA`, `ABGEHOLT_RECIPES`, `ABGEHOLT_PORT` | Datenordner, Rezepte, Port (Vorgabe 4317) |
-| `ABGEHOLT_BROWSER` | Pfad zu Chrome oder Brave statt des Chromiums von Playwright |
-| `ABGEHOLT_HEADFUL=1` | Abrufe sichtbar laufen lassen, zur Fehlersuche |
+Abgeholt hört nur auf 127.0.0.1 und hat keine eigene Anmeldung. Die Daten liegen im Datenordner (als App
+`~/.local/share/abgeholt` bzw. der Ordner deines Systems, aus dem Quellcode `data/`): Datenbank, Rechnungen, eigene
+Rezepte und, verschlüsselt mit dem Schlüssel `secret.key`, Sitzungen, Tokens und Zugangsdaten. Alle Einstellungen
+(Port, Datenordner, Browser …) stehen im [Schnellstart](https://speicherstadt.org/abgeholt/schnellstart.html#einstellungen).
 
 ## An Haben weitergeben
 
@@ -203,7 +203,33 @@ ohne KI, jeden Monat gleich.
 | **API-Rezept** (`defineApiRecipe`) | Das Portal hat eine API mit Rechnungen als PDF | `ctx.fetch` mit einem Token, das der Nutzer am Konto hinterlegt. Immer bevorzugt. Vorbild: [`recipes/cloudflare/`](recipes/cloudflare/) |
 | **Browser-Rezept** (`defineBrowserRecipe`) | Keine API | Playwright im Portal: `isLoggedIn`, `loginUrl`, optional `login`. Vorbild: [`recipes/github/`](recipes/github/) |
 
-### Mit einem Agenten (empfohlen)
+### Aus der App, ohne Repo
+
+Unter **Rezepte › Rezept erstellen** baut dein eigener Agent das Rezept über MCP, mit einem Token mit dem Recht
+„Rezepte entwickeln“. Anmelden, Captchas und Bestätigungen machst du selbst im Fenster; das Rezept liegt danach in
+deinem Datenordner und lässt sich unverändert als Pull Request einreichen
+([Doku](https://speicherstadt.org/abgeholt/rezepte-entwickeln.html#aus-der-app)).
+
+```mermaid
+sequenceDiagram
+  actor Du
+  participant Agent as Dein Agent
+  participant App as Abgeholt
+  participant Portal
+  Du->>Agent: „Bau ein Rezept für stadtwerke-xy.de“
+  Agent->>App: portal_oeffnen
+  App->>Portal: sichtbares Fenster auf deinem Rechner
+  Du->>Portal: anmelden, Captcha, zweiter Faktor
+  Agent->>App: portal_seite, portal_netzwerk
+  Agent->>App: rezept_speichern
+  loop bis eine Rechnung als PDF ankommt
+    Agent->>App: rezept_testen
+    App-->>Agent: Rechnungen, Proben, Fehler mit Schritt
+  end
+  App-->>Du: Rezept unter „Eigene“, Konto anlegen
+```
+
+### Im Repo, mit einem Agenten
 
 Im Repo liegen zwei Skills für Claude Code und andere Agenten, die Skills lesen (`.agents/skills/`):
 
@@ -230,7 +256,7 @@ Weg nach, passt das Rezept an, erhöht die Version und testet.
 
 1. `recipes/<id>/recipe.ts` nach einem der Vorbilder anlegen, `README.md` daneben (Voraussetzungen, „Zuletzt
    geprüft“). Der Vertrag steht in [`src/recipe/contract.ts`](src/recipe/contract.ts).
-2. `listInvoices` liefert `{ id, date, total?, title?, data }`, `download` das PDF oder XML. Jeder Schritt bekommt
+2. `listInvoices` liefert `{ id, date, total?, currency?, title?, data? }`, `download` das PDF oder XML. Jeder Schritt bekommt
    mit `ctx.step("…")` einen Namen, damit ein Fehler sagt, wo es bricht.
 3. `bun run start`, Konto anlegen, abrufen, im Protokoll jeden Schritt ansehen. Dann `bun run check` und ein Pull
    Request.
@@ -259,7 +285,7 @@ Zugangsdaten und das TOTP-Geheimnis – verschlüsselt, und die API gibt sie nie
 <details>
 <summary><b>Was passiert, wenn ein Portal seine Seite umbaut?</b></summary>
 
-Dann bricht der Abruf in einem benannten Schritt, etwa „Rezept amazon-de 1.0.0, Schritt ‚Bestellungen lesen‘“. Mit
+Dann bricht der Abruf in einem benannten Schritt, etwa „amazon-de 1.0.0, Schritt ‚Bestellungen lesen‘“. Mit
 diesem Fehlerbericht repariert ein Agent das Rezept über den Skill `recipe-author`. API-Rezepte brechen
 deutlich seltener; deshalb sind sie immer erste Wahl.
 </details>
@@ -287,8 +313,11 @@ Der Code ist offen; ein unabhängiges Audit gibt es bisher nicht.
 
 - **Abgesichert:** Sitzungen, Tokens, Zugangsdaten und Webhook-Header liegen nur verschlüsselt (AES-256-GCM) in deinem
   Datenordner, die API gibt sie nie heraus. Abgeholt hört nur auf 127.0.0.1 und lehnt Anfragen fremder Webseiten
-  (anderer Host oder Origin) ab. Rezepte dürfen nur den Rezept-Vertrag importieren; das prüft die CI.
-- **Wenige Abhängigkeiten:** elf Pakete zur Laufzeit, ohne Komponentenbibliothek; bekannte Lücken prüft `bun audit`
+  (anderer Host oder Origin) ab. Rezepte dürfen nur den Rezept-Vertrag und Typen aus playwright importieren; das
+  prüfen CI und App.
+- **Eigene Rezepte sind Code:** Sie laufen ohne Sandbox mit den Rechten von Abgeholt. Darum ist das Recht „Rezepte
+  entwickeln“ für Tokens nie vorausgewählt, und Löschen geht nur in der Oberfläche.
+- **Wenige Abhängigkeiten:** wenige Pakete zur Laufzeit, ohne Komponentenbibliothek; bekannte Lücken prüft `bun audit`
   in jeder CI.
 - **Offen für alle:** Lücken bitte vertraulich melden, wie in [SECURITY.md](SECURITY.md) beschrieben.
 </details>
@@ -313,7 +342,7 @@ Datei-Webhook liefert an jedes Ziel mit Upload-Schnittstelle. Mit Haben ist es n
 Alles im Detail: **https://speicherstadt.org/abgeholt/**. Zum Einstieg [Schnellstart](https://speicherstadt.org/abgeholt/schnellstart.html)
 und [Anmelden](https://speicherstadt.org/abgeholt/anmelden.html), zum Weitergeben [Weitergabe und Haben](https://speicherstadt.org/abgeholt/weitergabe.html),
 für eigene Rezepte [Rezepte entwickeln](https://speicherstadt.org/abgeholt/rezepte-entwickeln.html), dazu die
-[REST-API](https://speicherstadt.org/abgeholt/api.html) und der [Plan](docs/plan.md).
+[REST-API](https://speicherstadt.org/abgeholt/api.html) und der [Plan](https://speicherstadt.org/abgeholt/plan.html).
 
 ## Entwicklung
 

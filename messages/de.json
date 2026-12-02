@@ -254,5 +254,13 @@
   "katalog_loeschen_titel": "„{name}“ löschen?",
   "katalog_loeschen_text": "Das eigene Rezept verschwindet aus dem Datenordner. Überdeckt es ein eingebautes, gilt wieder das eingebaute. Konten mit dem Rezept bleiben.",
   "recht_entwickeln": "Rezepte entwickeln",
-  "recht_entwickeln_hinweis": "Eigene Rezepte schreiben und testen, Portale im Fenster öffnen. Ein Rezept ist Code, der mit den Rechten von Abgeholt läuft: nur deinem eigenen Agenten geben."
+  "recht_entwickeln_hinweis": "Eigene Rezepte schreiben und testen, Portale im Fenster öffnen. Ein Rezept ist Code, der mit den Rechten von Abgeholt läuft: nur deinem eigenen Agenten geben.",
+  "einstellungen_abrufen": "Abrufen",
+  "einstellungen_ki": "KI und API",
+  "einstellungen_ueber": "Über Abgeholt",
+  "ueber_titel": "Über Abgeholt",
+  "ueber_intro": "Wie sich die Oberfläche öffnet, welche Version läuft und wo du mehr findest.",
+  "ueber_doku": "Dokumentation",
+  "ueber_quelltext": "Quelltext auf GitHub",
+  "ueber_lizenz": "Lizenz (AGPL-3.0)"
 }

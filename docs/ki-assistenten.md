@@ -40,7 +40,7 @@ Andere Clients verbinden sich per Streamable HTTP mit `http://localhost:4317/api
 | `rezept_anleitung` | Entwickeln | Ablauf, Regeln und Vertrag (`contract.ts`) für ein Rezept, dazu die vorhandenen Rezepte |
 | `rezept_lesen` | Entwickeln | Quelltext und README eines eigenen oder eingebauten Rezepts |
 | `rezept_speichern` | Entwickeln | Eigenes Rezept im Datenordner speichern und sofort laden |
-| `rezept_testen` | Entwickeln | Testlauf: Rechnungen auflisten, zwei zur Probe laden, nichts speichern |
+| `rezept_testen` | Entwickeln | Testlauf: Rechnungen auflisten, bis zu zwei zur Probe laden, nichts speichern |
 | `portal_oeffnen` | Entwickeln | Portal in einem sichtbaren Fenster öffnen; anmelden tust du dich selbst |
 | `portal_seite`, `portal_netzwerk`, `portal_antwort` | Entwickeln | Seite, Anfragen und Antworten im Fenster lesen |
 | `portal_schliessen` | Entwickeln | Sitzung sichern, Fenster schließen |
@@ -52,12 +52,12 @@ Anmelden im Portal, Captchas und Passkeys bleiben bei dir: Dafür verweist der A
 Dieselben Tokens gelten für die [REST-API](api.md), auch von einem anderen Rechner, wenn Abgeholt dort erreichbar
 ist (`ABGEHOLT_HOST`): `Authorization: Bearer <Token>`. Mit **Lesen** jede `GET`-Anfrage außer den Einstellungen, mit
 **Abrufen** `POST /accounts/{id}/runs`, `POST /runs/all`, `POST /runs/{id}/answer` und
-`POST /deliveries/{id}/retry`. Konten, Ziele und den Zugang selbst ändert ein Token nie.
+`POST /deliveries/{id}/retry`. Konten, Ziele und den Zugang selbst ändert ein Token nie; Rezepte entwickeln gibt es nur über MCP.
 
 ## Sicherheit
 
 - **Aus ist aus:** Solange der Zugang ausgeschaltet ist, gilt kein Token.
-- **Nur der Fingerabdruck:** Abgeholt speichert ein Token nur als SHA-256, verschlüsselt in `data/`.
+- **Nur der Fingerabdruck:** Abgeholt speichert ein Token nur als SHA-256, verschlüsselt im Datenordner.
 - **Widerrufen** wirkt sofort.
 - **Protokoll:** Die letzten 50 Aufrufe stehen unter Einstellungen, mit Token, Werkzeug bzw. Pfad und Ergebnis.
 - **Grenze:** höchstens 120 MCP-Nachrichten je Token und Minute.
