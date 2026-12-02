@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../src/server/app.ts";
 import { fensterBefehl, fensterKlasse } from "../src/server/fenster.ts";
 import { desktopEintrag } from "../src/server/installieren.ts";
+import { oeffnenBefehl } from "../src/server/oeffnen.ts";
 import { testDir } from "./helpers.ts";
 
 const URL = "http://localhost:4317";
@@ -123,5 +124,40 @@ describe("Einstellung Öffnen als", () => {
     expect((await anfrage("PUT", { oeffnen: "browser" })).json.oeffnen).toBe("browser");
     expect((await anfrage("GET")).json.oeffnen).toBe("browser");
     expect((await anfrage("PUT", { oeffnen: "kiosk" })).status).toBe(400);
+  });
+});
+
+describe("oeffnenBefehl", () => {
+  const lauf = async (selbstStarten: boolean, antworten: (null | object)[]) => {
+    const gestartet: string[] = [];
+    const geoeffnet: string[] = [];
+    await oeffnenBefehl("/daten", {
+      port: "4999",
+      selbstStarten,
+      versuche: 3,
+      takt: 1,
+      lesen: async () => (antworten.length > 1 ? antworten.shift()! : antworten[0]!) as never,
+      starten: () => gestartet.push("start"),
+      oeffnen: (modus) => {
+        geoeffnet.push(modus);
+        return "fenster";
+      },
+    });
+    return { gestartet, geoeffnet };
+  };
+
+  it("startet aus dem Startmenü selbst einen Dienst, wenn keiner antwortet", async () => {
+    expect(await lauf(true, [null, { oeffnen: "browser" }])).toEqual({
+      gestartet: ["start"],
+      geoeffnet: ["browser"],
+    });
+  });
+
+  it("wartet nach install nur auf den Dienst, ohne eine eigene Instanz zu starten", async () => {
+    // Sonst nimmt die Instanz aus der heruntergeladenen Datei dem Autostart den Port weg
+    expect(await lauf(false, [null, null, { oeffnen: "app" }])).toEqual({
+      gestartet: [],
+      geoeffnet: ["app"],
+    });
   });
 });

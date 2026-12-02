@@ -1,6 +1,7 @@
 /**
  * `abgeholt oeffnen` (Startmenü, nach `install`): fragt den laufenden Dienst, wie sich die Oberfläche öffnen soll, und
- * öffnet sie als Fenster oder Tab. Läuft der Dienst nicht, startet es ihn im Hintergrund und wartet kurz.
+ * öffnet sie als Fenster oder Tab. Läuft der Dienst nicht, startet es ihn im Hintergrund (nicht nach `install`) und
+ * wartet kurz.
  */
 import { spawn } from "node:child_process";
 import { holeEingebettet } from "./eingebettet.ts";
@@ -8,30 +9,52 @@ import { type Oeffnen, oeffnenAls } from "./fenster.ts";
 
 type Einstellung = { oeffnen: Oeffnen; browser: string | null };
 
-export async function oeffnenBefehl(
-  datenordner: string,
-  port = process.env.ABGEHOLT_PORT ?? "4317",
-) {
+export interface OeffnenOptionen {
+  port?: string;
+  /**
+   * Antwortet kein Dienst, selbst einen starten (Startmenü). Nach `install` nicht: Dort startet der Autostart den
+   * Dienst gerade, und eine eigene Instanz aus der heruntergeladenen Datei würde ihm den Port wegnehmen.
+   */
+  selbstStarten?: boolean;
+  /** Für Tests: wie oft und in welchem Abstand nachgefragt wird, und was statt Netz, Start und Fenster passiert */
+  versuche?: number;
+  takt?: number;
+  lesen?: () => Promise<Partial<Einstellung> | null>;
+  starten?: () => void;
+  oeffnen?: typeof oeffnenAls;
+}
+
+export async function oeffnenBefehl(datenordner: string, optionen: OeffnenOptionen = {}) {
+  const port = optionen.port ?? process.env.ABGEHOLT_PORT ?? "4317";
   // null: Dienst antwortet nicht; eine ältere Version ohne die Einstellung antwortet mit 404, dann gilt die Vorgabe
-  const lesen = () =>
-    fetch(`http://127.0.0.1:${port}/api/v1/settings/window`)
-      .then(async (r) => (r.ok ? ((await r.json()) as Einstellung) : {}))
-      .catch(() => null);
+  const lesen =
+    optionen.lesen ??
+    (() =>
+      fetch(`http://127.0.0.1:${port}/api/v1/settings/window`)
+        .then(async (r) =>
+          r.ok ? ((await r.json()) as Einstellung) : ({} as Partial<Einstellung>),
+        )
+        .catch(() => null));
+  const starten =
+    optionen.starten ??
+    (() => {
+      // Aus dem Repo (bun src/server/main.ts) braucht bun das Skript, die App ist selbst ausführbar
+      const skript = holeEingebettet() ? [] : [process.argv[1]!];
+      spawn(process.execPath, [...skript, "--hintergrund"], {
+        detached: true,
+        stdio: "ignore",
+        windowsHide: true,
+      }).unref();
+    });
   let einstellung: Partial<Einstellung> | null = await lesen();
   if (!einstellung) {
-    // Aus dem Repo (bun src/server/main.ts) braucht bun das Skript, die App ist selbst ausführbar
-    const skript = holeEingebettet() ? [] : [process.argv[1]!];
-    spawn(process.execPath, [...skript, "--hintergrund"], {
-      detached: true,
-      stdio: "ignore",
-      windowsHide: true,
-    }).unref();
-    for (let i = 0; i < 40 && !einstellung; i++) {
-      await Bun.sleep(500);
+    if (optionen.selbstStarten !== false) starten();
+    for (let i = 0; i < (optionen.versuche ?? 40) && !einstellung; i++) {
+      await Bun.sleep(optionen.takt ?? 500);
       einstellung = await lesen();
     }
   }
-  return oeffnenAls(
+  return (optionen.oeffnen ?? oeffnenAls)(
     einstellung?.oeffnen ?? "app",
     `http://localhost:${port}`,
     datenordner,
