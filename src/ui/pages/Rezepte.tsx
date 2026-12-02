@@ -3,7 +3,7 @@
  * „Rezept erstellen“ durch den Weg mit dem eigenen Agenten (MCP).
  */
 import type { JSX } from "@solidjs/web";
-import { Globe, Plug, Plus, Search, Sparkles } from "lucide";
+import { Code, Globe, Plug, Plus, Search, Sparkles, Trash2, Wrench } from "lucide";
 import { createMemo, createSignal, For, Loading, Show } from "solid-js";
 import { api, type Recipe } from "../api.ts";
 import { Badge } from "../components/badge.tsx";
@@ -16,13 +16,14 @@ import { farbton, kurzbeschreibung, passt } from "../katalog.ts";
 import { geheZu, kontoAnlegenFuer } from "../navigation.ts";
 import { m } from "../paraglide/messages.js";
 import { Markdown } from "./Markdown.tsx";
-import { Fehler, Kopf, Kopierfeld, Laedt } from "./Teile.tsx";
+import { aktion, Bestaetigung, Fehler, Kopf, Kopierfeld, Laedt } from "./Teile.tsx";
 
-type Filter = "alle" | "genutzt" | "browser" | "api";
+type Filter = "alle" | "genutzt" | "eigene" | "browser" | "api";
 
 const FILTER: { wert: Filter; name: () => string }[] = [
   { wert: "alle", name: m.filter_alle },
   { wert: "genutzt", name: m.filter_genutzt },
+  { wert: "eigene", name: m.filter_eigene },
   { wert: "browser", name: m.art_browser },
   { wert: "api", name: m.art_api },
 ];
@@ -45,9 +46,11 @@ export const Rezepte = () => {
       .filter((r) =>
         filter() === "genutzt"
           ? konten(r.id) > 0
-          : filter() === "alle"
-            ? true
-            : r.kind === filter(),
+          : filter() === "eigene"
+            ? r.herkunft === "eigen"
+            : filter() === "alle"
+              ? true
+              : r.kind === filter(),
       )
       .sort((a, b) => a.name.localeCompare(b.name));
 
@@ -80,7 +83,7 @@ export const Rezepte = () => {
         </label>
         <fieldset
           aria-label={m.katalog_filter()}
-          class="grid grid-cols-4 gap-0.5 rounded-md border border-border bg-background p-0.5"
+          class="grid grid-cols-5 gap-0.5 rounded-md border border-border bg-background p-0.5"
         >
           <For each={FILTER}>
             {(f) => (
@@ -172,6 +175,12 @@ const Merkmale = (props: { recipe: Recipe; konten: number; alle?: boolean }) => 
       <Icon icon={props.recipe.kind === "api" ? Plug : Globe} size={12} />
       {props.recipe.kind === "api" ? m.art_api() : m.art_browser()}
     </Badge>
+    <Show when={props.recipe.herkunft === "eigen"}>
+      <Badge ton="warning">
+        <Icon icon={Wrench} size={12} />
+        {m.katalog_eigen()}
+      </Badge>
+    </Show>
     <Show when={props.konten > 0}>
       <Badge ton="success">{m.filter_genutzt()}</Badge>
     </Show>
@@ -199,6 +208,10 @@ const Karte = (props: { recipe: Recipe; konten: number; onOeffnen: () => void })
 );
 
 const Details = (props: { recipe: Recipe; konten: number; onSchliessen: () => void }) => {
+  const eigen = () => props.recipe.herkunft === "eigen";
+  const [quelle, setQuelle] = createSignal<string | null>(null);
+  const [loeschenFragen, setLoeschenFragen] = createSignal(false);
+  const laden = aktion();
   return (
     <Dialog
       offen
@@ -207,14 +220,38 @@ const Details = (props: { recipe: Recipe; konten: number; onSchliessen: () => vo
       onSchliessen={props.onSchliessen}
       aktionen={
         <>
-          <a
-            class="me-auto self-center text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-            href={`${QUELLTEXT}${props.recipe.id}`}
-            target="_blank"
-            rel="noopener"
+          <Show
+            when={eigen()}
+            fallback={
+              <a
+                class="me-auto self-center text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                href={`${QUELLTEXT}${props.recipe.id}`}
+                target="_blank"
+                rel="noopener"
+              >
+                {m.katalog_quelltext()}
+              </a>
+            }
           >
-            {m.katalog_quelltext()}
-          </a>
+            <div class="me-auto flex gap-2">
+              <Button
+                variant="outline"
+                disabled={laden.laeuft()}
+                onClick={() =>
+                  void laden.ausfuehren(async () =>
+                    setQuelle(quelle() ? null : (await api.recipeSource(props.recipe.id)).quelle),
+                  )
+                }
+              >
+                <Icon icon={Code} />
+                {quelle() ? m.katalog_quelltext_aus() : m.katalog_quelltext()}
+              </Button>
+              <Button variant="outline" onClick={() => setLoeschenFragen(true)}>
+                <Icon icon={Trash2} />
+                {m.loeschen()}
+              </Button>
+            </div>
+          </Show>
           <Button variant="outline" onClick={props.onSchliessen}>
             {m.schliessen()}
           </Button>
@@ -235,8 +272,48 @@ const Details = (props: { recipe: Recipe; konten: number; onSchliessen: () => vo
             </span>
           </div>
         </div>
-        <Show when={props.recipe.readme}>{(readme) => <Markdown text={readme()} />}</Show>
+        <Show when={eigen()}>
+          <p class="rounded-md bg-warning-surface px-3 py-2 text-warning">
+            {m.katalog_eigen_hinweis()}
+          </p>
+        </Show>
+        <Fehler text={laden.fehler()} />
+        <Show when={props.recipe.hosts.length > 0}>
+          <p class="text-meta text-muted-foreground">
+            {m.katalog_hosts()}{" "}
+            <span class="font-mono" translate="no">
+              {props.recipe.hosts.join(", ")}
+            </span>
+          </p>
+        </Show>
+        <Show
+          when={quelle()}
+          fallback={
+            <Show when={props.recipe.readme}>{(readme) => <Markdown text={readme()} />}</Show>
+          }
+        >
+          {(q) => (
+            <pre
+              class="max-h-[60dvh] overflow-auto rounded-md bg-muted p-3 font-mono text-meta"
+              translate="no"
+            >
+              {q()}
+            </pre>
+          )}
+        </Show>
       </div>
+      <Show when={loeschenFragen()}>
+        <Bestaetigung
+          titel={m.katalog_loeschen_titel({ name: props.recipe.name })}
+          text={m.katalog_loeschen_text()}
+          knopf={m.loeschen()}
+          onNein={() => setLoeschenFragen(false)}
+          onJa={async () => {
+            await api.deleteRecipe(props.recipe.id);
+            location.reload();
+          }}
+        />
+      </Show>
     </Dialog>
   );
 };

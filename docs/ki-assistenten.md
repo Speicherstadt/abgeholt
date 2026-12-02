@@ -14,6 +14,9 @@ deinen Rechnungen oder startet Abrufe: „Hol alle neuen Rechnungen“, „Was h
 2. **Token anlegen**, einen Namen geben (etwa „Claude Code“) und die Rechte wählen:
     - **Lesen:** Konten, Rechnungen und Zustellungen ansehen, Rechnungen herunterladen.
     - **Abrufen:** Abrufe starten, einen genannten Code eingeben, Zustellungen erneut senden.
+    - **Rezepte entwickeln:** eigene Rezepte schreiben und testen, Portale im Fenster öffnen (siehe
+      [Rezepte entwickeln](rezepte-entwickeln.md#aus-der-app)). Nie vorausgewählt: Ein Rezept ist Code, der mit den
+      Rechten von Abgeholt läuft. Gib dieses Recht nur deinem eigenen Agenten.
 3. Das Token erscheint **nur einmal**. Der Dialog zeigt dazu den Befehl für Claude Code:
 
 ```sh
@@ -34,6 +37,13 @@ Andere Clients verbinden sich per Streamable HTTP mit `http://localhost:4317/api
 | `abrufen` | Abrufen | Alle Konten oder ein Konto abrufen, im Hintergrund |
 | `code_eingeben` | Abrufen | Code für einen wartenden Abruf eingeben, nur einen, den du gerade genannt hast |
 | `erneut_senden` | Abrufen | Eine Zustellung sofort erneut senden |
+| `rezept_anleitung` | Entwickeln | Ablauf, Regeln und Vertrag (`contract.ts`) für ein Rezept, dazu die vorhandenen Rezepte |
+| `rezept_lesen` | Entwickeln | Quelltext und README eines eigenen oder eingebauten Rezepts |
+| `rezept_speichern` | Entwickeln | Eigenes Rezept im Datenordner speichern und sofort laden |
+| `rezept_testen` | Entwickeln | Testlauf: Rechnungen auflisten, zwei zur Probe laden, nichts speichern |
+| `portal_oeffnen` | Entwickeln | Portal in einem sichtbaren Fenster öffnen; anmelden tust du dich selbst |
+| `portal_seite`, `portal_netzwerk`, `portal_antwort` | Entwickeln | Seite, Anfragen und Antworten im Fenster lesen |
+| `portal_schliessen` | Entwickeln | Sitzung sichern, Fenster schließen |
 
 Anmelden im Portal, Captchas und Passkeys bleiben bei dir: Dafür verweist der Assistent auf Abgeholt.
 
@@ -51,3 +61,6 @@ ist (`ABGEHOLT_HOST`): `Authorization: Bearer <Token>`. Mit **Lesen** jede `GET`
 - **Widerrufen** wirkt sofort.
 - **Protokoll:** Die letzten 50 Aufrufe stehen unter Einstellungen, mit Token, Werkzeug bzw. Pfad und Ergebnis.
 - **Grenze:** höchstens 120 MCP-Nachrichten je Token und Minute.
+- **Rezepte entwickeln heißt Code ausführen:** Ein eigenes Rezept läuft mit den Rechten von Abgeholt, eine Sandbox
+  gibt es nicht. Darum ist das Recht nie vorausgewählt, und jedes eigene Rezept steht im Katalog unter „Eigene“ mit
+  Quelltext und Löschen. Löschen geht nur in der Oberfläche, nie mit einem Token.

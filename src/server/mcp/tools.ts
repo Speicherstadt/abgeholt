@@ -6,27 +6,10 @@
  * Kein Werkzeug gibt Sitzungen, Tokens, Passwörter oder Header von Webhook-Zielen aus.
  */
 import { z } from "zod";
-import type { Service, TokenScope } from "../service.ts";
+import { ENTWICKELN_TOOLS } from "./entwickeln.ts";
+import { type Konto, kontoFinden, type McpTool, werkzeug } from "./werkzeug.ts";
 
-export interface ToolContext {
-  service: Service;
-  /** Adresse der App, etwa http://localhost:4317, für Links */
-  base: string;
-}
-
-export interface McpTool<Shape extends z.ZodRawShape = z.ZodRawShape> {
-  name: string;
-  title: string;
-  description: string;
-  scope: TokenScope;
-  /** Ändert etwas (startet einen Abruf, sendet erneut): für die Hinweise an den Client */
-  schreibt?: boolean;
-  input: Shape;
-  run: (args: z.infer<z.ZodObject<Shape>>, context: ToolContext) => Promise<unknown>;
-}
-
-/** Hält die Eingabetypen eines Werkzeugs fest; die Liste selbst kennt nur die allgemeine Form */
-const werkzeug = <Shape extends z.ZodRawShape>(tool: McpTool<Shape>) => tool as unknown as McpTool;
+export type { McpTool, ToolContext } from "./werkzeug.ts";
 
 const betrag = (cents: number | null) => (cents === null ? null : cents / 100);
 const limitSchema = z
@@ -36,24 +19,6 @@ const limitSchema = z
   .max(200)
   .default(50)
   .describe("Höchstens so viele Einträge (Standard 50)");
-
-type Konto = Awaited<ReturnType<Service["listAccounts"]>>[number];
-
-/** Konto nach ID oder Name (ohne Groß- und Kleinschreibung) */
-async function kontoFinden(service: Service, konto: string): Promise<Konto> {
-  const alle = await service.listAccounts();
-  const k = konto.trim().toLowerCase();
-  const treffer =
-    alle.find((a) => a.id === konto) ??
-    alle.find((a) => a.name.toLowerCase() === k) ??
-    alle.find((a) => a.recipeId === k);
-  if (!treffer) {
-    throw new Error(
-      `Kein Konto „${konto}“. Vorhanden: ${alle.map((a) => a.name).join(", ") || "keins"}`,
-    );
-  }
-  return treffer;
-}
 
 function kontoView(a: Konto) {
   const run = a.lastRun;
@@ -283,4 +248,5 @@ export const MCP_TOOLS: McpTool[] = [
       return { status: d.status, versuche: d.attempts, letzterFehler: d.lastError };
     },
   }),
+  ...ENTWICKELN_TOOLS,
 ];

@@ -32,6 +32,8 @@ export interface ServiceOptions {
   dataDir: string;
   recipes: Map<string, LoadedRecipe>;
   recipeErrors?: RecipeLoadError[];
+  /** Ordner der eingebauten Rezepte (aus dem Repo); in der App stecken sie samt Quelltext in der Datei */
+  recipesDir?: string;
   cipher: Cipher;
   browser?: BrowserSettings;
   fetch?: typeof fetch;
@@ -61,6 +63,8 @@ export function createContext(options: ServiceOptions) {
     db,
     dataDir,
     recipes,
+    /** Die eingebauten Rezepte; eigene im Datenordner überdecken sie in `recipes` */
+    eingebaut: new Map(recipes),
     cipher,
     options,
     now,
@@ -84,6 +88,9 @@ export function createContext(options: ServiceOptions) {
       delivering: null as Promise<void> | null,
       /** „Alle abrufen“: die Konten nacheinander */
       batch: null as Promise<void> | null,
+      /** Eigene Rezepte im Datenordner (Kennungen) und ihre Ladefehler */
+      eigene: new Set<string>(),
+      eigeneFehler: [] as RecipeLoadError[],
     },
     recipeOrThrow(id: string) {
       const loaded = recipes.get(id);

@@ -43,11 +43,16 @@ export async function createApp(config: AppConfig) {
     dataDir,
     recipes,
     recipeErrors: errors,
+    recipesDir: config.recipesDir ? resolve(config.recipesDir) : undefined,
     cipher,
     browser: config.browser,
     fetch: config.fetch,
     notify: config.notify,
   });
+
+  // Eigene Rezepte aus dem Datenordner (von dir oder deinem Agenten), über den eingebauten
+  const eigene = await service.loadOwnRecipes();
+  for (const e of eigene.fehler) console.warn(`Eigenes Rezept ${e.id} nicht geladen: ${e.message}`);
 
   const app = new Hono();
   // Mit Token (MCP unter /api/mcp, REST mit Bearer) prüft zugangGuard, sonst Host und Origin (localGuard)
@@ -86,6 +91,7 @@ export async function createApp(config: AppConfig) {
       if (timer) clearInterval(timer);
       if (zeitplan) clearInterval(zeitplan);
       await service.idle();
+      await service.closeAllPortals();
       db.$client.close();
     },
   };

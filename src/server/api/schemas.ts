@@ -41,6 +41,10 @@ export const Recipe = z
     secrets: z.array(z.object({ name: z.string(), label: z.string() })),
     autoLogin: z.boolean().describe("Kann sich mit hinterlegten Zugangsdaten selbst anmelden"),
     readme: z.string().nullable(),
+    herkunft: z
+      .enum(["eingebaut", "eigen"])
+      .describe("eigen: im Datenordner, überdeckt ein eingebautes gleicher Kennung"),
+    hosts: z.array(z.string()).describe("Domains, die das Rezept aufruft (Angabe, keine Sperre)"),
   })
   .openapi("Recipe");
 

@@ -94,7 +94,7 @@ async function executeRun(c: Ctx, scope: Scope) {
 }
 
 /** Geheimnisse des Rezepts und Zugangsdaten für den automatischen Login */
-async function readAccess(c: Ctx, account: AccountRow) {
+export async function readAccess(c: Ctx, account: AccountRow) {
   const stored = await c.cipher.decrypt(account.secretsCiphertext);
   const secrets = Object.fromEntries(
     Object.entries(stored).filter(([k]) => !k.startsWith("login.")),
@@ -172,7 +172,7 @@ function melden(c: Ctx, runId: string, text: string) {
 }
 
 /** Code aus dem hinterlegten Postfach; null ohne Postfach oder bei einem Fehler (dann fragt der Abruf) */
-function mailCodeFor(c: Ctx, log: string[]): ExecuteOptions["mailCode"] {
+export function mailCodeFor(c: Ctx, log: string[]): ExecuteOptions["mailCode"] {
   return async (mailOptions, signal) => {
     const mail = await loadMailSettings(c);
     if (!mail) return null;

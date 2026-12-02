@@ -8,8 +8,12 @@ import { eq } from "drizzle-orm";
 import { settings } from "../db/schema.ts";
 import { type Ctx, ServiceError } from "./context.ts";
 
-/** lesen: Konten, Rechnungen, Zustellungen; abrufen: Abrufe starten, Codes beantworten, Zustellungen erneut senden */
-export const TOKEN_SCOPES = ["lesen", "abrufen"] as const;
+/**
+ * lesen: Konten, Rechnungen, Zustellungen; abrufen: Abrufe starten, Codes beantworten, Zustellungen erneut senden;
+ * entwickeln: eigene Rezepte schreiben und testen. Ein Rezept ist Code, der mit den Rechten der App läuft: Dieses
+ * Recht gibt also Ausführung auf dem Rechner und ist nie vorausgewählt.
+ */
+export const TOKEN_SCOPES = ["lesen", "abrufen", "entwickeln"] as const;
 export type TokenScope = (typeof TOKEN_SCOPES)[number];
 
 const TOKEN_PREFIX = "abg_";

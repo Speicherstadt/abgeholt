@@ -36,6 +36,8 @@ export const recipes: Recipe[] = Object.entries(quellen).map(([pfad, quelle]) =>
     readme: readmes[pfad.replace("recipe.ts", "README.md")] ?? null,
     secrets,
     autoLogin: kind === "browser" && /\basync login\(/.test(quelle),
+    herkunft: "eingebaut" as const,
+    hosts: [],
   };
 });
 

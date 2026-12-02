@@ -16,6 +16,7 @@ import { aktion, Bestaetigung, Fehler, Kopierfeld, Laedt, Leer } from "./Teile.t
 const rechtText: Record<TokenScope, () => string> = {
   lesen: m.recht_lesen,
   abrufen: m.recht_abrufen,
+  entwickeln: m.recht_entwickeln,
 };
 
 /** Adresse des MCP-Endpunkts dieser App */
@@ -241,6 +242,18 @@ const TokenFormular = (props: { fehler: string | null; onSubmit: (e: SubmitEvent
         <span class="flex flex-col">
           {m.recht_abrufen()}
           <span class="text-meta text-muted-foreground">{m.recht_abrufen_hinweis()}</span>
+        </span>
+      </label>
+      <label class="flex items-start gap-2">
+        <input
+          type="checkbox"
+          name="scope"
+          value="entwickeln"
+          class="mt-0.5 size-4 accent-primary"
+        />
+        <span class="flex flex-col">
+          {m.recht_entwickeln()}
+          <span class="text-meta text-muted-foreground">{m.recht_entwickeln_hinweis()}</span>
         </span>
       </label>
     </fieldset>

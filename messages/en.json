@@ -237,7 +237,7 @@
   "katalog_fehlt_titel": "Your portal is missing?",
   "katalog_fehlt_text": "Your agent builds the recipe with you, right from Abgeholt.",
   "erstellen_titel": "Create a recipe with your agent",
-  "erstellen_schritt_1": "Connect your agent to Abgeholt: Claude Code, Claude Desktop or any other with MCP.",
+  "erstellen_schritt_1": "Connect your agent to Abgeholt: a token with the “Develop recipes” permission for Claude Code, Claude Desktop or any other with MCP.",
   "erstellen_zugang": "Set up access",
   "erstellen_portal": "Portal",
   "erstellen_portal_hinweis": "Name or address, e.g. citypower-example.com",
@@ -245,5 +245,14 @@
   "erstellen_schritt_2": "Give it this task",
   "erstellen_auftrag": "Use the Abgeholt tools to build a recipe for {portal}. Open the portal in the login window and wait until I have signed in. Find the invoices, write the recipe and test it until an invoice arrives as a PDF. Personal data does not belong in the recipe.",
   "erstellen_schritt_3": "You sign in and solve captchas and confirmations yourself in the window that opens. The agent waits meanwhile.",
-  "erstellen_schritt_4": "Once the test passes, the recipe shows up here under “Own”. You can use it right away and submit it for everyone."
+  "erstellen_schritt_4": "Once the test passes, the recipe shows up here under “Own”. You can use it right away and submit it for everyone.",
+  "filter_eigene": "Own",
+  "katalog_eigen": "Own",
+  "katalog_eigen_hinweis": "Your own recipe from your data folder, by you or your agent. It runs with Abgeholt's permissions; the same ID as a built-in one overrides it.",
+  "katalog_hosts": "Calls:",
+  "katalog_quelltext_aus": "README",
+  "katalog_loeschen_titel": "Delete “{name}”?",
+  "katalog_loeschen_text": "The recipe disappears from your data folder. If it overrides a built-in one, the built-in one applies again. Accounts using it stay.",
+  "recht_entwickeln": "Develop recipes",
+  "recht_entwickeln_hinweis": "Write and test your own recipes, open portals in a window. A recipe is code that runs with Abgeholt's permissions: only give this to your own agent."
 }
