@@ -7,7 +7,7 @@ import { createEffect, For, Match, onSettled, Show, Switch } from "solid-js";
 import { istDemo } from "./api.ts";
 import { Icon, type IconNode } from "./components/icon.tsx";
 import { Themawahl } from "./darstellung.tsx";
-import { type BereichId, bereich, bereiche } from "./navigation.ts";
+import { type BereichId, bereich, bereiche, geheZu } from "./navigation.ts";
 import { Einstellungen } from "./pages/Einstellungen.tsx";
 import { Konten } from "./pages/Konten.tsx";
 import { Rechnungen } from "./pages/Rechnungen.tsx";
@@ -53,15 +53,16 @@ const Marke = () => (
 );
 
 const Eintrag = (props: { id: BereichId; name: string; icon: IconNode }) => (
-  <a
-    href={`#${props.id}`}
+  <button
+    type="button"
+    onClick={() => geheZu(props.id)}
     aria-current={bereich() === props.id ? "page" : undefined}
-    class="flex min-h-9 items-center gap-2.5 rounded-sm px-2.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-foreground aria-[current=page]:bg-accent aria-[current=page]:text-foreground"
+    class="flex min-h-9 items-center text-start gap-2.5 rounded-sm px-2.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-foreground aria-[current=page]:bg-accent aria-[current=page]:text-foreground"
   >
     <Icon icon={props.icon} />
     <span class="flex-1">{props.name}</span>
     <Punkt id={props.id} />
-  </a>
+  </button>
 );
 
 const Seitenleiste = () => (
@@ -93,8 +94,9 @@ const TabLeiste = () => (
   >
     <For each={bereiche}>
       {(b) => (
-        <a
-          href={`#${b.id}`}
+        <button
+          type="button"
+          onClick={() => geheZu(b.id)}
           aria-current={bereich() === b.id ? "page" : undefined}
           class="flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 px-0.5 text-mini text-muted-foreground aria-[current=page]:text-foreground"
         >
@@ -103,7 +105,7 @@ const TabLeiste = () => (
             <Punkt id={b.id} class="absolute -end-1 -top-0.5 ring-2 ring-background" />
           </span>
           <span class="max-w-full truncate">{b.name()}</span>
-        </a>
+        </button>
       )}
     </For>
   </nav>

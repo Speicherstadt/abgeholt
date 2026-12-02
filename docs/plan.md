@@ -145,7 +145,7 @@ fertigen Rechnungen hochlädt. Bei uns gehen sie per Datei-Webhook an Haben, wo 
 **Form:** kein Desktop-Framework, sondern eine ausführbare Datei je System (`bun run app`, im Release für Linux,
 Windows, macOS). Sie enthält Server, Oberfläche, Rezepte und Migrationen.
 - `abgeholt install` kopiert sie an einen festen Ort und richtet den Start beim Anmelden ein (systemd-Benutzerdienst,
-  Run-Schlüssel, LaunchAgent) sowie einen Eintrag im Startmenü; `abgeholt uninstall` entfernt das, die Daten bleiben.
+  Run-Schlüssel, LaunchAgent) sowie einen Eintrag im Startmenü (`abgeholt oeffnen`: Oberfläche als Fenster im App-Modus von Chromium oder als Tab, einstellbar); `abgeholt uninstall` entfernt das, die Daten bleiben.
 - Die Oberfläche öffnet sich im Browser und lässt sich dort „als App installieren“ (PWA): eigenes Fenster, Symbol.
 - Daten im Ordner des Systems (`~/.local/share/abgeholt`, `%LOCALAPPDATA%\Abgeholt`,
   `~/Library/Application Support/Abgeholt`).

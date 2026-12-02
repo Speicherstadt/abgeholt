@@ -8,6 +8,10 @@ import { spawn, spawnSync } from "node:child_process";
 import { chmod, copyFile, mkdir, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
+import { holeEingebettet } from "./eingebettet.ts";
+import { fensterKlasse } from "./fenster.ts";
+import { oeffnenBefehl } from "./oeffnen.ts";
+import { appDatenordner } from "./pfade.ts";
 
 const ADRESSE = "http://localhost:4317";
 
@@ -86,19 +90,17 @@ export function launchAgent(datei: string) {
 `;
 }
 
-const desktopEintrag = `[Desktop Entry]
+/** Startmenü unter Linux: öffnet die Oberfläche als Fenster; StartupWMClass ordnet das Fenster dem Eintrag zu */
+export function desktopEintrag(datei: string, symbol: string, klasse = fensterKlasse()) {
+  return `[Desktop Entry]
 Type=Application
 Name=Abgeholt
 Comment=Rechnungen aus Online-Portalen
-Exec=xdg-open ${ADRESSE}
-Icon=mail-attachment
+Exec="${datei}" oeffnen
+Icon=${symbol}
+StartupWMClass=${klasse}
 Categories=Office;Finance;
 `;
-
-/** Öffnet die Oberfläche im Standardbrowser */
-export function oeffnen() {
-  if (process.platform === "win32") laeuft("cmd", ["/c", "start", "", ADRESSE]);
-  else laeuft(process.platform === "darwin" ? "open" : "xdg-open", [ADRESSE]);
 }
 
 export async function installieren() {
@@ -119,8 +121,7 @@ export async function installieren() {
       `"${ziel.datei}" --hintergrund`,
       "/f",
     ]);
-    if (ziel.startmenue)
-      await writeFile(ziel.startmenue, `[InternetShortcut]\r\nURL=${ADRESSE}\r\n`);
+    if (ziel.startmenue) verknuepfungWindows(ziel.startmenue, ziel.datei);
     laeuft("cmd", ["/c", "start", "", "/b", ziel.datei, "--hintergrund"]);
   } else if (process.platform === "darwin") {
     await mkdir(dirname(ziel.autostart), { recursive: true });
@@ -150,16 +151,15 @@ export async function installieren() {
     }
     if (ziel.startmenue) {
       await mkdir(dirname(ziel.startmenue), { recursive: true });
-      await writeFile(ziel.startmenue, desktopEintrag);
+      await writeFile(ziel.startmenue, desktopEintrag(ziel.datei, await symbolAblegen()));
     }
   }
   console.log(`Abgeholt ist installiert (${ziel.datei}) und startet ab jetzt beim Anmelden.`);
   console.log(
-    `Oberfläche: ${ADRESSE} – im Browser „Als App installieren“ gibt ihr ein eigenes Fenster.`,
+    `Oberfläche: ${ADRESSE} – als eigenes Fenster oder im Browser, einstellbar unter Einstellungen.`,
   );
-  // Dem Dienst einen Moment geben, dann die Oberfläche öffnen
-  await Bun.sleep(1500);
-  oeffnen();
+  // Die Oberfläche öffnen (wartet, bis der Dienst antwortet)
+  await oeffnenBefehl(process.env.ABGEHOLT_DATA ?? appDatenordner());
 }
 
 export async function deinstallieren() {
@@ -177,11 +177,44 @@ export async function deinstallieren() {
       "abgeholt.desktop",
     );
     await rm(autostart, { force: true });
+    await rm(symbolDatei(), { force: true });
   }
-  for (const datei of [ziel.autostart, ziel.startmenue])
+  // Ältere Versionen legten unter Windows eine .url statt der .lnk ab
+  const alt = ziel.startmenue?.endsWith(".lnk") ? ziel.startmenue.replace(/\.lnk$/, ".url") : null;
+  for (const datei of [ziel.autostart, ziel.startmenue, alt])
     if (datei && !datei.startsWith("HKCU")) await rm(datei, { force: true });
   if (process.execPath !== ziel.datei) await rm(ziel.datei, { force: true });
   console.log(
     "Abgeholt ist entfernt. Deine Daten (Rechnungen, Konten) liegen weiter im Datenordner.",
   );
+}
+
+const symbolDatei = () =>
+  join(
+    process.env.XDG_DATA_HOME || join(homedir(), ".local", "share"),
+    "icons",
+    "hicolor",
+    "512x512",
+    "apps",
+    "abgeholt.png",
+  );
+
+/** Symbol für Startmenü und Taskleiste unter Linux, aus der eingebetteten Oberfläche; sonst ein allgemeines */
+async function symbolAblegen(): Promise<string> {
+  const icon = holeEingebettet()?.ui["/icon-512.png"];
+  if (!icon) return "mail-attachment";
+  const ziel = symbolDatei();
+  await mkdir(dirname(ziel), { recursive: true });
+  await Bun.write(ziel, Bun.file(icon));
+  return ziel;
+}
+
+/** Verknüpfung im Startmenü von Windows: startet `abgeholt oeffnen` */
+function verknuepfungWindows(lnk: string, datei: string) {
+  const zitiert = (t: string) => t.replaceAll("'", "''");
+  laeuft("powershell", [
+    "-NoProfile",
+    "-Command",
+    `$s=(New-Object -ComObject WScript.Shell).CreateShortcut('${zitiert(lnk)}'); $s.TargetPath='${zitiert(datei)}'; $s.Arguments='oeffnen'; $s.IconLocation='${zitiert(datei)}'; $s.Description='Abgeholt'; $s.Save()`,
+  ]);
 }

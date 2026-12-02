@@ -14,6 +14,7 @@ export type AccessToken = AccessSettings["tokens"][number];
 export type TokenScope = AccessToken["scopes"][number];
 
 export type Schedule = Awaited<ReturnType<Service["getSchedule"]>>;
+export type WindowSettings = Awaited<ReturnType<Service["getWindowSettings"]>>;
 
 export type MailSettings = NonNullable<Awaited<ReturnType<Service["getMailSettings"]>>>;
 
@@ -82,6 +83,9 @@ export const api = {
   saveMailSettings: (body: unknown) => call<MailSettings>("PUT", "/settings/mail", body),
   deleteMailSettings: () => call<void>("DELETE", "/settings/mail"),
   testMail: () => call<{ messages: number }>("POST", "/settings/mail/test"),
+  windowSettings: () => call<WindowSettings>("GET", "/settings/window"),
+  saveWindowSettings: (oeffnen: WindowSettings["oeffnen"]) =>
+    call<WindowSettings>("PUT", "/settings/window", { oeffnen }),
   schedule: () => call<Schedule>("GET", "/settings/schedule"),
   saveSchedule: (aktiv: boolean, uhrzeit: string) =>
     call<Schedule>("PUT", "/settings/schedule", { aktiv, uhrzeit }),
@@ -98,6 +102,17 @@ export const fileUrl = (invoiceId: string, download = false) =>
   demo
     ? demo.demoDatei(invoiceId)
     : `/api/v1/invoices/${invoiceId}/file${download ? "?download=1" : ""}`;
+
+/**
+ * Rechnung herunterladen, ohne sichtbaren Link: im App-Fenster zeigt Chrome sonst beim Überfahren unten links die
+ * Adresse (localhost:4317/…). Der Server schickt das PDF als Anhang mit Dateinamen.
+ */
+export function herunterladen(invoiceId: string) {
+  const a = document.createElement("a");
+  a.href = fileUrl(invoiceId, true);
+  if (demo) a.download = `${invoiceId}.pdf`;
+  a.click();
+}
 
 /** Sprache der Oberfläche als Locale für Datum und Betrag */
 const intl = () => (getLocale() === "en" ? "en-GB" : "de-DE");

@@ -90,6 +90,36 @@ const putSettingsSchedule = createRoute({
   responses: { 200: json(Schedule), ...errors },
 });
 
+const WindowSettings = z
+  .object({
+    oeffnen: z.enum(["app", "browser"]),
+    browser: z.string().nullable(),
+    lokal: z.boolean(),
+  })
+  .openapi("WindowSettings");
+
+const getSettingsWindow = createRoute({
+  method: "get",
+  path: "/settings/window",
+  tags: ["Einstellungen"],
+  summary: "Wie sich die Oberfläche öffnet: eigenes Fenster (App-Modus) oder Tab im Browser",
+  responses: { 200: json(WindowSettings) },
+});
+
+const putSettingsWindow = createRoute({
+  method: "put",
+  path: "/settings/window",
+  tags: ["Einstellungen"],
+  summary: "Öffnen als Fenster oder im Browser einstellen",
+  request: body(
+    z
+      .object({ oeffnen: z.enum(["app", "browser"]) })
+      .strict()
+      .openapi("WindowSettingsInput"),
+  ),
+  responses: { 200: json(WindowSettings), ...errors },
+});
+
 export function registerEinstellungen(api: OpenAPIHono, service: Service) {
   api.openapi(getSettingsMail, async (c) =>
     c.json({ data: await service.getMailSettings(), presets: mailPresets }, 200),
@@ -102,6 +132,10 @@ export function registerEinstellungen(api: OpenAPIHono, service: Service) {
     return c.body(null, 204);
   });
   api.openapi(postSettingsMailTest, async (c) => c.json(await service.testMail(), 200));
+  api.openapi(getSettingsWindow, async (c) => c.json(await service.getWindowSettings(), 200));
+  api.openapi(putSettingsWindow, async (c) =>
+    c.json(await service.saveWindowSettings(c.req.valid("json")), 200),
+  );
   api.openapi(getSettingsSchedule, async (c) => c.json(await service.getSchedule(), 200));
   api.openapi(putSettingsSchedule, async (c) =>
     c.json(await service.saveSchedule(c.req.valid("json")), 200),

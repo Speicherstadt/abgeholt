@@ -273,6 +273,14 @@ const routen: Route[] = [
   ],
   ["DELETE", /^\/settings\/mail$/, () => postfachEntfernen()],
   ["POST", /^\/settings\/mail\/test$/, () => ({ messages: 42 })],
+  ["GET", /^\/settings\/window$/, () => ({ oeffnen: "app", browser: null, lokal: true })],
+  [
+    "PUT",
+    /^\/settings\/window$/,
+    () => {
+      throw new DemoFehler("In der Demo öffnet sich die Oberfläche im Browser");
+    },
+  ],
   ["GET", /^\/settings\/schedule$/, () => ({ aktiv: false, uhrzeit: "07:00", zuletzt: null })],
   [
     "PUT",

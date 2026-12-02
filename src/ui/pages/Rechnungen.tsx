@@ -1,6 +1,16 @@
 import { Download, Search } from "lucide";
 import { createMemo, createSignal, For, Loading, Show } from "solid-js";
-import { api, datum, euro, fileUrl, type Invoice, monat, RECHNUNGEN_GRENZE, zeit } from "../api.ts";
+import {
+  api,
+  datum,
+  euro,
+  fileUrl,
+  herunterladen,
+  type Invoice,
+  monat,
+  RECHNUNGEN_GRENZE,
+  zeit,
+} from "../api.ts";
 import { Badge } from "../components/badge.tsx";
 import { Button, knopf } from "../components/button.tsx";
 import { cn } from "../components/cn.ts";
@@ -197,15 +207,18 @@ const Zeile = (props: {
       <Weitergabe invoice={props.invoice} />
     </Td>
     <Td class="pe-4 text-end">
-      <a
-        href={fileUrl(props.invoice.id, true)}
+      <button
+        type="button"
         aria-label={m.herunterladen_nummer({ nummer: props.invoice.invoiceId })}
         title={m.herunterladen()}
         class={cn(knopf({ variant: "icon", size: "sm" }), "size-8 px-0! max-md:size-11")}
-        onClick={(e) => e.stopPropagation()}
+        onClick={(e) => {
+          e.stopPropagation();
+          herunterladen(props.invoice.id);
+        }}
       >
         <Icon icon={Download} />
-      </a>
+      </button>
     </Td>
   </Tr>
 );
@@ -221,10 +234,10 @@ const Vorschau = (props: { invoice: Invoice; onSchliessen: () => void }) => (
         <Button variant="outline" onClick={props.onSchliessen}>
           {m.schliessen()}
         </Button>
-        <a class={knopf({ variant: "primary", size: "md" })} href={fileUrl(props.invoice.id, true)}>
+        <Button onClick={() => herunterladen(props.invoice.id)}>
           <Icon icon={Download} />
           {m.herunterladen()}
-        </a>
+        </Button>
       </>
     }
   >

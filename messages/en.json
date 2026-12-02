@@ -221,5 +221,9 @@
   "thema_dunkel": "Dark",
   "darstellung_titel": "Appearance and language",
   "darstellung_intro": "Light, dark or like your system, and the language of the interface. Invoices and recipes stay as they are.",
-  "version": "Abgeholt {version}"
+  "version": "Abgeholt {version}",
+  "oeffnen_label": "Open as",
+  "oeffnen_app": "Own window",
+  "oeffnen_browser": "Browser tab",
+  "oeffnen_hinweis": "Applies to the start menu and manual starts. The window needs Chrome, Edge, Brave or Chromium, otherwise a tab opens."
 }
