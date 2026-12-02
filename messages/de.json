@@ -267,5 +267,21 @@
   "belegt_intro": "Belegt legt jede Rechnung revisionssicher im Dokumentenarchiv ab, mit Texterkennung und Aufbewahrungsfrist. Doppelte erkennt Belegt selbst.",
   "belegt_adresse": "Adresse von Belegt",
   "belegt_adresse_hinweis": "So, wie du Belegt im Browser öffnest.",
-  "belegt_token_hinweis": "In Belegt unter Quellen › Schnittstelle ein API-Token mit dem Recht „schreiben“ anlegen. Verschlüsselt gespeichert."
+  "belegt_token_hinweis": "In Belegt unter Quellen › Schnittstelle ein API-Token mit dem Recht „schreiben“ anlegen. Verschlüsselt gespeichert.",
+  "einreichen_titel": "Testen und für alle einreichen",
+  "einreichen_testen": "Testen",
+  "einreichen_testet": "Testet …",
+  "einreichen_readme_da": "README.md ist da",
+  "einreichen_readme_fehlt": "README.md fehlt: was das Rezept holt, wo die Rechnungen liegen, „Zuletzt geprüft“",
+  "einreichen_test_da": "Testlauf bestanden am {datum}: {gefunden} Rechnungen, {proben} zur Probe geladen",
+  "einreichen_test_fehlt": "Kein bestandener Testlauf für diesen Stand: erst testen",
+  "einreichen_keine_funde": "Keine persönlichen Daten gefunden",
+  "einreichen_funde": "Mögliche persönliche Daten gefunden, bitte ansehen:",
+  "einreichen_funde_geprueft": "Geprüft: Das sind keine persönlichen Daten. Der Pull Request ist öffentlich.",
+  "einreichen_hinweis": "Abgeholt öffnet einen öffentlichen Pull Request „{titel}“ mit recipe.ts und README.md. Du meldest dich dafür mit einem Code bei GitHub an; das Token wird danach verworfen.",
+  "einreichen_starten": "Bei GitHub anmelden und einreichen",
+  "einreichen_code": "Öffne die Seite von GitHub und gib diesen Code ein:",
+  "einreichen_laeuft": "Wird eingereicht: {schritt} …",
+  "einreichen_fertig": "Eingereicht. Nach dem Review kommt das Rezept mit einem Release zu allen.",
+  "einreichen_nochmal": "Noch einmal"
 }

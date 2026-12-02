@@ -213,7 +213,8 @@ ohne KI, jeden Monat gleich.
 
 Unter **Rezepte › Rezept erstellen** baut dein eigener Agent das Rezept über MCP, mit einem Token mit dem Recht
 „Rezepte entwickeln“. Anmelden, Captchas und Bestätigungen machst du selbst im Fenster; das Rezept liegt danach in
-deinem Datenordner und lässt sich unverändert als Pull Request einreichen
+deinem Datenordner. **Für alle einreichen** prüft es auf persönliche Daten und einen bestandenen Testlauf, meldet
+dich mit einem Code bei GitHub an und öffnet den Pull Request
 ([Doku](https://speicherstadt.org/abgeholt/rezepte-entwickeln.html#aus-der-app)).
 
 ```mermaid

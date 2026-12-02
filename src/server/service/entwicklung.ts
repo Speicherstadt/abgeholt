@@ -13,6 +13,7 @@ import { executeRecipe } from "../../recipe/execute.ts";
 import { settings } from "../db/schema.ts";
 import { accountRow, loadSession, saveSession } from "./accounts.ts";
 import { type Ctx, ServiceError } from "./context.ts";
+import { testlaufMerken } from "./einreichen.ts";
 import { mailCodeFor, readAccess } from "./runs.ts";
 
 interface Anfrage {
@@ -259,6 +260,9 @@ export async function testRecipe(
     log: (line) => log.push(line),
     fetch: c.options.fetch,
   });
+  // Bestanden: für das Einreichen merken, gebunden an diesen Stand des Rezepts
+  if (result.status === "ok" && gelistet.length > 0 && proben.length > 0)
+    await testlaufMerken(c, id, gelistet.length, proben.length);
   return {
     status: result.status,
     hinweis:

@@ -267,5 +267,21 @@
   "belegt_intro": "Belegt files every invoice in its audit-proof document archive, with text recognition and retention period. Belegt detects duplicates itself.",
   "belegt_adresse": "Belegt address",
   "belegt_adresse_hinweis": "As you open Belegt in the browser.",
-  "belegt_token_hinweis": "In Belegt under Sources › Interface, create an API token with the “write” permission. Stored encrypted."
+  "belegt_token_hinweis": "In Belegt under Sources › Interface, create an API token with the “write” permission. Stored encrypted.",
+  "einreichen_titel": "Test and submit for everyone",
+  "einreichen_testen": "Test",
+  "einreichen_testet": "Testing …",
+  "einreichen_readme_da": "README.md is present",
+  "einreichen_readme_fehlt": "README.md missing: what the recipe fetches, where the invoices are, “Zuletzt geprüft”",
+  "einreichen_test_da": "Test passed on {datum}: {gefunden} invoices, {proben} downloaded as samples",
+  "einreichen_test_fehlt": "No passed test for this version: test first",
+  "einreichen_keine_funde": "No personal data found",
+  "einreichen_funde": "Possible personal data found, please review:",
+  "einreichen_funde_geprueft": "Reviewed: this is not personal data. The pull request is public.",
+  "einreichen_hinweis": "Abgeholt opens a public pull request “{titel}” with recipe.ts and README.md. You sign in to GitHub with a code; the token is discarded afterwards.",
+  "einreichen_starten": "Sign in to GitHub and submit",
+  "einreichen_code": "Open the GitHub page and enter this code:",
+  "einreichen_laeuft": "Submitting: {schritt} …",
+  "einreichen_fertig": "Submitted. After review, the recipe reaches everyone with a release.",
+  "einreichen_nochmal": "Try again"
 }

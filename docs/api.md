@@ -22,6 +22,9 @@ Beschreibung liefert Abgeholt als OpenAPI 3.1 unter `/api/v1/openapi.json`.
 | `GET /recipes` | Rezepte auflisten (mit Ladefehlern), mit Herkunft eingebaut oder eigen |
 | `GET /recipes/{id}/source` | Quelltext (`recipe.ts`) und README eines Rezepts |
 | `DELETE /recipes/{id}` | Eigenes Rezept löschen; ein überdecktes eingebautes gilt dann wieder |
+| `POST /recipes/{id}/test` | Testlauf: listen und bis zu zwei zur Probe laden, nichts speichern |
+| `GET /recipes/{id}/submission` | Einreichen als Pull Request: README, Testlauf, Funde persönlicher Daten, Stand |
+| `POST /recipes/{id}/submission` | Einreichen starten (`fundeGeprueft`); antwortet mit dem Code für github.com/login/device |
 | `GET /accounts` | Konten auflisten |
 | `POST /accounts` | Konto anlegen |
 | `GET /accounts/{id}` | Konto lesen |

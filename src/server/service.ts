@@ -21,6 +21,7 @@ import {
   loadOwnRecipes,
   saveOwnRecipe,
 } from "./service/eigene.ts";
+import { getSubmission, startSubmission } from "./service/einreichen.ts";
 import {
   closeAllPortals,
   closePortal,
@@ -90,6 +91,8 @@ export function createService(options: ServiceOptions) {
     closePortal: bind(closePortal),
     closeAllPortals: bind(closeAllPortals),
     testRecipe: bind(testRecipe),
+    getSubmission: bind(getSubmission),
+    startSubmission: bind(startSubmission),
     listAccounts: bind(listAccounts),
     getAccount: bind(getAccount),
     createAccount: bind(createAccount),
