@@ -70,6 +70,13 @@ const beispiel = [
   },
 ] as const;
 
+const belegt = await service.createWebhook({
+  name: "Belegt",
+  url: "https://belegt.example/api/dokumente",
+  headers: { Authorization: "Bearer belegt_beispiel" },
+  fileField: "datei",
+  params: {},
+});
 const haben = await service.createWebhook({
   name: "Haben",
   url: "https://haben.example/api/v1/belege",
@@ -146,6 +153,18 @@ for (const [i, konto] of beispiel.entries()) {
         attempts: 1,
         responseStatus: alter < 2 ? null : 201,
         deliveredAt: alter < 2 ? null : tage(alter - 0.5),
+      })
+      .run();
+    // Ins Archiv kommt jede Rechnung gleich an
+    db.insert(deliveries)
+      .values({
+        id: crypto.randomUUID(),
+        webhookId: belegt.id,
+        invoiceId: id,
+        status: "sent",
+        attempts: 1,
+        responseStatus: 201,
+        deliveredAt: tage(alter > 10 ? alter - 1 : 0.1),
       })
       .run();
   }

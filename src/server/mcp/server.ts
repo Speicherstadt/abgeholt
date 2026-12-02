@@ -9,7 +9,7 @@ import type { Access, Service } from "../service.ts";
 import { MCP_TOOLS } from "./tools.ts";
 
 const INSTRUCTIONS = [
-  "Abgeholt holt Rechnungen aus Online-Portalen (Amazon, Google, Cloudflare …) ab und gibt sie weiter, etwa an die Buchhaltung Haben.",
+  "Abgeholt holt Rechnungen aus Online-Portalen (Amazon, Google, Cloudflare …) ab und gibt sie weiter, etwa an das Dokumentenarchiv Belegt oder die Buchhaltung Haben.",
   "Beginne mit dem Werkzeug „uebersicht“. Beträge sind in Euro bzw. der genannten Währung, Datumsangaben JJJJ-MM-TT.",
   "Anmelden im Portal, Captchas und Passkeys macht der Nutzer selbst in Abgeholt; verweise dann auf den Link im Ergebnis.",
   "Einen Code gibst du nur ein, wenn der Nutzer ihn dir gerade genannt hat.",

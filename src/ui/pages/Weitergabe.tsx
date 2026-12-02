@@ -1,4 +1,4 @@
-import { Pencil, Plus, RefreshCw, Send } from "lucide";
+import { Archive, Pencil, Plus, RefreshCw, Send } from "lucide";
 import { createMemo, createSignal, For, Loading, refresh, Show } from "solid-js";
 import { api, type Delivery, datum, type Webhook, zeit } from "../api.ts";
 import { Badge } from "../components/badge.tsx";
@@ -21,8 +21,9 @@ import {
 import {
   type Entwurf,
   entwurfVon,
-  HabenDialog,
   leererEntwurf,
+  type Vorlage,
+  VorlageDialog,
   WebhookFormular,
 } from "./WebhookDialoge.tsx";
 
@@ -33,7 +34,9 @@ const sortiert = (liste: Delivery[]) =>
     (a, b) => rang[a.status] - rang[b.status] || b.createdAt.localeCompare(a.createdAt),
   );
 
-type Formular = { art: "haben" } | { art: "ziel"; webhook: Webhook | null; entwurf: Entwurf };
+type Formular =
+  | { art: "vorlage"; vorlage: Vorlage }
+  | { art: "ziel"; webhook: Webhook | null; entwurf: Entwurf };
 
 export const Weitergabe = () => {
   const webhooks = createMemo(() => api.webhooks());
@@ -70,7 +73,14 @@ export const Weitergabe = () => {
               <Icon icon={Plus} />
               {m.anderes_ziel()}
             </Button>
-            <Button onClick={() => setFormular({ art: "haben" })}>
+            <Button
+              variant="outline"
+              onClick={() => setFormular({ art: "vorlage", vorlage: "belegt" })}
+            >
+              <Icon icon={Archive} />
+              {m.belegt_anbinden()}
+            </Button>
+            <Button onClick={() => setFormular({ art: "vorlage", vorlage: "haben" })}>
               <Icon icon={Send} />
               {m.haben_anbinden()}
             </Button>
@@ -150,8 +160,8 @@ export const Weitergabe = () => {
         <Show when={formular()}>
           {(f) => {
             const aktuell = f();
-            return aktuell.art === "haben" ? (
-              <HabenDialog onFertig={fertig} />
+            return aktuell.art === "vorlage" ? (
+              <VorlageDialog vorlage={aktuell.vorlage} onFertig={fertig} />
             ) : (
               <WebhookFormular
                 webhook={aktuell.webhook}
