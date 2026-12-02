@@ -186,8 +186,8 @@ export async function installieren() {
   console.log(
     `Oberfläche: ${ADRESSE} – als eigenes Fenster oder im Browser, einstellbar unter Einstellungen.`,
   );
-  // Die Oberfläche öffnen (wartet, bis der Dienst antwortet)
-  await oeffnenBefehl(process.env.ABGEHOLT_DATA ?? appDatenordner());
+  // Die Oberfläche öffnen: wartet, bis der eben gestartete Dienst antwortet, ohne selbst eine Instanz zu starten
+  await oeffnenBefehl(process.env.ABGEHOLT_DATA ?? appDatenordner(), { selbstStarten: false });
 }
 
 export async function deinstallieren() {
