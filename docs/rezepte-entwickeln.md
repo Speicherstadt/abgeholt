@@ -16,10 +16,20 @@ den Weg als Code auf und testet ihn in der App. Danach läuft das Rezept ohne KI
 
 ## Aus der App
 
-Ohne Repo und ohne Entwicklungsumgebung: unter **Rezepte › Rezept erstellen**.
+Ohne Repo und ohne Entwicklungsumgebung, mit der App aus dem Release ([Schnellstart](schnellstart.md)): unter
+**Rezepte › Rezept erstellen**. Für Browser-Rezepte braucht das Fenster ein installiertes Chrome, Edge, Brave oder
+Chromium (nicht als Flatpak oder Snap), wie die Abrufe auch.
 
-1. In **Einstellungen › KI-Assistenten und API** ein Token mit dem Recht **Rezepte entwickeln** anlegen und deinen
-   Agenten verbinden (Claude Code, Claude Desktop oder ein anderer mit MCP).
+1. **Agent verbinden:** **Einstellungen › KI und API**, **Zugang mit API-Tokens erlauben** einschalten und ein Token
+   mit dem Recht **Rezepte entwickeln** anlegen (die anderen Rechte braucht es dafür nicht). Der Dialog zeigt das
+   Token einmal und den fertigen Befehl für Claude Code:
+
+    ```sh
+    claude mcp add --transport http abgeholt http://localhost:4317/api/mcp --header "Authorization: Bearer abg_…"
+    ```
+
+    Danach Claude Code neu starten; `/mcp` zeigt die Werkzeuge von Abgeholt. Andere Agenten verbinden sich per
+    Streamable HTTP mit derselben Adresse und demselben Header ([KI-Assistenten](ki-assistenten.md#einrichten)).
 2. Den Auftrag aus dem Dialog kopieren und dem Agenten geben. Er liest mit `rezept_anleitung` den Vertrag und die
    Regeln.
 3. Der Agent öffnet das Portal mit `portal_oeffnen` in einem Fenster auf deinem Rechner. **Anmelden, Captchas und

@@ -44,7 +44,8 @@ bun run start                      # http://localhost:4317
 
 ## Das erste Konto
 
-1. **Konten › Konto anlegen**, ein [Rezept](rezepte.md) wählen und einen Namen vergeben.
+1. **Konten › Konto anlegen**, ein [Rezept](rezepte.md) wählen und einen Namen vergeben. Fehlt dein Portal, baut dein
+   Agent das Rezept mit dir: **Rezepte › Rezept erstellen** ([Rezepte entwickeln](rezepte-entwickeln.md#aus-der-app)).
 2. Bei einem **API-Rezept** das Token eintragen; wie du es anlegst, steht beim Rezept unter „Voraussetzungen“.
    Bei einem **Browser-Rezept** speichern und dann **Anmelden** klicken: Es öffnet sich die Login-Seite des
    Portals ([Anmelden](anmelden.md)).
