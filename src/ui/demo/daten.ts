@@ -3,36 +3,41 @@
  * (scripts/screenshots.ts), nie echte Rechnungen. Zeiten relativ zu jetzt, damit die Demo immer frisch aussieht.
  */
 
-import amazon from "../../../recipes/amazon-de/README.md?raw";
-import cloudflare from "../../../recipes/cloudflare/README.md?raw";
-import ebay from "../../../recipes/ebay-de/README.md?raw";
-import github from "../../../recipes/github/README.md?raw";
-import smartmobil from "../../../recipes/smartmobil/README.md?raw";
 import type { Account, Delivery, Invoice, Recipe, Run, Webhook } from "../api.ts";
 
 export const vor = (tage: number) => new Date(Date.now() - tage * 86_400_000).toISOString();
 const tag = (tage: number) => vor(tage).slice(0, 10);
 
-export const recipes: Recipe[] = [
-  rezept("amazon-de", "Amazon.de", "browser", "1.0.0", amazon),
-  {
-    ...rezept("cloudflare", "Cloudflare", "api", "1.0.0", cloudflare),
-    secrets: [{ name: "token", label: "API-Token (Berechtigung Account › Billing › Read)" }],
-  },
-  rezept("ebay-de", "eBay.de", "browser", "1.0.0", ebay),
-  { ...rezept("github", "GitHub", "browser", "1.1.0", github), autoLogin: true },
-  rezept("smartmobil", "smartmobil.de", "browser", "1.0.0", smartmobil),
-];
+// Alle Rezepte des Repos, Angaben aus dem Quelltext gelesen: der Katalog der Demo zeigt, was es wirklich gibt
+const quellen = import.meta.glob<string>("../../../recipes/*/recipe.ts", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+});
+const readmes = import.meta.glob<string>("../../../recipes/*/README.md", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+});
 
-function rezept(
-  id: string,
-  name: string,
-  kind: "api" | "browser",
-  version: string,
-  readme: string,
-): Recipe {
-  return { id, name, kind, version, readme, secrets: [], autoLogin: false };
-}
+export const recipes: Recipe[] = Object.entries(quellen).map(([pfad, quelle]) => {
+  const ordner = pfad.split("/").at(-2) ?? "";
+  const feld = (name: string) => quelle.match(new RegExp(`${name}: "([^"]+)"`))?.[1];
+  const kind = quelle.includes("defineApiRecipe") ? "api" : "browser";
+  const secrets = [...quelle.matchAll(/\{ name: "([^"]+)", label: "([^"]+)" \}/g)].map((t) => ({
+    name: t[1]!,
+    label: t[2]!,
+  }));
+  return {
+    id: feld("id") ?? ordner,
+    name: feld("name") ?? ordner,
+    kind,
+    version: feld("version") ?? "1.0.0",
+    readme: readmes[pfad.replace("recipe.ts", "README.md")] ?? null,
+    secrets,
+    autoLogin: kind === "browser" && /\basync login\(/.test(quelle),
+  };
+});
 
 type Beispiel = {
   recipe: string;

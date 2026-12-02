@@ -44,10 +44,12 @@ const AutoLogin = (props: { gespeichert: (name: string) => string | undefined })
 export const KontoFormular = (props: {
   recipes: Recipe[];
   account: Account | null;
+  /** Aus dem Katalog vorgewählt */
+  recipeId?: string;
   onFertig: () => void;
 }) => {
   const [recipeId, setRecipeId] = createSignal(
-    props.account?.recipeId ?? props.recipes[0]?.id ?? "",
+    props.account?.recipeId ?? props.recipeId ?? props.recipes[0]?.id ?? "",
   );
   const recipe = () => props.recipes.find((r) => r.id === recipeId());
   const [loeschenFragen, setLoeschenFragen] = createSignal(false);

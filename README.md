@@ -107,7 +107,7 @@ Dein Portal fehlt? [Schreib ein Rezept](#rezepte-entwickeln) – mit einem Agent
   </tr>
   <tr>
     <td width="50%"><a href="docs/assets/screenshots/weitergabe-hell.png?raw=true"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/weitergabe-dunkel.png"><img src="docs/assets/screenshots/weitergabe-hell.png" alt="Weitergabe in Abgeholt: Ziel Haben und die Zustellungen mit Stand und letzter Antwort"></picture></a><br><sub><b>Weitergabe</b>: Haben anbinden, Zustellungen im Blick</sub></td>
-    <td width="50%"><a href="docs/assets/screenshots/rezepte-hell.png?raw=true"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/rezepte-dunkel.png"><img src="docs/assets/screenshots/rezepte-hell.png" alt="Rezepte in Abgeholt: Amazon.de, Cloudflare, eBay.de, GitHub und smartmobil.de mit Art, Version und Beschreibung"></picture></a><br><sub><b>Rezepte</b>: ein Rezept je Portal, API oder Browser</sub></td>
+    <td width="50%"><a href="docs/assets/screenshots/rezepte-hell.png?raw=true"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/rezepte-dunkel.png"><img src="docs/assets/screenshots/rezepte-hell.png" alt="Rezepte in Abgeholt als Katalog: Suche, Filter und eine Karte je Portal"></picture></a><br><sub><b>Rezepte</b>: Katalog mit Suche; fehlt ein Portal, baut es dein Agent</sub></td>
   </tr>
 </table>
 

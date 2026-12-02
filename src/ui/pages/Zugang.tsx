@@ -2,7 +2,7 @@
  * Einstellungen › Zugang für KI-Assistenten und Programme, wie in Haben: Schalter, API-Tokens mit Rechten (der Klartext
  * erscheint einmal, mit dem Befehl für Claude Code), Widerrufen mit Rückfrage und die letzten Aufrufe.
  */
-import { Copy, KeyRound, Plus } from "lucide";
+import { KeyRound, Plus } from "lucide";
 import { createMemo, createSignal, For, Loading, refresh, Show } from "solid-js";
 import { type AccessSettings, type AccessToken, api, type TokenScope, zeit } from "../api.ts";
 import { Badge } from "../components/badge.tsx";
@@ -11,7 +11,7 @@ import { Dialog } from "../components/dialog.tsx";
 import { Icon } from "../components/icon.tsx";
 import { Input } from "../components/input.tsx";
 import { m } from "../paraglide/messages.js";
-import { aktion, Bestaetigung, Fehler, Laedt, Leer } from "./Teile.tsx";
+import { aktion, Bestaetigung, Fehler, Kopierfeld, Laedt, Leer } from "./Teile.tsx";
 
 const rechtText: Record<TokenScope, () => string> = {
   lesen: m.recht_lesen,
@@ -277,31 +277,3 @@ const NeuesToken = (props: { token: string }) => {
     </div>
   );
 };
-
-const Kopierfeld = (props: {
-  label: string;
-  text: string;
-  kopiert: boolean;
-  onKopieren: () => void;
-}) => (
-  <div class="flex flex-col gap-1.5">
-    <span class="font-medium">{props.label}</span>
-    <div class="flex items-start gap-2">
-      <code
-        class="min-w-0 flex-1 break-all rounded-md bg-muted px-3 py-2 font-mono text-meta"
-        translate="no"
-      >
-        {props.text}
-      </code>
-      <Button
-        size="sm"
-        variant="icon"
-        aria-label={props.kopiert ? m.kopiert() : m.kopieren()}
-        title={props.kopiert ? m.kopiert() : m.kopieren()}
-        onClick={props.onKopieren}
-      >
-        <Icon icon={Copy} />
-      </Button>
-    </div>
-  </div>
-);
