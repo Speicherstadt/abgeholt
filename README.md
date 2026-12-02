@@ -98,7 +98,7 @@ Diese Rezepte sind dabei, jedes am echten Konto getestet:
 | [ddownload](recipes/ddownload/) | Browser | Rechnungen der Premium-Käufe |
 | [Bitwarden](recipes/bitwarden/) | API | Rechnungen des Abos, mit dem persönlichen API-Schlüssel (ohne Master-Passwort) |
 
-Dein Portal fehlt? [Schreib ein Rezept](#rezepte-entwickeln) – mit einem Agenten dauert das meist keine Stunde.
+Dein Portal fehlt? Unter **Rezepte › Rezept erstellen** baut es dein Agent mit dir ([Rezepte entwickeln](#rezepte-entwickeln)), meist in ein paar Minuten.
 
 ## Screenshots
 
