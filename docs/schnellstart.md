@@ -22,6 +22,9 @@ unter Linux auch als Flatpak; ohne einen davon öffnet sich ein Tab im Browser. 
 Abgeholt › Öffnen als** stellst du das um. Die Oberfläche liegt immer unter <http://localhost:4317>; `abgeholt oeffnen` öffnet
 sie und startet Abgeholt, falls es nicht läuft. `abgeholt uninstall` nimmt das zurück; deine Daten bleiben.
 
+**Update:** die neue Datei laden und wieder `install` aufrufen. Sie ersetzt die laufende Version und startet sie
+neu; Konten, Rechnungen und Einstellungen bleiben.
+
 Für die Portale braucht Abgeholt ein installiertes **Google Chrome, Microsoft Edge, Brave oder Chromium** (nicht
 als Flatpak oder Snap). Die Datei ist für Windows und macOS noch nicht signiert: Beim ersten Start warnt das System.
 

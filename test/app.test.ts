@@ -2,14 +2,19 @@
  * Abgeholt als App auf dem Rechner: Zeitplan, Desktop-Meldungen, Installationsorte, Datenordner, Browser-Erkennung
  * und die eingebettete Oberfläche (scripts/app.ts).
  */
-import { writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { chmod, copyFile, mkdir, readFile, symlink, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { browserKandidaten } from "../src/recipe/browser-finden.ts";
 import { recipesFromModules } from "../src/recipe/loader.ts";
 import { createApp } from "../src/server/app.ts";
 import { openDb } from "../src/server/db/index.ts";
-import { installationsZiel, launchAgent, systemdUnit } from "../src/server/installieren.ts";
+import {
+  dateiErsetzen,
+  installationsZiel,
+  launchAgent,
+  systemdUnit,
+} from "../src/server/installieren.ts";
 import { befehlFuerMeldung } from "../src/server/melden.ts";
 import { appDatenordner } from "../src/server/pfade.ts";
 import { loadCipher } from "../src/server/secrets.ts";
@@ -87,6 +92,31 @@ describe("Installieren und Datenordner", () => {
     );
     expect(launchAgent("/x/abgeholt")).toContain("<string>--hintergrund</string>");
   });
+
+  it.skipIf(process.platform !== "linux")(
+    "ersetzt beim Update auch eine laufende Datei; dieselbe Datei über einen Symlink bleibt",
+    async () => {
+      const t = await testDir("ersetzen");
+      const ziel = join(t.dir, "bin", "abgeholt");
+      await mkdir(dirname(ziel), { recursive: true });
+      // Eine laufende „alte Version“: ein kopiertes sleep, das noch läuft
+      await copyFile("/bin/sleep", ziel);
+      await chmod(ziel, 0o755);
+      const alt = Bun.spawn([ziel, "5"]);
+      const neu = join(t.dir, "neu");
+      await writeFile(neu, "neue Version");
+      try {
+        expect(await dateiErsetzen(neu, ziel)).toBe(true);
+        expect(await readFile(ziel, "utf8")).toBe("neue Version");
+        await symlink(dirname(ziel), join(t.dir, "verweis"));
+        expect(await dateiErsetzen(join(t.dir, "verweis", "abgeholt"), ziel)).toBe(false);
+        expect(await readFile(ziel, "utf8")).toBe("neue Version");
+      } finally {
+        alt.kill();
+        await t.cleanup();
+      }
+    },
+  );
 
   it("speichert die Daten im Ordner des Systems", () => {
     expect(appDatenordner({}, "linux", "/home/a")).toBe("/home/a/.local/share/abgeholt");
