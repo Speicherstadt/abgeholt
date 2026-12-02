@@ -78,9 +78,10 @@ describe("Installieren und Datenordner", () => {
     const linux = installationsZiel("linux", {}, "/home/a");
     expect(linux.datei).toBe("/home/a/.local/bin/abgeholt");
     expect(linux.autostart).toBe("/home/a/.config/systemd/user/abgeholt.service");
-    expect(installationsZiel("win32", { LOCALAPPDATA: "C:\\L" }, "C:\\U").datei).toContain(
-      "abgeholt.exe",
-    );
+    const windows = installationsZiel("win32", { LOCALAPPDATA: "C:\\L" }, "C:\\U");
+    expect(windows.datei).toContain("abgeholt.exe");
+    // Eine .lnk-Verknüpfung, denn sie startet `abgeholt oeffnen`; eine .url kennt keine Argumente
+    expect(windows.startmenue).toMatch(/Abgeholt\.lnk$/);
     expect(systemdUnit("/home/a/.local/bin/abgeholt")).toContain(
       'ExecStart="/home/a/.local/bin/abgeholt" --hintergrund',
     );
