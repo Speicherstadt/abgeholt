@@ -13,6 +13,7 @@ import {
 import { type Account, api, type Recipe, zeit } from "../api.ts";
 import { Button } from "../components/button.tsx";
 import { Icon } from "../components/icon.tsx";
+import { vorgemerktesRezept } from "../navigation.ts";
 import { m } from "../paraglide/messages.js";
 import { ueberblick, ueberblickNeu } from "../ueberblick.ts";
 import { Anmeldung, CodeDialog, Protokoll, RunSummary } from "./KontoDialoge.tsx";
@@ -51,7 +52,11 @@ const schrittIcon = { code: KeyRound, anmelden: LogIn, erneut: RefreshCw, abrufe
 export const Konten = () => {
   const recipes = createMemo(() => api.recipes());
   const accounts = createMemo(() => api.accounts());
-  const [formular, setFormular] = createSignal<{ account: Account | null } | null>(null);
+  const vorgemerkt = vorgemerktesRezept();
+  const [formular, setFormular] = createSignal<{
+    account: Account | null;
+    recipeId?: string;
+  } | null>(vorgemerkt ? { account: null, recipeId: vorgemerkt } : null);
   const [details, setDetails] = createSignal<Account | null>(null);
   const [verschoben, setVerschoben] = createSignal<ReadonlySet<string>>(new Set());
   const [meldungText, setMeldungText] = createSignal<string | null>(null);
@@ -134,6 +139,7 @@ export const Konten = () => {
             <KontoFormular
               recipes={recipes().data}
               account={f().account}
+              recipeId={f().recipeId}
               onFertig={() => {
                 setFormular(null);
                 refresh(accounts);

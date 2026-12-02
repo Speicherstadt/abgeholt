@@ -35,3 +35,18 @@ addEventListener("hashchange", () => {
 export const geheZu = (id: BereichId) => {
   location.hash = id;
 };
+
+/** Aus dem Katalog: Konto für ein Rezept anlegen; die Seite Konten öffnet das Formular damit */
+const [kontoFuer, setKontoFuer] = createSignal<string | null>(null);
+
+export const kontoAnlegenFuer = (recipeId: string) => {
+  setKontoFuer(recipeId);
+  geheZu("konten");
+};
+
+/** Das vorgemerkte Rezept, einmal: danach ist es vergessen */
+export const vorgemerktesRezept = () => {
+  const id = kontoFuer();
+  setKontoFuer(null);
+  return id;
+};

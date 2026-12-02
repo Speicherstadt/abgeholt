@@ -1,9 +1,11 @@
 /** Kleine Bausteine, die mehrere Seiten teilen. */
 import type { JSX } from "@solidjs/web";
+import { Copy } from "lucide";
 import { createSignal, Show } from "solid-js";
 import { Badge } from "../components/badge.tsx";
 import { Button } from "../components/button.tsx";
 import { Dialog } from "../components/dialog.tsx";
+import { Icon } from "../components/icon.tsx";
 import { m } from "../paraglide/messages.js";
 
 /** Fehler einer Aktion; role=alert, damit Screenreader ihn sofort ansagen */
@@ -151,3 +153,41 @@ export const Bestaetigung = (props: {
     </Dialog>
   );
 };
+
+/** Text zum Kopieren (Token, Befehl, Auftrag) mit Knopf daneben */
+export const Kopierfeld = (props: {
+  label: string;
+  text: string;
+  /** Satz statt Token oder Befehl: normale Schrift, Umbruch zwischen Wörtern */
+  fliesstext?: boolean;
+  kopiert: boolean;
+  onKopieren: () => void;
+}) => (
+  <div class="flex w-full flex-col gap-1.5">
+    <span class="font-medium">{props.label}</span>
+    <div class="flex items-start gap-2">
+      <Show
+        when={props.fliesstext}
+        fallback={
+          <code
+            class="min-w-0 flex-1 break-all rounded-md bg-muted px-3 py-2 font-mono text-meta"
+            translate="no"
+          >
+            {props.text}
+          </code>
+        }
+      >
+        <p class="min-w-0 flex-1 rounded-md bg-muted px-3 py-2">{props.text}</p>
+      </Show>
+      <Button
+        size="sm"
+        variant="icon"
+        aria-label={props.kopiert ? m.kopiert() : m.kopieren()}
+        title={props.kopiert ? m.kopiert() : m.kopieren()}
+        onClick={props.onKopieren}
+      >
+        <Icon icon={Copy} />
+      </Button>
+    </div>
+  </div>
+);

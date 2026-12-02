@@ -36,7 +36,7 @@ ohne Installation.
 
 **Rezepte**: ein Rezept je Portal, per API oder im Browser.
 
-![Rezepte in Abgeholt: Amazon.de, Cloudflare, eBay.de, GitHub und smartmobil.de mit Art, Version und Beschreibung](assets/screenshots/rezepte-hell.png#only-light)
+![Rezepte in Abgeholt als Katalog: Suche, Filter und eine Karte je Portal](assets/screenshots/rezepte-hell.png#only-light)
 ![Rezepte in Abgeholt, dunkles Design](assets/screenshots/rezepte-dunkel.png#only-dark)
 
 ## Warum Abgeholt?
