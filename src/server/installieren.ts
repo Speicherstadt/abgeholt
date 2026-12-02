@@ -41,7 +41,7 @@ export function installationsZiel(
         "Windows",
         "Start Menu",
         "Programs",
-        "Abgeholt.url",
+        "Abgeholt.lnk",
       ),
     };
   }
