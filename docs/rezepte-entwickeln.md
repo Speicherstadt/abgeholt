@@ -14,6 +14,29 @@ den Weg als Code auf und testet ihn in der App. Danach läuft das Rezept ohne KI
 | **API-Rezept** (`defineApiRecipe`) | Das Portal hat eine API, die Rechnungen als PDF liefert | `ctx.fetch` mit einem Token, das der Nutzer am Konto hinterlegt. Immer bevorzugt | [`recipes/cloudflare/`](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/cloudflare) |
 | **Browser-Rezept** (`defineBrowserRecipe`) | Keine API | Playwright im Portal: `isLoggedIn`, `loginUrl`, optional `login` | [`recipes/github/`](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/github) |
 
+## Aus der App
+
+Ohne Repo und ohne Entwicklungsumgebung: unter **Rezepte › Rezept erstellen**.
+
+1. In **Einstellungen › KI-Assistenten und API** ein Token mit dem Recht **Rezepte entwickeln** anlegen und deinen
+   Agenten verbinden (Claude Code, Claude Desktop oder ein anderer mit MCP).
+2. Den Auftrag aus dem Dialog kopieren und dem Agenten geben. Er liest mit `rezept_anleitung` den Vertrag und die
+   Regeln.
+3. Der Agent öffnet das Portal mit `portal_oeffnen` in einem Fenster auf deinem Rechner. **Anmelden, Captchas und
+   Bestätigungen machst du selbst**, er wartet so lange und liest dann Seite und Netzwerk.
+4. Er speichert das Rezept mit `rezept_speichern` und testet es mit `rezept_testen`, bis eine Rechnung als PDF ankommt.
+   API-Rezepte testet er mit einem Konto, an dem du das Token eingetragen hast.
+5. Das Rezept steht im Katalog unter **Eigene**. Leg ein Konto damit an, und es holt ab wie jedes andere.
+
+Eigene Rezepte liegen im Datenordner unter `recipes/<id>/`, aufgebaut wie im Repo: `recipe.ts` importiert den Vertrag
+über `../../src/recipe/contract.ts`, den Abgeholt dafür in den Datenordner legt. Erlaubt sind nur dieser Import und
+Typen aus `playwright`; so lässt sich ein eigenes Rezept unverändert einreichen. Gleiche Kennung wie ein eingebautes
+Rezept überdeckt dieses, etwa für eine Reparatur; gelöscht gilt wieder das eingebaute.
+
+!!! warning "Ein Rezept ist Code"
+    Ein eigenes Rezept läuft mit den Rechten von Abgeholt; eine Sandbox gibt es nicht. Nutze nur Rezepte, die du
+    oder dein eigener Agent geschrieben haben. Für alle anderen kommt ein Rezept erst nach Review und Release.
+
 ## Mit einem Agenten
 
 Im Repo liegen zwei Skills unter `.agents/skills/` (für Claude Code auch unter `.claude/skills/`):

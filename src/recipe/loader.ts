@@ -20,6 +20,7 @@ const recipeSchema = z.object({
   listInvoices: fn,
   download: fn,
   isLoggedIn: fn.optional(),
+  hosts: z.array(z.string().min(1)).optional(),
 });
 
 export interface LoadedRecipe {
@@ -33,8 +34,14 @@ export interface RecipeLoadError {
   message: string;
 }
 
+/**
+ * `frisch`: eigene Rezepte im Datenordner, die sich zur Laufzeit ändern. Sie werden jedes Mal neu geladen (Bun hält
+ * Module sonst im Speicher) und dürfen nur importieren, was ein Rezept im Repo darf: den Vertrag und Typen aus
+ * playwright. Das ist keine Sandbox (ein Rezept läuft mit den Rechten der App), sondern hält sie einreichbar.
+ */
 export async function loadRecipes(
   dir: string,
+  options: { frisch?: boolean } = {},
 ): Promise<{ recipes: Map<string, LoadedRecipe>; errors: RecipeLoadError[] }> {
   const recipes = new Map<string, LoadedRecipe>();
   const errors: RecipeLoadError[] = [];
@@ -49,7 +56,7 @@ export async function loadRecipes(
     const folder = resolve(dir, id);
     if (!(await stat(folder)).isDirectory()) continue;
     try {
-      const recipe = await loadRecipe(folder, id);
+      const recipe = await loadRecipe(folder, id, options.frisch === true);
       const readme = await readFile(join(folder, "README.md"), "utf8").catch(() => null);
       recipes.set(id, { recipe, readme });
     } catch (error) {
@@ -59,8 +66,40 @@ export async function loadRecipes(
   return { recipes, errors };
 }
 
-async function loadRecipe(folder: string, id: string): Promise<Recipe> {
-  return checkRecipe((await import(join(folder, "recipe.ts"))) as { default?: unknown }, id);
+let stand = 0;
+
+async function loadRecipe(folder: string, id: string, frisch: boolean): Promise<Recipe> {
+  const datei = join(folder, "recipe.ts");
+  if (!frisch) return checkRecipe((await import(datei)) as { default?: unknown }, id);
+  const verboten = verboteneImporte(await readFile(datei, "utf8"));
+  if (verboten.length > 0)
+    throw new Error(
+      `recipe.ts importiert ${verboten.map((v) => `„${v}“`).join(", ")}; erlaubt sind nur der Vertrag (../../src/recipe/contract.ts) und Typen aus playwright`,
+    );
+  // Jede Fassung unter eigener Adresse, auch zwei Speichern in derselben Millisekunde
+  stand++;
+  return checkRecipe(
+    (await import(`${datei}?t=${Date.now()}-${stand}`)) as { default?: unknown },
+    id,
+  );
+}
+
+/** Imports, die ein Rezept nicht haben darf (wie scripts/modulgrenzen.ts für recipes/) */
+function verboteneImporte(quelle: string): string[] {
+  const muster =
+    /(?:^|\n)\s*(?:import|export)\s+(type\s+)?(?:[^"';]*?\s+from\s+)?["']([^"']+)["']|import\(\s*([^)]*)\)|\brequire\(\s*([^)]*)\)/g;
+  const funde: string[] = [];
+  for (const m of quelle.matchAll(muster)) {
+    if (m[3] !== undefined || m[4] !== undefined) {
+      funde.push((m[3] ?? m[4] ?? "").trim() || "import()");
+      continue;
+    }
+    const ziel = m[2] ?? "";
+    if (ziel === "../../src/recipe/contract.ts") continue;
+    if (ziel === "playwright" && m[1]) continue;
+    funde.push(ziel);
+  }
+  return funde;
 }
 
 /**

@@ -44,7 +44,7 @@ async function einstiegSchreiben(version: string) {
     if (readme)
       zeilen.push(`import t${n} from "${pfad(join(ordner, "README.md"))}" with { type: "text" };`);
     rezepte.push(
-      `{ id: ${JSON.stringify(id)}, mod: { default: r${n} }, readme: ${readme ? `t${n}` : "null"} }`,
+      `{ id: ${JSON.stringify(id)}, mod: { default: r${n} }, readme: ${readme ? `t${n}` : "null"}, quelle: ${JSON.stringify(await readFile(join(ordner, "recipe.ts"), "utf8"))} }`,
     );
   }
   const ui: string[] = [];
@@ -78,6 +78,8 @@ async function einstiegSchreiben(version: string) {
     "",
     "setzeEingebettet({",
     `  version: ${JSON.stringify(version)},`,
+    // Als Text eingesetzt, nicht importiert: Bun bündelt sonst denselben Pfad als Code und als Text
+    `  vertrag: ${JSON.stringify(await readFile(join(root, "src", "recipe", "contract.ts"), "utf8"))},`,
     `  rezepte: [${rezepte.join(", ")}],`,
     `  ui: { ${ui.join(", ")} },`,
     `  migrationen: { ${migrationen.join(", ")} },`,

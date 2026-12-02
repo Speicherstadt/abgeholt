@@ -8,7 +8,9 @@ import { dirname, join } from "node:path";
 
 export interface Eingebettet {
   version: string;
-  rezepte: { id: string; mod: { default?: unknown }; readme: string | null }[];
+  rezepte: { id: string; mod: { default?: unknown }; readme: string | null; quelle: string }[];
+  /** Text von src/recipe/contract.ts: eigene Rezepte im Datenordner importieren ihn wie im Repo */
+  vertrag: string;
   /** Pfad der Oberfläche („/index.html“, „/assets/…“) → eingebettete Datei */
   ui: Record<string, string>;
   /** Pfad unter drizzle/ („0000_….sql“, „meta/_journal.json“) → Inhalt */

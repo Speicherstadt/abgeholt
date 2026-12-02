@@ -47,6 +47,12 @@ export const RECHNUNGEN_GRENZE = 500;
 export const api = {
   recipes: () =>
     call<{ data: Recipe[]; errors: { id: string; message: string }[] }>("GET", "/recipes"),
+  recipeSource: (id: string) =>
+    call<{ id: string; herkunft: "eingebaut" | "eigen"; quelle: string; readme: string | null }>(
+      "GET",
+      `/recipes/${encodeURIComponent(id)}/source`,
+    ),
+  deleteRecipe: (id: string) => call<void>("DELETE", `/recipes/${encodeURIComponent(id)}`),
   accounts: () => call<{ data: Account[] }>("GET", "/accounts").then((r) => r.data),
   createAccount: (body: unknown) => call<Account>("POST", "/accounts", body),
   updateAccount: (id: string, body: unknown) => call<Account>("PATCH", `/accounts/${id}`, body),

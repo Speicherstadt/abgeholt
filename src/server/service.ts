@@ -14,10 +14,26 @@ import {
   updateAccount,
 } from "./service/accounts.ts";
 import { type Ctx, createContext, type ServiceOptions } from "./service/context.ts";
+import {
+  contractSource,
+  deleteOwnRecipe,
+  getRecipeSource,
+  loadOwnRecipes,
+  saveOwnRecipe,
+} from "./service/eigene.ts";
+import {
+  closeAllPortals,
+  closePortal,
+  openPortal,
+  readPortalNetwork,
+  readPortalPage,
+  readPortalResponse,
+  testRecipe,
+} from "./service/entwicklung.ts";
 import { getInvoice, getInvoiceFile, listInvoices } from "./service/invoices.ts";
 import { deleteMailSettings, getMailSettings, saveMailSettings, testMail } from "./service/mail.ts";
 import { getWindowSettings, saveWindowSettings } from "./service/oberflaeche.ts";
-import { listRecipes } from "./service/recipes.ts";
+import { listRecipes, recipeErrors } from "./service/recipes.ts";
 import {
   answerPrompt,
   getRun,
@@ -61,7 +77,19 @@ export function createService(options: ServiceOptions) {
       f(c, ...args);
   return {
     listRecipes: bind(listRecipes),
-    recipeErrors: options.recipeErrors ?? [],
+    recipeErrors: bind(recipeErrors),
+    loadOwnRecipes: bind(loadOwnRecipes),
+    contractSource,
+    getRecipeSource: bind(getRecipeSource),
+    saveOwnRecipe: bind(saveOwnRecipe),
+    deleteOwnRecipe: bind(deleteOwnRecipe),
+    openPortal: bind(openPortal),
+    readPortalPage: bind(readPortalPage),
+    readPortalNetwork: bind(readPortalNetwork),
+    readPortalResponse: bind(readPortalResponse),
+    closePortal: bind(closePortal),
+    closeAllPortals: bind(closeAllPortals),
+    testRecipe: bind(testRecipe),
     listAccounts: bind(listAccounts),
     getAccount: bind(getAccount),
     createAccount: bind(createAccount),

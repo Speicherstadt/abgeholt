@@ -105,6 +105,11 @@ interface RecipeMeta {
   version: string;
   /** Geheimnisse, die das Konto braucht (Token …). */
   secrets?: SecretSpec[];
+  /**
+   * Domains, die das Rezept aufruft, etwa `["www.tesla.com", "auth.tesla.com"]`: für Nutzer und Review sichtbar.
+   * Keine Sperre; ein Rezept läuft mit den Rechten der App.
+   */
+  hosts?: string[];
 }
 
 export interface ApiRecipe extends RecipeMeta {

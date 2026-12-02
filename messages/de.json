@@ -237,7 +237,7 @@
   "katalog_fehlt_titel": "Dein Portal fehlt?",
   "katalog_fehlt_text": "Dein Agent baut das Rezept mit dir, direkt aus Abgeholt.",
   "erstellen_titel": "Rezept mit deinem Agenten erstellen",
-  "erstellen_schritt_1": "Verbinde deinen Agenten mit Abgeholt: Claude Code, Claude Desktop oder einen anderen mit MCP.",
+  "erstellen_schritt_1": "Verbinde deinen Agenten mit Abgeholt: ein Token mit dem Recht „Rezepte entwickeln“ für Claude Code, Claude Desktop oder einen anderen mit MCP.",
   "erstellen_zugang": "Zugang einrichten",
   "erstellen_portal": "Portal",
   "erstellen_portal_hinweis": "Name oder Adresse, etwa stadtwerke-musterstadt.de",
@@ -245,5 +245,14 @@
   "erstellen_schritt_2": "Gib ihm diesen Auftrag",
   "erstellen_auftrag": "Baue mit den Werkzeugen von Abgeholt ein Rezept für {portal}. Öffne das Portal im Anmeldefenster und warte, bis ich mich angemeldet habe. Such die Rechnungen, schreib das Rezept und teste es, bis eine Rechnung als PDF ankommt. Persönliche Daten gehören nicht ins Rezept.",
   "erstellen_schritt_3": "Anmelden, Captchas und Bestätigungen machst du selbst im Fenster, das sich öffnet. Der Agent wartet so lange.",
-  "erstellen_schritt_4": "Besteht der Test, steht das Rezept hier unter „Eigene“. Du kannst es sofort nutzen und für alle einreichen."
+  "erstellen_schritt_4": "Besteht der Test, steht das Rezept hier unter „Eigene“. Du kannst es sofort nutzen und für alle einreichen.",
+  "filter_eigene": "Eigene",
+  "katalog_eigen": "Eigen",
+  "katalog_eigen_hinweis": "Eigenes Rezept aus deinem Datenordner, von dir oder deinem Agenten. Es läuft mit den Rechten von Abgeholt; gleiche Kennung wie ein eingebautes überdeckt dieses.",
+  "katalog_hosts": "Ruft auf:",
+  "katalog_quelltext_aus": "README",
+  "katalog_loeschen_titel": "„{name}“ löschen?",
+  "katalog_loeschen_text": "Das eigene Rezept verschwindet aus dem Datenordner. Überdeckt es ein eingebautes, gilt wieder das eingebaute. Konten mit dem Rezept bleiben.",
+  "recht_entwickeln": "Rezepte entwickeln",
+  "recht_entwickeln_hinweis": "Eigene Rezepte schreiben und testen, Portale im Fenster öffnen. Ein Rezept ist Code, der mit den Rechten von Abgeholt läuft: nur deinem eigenen Agenten geben."
 }
