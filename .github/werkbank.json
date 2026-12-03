@@ -13,5 +13,10 @@
     "^src/server/api\\.ts$",
     "^src/recipe/(contract|execute)\\.ts$"
   ],
+  "sicherheit": [
+    "^src/server/secrets\\.ts$",
+    "^src/server/api\\.ts$",
+    "^src/server/service/zugang\\.ts$"
+  ],
   "grosseDateien": ".checks/large-files.txt"
 }
