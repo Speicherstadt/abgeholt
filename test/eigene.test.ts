@@ -2,6 +2,8 @@
  * Eigene Rezepte im Datenordner: speichern und sofort laden, ein eingebautes überdecken und wiederherstellen, nur die
  * Imports eines Repo-Rezepts, Testlauf ohne Speichern; über MCP und REST nur mit dem Recht „entwickeln“.
  */
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../src/server/app.ts";
 import { testDir } from "./helpers.ts";
@@ -51,10 +53,12 @@ const fakeFetch = (async (input: RequestInfo | URL) => {
 
 let app: Awaited<ReturnType<typeof createApp>>;
 let cleanup: () => Promise<void>;
+let dataDir: string;
 
 beforeAll(async () => {
   const t = await testDir("eigene");
   cleanup = t.cleanup;
+  dataDir = t.dir;
   app = await createApp({
     dataDir: t.dir,
     recipesDir: "recipes",
@@ -137,9 +141,44 @@ describe("Eigene Rezepte", () => {
     });
     expect(dynamisch.fehler).toContain("node:child_process");
     expect(rezept("boese")).toBeUndefined();
-    expect(app.service.recipeErrors().map((e) => e.id)).toContain("boese");
-    await app.service.deleteOwnRecipe("boese");
-    expect(app.service.recipeErrors().map((e) => e.id)).not.toContain("boese");
+  });
+
+  it("behält ein Rezept, das nicht lädt, nicht: kein Ladefehler bleibt, die alte Fassung gilt weiter", async () => {
+    const neu = await app.service.saveOwnRecipe({ id: "kaputt", quelle: "export default {" });
+    expect(neu.geladen).toBe(false);
+    expect(neu.fehler).toBeTruthy();
+    expect(app.service.recipeErrors().map((e) => e.id)).not.toContain("kaputt");
+    await expect(app.service.getRecipeSource("kaputt")).rejects.toThrow(/Kein Rezept/);
+
+    const vorher = (await app.service.getRecipeSource("probe")).quelle;
+    const falsch = await app.service.saveOwnRecipe({
+      id: "probe",
+      quelle: probe("2.0.0").replace('id: "probe"', 'id: "anders"'),
+      readme: "# Neu",
+    });
+    expect(falsch.fehler).toContain("anders");
+    expect(rezept("probe")).toMatchObject({
+      herkunft: "eigen",
+      version: "1.0.1",
+      readme: "# Probe\n\nTest.",
+    });
+    expect((await app.service.getRecipeSource("probe")).quelle).toBe(vorher);
+    expect(app.service.recipeErrors().map((e) => e.id)).not.toContain("probe");
+  });
+
+  it("legt den Vertrag in den Datenordner, ohne Importe aus dem Projekt", async () => {
+    const vertrag = await readFile(join(dataDir, "src", "recipe", "contract.ts"), "utf8");
+    expect(vertrag).toContain("export interface MailCodeOptions");
+    expect(vertrag).not.toMatch(/from "\.\.?\//);
+  });
+
+  it("nennt bei einem Syntaxfehler Zeile und Spalte", async () => {
+    const { fehler } = await app.service.saveOwnRecipe({
+      id: "syntax",
+      quelle:
+        'import { defineApiRecipe } from "../../src/recipe/contract.ts";\nexport default defineApiRecipe({ id: , });\n',
+    });
+    expect(fehler).toMatch(/Zeile 2, Spalte \d+/);
   });
 
   it("lehnt Kennungen außerhalb des Ordners ab", async () => {

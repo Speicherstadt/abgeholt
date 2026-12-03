@@ -28,6 +28,9 @@ Regeln:
 - Jeder Schritt mit Namen: await ctx.step("Rechnungsliste öffnen", () => …).
 - Imports nur: import { defineBrowserRecipe } from "../../src/recipe/contract.ts" (bzw. defineApiRecipe) und
   import type … from "playwright". Alles andere gibt die App über ctx.
+- Format wie im Repo (Biome: 2 Leerzeichen, doppelte Anführungszeichen, Semikolons, höchstens 100 Zeichen je Zeile),
+  sonst scheitert der Pull Request am Lint. Mit einer Shell vor rezept_speichern, dann korrigieren, was es meldet:
+  npx @biomejs/biome@2 check --write --error-on-warnings --indent-style=space --line-width=100 recipe.ts
 - hosts: die Domains, die das Rezept aufruft (Angabe fürs Review).
 - README: was das Rezept holt, wo die Rechnungen im Portal liegen, Anmeldung, „Zuletzt geprüft: JJJJ-MM-TT“.
 - Eingebautes Rezept reparieren: gleiche Kennung speichern (überdeckt das eingebaute), Version erhöhen.`;

@@ -3,19 +3,7 @@
  * aus dem hinterlegten Postfach, statt den Nutzer zu fragen. Ohne Netz und ohne IMAP: die Quelle
  * der Mails kommt von außen (server/mail.ts), damit sich das hier ohne Postfach testen lässt.
  */
-
-export interface MailCodeOptions {
-  /** Absender (Adresse oder Teil davon, ohne Groß-/Kleinschreibung), z. B. "noreply@github.com" */
-  from?: string;
-  /** Muss im Betreff vorkommen */
-  subject?: RegExp;
-  /** Wie der Code aussieht; Vorgabe: 4 bis 8 Ziffern, als eigenes Wort */
-  pattern?: RegExp;
-  /** Frage im Dialog, falls kein Postfach hinterlegt ist oder keine Mail kommt */
-  label: string;
-  /** Wie lange auf die Mail gewartet wird; Vorgabe 120 s */
-  timeoutMs?: number;
-}
+import type { MailCodeOptions } from "./contract.ts";
 
 export interface MailMessage {
   from: string;

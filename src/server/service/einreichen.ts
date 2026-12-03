@@ -54,7 +54,9 @@ export function persoenlicheDaten(text: string, eigeneNummern: string[] = []): F
     const fund = (art: string, treffer: string) =>
       funde.push({ zeile: i + 1, art, text: `${treffer.slice(0, 3)}…${treffer.slice(-2)}` });
     for (const n of nummern) if (zeile.includes(n)) fund("Rechnungsnummer aus deinem Konto", n);
-    for (const m of zeile.matchAll(/\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){3,7}\b/g)) fund("IBAN", m[0]);
+    // Vierergruppen, mit oder ohne Leerzeichen; die letzte Gruppe darf kürzer sein (DE: 22 Zeichen)
+    for (const m of zeile.matchAll(/\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,3})?\b/g))
+      fund("IBAN", m[0]);
     for (const m of zeile.matchAll(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g)) {
       if (
         !/@(?:example\.|[\w-]+\.example|[\w.-]*\.test\b)|^(?:no-?reply|support|rechnung|billing)@/i.test(

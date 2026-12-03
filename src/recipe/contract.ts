@@ -5,9 +5,20 @@
  * Fehlerbericht sagt, wo es bricht: Rezept, Version, Schritt.
  */
 import type { BrowserContext, Page } from "playwright";
-import type { MailCodeOptions } from "./mail-code.ts";
 
-export type { MailCodeOptions };
+/** Wonach `ctx.mail.code` im Postfach sucht. */
+export interface MailCodeOptions {
+  /** Absender (Adresse oder Teil davon, ohne Groß-/Kleinschreibung), z. B. "noreply@github.com" */
+  from?: string;
+  /** Muss im Betreff vorkommen */
+  subject?: RegExp;
+  /** Wie der Code aussieht; Vorgabe: 4 bis 8 Ziffern, als eigenes Wort */
+  pattern?: RegExp;
+  /** Frage im Dialog, falls kein Postfach hinterlegt ist oder keine Mail kommt */
+  label: string;
+  /** Wie lange auf die Mail gewartet wird; Vorgabe 120 s */
+  timeoutMs?: number;
+}
 
 /** Eine Rechnung, wie das Portal sie auflistet. */
 export interface InvoiceRef {
