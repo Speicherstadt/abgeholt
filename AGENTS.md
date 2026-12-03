@@ -29,7 +29,8 @@ als Entwurf, dann Selbstprüfung und Review), `beitrag-pruefen` (gewollt, Quelle
 Markdowns), `design-pruefen` (Oberfläche gegen `DESIGN.md`, Screenshots und Barrierefreiheit prüfen), `fork-pushen`
 (Push auf den Fork einer anderen Person), `prs-abarbeiten` (alle offenen Pull Requests, vom einfachsten Merge an),
 `issue-schreiben`, `board-pflegen` (das Board auf GitHub), `release`, `fehler-eingrenzen` (Ursache eines Fehlers über
-eine rote Prüfung finden) und `vorhaben-klaeren` (einen Plan vor dem Bauen mit der Person durchfragen).
+eine rote Prüfung finden) und `vorhaben-klaeren` (einen Plan vor dem Bauen mit der Person durchfragen),
+`sicherheit-pruefen` (Lücken mit Angriffstest belegen, parallel zu `tdd-review` oder als Audit).
 Aus diesem Projekt: `checks` (alle Prüfungen), `recipe-author` (Rezept schreiben oder reparieren) und
 `browser-profile` (Entwickler-Browserprofil für den Agenten).
 
