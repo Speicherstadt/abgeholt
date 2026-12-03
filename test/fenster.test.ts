@@ -44,16 +44,17 @@ describe("fensterBefehl", () => {
     );
   });
 
-  it("nimmt zuletzt den Browser, den Abgeholt für die Portale gefunden hat", () => {
+  it("nimmt den Browser für die Portale vor einem Flatpak (Flatpaks melden unter Wayland ihre eigene App-ID)", () => {
     const befehl = fensterBefehl(
       URL,
       "/daten",
       "/pw/chrome",
       "linux",
       (p) => p === "/pw/chrome",
-      () => [],
+      () => ["com.google.Chrome"],
     );
     expect(befehl?.[0]).toBe("/pw/chrome");
+    expect(befehl?.[1]).toContain("--user-data-dir=/daten/fenster");
   });
 
   it("gibt null ohne Chromium-Browser (dann öffnet ein Tab)", () => {

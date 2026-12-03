@@ -18,7 +18,8 @@ Das kopiert Abgeholt an einen festen Ort (`~/.local/bin/abgeholt`, unter Windows
 `%LOCALAPPDATA%\Programs\Abgeholt\abgeholt.exe`), startet es ab jetzt beim Anmelden, legt unter Linux und Windows
 einen Eintrag im Startmenü an und öffnet die Oberfläche als eigenes Fenster, ohne Adressleiste und mit eigenem
 Symbol in der Taskleiste. Dafür reicht ein Chrome, Edge, Brave oder Chromium (unter Windows Chrome, Edge oder Brave),
-unter Linux auch als Flatpak; ohne einen davon öffnet sich ein Tab im Browser. Unter **Einstellungen › Über
+sonst das Chromium, das Abgeholt für die Portale mitbringt, unter Linux zuletzt ein Browser als Flatpak (dann zeigt
+die Taskleiste unter Wayland dessen Symbol); ohne einen davon öffnet sich ein Tab im Browser. Unter **Einstellungen › Über
 Abgeholt › Öffnen als** stellst du das um. Die Oberfläche liegt immer unter <http://localhost:4317>; `abgeholt oeffnen` öffnet
 sie und startet Abgeholt, falls es nicht läuft. `abgeholt uninstall` nimmt das zurück; deine Daten bleiben.
 

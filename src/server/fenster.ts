@@ -1,7 +1,8 @@
 /**
  * Die Oberfläche als eigenes Fenster (App-Modus von Chromium: `--app=URL`, ohne Adressleiste und Tabs, eigener Eintrag
  * in der Taskleiste) oder als Tab im Standardbrowser, je nach Einstellung. Fürs Fenster reicht jeder Chromium-Browser,
- * auch als Flatpak (anders als für die Portale braucht es keine Fernsteuerung). Ein eigenes Profil im Datenordner hält
+ * auch als Flatpak (anders als für die Portale braucht es keine Fernsteuerung); ein Flatpak aber zuletzt, weil es sich
+ * unter Wayland mit seiner eigenen App-ID meldet (`com.google.Chrome`) und die Taskleiste dann dessen Symbol zeigt. Ein eigenes Profil im Datenordner hält
  * Größe und Position und mischt sich nicht mit dem Browser des Nutzers.
  */
 import { spawn, spawnSync } from "node:child_process";
@@ -43,8 +44,8 @@ const argumente = (url: string, profil: string) => [
 ];
 
 /**
- * Befehl für das Fenster oder null, wenn kein Chromium-Browser da ist: installiert, sonst als Flatpak (Linux), sonst
- * `zusatz` (ein Browser, den Abgeholt schon gefunden hat, etwa das Chromium von Playwright).
+ * Befehl für das Fenster oder null, wenn kein Chromium-Browser da ist: installiert, sonst `zusatz` (ein Browser, den
+ * Abgeholt schon gefunden hat, etwa das Chromium von Playwright), zuletzt als Flatpak (Linux).
  */
 export function fensterBefehl(
   url: string,
@@ -57,14 +58,14 @@ export function fensterBefehl(
   const profil = join(datenordner, "fenster");
   const installiert = browserKandidaten(platform).find(istDa);
   if (installiert) return [installiert, argumente(url, profil)];
+  if (zusatz && istDa(zusatz)) return [zusatz, argumente(url, profil)];
   const flatpak = platform === "linux" ? FLATPAKS.find((id) => flatpaks().includes(id)) : undefined;
   if (flatpak) {
     // Im Flatpak ist nur der eigene Datenordner beschreibbar: das Profil liegt dort
     const imFlatpak = join(homedir(), ".var", "app", flatpak, "data", "abgeholt-fenster");
     return ["flatpak", ["run", flatpak, ...argumente(url, imFlatpak)]];
   }
-  // Zuletzt das Chromium von Playwright, falls Abgeholt es für die Portale gefunden hat
-  return zusatz && istDa(zusatz) ? [zusatz, argumente(url, profil)] : null;
+  return null;
 }
 
 function installierteFlatpaks(): string[] {
