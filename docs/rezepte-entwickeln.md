@@ -36,9 +36,10 @@ Chromium (nicht als Flatpak oder Snap), wie die Abrufe auch.
    Bestätigungen machst du selbst**, er wartet so lange und liest dann Seite und Netzwerk.
 4. Er speichert das Rezept mit `rezept_speichern` und testet es mit `rezept_testen`, bis eine Rechnung als PDF ankommt.
    API-Rezepte testet er mit einem Konto, an dem du das Token eingetragen hast. Lädt ein Rezept nicht, nennt
-   `rezept_speichern` den Fehler (bei Syntaxfehlern mit Zeile und Spalte) und behält den Stand davor. Vor dem
-   Speichern formatiert er es wie das Repo, sonst scheitert der Pull Request am Lint:
-   `npx @biomejs/biome@2 check --write --indent-style=space --line-width=100 recipe.ts`.
+   `rezept_speichern` den Fehler (bei Syntaxfehlern mit Zeile und Spalte) und behält den Stand davor (bei einem
+   neuen Rezept: keins). Hat er eine Shell, prüft und formatiert er es vor dem Speichern wie das Repo und korrigiert,
+   was Biome noch meldet, sonst scheitert der Pull Request am Lint:
+   `npx @biomejs/biome@2 check --write --error-on-warnings --indent-style=space --line-width=100 recipe.ts`.
 5. Das Rezept steht im Katalog unter **Eigene**. Leg ein Konto damit an und melde dich dort einmal mit **Anmelden** an
    (bei API-Rezepten: Token eintragen); dann holt es ab wie jedes andere.
 6. **Für alle einreichen:** In den Details des Rezepts unter **Testen und für alle einreichen**. Abgeholt prüft vorher:
@@ -118,7 +119,7 @@ export default defineBrowserRecipe({
     return !page.url().includes("/login");
   },
 
-  async listInvoices({ page, step }, { since }) {
+  async listInvoices({ page, step }) {
     await step("Rechnungsliste öffnen", () =>
       page.goto("https://www.beispiel.de/konto/rechnungen"),
     );
