@@ -152,7 +152,8 @@ Windows, macOS). Sie enthält Server, Oberfläche, Rezepte und Migrationen.
   `~/Library/Application Support/Abgeholt`).
 - Portale öffnet ein installiertes Chrome, Edge, Brave oder Chromium (für die Portale ein ganz normaler Browser),
   sonst das Chromium von Playwright. Browser als Flatpak oder Snap lassen sich nicht fernsteuern; fürs
-  Fenster der Oberfläche reicht auch ein Flatpak.
+  Fenster der Oberfläche reicht auch ein Flatpak, nach dem Chromium von Playwright (ein Flatpak meldet sich unter
+  Wayland mit seiner eigenen App-ID, die Taskleiste zeigt dann dessen Symbol).
 - Zeitplan „Automatisch abrufen“ (täglich zur Uhrzeit, verpasste Abrufe beim Start nachgeholt) und Desktop-Meldungen
   mit Bordmitteln (`notify-send`, Toast über PowerShell, `osascript`), wenn ein Konto Anmeldung oder Code braucht.
 
