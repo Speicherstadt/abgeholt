@@ -71,7 +71,9 @@ let stand = 0;
 async function loadRecipe(folder: string, id: string, frisch: boolean): Promise<Recipe> {
   const datei = join(folder, "recipe.ts");
   if (!frisch) return checkRecipe((await import(datei)) as { default?: unknown }, id);
-  const verboten = verboteneImporte(await readFile(datei, "utf8"));
+  const quelle = await readFile(datei, "utf8");
+  syntaxPruefen(quelle);
+  const verboten = verboteneImporte(quelle);
   if (verboten.length > 0)
     throw new Error(
       `recipe.ts importiert ${verboten.map((v) => `„${v}“`).join(", ")}; erlaubt sind nur der Vertrag (../../src/recipe/contract.ts) und Typen aus playwright`,
@@ -82,6 +84,22 @@ async function loadRecipe(folder: string, id: string, frisch: boolean): Promise<
     (await import(`${datei}?t=${Date.now()}-${stand}`)) as { default?: unknown },
     id,
   );
+}
+
+/** Syntaxfehler mit Zeile und Spalte, damit ein Agent die Stelle findet (der Import nennt nur die Meldung) */
+function syntaxPruefen(quelle: string) {
+  try {
+    new Bun.Transpiler({ loader: "ts" }).transformSync(quelle);
+  } catch (error) {
+    const fehler = error as {
+      message?: string;
+      position?: { line: number; column: number } | null;
+    };
+    const stelle = fehler.position
+      ? ` (recipe.ts, Zeile ${fehler.position.line}, Spalte ${fehler.position.column})`
+      : "";
+    throw new Error(`${fehler.message ?? String(error)}${stelle}`);
+  }
 }
 
 /** Imports, die ein Rezept nicht haben darf (wie scripts/modulgrenzen.ts für recipes/) */

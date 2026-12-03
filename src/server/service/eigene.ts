@@ -69,7 +69,10 @@ export async function getRecipeSource(c: Ctx, id: string) {
   };
 }
 
-/** Speichert ein eigenes Rezept und lädt neu; ein Ladefehler kommt zurück, statt zu werfen */
+/**
+ * Speichert ein eigenes Rezept und lädt neu; ein Ladefehler kommt zurück, statt zu werfen. Lädt es nicht, bleibt der
+ * Stand davor: die alte Fassung oder gar kein Ordner, damit kein kaputtes Rezept liegen bleibt.
+ */
 export async function saveOwnRecipe(
   c: Ctx,
   input: { id: string; quelle: string; readme?: string | null },
@@ -77,12 +80,35 @@ export async function saveOwnRecipe(
   pruefeKennung(input.id);
   if (input.quelle.length > 200_000) throw new ServiceError(400, "recipe.ts ist zu groß");
   const ordner = join(eigeneOrdner(c), input.id);
+  const vorher = await dateienLesen(ordner);
   await mkdir(ordner, { recursive: true });
   await writeFile(join(ordner, "recipe.ts"), input.quelle);
   if (input.readme != null) await writeFile(join(ordner, "README.md"), input.readme);
   await loadOwnRecipes(c);
   const fehler = c.state.eigeneFehler.find((e) => e.id === input.id)?.message ?? null;
+  if (fehler !== null) {
+    await dateienZurueck(ordner, vorher);
+    await loadOwnRecipes(c);
+  }
   return { id: input.id, geladen: fehler === null, fehler };
+}
+
+const DATEIEN = ["recipe.ts", "README.md"] as const;
+
+async function dateienLesen(ordner: string) {
+  const lesen = (datei: string) => readFile(join(ordner, datei), "utf8").catch(() => null);
+  return Object.fromEntries(
+    await Promise.all(DATEIEN.map(async (d) => [d, await lesen(d)] as const)),
+  ) as Record<(typeof DATEIEN)[number], string | null>;
+}
+
+async function dateienZurueck(ordner: string, vorher: Awaited<ReturnType<typeof dateienLesen>>) {
+  if (vorher["recipe.ts"] === null) return rm(ordner, { recursive: true, force: true });
+  for (const d of DATEIEN) {
+    const inhalt = vorher[d];
+    if (inhalt === null) await rm(join(ordner, d), { force: true });
+    else await writeFile(join(ordner, d), inhalt);
+  }
 }
 
 export async function deleteOwnRecipe(c: Ctx, id: string) {

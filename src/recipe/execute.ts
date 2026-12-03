@@ -5,6 +5,7 @@
  */
 import type { BrowserContext, Page } from "playwright";
 import { type BrowserSettings, openBrowser, type Session } from "./browser.ts";
+import type { MailCodeOptions } from "./contract.ts";
 import {
   type ApiContext,
   type BaseContext,
@@ -18,7 +19,6 @@ import {
   RecipeStepError,
 } from "./contract.ts";
 import { detectFileKind, type FileKind } from "./file-kind.ts";
-import type { MailCodeOptions } from "./mail-code.ts";
 import { parseTotpSecret, totp } from "./totp.ts";
 
 export interface ExecuteOptions {

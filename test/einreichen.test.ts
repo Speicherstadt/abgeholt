@@ -98,6 +98,11 @@ describe("persoenlicheDaten", () => {
     // Nur angedeutet, nie die ganze Nummer
     expect(funde[2]!.text).toBe("302…21");
   });
+
+  it("findet eine IBAN auch ohne Leerzeichen, deren letzte Gruppe kürzer ist", () => {
+    const funde = persoenlicheDaten('const iban = "DE29100100100987654321";');
+    expect(funde.map((f) => f.art)).toEqual(["IBAN"]);
+  });
 });
 
 describe("Einreichen", () => {

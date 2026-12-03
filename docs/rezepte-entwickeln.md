@@ -35,7 +35,10 @@ Chromium (nicht als Flatpak oder Snap), wie die Abrufe auch.
 3. Der Agent öffnet das Portal mit `portal_oeffnen` in einem Fenster auf deinem Rechner. **Anmelden, Captchas und
    Bestätigungen machst du selbst**, er wartet so lange und liest dann Seite und Netzwerk.
 4. Er speichert das Rezept mit `rezept_speichern` und testet es mit `rezept_testen`, bis eine Rechnung als PDF ankommt.
-   API-Rezepte testet er mit einem Konto, an dem du das Token eingetragen hast.
+   API-Rezepte testet er mit einem Konto, an dem du das Token eingetragen hast. Lädt ein Rezept nicht, nennt
+   `rezept_speichern` den Fehler (bei Syntaxfehlern mit Zeile und Spalte) und behält den Stand davor. Vor dem
+   Speichern formatiert er es wie das Repo, sonst scheitert der Pull Request am Lint:
+   `npx @biomejs/biome@2 check --write --indent-style=space --line-width=100 recipe.ts`.
 5. Das Rezept steht im Katalog unter **Eigene**. Leg ein Konto damit an und melde dich dort einmal mit **Anmelden** an
    (bei API-Rezepten: Token eintragen); dann holt es ab wie jedes andere.
 6. **Für alle einreichen:** In den Details des Rezepts unter **Testen und für alle einreichen**. Abgeholt prüft vorher:
@@ -105,9 +108,9 @@ korrigiert das Rezept, erhöht die Version und testet.
 import { defineBrowserRecipe } from "../../src/recipe/contract.ts";
 
 export default defineBrowserRecipe({
-  id: "beispiel-de",            // gleich dem Ordnernamen
+  id: "beispiel-de", // gleich dem Ordnernamen
   name: "Beispiel.de",
-  version: "1.0.0",             // bei jeder Reparatur erhöhen
+  version: "1.0.0", // bei jeder Reparatur erhöhen
   loginUrl: "https://www.beispiel.de/login",
 
   async isLoggedIn({ page }) {
@@ -116,14 +119,17 @@ export default defineBrowserRecipe({
   },
 
   async listInvoices({ page, step }, { since }) {
-    await step("Rechnungsliste öffnen", () => page.goto("https://www.beispiel.de/konto/rechnungen"));
+    await step("Rechnungsliste öffnen", () =>
+      page.goto("https://www.beispiel.de/konto/rechnungen"),
+    );
     return step("Rechnungen lesen", async () => [
       // { id, date: "JJJJ-MM-TT", total: Cent, title, data: { … für download } }
     ]);
   },
 
   async download({ step, fetchFile }, invoice) {
-    const file = await step("PDF herunterladen", () => fetchFile((invoice.data as { url: string }).url));
+    const { url } = invoice.data as { url: string };
+    const file = await step("PDF herunterladen", () => fetchFile(url));
     return { bytes: file.bytes };
   },
 });
