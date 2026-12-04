@@ -39,7 +39,7 @@ export async function unpackMigrations(e: Embedded, dataDir: string): Promise<st
     .update(JSON.stringify(e.migrations))
     .digest("hex")
     .slice(0, 12);
-  const folder = join(dataDir, ".migrationen", revision);
+  const folder = join(dataDir, ".migrations", revision);
   for (const [path, content] of Object.entries(e.migrations)) {
     await mkdir(dirname(join(folder, path)), { recursive: true });
     await writeFile(join(folder, path), content);
@@ -52,8 +52,8 @@ export async function unpackMigrations(e: Embedded, dataDir: string): Promise<st
  * zurück. Eine Markierungsdatei zeigt, dass alles da ist; ein abgebrochenes Entpacken wird wiederholt.
  */
 export async function unpackPlaywright(e: Embedded, dataDir: string): Promise<string> {
-  const folder = join(dataDir, ".laufzeit", `playwright-core-${e.playwright.version}`);
-  const marker = join(folder, ".vollstaendig");
+  const folder = join(dataDir, ".runtime", `playwright-core-${e.playwright.version}`);
+  const marker = join(folder, ".complete");
   const complete = await access(marker).then(
     () => true,
     () => false,

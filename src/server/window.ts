@@ -14,12 +14,17 @@ import { browserCandidates } from "../recipe/find-browser.ts";
 export type OpenMode = "app" | "browser";
 
 /** Chromium-Browser als Flatpak, nur fürs Fenster */
-const FLATPAKS = [
+export const FLATPAKS = [
   "com.google.Chrome",
   "com.microsoft.Edge",
   "com.brave.Browser",
   "org.chromium.Chromium",
 ];
+
+/** Profil des Fensters im Datenordner (Größe, Position) */
+export const WINDOW_PROFILE = "window";
+/** Profil des Fensters im Datenordner eines Browsers als Flatpak */
+export const FLATPAK_PROFILE = "abgeholt-window";
 
 /** Fensterklasse unter X11 (`--class`), passend zu StartupWMClass im Startmenü-Eintrag */
 const WINDOW_CLASS = "Abgeholt";
@@ -55,14 +60,14 @@ export function windowCommand(
   exists: (path: string) => boolean = existsSync,
   flatpaks: () => string[] = installedFlatpaks,
 ): [string, string[]] | null {
-  const profile = join(dataDir, "fenster");
+  const profile = join(dataDir, WINDOW_PROFILE);
   const installed = browserCandidates(platform).find(exists);
   if (installed) return [installed, appArgs(url, profile)];
   if (fallback && exists(fallback)) return [fallback, appArgs(url, profile)];
   const flatpak = platform === "linux" ? FLATPAKS.find((id) => flatpaks().includes(id)) : undefined;
   if (flatpak) {
     // Im Flatpak ist nur der eigene Datenordner beschreibbar: das Profil liegt dort
-    const flatpakProfile = join(homedir(), ".var", "app", flatpak, "data", "abgeholt-fenster");
+    const flatpakProfile = join(homedir(), ".var", "app", flatpak, "data", FLATPAK_PROFILE);
     return ["flatpak", ["run", flatpak, ...appArgs(url, flatpakProfile)]];
   }
   return null;
@@ -93,7 +98,7 @@ function openInBrowser(url: string) {
 /** Als Fenster, wenn so eingestellt und ein Chromium-Browser da ist, sonst als Tab */
 export function openAs(mode: OpenMode, url: string, dataDir: string, fallback?: string | null) {
   const command = mode === "app" ? windowCommand(url, dataDir, fallback) : null;
-  if (command && launch(...command)) return "fenster";
+  if (command && launch(...command)) return "window";
   openInBrowser(url);
   return "browser";
 }

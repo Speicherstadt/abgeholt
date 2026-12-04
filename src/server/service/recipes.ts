@@ -12,8 +12,8 @@ export function listRecipes(c: Ctx) {
     /** Kann sich mit hinterlegten Zugangsdaten selbst anmelden */
     autoLogin: recipe.kind === "browser" && typeof recipe.login === "function",
     readme,
-    /** eigen: im Datenordner, von dir oder deinem Agenten; überdeckt ein eingebautes gleicher Kennung */
-    herkunft: (c.state.own.has(recipe.id) ? "eigen" : "eingebaut") as "eigen" | "eingebaut",
+    /** own: im Datenordner, von dir oder deinem Agenten; überdeckt ein eingebautes gleicher Kennung */
+    origin: (c.state.own.has(recipe.id) ? "own" : "builtin") as "own" | "builtin",
     hosts: recipe.hosts ?? [],
   }));
 }

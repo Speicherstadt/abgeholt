@@ -16,7 +16,7 @@ import {
 const getWebhooks = createRoute({
   method: "get",
   path: "/webhooks",
-  tags: ["Weitergabe"],
+  tags: ["Forwarding"],
   summary: "Webhook-Ziele auflisten, mit Platzhaltern",
   responses: {
     200: json(z.object({ data: z.array(Webhook), placeholders: z.record(z.string(), z.string()) })),
@@ -26,7 +26,7 @@ const getWebhooks = createRoute({
 const postWebhooks = createRoute({
   method: "post",
   path: "/webhooks",
-  tags: ["Weitergabe"],
+  tags: ["Forwarding"],
   summary: "Webhook-Ziel anlegen",
   request: body(WebhookCreate),
   responses: { 201: json(Webhook, "Angelegt"), ...errors },
@@ -35,7 +35,7 @@ const postWebhooks = createRoute({
 const patchWebhooksId = createRoute({
   method: "patch",
   path: "/webhooks/{id}",
-  tags: ["Weitergabe"],
+  tags: ["Forwarding"],
   summary: "Webhook-Ziel ändern (leere Header-Werte bleiben unverändert)",
   request: { params: idParam, ...body(WebhookUpdate) },
   responses: { 200: json(Webhook), ...errors },
@@ -44,7 +44,7 @@ const patchWebhooksId = createRoute({
 const deleteWebhooksId = createRoute({
   method: "delete",
   path: "/webhooks/{id}",
-  tags: ["Weitergabe"],
+  tags: ["Forwarding"],
   summary: "Webhook-Ziel löschen",
   request: { params: idParam },
   responses: { 204: { description: "Gelöscht" }, ...errors },
@@ -53,7 +53,7 @@ const deleteWebhooksId = createRoute({
 const postWebhooksIdSendExisting = createRoute({
   method: "post",
   path: "/webhooks/{id}/send-existing",
-  tags: ["Weitergabe"],
+  tags: ["Forwarding"],
   summary: "Alle schon abgeholten Rechnungen an dieses Ziel schicken",
   request: { params: idParam },
   responses: { 202: json(z.object({ queued: z.number().int() }), "Eingereiht"), ...errors },
@@ -62,7 +62,7 @@ const postWebhooksIdSendExisting = createRoute({
 const getDeliveries = createRoute({
   method: "get",
   path: "/deliveries",
-  tags: ["Weitergabe"],
+  tags: ["Forwarding"],
   summary: "Zustellungen auflisten",
   request: {
     query: z.object({
@@ -78,7 +78,7 @@ const getDeliveries = createRoute({
 const postDeliveriesIdRetry = createRoute({
   method: "post",
   path: "/deliveries/{id}/retry",
-  tags: ["Weitergabe"],
+  tags: ["Forwarding"],
   summary: "Zustellung sofort erneut versuchen",
   request: { params: idParam },
   responses: { 200: json(DeliveryListItem), ...errors },

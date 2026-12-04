@@ -25,7 +25,7 @@ describe("windowCommand", () => {
     );
     expect(command?.[0]).toBe("/usr/bin/chromium");
     expect(command?.[1]).toContain(`--app=${URL}`);
-    expect(command?.[1]).toContain("--user-data-dir=/daten/fenster");
+    expect(command?.[1]).toContain("--user-data-dir=/daten/window");
     expect(command?.[1]).toContain("--class=Abgeholt");
   });
 
@@ -41,7 +41,7 @@ describe("windowCommand", () => {
     expect(command?.[0]).toBe("flatpak");
     expect(command?.[1].slice(0, 2)).toEqual(["run", "com.brave.Browser"]);
     expect(command?.[1]).toContain(
-      `--user-data-dir=${join(homedir(), ".var", "app", "com.brave.Browser", "data", "abgeholt-fenster")}`,
+      `--user-data-dir=${join(homedir(), ".var", "app", "com.brave.Browser", "data", "abgeholt-window")}`,
     );
   });
 
@@ -55,7 +55,7 @@ describe("windowCommand", () => {
       () => ["com.google.Chrome"],
     );
     expect(command?.[0]).toBe("/pw/chrome");
-    expect(command?.[1]).toContain("--user-data-dir=/daten/fenster");
+    expect(command?.[1]).toContain("--user-data-dir=/daten/window");
   });
 
   it("gibt null ohne Chromium-Browser (dann öffnet ein Tab)", () => {
@@ -83,9 +83,9 @@ describe("windowCommand", () => {
   });
 });
 
-it("Startmenü-Eintrag startet `abgeholt oeffnen` und passt zur Fensterklasse", () => {
+it("Startmenü-Eintrag startet `abgeholt open` und passt zur Fensterklasse", () => {
   const entry = desktopEntry("/home/a/.local/bin/abgeholt", "/icons/abgeholt.png", "Abgeholt");
-  expect(entry).toContain('Exec="/home/a/.local/bin/abgeholt" oeffnen');
+  expect(entry).toContain('Exec="/home/a/.local/bin/abgeholt" open');
   expect(entry).toContain("StartupWMClass=Abgeholt");
   expect(entry).toContain("Icon=/icons/abgeholt.png");
 });
@@ -99,7 +99,7 @@ describe("Einstellung Öffnen als", () => {
   let app: Awaited<ReturnType<typeof createApp>>;
   let cleanup: () => Promise<void>;
   beforeAll(async () => {
-    const t = await testDir("fenster");
+    const t = await testDir("window");
     cleanup = t.cleanup;
     app = await createApp({ dataDir: t.dir, recipesDir: "recipes", deliveryIntervalMs: 0 });
   });
@@ -119,13 +119,13 @@ describe("Einstellung Öffnen als", () => {
   it("ist ohne Einstellung das eigene Fenster, als Server nicht lokal", async () => {
     const { status, json } = await request("GET");
     expect(status).toBe(200);
-    expect(json).toMatchObject({ oeffnen: "app", lokal: false });
+    expect(json).toMatchObject({ open: "app", local: false });
   });
 
   it("speichert Tab im Browser und lehnt Unbekanntes ab", async () => {
-    expect((await request("PUT", { oeffnen: "browser" })).json.oeffnen).toBe("browser");
-    expect((await request("GET")).json.oeffnen).toBe("browser");
-    expect((await request("PUT", { oeffnen: "kiosk" })).status).toBe(400);
+    expect((await request("PUT", { open: "browser" })).json.open).toBe("browser");
+    expect((await request("GET")).json.open).toBe("browser");
+    expect((await request("PUT", { open: "kiosk" })).status).toBe(400);
   });
 });
 
@@ -142,14 +142,14 @@ describe("openCommand", () => {
       start: () => started.push("start"),
       open: (mode) => {
         opened.push(mode);
-        return "fenster";
+        return "window";
       },
     });
     return { started, opened };
   };
 
   it("startet aus dem Startmenü selbst einen Dienst, wenn keiner antwortet", async () => {
-    expect(await run(true, [null, { oeffnen: "browser" }])).toEqual({
+    expect(await run(true, [null, { open: "browser" }])).toEqual({
       started: ["start"],
       opened: ["browser"],
     });
@@ -157,7 +157,7 @@ describe("openCommand", () => {
 
   it("wartet nach install nur auf den Dienst, ohne eine eigene Instanz zu starten", async () => {
     // Sonst nimmt die Instanz aus der heruntergeladenen Datei dem Autostart den Port weg
-    expect(await run(false, [null, null, { oeffnen: "app" }])).toEqual({
+    expect(await run(false, [null, null, { open: "app" }])).toEqual({
       started: [],
       opened: ["app"],
     });
@@ -170,7 +170,7 @@ describe("Start ohne Befehl", () => {
     const running = Bun.serve({
       hostname: "127.0.0.1",
       port: 0,
-      fetch: () => Response.json({ oeffnen: "app", browser: null }),
+      fetch: () => Response.json({ open: "app", browser: null }),
     });
     const tmp = await testDir("start-ohne-befehl");
     try {
@@ -200,7 +200,7 @@ describe("isServiceRunning", () => {
     const ours = Bun.serve({
       hostname: "127.0.0.1",
       port: 0,
-      fetch: () => Response.json({ oeffnen: "app" }),
+      fetch: () => Response.json({ open: "app" }),
     });
     const foreign = Bun.serve({
       hostname: "127.0.0.1",

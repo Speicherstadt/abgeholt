@@ -16,8 +16,8 @@ export const ScheduleSettings = () => {
 };
 
 const ScheduleForm = (props: { plan: Schedule; onSaved: () => void }) => {
-  const [enabled, setEnabled] = createSignal(props.plan.aktiv);
-  const [time, setTime] = createSignal(props.plan.uhrzeit);
+  const [enabled, setEnabled] = createSignal(props.plan.enabled);
+  const [time, setTime] = createSignal(props.plan.time);
   const [notice, setNotice] = createSignal<string | null>(null);
   const save = createAction();
   const submit = async (event: SubmitEvent) => {
@@ -50,7 +50,7 @@ const ScheduleForm = (props: { plan: Schedule; onSaved: () => void }) => {
         disabled={!enabled()}
         onInput={(e) => setTime(e.currentTarget.value)}
       />
-      <Show when={props.plan.zuletzt}>
+      <Show when={props.plan.lastRun}>
         {(last) => (
           <p class="text-meta text-muted-foreground">
             {m.schedule_last({ time: formatDateTime(last()) })}

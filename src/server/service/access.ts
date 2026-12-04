@@ -1,7 +1,7 @@
 /**
  * Zugang für KI-Assistenten (MCP) und Programme (REST) mit API-Tokens, wie in Haben: einschaltbar, Tokens mit Rechten,
  * nur einmal im Klartext gezeigt und als SHA-256 gespeichert, dazu ein Protokoll der letzten Aufrufe. Alles liegt
- * verschlüsselt in der Tabelle settings unter „zugang“. Teil von createService (../service.ts).
+ * verschlüsselt in der Tabelle settings unter „access“. Teil von createService (../service.ts).
  */
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { eq } from "drizzle-orm";
@@ -9,11 +9,11 @@ import { settings } from "../db/schema.ts";
 import { type Ctx, ServiceError } from "./context.ts";
 
 /**
- * lesen: Konten, Rechnungen, Zustellungen; abrufen: Abrufe starten, Codes beantworten, Zustellungen erneut senden;
- * entwickeln: eigene Rezepte schreiben und testen. Ein Rezept ist Code, der mit den Rechten der App läuft: Dieses
+ * read: Konten, Rechnungen, Zustellungen lesen; fetch: Abrufe starten, Codes beantworten, Zustellungen erneut senden;
+ * develop: eigene Rezepte schreiben und testen. Ein Rezept ist Code, der mit den Rechten der App läuft: Dieses
  * Recht gibt also Ausführung auf dem Rechner und ist nie vorausgewählt.
  */
-export const TOKEN_SCOPES = ["lesen", "abrufen", "entwickeln"] as const;
+export const TOKEN_SCOPES = ["read", "fetch", "develop"] as const;
 export type TokenScope = (typeof TOKEN_SCOPES)[number];
 
 const TOKEN_PREFIX = "abg_";
@@ -36,7 +36,7 @@ export interface Call {
   at: string;
   tokenId: string;
   /** Werkzeug (MCP) oder Methode und Pfad (REST) */
-  was: string;
+  action: string;
   ok: boolean;
   ms: number;
 }
@@ -56,17 +56,17 @@ export interface Access {
 const hash = (token: string) => createHash("sha256").update(token).digest("hex");
 
 async function load(c: Ctx): Promise<AccessState> {
-  const row = c.db.select().from(settings).where(eq(settings.key, "zugang")).get();
+  const row = c.db.select().from(settings).where(eq(settings.key, "access")).get();
   if (!row) return { enabled: false, tokens: [], calls: [] };
-  const { daten } = await c.cipher.decrypt(row.valueCiphertext);
-  return JSON.parse(daten ?? "{}") as AccessState;
+  const { data } = await c.cipher.decrypt(row.valueCiphertext);
+  return JSON.parse(data ?? "{}") as AccessState;
 }
 
 async function save(c: Ctx, state: AccessState) {
-  const valueCiphertext = await c.cipher.encrypt({ daten: JSON.stringify(state) });
+  const valueCiphertext = await c.cipher.encrypt({ data: JSON.stringify(state) });
   c.db
     .insert(settings)
-    .values({ key: "zugang", valueCiphertext, updatedAt: c.iso() })
+    .values({ key: "access", valueCiphertext, updatedAt: c.iso() })
     .onConflictDoUpdate({ target: settings.key, set: { valueCiphertext, updatedAt: c.iso() } })
     .run();
 }
@@ -140,10 +140,10 @@ export async function authenticate(
 }
 
 /** Ein Aufruf ins Protokoll; vorne die neuesten */
-export async function recordCall(c: Ctx, access: Access, was: string, ok: boolean, ms: number) {
+export async function recordCall(c: Ctx, access: Access, action: string, ok: boolean, ms: number) {
   const z = await load(c);
   const t = z.tokens.find((x) => x.id === access.tokenId);
   if (t) t.lastUsedAt = c.iso();
-  const call: Call = { at: c.iso(), tokenId: access.tokenId, was, ok, ms: Math.round(ms) };
+  const call: Call = { at: c.iso(), tokenId: access.tokenId, action, ok, ms: Math.round(ms) };
   await save(c, { ...z, calls: [call, ...z.calls].slice(0, CALL_LOG_LIMIT) });
 }

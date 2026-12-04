@@ -10,6 +10,7 @@ import { createApi, localGuard } from "./api.ts";
 import { openDb } from "./db/index.ts";
 import { loadCipher } from "./secrets.ts";
 import { createService } from "./service.ts";
+import { upgradeSettings } from "./upgrade.ts";
 
 export interface AppConfig {
   dataDir: string;
@@ -36,6 +37,8 @@ export async function createApp(config: AppConfig) {
   await mkdir(dataDir, { recursive: true, mode: 0o700 });
   const db = openDb(join(dataDir, "abgeholt.db"), config.migrationsFolder);
   const cipher = await loadCipher(dataDir);
+  // Gespeichertes älterer Versionen (deutsche Schlüssel und Felder) auf den heutigen Stand bringen
+  await upgradeSettings(db, cipher);
   const { recipes, errors } = config.recipes ?? (await loadRecipes(resolve(config.recipesDir)));
   for (const e of errors) console.warn(`Rezept ${e.id} nicht geladen: ${e.message}`);
   const service = createService({

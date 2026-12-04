@@ -1,5 +1,5 @@
 /**
- * MCP-Werkzeuge zum Entwickeln von Rezepten (Recht „entwickeln“): Anleitung und Vertrag, Rezept lesen, speichern und
+ * MCP-Werkzeuge zum Entwickeln von Rezepten (Recht „develop“): Anleitung und Vertrag, Rezept lesen, speichern und
  * testen, Portal im sichtbaren Fenster öffnen und lesen. Ein Rezept ist Code, der mit den Rechten der App läuft.
  */
 import { z } from "zod";
@@ -12,16 +12,16 @@ const GUIDE = `So entsteht ein Rezept mit Abgeholt:
    (etwa stadtwerke-ulm-de, siehe unten); ohne Land endet sie nicht auf - und zwei Buchstaben. Gibt es eine API mit
    Rechnungen als PDF und ein Token, wird es ein API-Rezept (defineApiRecipe, Token in secrets); sonst ein
    Browser-Rezept (defineBrowserRecipe).
-2. Browser-Rezept: portal_oeffnen mit der Login-Seite. Der Mensch meldet sich SELBST an (Passwort, Captcha, zweiter
+2. Browser-Rezept: portal_open mit der Login-Seite. Der Mensch meldet sich SELBST an (Passwort, Captcha, zweiter
    Faktor); du siehst und tippst keine Zugangsdaten und löst keine Captchas. Warte, bis er „fertig“ sagt.
-3. Mit portal_seite und portal_netzwerk den Weg zur Rechnungsliste und zum PDF finden. Interne JSON-Endpunkte
-   (portal_antwort) sind stabiler als HTML; Selektoren über Rolle und Text, nie generierte Klassen.
-4. rezept_speichern mit recipe.ts und README.md. Vorbilder: rezept_lesen tesla-de (Browser, JSON), github (Browser mit
+3. Mit portal_page und portal_network den Weg zur Rechnungsliste und zum PDF finden. Interne JSON-Endpunkte
+   (portal_response) sind stabiler als HTML; Selektoren über Rolle und Text, nie generierte Klassen.
+4. recipe_save mit recipe.ts und README.md. Vorbilder: recipe_read tesla-de (Browser, JSON), github (Browser mit
    Login), cloudflare (API). Der Vertrag steht unten.
-5. rezept_testen, bis status ok ist und proben eine Datei zeigen; dabei Datum (JJJJ-MM-TT), Betrag in Cent und
+5. recipe_test, bis status ok ist und samples eine Datei zeigen; dabei Datum (JJJJ-MM-TT), Betrag in Cent und
    stabile IDs prüfen. API-Rezept: Der Mensch legt in Abgeholt ein Konto mit dem Rezept an und trägt das Token ein,
-   dann rezept_testen mit konto.
-6. portal_schliessen, wenn du fertig bist.
+   dann recipe_test mit account.
+6. portal_close, wenn du fertig bist.
 
 Regeln:
 - Keine persönlichen Daten ins Rezept oder die README: keine Namen, Kundennummern, Rechnungsnummern, Adressen,
@@ -31,10 +31,10 @@ Regeln:
   Rezept mit Länderkürzel in der Sprache des Landes (-de: deutsch); ebenso Fehlermeldungen; Bezeichner englisch.
 - Imports nur: import { defineBrowserRecipe } from "../../src/recipe/contract.ts" (bzw. defineApiRecipe) und
   import type … from "playwright". Alles andere gibt die App über ctx. Der Pfad gilt für eigene Rezepte im
-  Datenordner (rezept_lesen liefert auch eingebaute so); im Repo liegt ein Rezept eine Ebene tiefer unter
+  Datenordner (recipe_read liefert auch eingebaute so); im Repo liegt ein Rezept eine Ebene tiefer unter
   recipes/<land>/<name>/ bzw. recipes/global/<name>/, das Einreichen passt den Pfad an.
 - Format wie im Repo (Biome: 2 Leerzeichen, doppelte Anführungszeichen, Semikolons, höchstens 100 Zeichen je Zeile),
-  sonst scheitert der Pull Request am Lint. Mit einer Shell vor rezept_speichern, dann korrigieren, was es meldet:
+  sonst scheitert der Pull Request am Lint. Mit einer Shell vor recipe_save, dann korrigieren, was es meldet:
   npx @biomejs/biome@2 check --write --error-on-warnings --indent-style=space --line-width=100 recipe.ts
 - hosts: die Domains, die das Rezept aufruft (Angabe fürs Review).
 - Braucht das Rezept die deutsche Seite des Portals (deutsche Texte in Selektoren, deutsche Datums- oder Betragsformate,
@@ -46,71 +46,71 @@ Regeln:
 
 export const DEVELOP_TOOLS: McpTool[] = [
   defineTool({
-    name: "rezept_anleitung",
+    name: "recipe_guide",
     title: "Anleitung: Rezept entwickeln",
     description:
       "Zuerst lesen, bevor du ein Rezept baust oder reparierst: Ablauf, Regeln und der Vertrag (contract.ts), " +
       "den ein Rezept erfüllt. Dazu die vorhandenen Rezepte.",
-    scope: "entwickeln",
+    scope: "develop",
     input: {},
     run: async (_args, { service }) => ({
-      anleitung: GUIDE,
-      rezepte: service
+      guide: GUIDE,
+      recipes: service
         .listRecipes()
-        .map((r) => ({ id: r.id, name: r.name, art: r.kind, herkunft: r.herkunft })),
+        .map((r) => ({ id: r.id, name: r.name, kind: r.kind, origin: r.origin })),
       contractTs: await service.contractSource(),
     }),
   }),
   defineTool({
-    name: "rezept_lesen",
+    name: "recipe_read",
     title: "Rezept lesen",
     description:
       "Quelltext (recipe.ts) und README eines Rezepts: eines eigenen oder eines eingebauten, als Vorbild oder zum Reparieren.",
-    scope: "entwickeln",
+    scope: "develop",
     input: { id: z.string().describe("Kennung des Rezepts, etwa tesla-de") },
     run: ({ id }, { service }) => service.getRecipeSource(id),
   }),
   defineTool({
-    name: "rezept_speichern",
+    name: "recipe_save",
     title: "Rezept speichern",
     description:
       "Speichert ein eigenes Rezept (recipe.ts, optional README.md) im Datenordner und lädt es sofort; gleiche Kennung " +
-      "wie ein eingebautes überdeckt dieses. Antwortet mit dem Ladefehler, falls es nicht lädt. Danach rezept_testen.",
-    scope: "entwickeln",
+      "wie ein eingebautes überdeckt dieses. Antwortet mit dem Ladefehler, falls es nicht lädt. Danach recipe_test.",
+    scope: "develop",
     writes: true,
     input: {
       id: z.string().describe("Kennung, gleich der id im Rezept"),
-      quelle: z.string().min(1).describe("Inhalt von recipe.ts"),
+      source: z.string().min(1).describe("Inhalt von recipe.ts"),
       readme: z.string().optional().describe("Inhalt von README.md"),
     },
-    run: ({ id, quelle, readme }, { service }) => service.saveOwnRecipe({ id, quelle, readme }),
+    run: ({ id, source, readme }, { service }) => service.saveOwnRecipe({ id, source, readme }),
   }),
   defineTool({
-    name: "rezept_testen",
+    name: "recipe_test",
     title: "Rezept testen",
     description:
       "Testlauf: listet die Rechnungen und lädt bis zu zwei zur Probe, ohne etwas zu speichern. Browser-Rezepte nutzen " +
-      "die Sitzung aus portal_oeffnen; API-Rezepte brauchen konto (ein Konto mit diesem Rezept, Token dort eingetragen).",
-    scope: "entwickeln",
+      "die Sitzung aus portal_open; API-Rezepte brauchen account (ein Konto mit diesem Rezept, Token dort eingetragen).",
+    scope: "develop",
     writes: true,
     input: {
       id: z.string().describe("Kennung des Rezepts"),
-      seit: z.string().date().optional().describe("Rechnungen ab (JJJJ-MM-TT); Standard ein Jahr"),
-      konto: z.string().optional().describe("Name oder ID eines Kontos mit diesem Rezept"),
+      since: z.string().date().optional().describe("Rechnungen ab (JJJJ-MM-TT); Standard ein Jahr"),
+      account: z.string().optional().describe("Name oder ID eines Kontos mit diesem Rezept"),
     },
-    run: async ({ id, seit, konto }, { service }) =>
+    run: async ({ id, since, account }, { service }) =>
       service.testRecipe(id, {
-        since: seit,
-        accountId: konto ? (await findAccount(service, konto)).id : null,
+        since,
+        accountId: account ? (await findAccount(service, account)).id : null,
       }),
   }),
   defineTool({
-    name: "portal_oeffnen",
+    name: "portal_open",
     title: "Portal im Fenster öffnen",
     description:
       "Öffnet die Adresse in einem sichtbaren Fenster auf dem Rechner des Nutzers, mit eigener Sitzung je Rezept (oder " +
       "geht im offenen Fenster dorthin). Anmelden, Captchas und Bestätigungen macht der Mensch selbst; frag ihn und warte.",
-    scope: "entwickeln",
+    scope: "develop",
     writes: true,
     input: {
       id: z.string().describe("Kennung des Rezepts, für das du entwickelst"),
@@ -119,47 +119,46 @@ export const DEVELOP_TOOLS: McpTool[] = [
     run: ({ id, url }, { service }) => service.openPortal(id, url),
   }),
   defineTool({
-    name: "portal_seite",
+    name: "portal_page",
     title: "Seite im Fenster lesen",
     description:
       "Adresse, Titel und Inhalt der Seite im Fenster als Barrierefreiheitsbaum (Überschriften, Texte, Links, Knöpfe, " +
       "Felder mit Rollen und Namen): daraus Selektoren über Rolle und Text ableiten.",
-    scope: "entwickeln",
+    scope: "develop",
     input: { id: z.string().describe("Kennung des Rezepts") },
     run: ({ id }, { service }) => service.readPortalPage(id),
   }),
   defineTool({
-    name: "portal_netzwerk",
+    name: "portal_network",
     title: "Netzwerk des Fensters",
     description:
       "Die letzten Anfragen des Fensters mit Methode, Adresse, Status und Inhaltstyp; Vorgabe nur Daten (fetch, xhr) und " +
       "Seiten. Hier finden sich interne JSON-Endpunkte der Rechnungsliste.",
-    scope: "entwickeln",
+    scope: "develop",
     input: {
       id: z.string().describe("Kennung des Rezepts"),
       filter: z.string().optional().describe("Nur Adressen, die das enthalten, etwa invoice"),
-      alle: z.boolean().optional().describe("Auch Bilder, Skripte und Styles"),
+      all: z.boolean().optional().describe("Auch Bilder, Skripte und Styles"),
     },
-    run: async ({ id, filter, alle }, { service }) =>
-      service.readPortalNetwork(id, { filter, all: alle }),
+    run: async ({ id, filter, all }, { service }) => service.readPortalNetwork(id, { filter, all }),
   }),
   defineTool({
-    name: "portal_antwort",
+    name: "portal_response",
     title: "Antwort lesen",
     description:
-      "Inhalt einer Antwort aus portal_netzwerk (JSON, HTML, Text), gekürzt. Privat: nichts davon ins Rezept.",
-    scope: "entwickeln",
+      "Inhalt einer Antwort aus portal_network (JSON, HTML, Text), gekürzt. Privat: nichts davon ins Rezept.",
+    scope: "develop",
     input: {
       id: z.string().describe("Kennung des Rezepts"),
-      url: z.string().describe("Adresse aus portal_netzwerk oder ein eindeutiger Teil davon"),
+      url: z.string().describe("Adresse aus portal_network oder ein eindeutiger Teil davon"),
     },
     run: ({ id, url }, { service }) => service.readPortalResponse(id, url),
   }),
   defineTool({
-    name: "portal_schliessen",
+    name: "portal_close",
     title: "Fenster schließen",
     description: "Sichert die Sitzung für weitere Testläufe und schließt das Fenster.",
-    scope: "entwickeln",
+    scope: "develop",
     writes: true,
     input: { id: z.string().describe("Kennung des Rezepts") },
     run: ({ id }, { service }) => service.closePortal(id),

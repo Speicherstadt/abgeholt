@@ -17,7 +17,7 @@ const MailSettings = z
 const getSettingsMail = createRoute({
   method: "get",
   path: "/settings/mail",
-  tags: ["Einstellungen"],
+  tags: ["Settings"],
   summary: "Postfach für Einmalcodes (ohne Passwort) und Vorlagen bekannter Anbieter",
   responses: {
     200: json(
@@ -32,7 +32,7 @@ const getSettingsMail = createRoute({
 const putSettingsMail = createRoute({
   method: "put",
   path: "/settings/mail",
-  tags: ["Einstellungen"],
+  tags: ["Settings"],
   summary: "Postfach speichern (leeres Passwort behält das gespeicherte)",
   request: body(
     z
@@ -52,7 +52,7 @@ const putSettingsMail = createRoute({
 const deleteSettingsMail = createRoute({
   method: "delete",
   path: "/settings/mail",
-  tags: ["Einstellungen"],
+  tags: ["Settings"],
   summary: "Postfach entfernen",
   responses: { 204: { description: "Entfernt" } },
 });
@@ -60,23 +60,23 @@ const deleteSettingsMail = createRoute({
 const postSettingsMailTest = createRoute({
   method: "post",
   path: "/settings/mail/test",
-  tags: ["Einstellungen"],
+  tags: ["Settings"],
   summary: "Am Postfach anmelden und den Ordner öffnen",
   responses: { 200: json(z.object({ messages: z.number().int() })), ...errors },
 });
 
 const Schedule = z
   .object({
-    aktiv: z.boolean(),
-    uhrzeit: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "HH:MM"),
-    zuletzt: z.string().nullable(),
+    enabled: z.boolean(),
+    time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "HH:MM"),
+    lastRun: z.string().nullable(),
   })
   .openapi("Schedule");
 
 const getSettingsSchedule = createRoute({
   method: "get",
   path: "/settings/schedule",
-  tags: ["Einstellungen"],
+  tags: ["Settings"],
   summary: "Automatisch abrufen: an oder aus, Uhrzeit, letzter automatischer Abruf",
   responses: { 200: json(Schedule) },
 });
@@ -84,24 +84,24 @@ const getSettingsSchedule = createRoute({
 const putSettingsSchedule = createRoute({
   method: "put",
   path: "/settings/schedule",
-  tags: ["Einstellungen"],
+  tags: ["Settings"],
   summary: "Automatisch abrufen einstellen (täglich zur Uhrzeit alle Konten)",
-  request: body(Schedule.pick({ aktiv: true, uhrzeit: true }).strict().openapi("ScheduleInput")),
+  request: body(Schedule.pick({ enabled: true, time: true }).strict().openapi("ScheduleInput")),
   responses: { 200: json(Schedule), ...errors },
 });
 
 const WindowSettings = z
   .object({
-    oeffnen: z.enum(["app", "browser"]),
+    open: z.enum(["app", "browser"]),
     browser: z.string().nullable(),
-    lokal: z.boolean(),
+    local: z.boolean(),
   })
   .openapi("WindowSettings");
 
 const getSettingsWindow = createRoute({
   method: "get",
   path: "/settings/window",
-  tags: ["Einstellungen"],
+  tags: ["Settings"],
   summary: "Wie sich die Oberfläche öffnet: eigenes Fenster (App-Modus) oder Tab im Browser",
   responses: { 200: json(WindowSettings) },
 });
@@ -109,11 +109,11 @@ const getSettingsWindow = createRoute({
 const putSettingsWindow = createRoute({
   method: "put",
   path: "/settings/window",
-  tags: ["Einstellungen"],
+  tags: ["Settings"],
   summary: "Öffnen als Fenster oder im Browser einstellen",
   request: body(
     z
-      .object({ oeffnen: z.enum(["app", "browser"]) })
+      .object({ open: z.enum(["app", "browser"]) })
       .strict()
       .openapi("WindowSettingsInput"),
   ),

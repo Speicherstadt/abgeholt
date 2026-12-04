@@ -7,7 +7,7 @@ import { body, errors, idParam, json, Run } from "./schemas.ts";
 const postAccountsIdRuns = createRoute({
   method: "post",
   path: "/accounts/{id}/runs",
-  tags: ["Abrufe"],
+  tags: ["Runs"],
   summary: "Abruf starten; läuft im Hintergrund",
   request: {
     params: idParam,
@@ -33,7 +33,7 @@ const postAccountsIdRuns = createRoute({
 const getRuns = createRoute({
   method: "get",
   path: "/runs",
-  tags: ["Abrufe"],
+  tags: ["Runs"],
   summary: "Abrufe auflisten, neueste zuerst",
   request: {
     query: z.object({
@@ -47,7 +47,7 @@ const getRuns = createRoute({
 const getRunsId = createRoute({
   method: "get",
   path: "/runs/{id}",
-  tags: ["Abrufe"],
+  tags: ["Runs"],
   summary: "Abruf lesen, mit Fehlerbericht (Rezept, Version, Schritt)",
   request: { params: idParam },
   responses: { 200: json(Run), ...errors },
@@ -56,7 +56,7 @@ const getRunsId = createRoute({
 const postRunsIdAnswer = createRoute({
   method: "post",
   path: "/runs/{id}/answer",
-  tags: ["Abrufe"],
+  tags: ["Runs"],
   summary: "Offene Frage eines Abrufs beantworten (Code per SMS/Mail)",
   request: {
     params: idParam,
@@ -68,7 +68,7 @@ const postRunsIdAnswer = createRoute({
 const postRunsAll = createRoute({
   method: "post",
   path: "/runs/all",
-  tags: ["Abrufe"],
+  tags: ["Runs"],
   summary: "Alle Konten nacheinander abrufen; läuft im Hintergrund",
   responses: { 202: json(z.object({ queued: z.number().int() }), "Eingereiht"), ...errors },
 });
@@ -76,7 +76,7 @@ const postRunsAll = createRoute({
 const getOverview = createRoute({
   method: "get",
   path: "/overview",
-  tags: ["Abrufe"],
+  tags: ["Runs"],
   summary:
     "Was Handeln braucht: Konten mit Fehler, Anmeldung oder offener Frage; gescheiterte Zustellungen",
   responses: {

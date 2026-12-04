@@ -275,7 +275,7 @@ const routes: Route[] = [
   ],
   ["DELETE", /^\/settings\/mail$/, () => deleteMailSettings()],
   ["POST", /^\/settings\/mail\/test$/, () => ({ messages: 42 })],
-  ["GET", /^\/settings\/window$/, () => ({ oeffnen: "app", browser: null, lokal: true })],
+  ["GET", /^\/settings\/window$/, () => ({ open: "app", browser: null, local: true })],
   [
     "PUT",
     /^\/settings\/window$/,
@@ -283,7 +283,7 @@ const routes: Route[] = [
       throw new DemoError("In der Demo öffnet sich die Oberfläche im Browser");
     },
   ],
-  ["GET", /^\/settings\/schedule$/, () => ({ aktiv: false, uhrzeit: "07:00", zuletzt: null })],
+  ["GET", /^\/settings\/schedule$/, () => ({ enabled: false, time: "07:00", lastRun: null })],
   [
     "PUT",
     /^\/settings\/schedule$/,

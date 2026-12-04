@@ -44,7 +44,7 @@ export const Recipes = () => {
         filter() === "used"
           ? accountCount(r.id) > 0
           : filter() === "own"
-            ? r.herkunft === "eigen"
+            ? r.origin === "own"
             : filter() === "all"
               ? true
               : r.kind === filter(),
@@ -176,7 +176,7 @@ const RecipeBadges = (props: { recipe: Recipe; accountCount: number; full?: bool
       <Icon icon={props.recipe.kind === "api" ? Plug : Globe} size={12} />
       {props.recipe.kind === "api" ? m.kind_api() : m.kind_browser()}
     </Badge>
-    <Show when={props.recipe.herkunft === "eigen"}>
+    <Show when={props.recipe.origin === "own"}>
       <Badge tone="warning">
         <Icon icon={Wrench} size={12} />
         {m.catalog_own()}
@@ -209,7 +209,7 @@ const Card = (props: { recipe: Recipe; accountCount: number; onOpen: () => void 
 );
 
 const Details = (props: { recipe: Recipe; accountCount: number; onClose: () => void }) => {
-  const isOwn = () => props.recipe.herkunft === "eigen";
+  const isOwn = () => props.recipe.origin === "own";
   const [source, setSource] = createSignal<string | null>(null);
   const [confirmDelete, setConfirmDelete] = createSignal(false);
   const sourceAction = createAction();
@@ -240,7 +240,7 @@ const Details = (props: { recipe: Recipe; accountCount: number; onClose: () => v
                 disabled={sourceAction.running()}
                 onClick={() =>
                   void sourceAction.run(async () =>
-                    setSource(source() ? null : (await api.recipeSource(props.recipe.id)).quelle),
+                    setSource(source() ? null : (await api.recipeSource(props.recipe.id)).source),
                   )
                 }
               >

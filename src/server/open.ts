@@ -1,5 +1,5 @@
 /**
- * `abgeholt oeffnen` (Startmenü, nach `install`): fragt den laufenden Dienst, wie sich die Oberfläche öffnen soll, und
+ * `abgeholt open` (Startmenü, nach `install`): fragt den laufenden Dienst, wie sich die Oberfläche öffnen soll, und
  * öffnet sie als Fenster oder Tab. Läuft der Dienst nicht, startet es ihn im Hintergrund (nicht nach `install`) und
  * wartet kurz.
  */
@@ -7,7 +7,7 @@ import { spawn } from "node:child_process";
 import { getEmbedded } from "./embedded.ts";
 import { type OpenMode, openAs } from "./window.ts";
 
-type WindowSetting = { oeffnen: OpenMode; browser: string | null };
+type WindowSetting = { open: OpenMode; browser: string | null };
 
 export interface OpenOptions {
   port?: string;
@@ -40,7 +40,7 @@ const fetchWindowSetting = (port: string) =>
 export const isServiceRunning = (port: string) =>
   fetchWindowSetting(port)
     .then(
-      async (r) => r.ok && typeof ((await r.json()) as Partial<WindowSetting>).oeffnen === "string",
+      async (r) => r.ok && typeof ((await r.json()) as Partial<WindowSetting>).open === "string",
     )
     .catch(() => false);
 
@@ -52,7 +52,7 @@ export async function openCommand(dataDir: string, options: OpenOptions = {}) {
     (() => {
       // Aus dem Repo (bun src/server/main.ts) braucht bun das Skript, die App ist selbst ausführbar
       const script = getEmbedded() ? [] : [process.argv[1]!];
-      spawn(process.execPath, [...script, "--hintergrund"], {
+      spawn(process.execPath, [...script, "--background"], {
         detached: true,
         stdio: "ignore",
         windowsHide: true,
@@ -67,7 +67,7 @@ export async function openCommand(dataDir: string, options: OpenOptions = {}) {
     }
   }
   return (options.open ?? openAs)(
-    setting?.oeffnen ?? "app",
+    setting?.open ?? "app",
     `http://localhost:${port}`,
     dataDir,
     setting?.browser,

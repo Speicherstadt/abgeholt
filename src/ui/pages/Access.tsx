@@ -27,9 +27,9 @@ import {
 } from "./Shared.tsx";
 
 const SCOPE_TEXT: Record<TokenScope, () => string> = {
-  lesen: m.scope_read,
-  abrufen: m.scope_fetch,
-  entwickeln: m.scope_develop,
+  read: m.scope_read,
+  fetch: m.scope_fetch,
+  develop: m.scope_develop,
 };
 
 /** Adresse des MCP-Endpunkts dieser App */
@@ -158,7 +158,7 @@ const CallLog = (props: { calls: AccessSettings["calls"] }) => (
             <li class="flex flex-wrap items-baseline gap-x-3 text-meta">
               <span class="text-muted-foreground tabular-nums">{formatDateTime(call.at)}</span>
               <span class="font-mono" translate="no">
-                {call.was}
+                {call.action}
               </span>
               <span class="text-muted-foreground">{call.tokenName ?? "–"}</span>
               <Show when={!call.ok}>
@@ -232,7 +232,7 @@ const TokenForm = (props: { error: string | null; onSubmit: (e: SubmitEvent) => 
         <input
           type="checkbox"
           name="scope"
-          value="lesen"
+          value="read"
           checked
           class="mt-0.5 size-4 accent-primary"
         />
@@ -245,7 +245,7 @@ const TokenForm = (props: { error: string | null; onSubmit: (e: SubmitEvent) => 
         <input
           type="checkbox"
           name="scope"
-          value="abrufen"
+          value="fetch"
           checked
           class="mt-0.5 size-4 accent-primary"
         />
@@ -255,12 +255,7 @@ const TokenForm = (props: { error: string | null; onSubmit: (e: SubmitEvent) => 
         </span>
       </label>
       <label class="flex items-start gap-2">
-        <input
-          type="checkbox"
-          name="scope"
-          value="entwickeln"
-          class="mt-0.5 size-4 accent-primary"
-        />
+        <input type="checkbox" name="scope" value="develop" class="mt-0.5 size-4 accent-primary" />
         <span class="flex flex-col">
           {m.scope_develop()}
           <span class="text-meta text-muted-foreground">{m.scope_develop_hint()}</span>

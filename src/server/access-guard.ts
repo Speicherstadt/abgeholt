@@ -1,8 +1,8 @@
 /**
  * Anfragen mit „Authorization: Bearer …“ von KI-Assistenten (MCP) und Programmen (REST), wie in Haben: Sie brauchen ein
  * gültiges API-Token bei eingeschaltetem Zugang, sonst 401; die Prüfung von Host und Origin (localGuard) entfällt
- * für sie. Ein Token darf auf der REST-API nur, was seine Rechte erlauben: lesen (GET, ohne Einstellungen) und
- * abrufen (Abrufe starten, Codes beantworten, Zustellungen erneut senden). Konten, Ziele und den Zugang selbst
+ * für sie. Ein Token darf auf der REST-API nur, was seine Rechte erlauben: read (GET, ohne Einstellungen) und
+ * fetch (Abrufe starten, Codes beantworten, Zustellungen erneut senden). Konten, Ziele und den Zugang selbst
  * verwaltet nur die Oberfläche.
  */
 import type { Context, MiddlewareHandler } from "hono";
@@ -21,8 +21,8 @@ export function requiredScope(method: string, path: string): TokenScope | null {
   if (!path.startsWith("/api/v1/") || path.startsWith("/api/v1/settings")) return null;
   // Einreichen als Pull Request nur aus der Oberfläche; der Stand enthält den Code für GitHub
   if (/^\/api\/v1\/recipes\/[^/]+\/submission$/.test(path)) return null;
-  if (method === "GET") return "lesen";
-  if (method === "POST" && RUN_PATHS.some((r) => r.test(path))) return "abrufen";
+  if (method === "GET") return "read";
+  if (method === "POST" && RUN_PATHS.some((r) => r.test(path))) return "fetch";
   return null;
 }
 

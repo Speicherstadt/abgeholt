@@ -7,7 +7,7 @@ import { errors, Invoice, idParam, json } from "./schemas.ts";
 const getInvoices = createRoute({
   method: "get",
   path: "/invoices",
-  tags: ["Rechnungen"],
+  tags: ["Invoices"],
   summary: "Rechnungen auflisten, neueste zuerst",
   request: {
     query: z.object({
@@ -32,7 +32,7 @@ const getInvoices = createRoute({
 const getInvoicesId = createRoute({
   method: "get",
   path: "/invoices/{id}",
-  tags: ["Rechnungen"],
+  tags: ["Invoices"],
   summary: "Rechnung lesen",
   request: { params: idParam },
   responses: { 200: json(Invoice), ...errors },
@@ -41,7 +41,7 @@ const getInvoicesId = createRoute({
 const getInvoicesIdFile = createRoute({
   method: "get",
   path: "/invoices/{id}/file",
-  tags: ["Rechnungen"],
+  tags: ["Invoices"],
   summary: "Datei der Rechnung (PDF oder XML)",
   request: {
     params: idParam,

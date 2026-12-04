@@ -1,6 +1,6 @@
 /**
  * Automatisch abrufen: einmal am Tag zur gewählten Uhrzeit alle Konten. War der Rechner um diese Zeit aus, holt
- * Abgeholt den Abruf beim nächsten Start nach. Liegt verschlüsselt in settings unter „zeitplan“. Teil von
+ * Abgeholt den Abruf beim nächsten Start nach. Liegt verschlüsselt in settings unter „schedule“. Teil von
  * createService (../service.ts).
  */
 import { eq } from "drizzle-orm";
@@ -9,42 +9,42 @@ import type { Ctx } from "./context.ts";
 import { startAllRuns } from "./runs.ts";
 
 export interface Schedule {
-  aktiv: boolean;
+  enabled: boolean;
   /** „HH:MM“, Ortszeit des Rechners */
-  uhrzeit: string;
+  time: string;
   /** Wann der letzte automatische Abruf startete (ISO) */
-  zuletzt: string | null;
+  lastRun: string | null;
 }
 
-const DEFAULT_SCHEDULE: Schedule = { aktiv: false, uhrzeit: "07:00", zuletzt: null };
+const DEFAULT_SCHEDULE: Schedule = { enabled: false, time: "07:00", lastRun: null };
 
 export async function getSchedule(c: Ctx): Promise<Schedule> {
-  const row = c.db.select().from(settings).where(eq(settings.key, "zeitplan")).get();
+  const row = c.db.select().from(settings).where(eq(settings.key, "schedule")).get();
   if (!row) return DEFAULT_SCHEDULE;
   const v = await c.cipher.decrypt(row.valueCiphertext);
   return {
-    aktiv: v.aktiv === "1",
-    uhrzeit: v.uhrzeit || DEFAULT_SCHEDULE.uhrzeit,
-    zuletzt: v.zuletzt || null,
+    enabled: v.enabled === "1",
+    time: v.time || DEFAULT_SCHEDULE.time,
+    lastRun: v.lastRun || null,
   };
 }
 
-async function save(c: Ctx, z: Schedule) {
+async function save(c: Ctx, schedule: Schedule) {
   const valueCiphertext = await c.cipher.encrypt({
-    aktiv: z.aktiv ? "1" : "0",
-    uhrzeit: z.uhrzeit,
-    zuletzt: z.zuletzt ?? "",
+    enabled: schedule.enabled ? "1" : "0",
+    time: schedule.time,
+    lastRun: schedule.lastRun ?? "",
   });
   c.db
     .insert(settings)
-    .values({ key: "zeitplan", valueCiphertext, updatedAt: c.iso() })
+    .values({ key: "schedule", valueCiphertext, updatedAt: c.iso() })
     .onConflictDoUpdate({ target: settings.key, set: { valueCiphertext, updatedAt: c.iso() } })
     .run();
 }
 
-export async function saveSchedule(c: Ctx, input: { aktiv: boolean; uhrzeit: string }) {
-  const z = await getSchedule(c);
-  await save(c, { ...z, ...input });
+export async function saveSchedule(c: Ctx, input: { enabled: boolean; time: string }) {
+  const schedule = await getSchedule(c);
+  await save(c, { ...schedule, ...input });
   return getSchedule(c);
 }
 
@@ -60,11 +60,11 @@ export function dueSince(time: string, now: Date): Date {
 
 /** Im Takt aufgerufen (app.ts): startet „Alle abrufen“, wenn der geplante Zeitpunkt seit dem letzten Mal vorbei ist */
 export async function runScheduleIfDue(c: Ctx): Promise<boolean> {
-  const z = await getSchedule(c);
-  if (!z.aktiv || c.state.batch) return false;
-  const due = dueSince(z.uhrzeit, c.now());
-  if (z.zuletzt && new Date(z.zuletzt) >= due) return false;
-  await save(c, { ...z, zuletzt: c.iso() });
+  const schedule = await getSchedule(c);
+  if (!schedule.enabled || c.state.batch) return false;
+  const due = dueSince(schedule.time, c.now());
+  if (schedule.lastRun && new Date(schedule.lastRun) >= due) return false;
+  await save(c, { ...schedule, lastRun: c.iso() });
   startAllRuns(c);
   return true;
 }

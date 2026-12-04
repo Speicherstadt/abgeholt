@@ -7,7 +7,7 @@ import { Account, AccountCreate, AccountUpdate, body, errors, idParam, json } fr
 const getAccounts = createRoute({
   method: "get",
   path: "/accounts",
-  tags: ["Konten"],
+  tags: ["Accounts"],
   summary: "Konten auflisten",
   responses: { 200: json(z.object({ data: z.array(Account) })) },
 });
@@ -15,7 +15,7 @@ const getAccounts = createRoute({
 const postAccounts = createRoute({
   method: "post",
   path: "/accounts",
-  tags: ["Konten"],
+  tags: ["Accounts"],
   summary: "Konto anlegen",
   request: body(AccountCreate),
   responses: { 201: json(Account, "Angelegt"), ...errors },
@@ -24,7 +24,7 @@ const postAccounts = createRoute({
 const getAccountsId = createRoute({
   method: "get",
   path: "/accounts/{id}",
-  tags: ["Konten"],
+  tags: ["Accounts"],
   summary: "Konto lesen",
   request: { params: idParam },
   responses: { 200: json(Account), ...errors },
@@ -33,7 +33,7 @@ const getAccountsId = createRoute({
 const patchAccountsId = createRoute({
   method: "patch",
   path: "/accounts/{id}",
-  tags: ["Konten"],
+  tags: ["Accounts"],
   summary: "Konto ändern (leere Geheimnisse bleiben unverändert)",
   request: { params: idParam, ...body(AccountUpdate) },
   responses: { 200: json(Account), ...errors },
@@ -42,7 +42,7 @@ const patchAccountsId = createRoute({
 const deleteAccountsId = createRoute({
   method: "delete",
   path: "/accounts/{id}",
-  tags: ["Konten"],
+  tags: ["Accounts"],
   summary: "Konto löschen (abgeholte Rechnungen bleiben)",
   request: { params: idParam },
   responses: { 204: { description: "Gelöscht" }, ...errors },
@@ -51,7 +51,7 @@ const deleteAccountsId = createRoute({
 const postAccountsIdLogin = createRoute({
   method: "post",
   path: "/accounts/{id}/login",
-  tags: ["Konten"],
+  tags: ["Accounts"],
   summary: "Login-Fenster öffnen; der Nutzer meldet sich dort selbst an",
   request: { params: idParam },
   responses: { 202: json(Account, "Fenster geöffnet"), ...errors },
@@ -60,7 +60,7 @@ const postAccountsIdLogin = createRoute({
 const putAccountsIdSession = createRoute({
   method: "put",
   path: "/accounts/{id}/session",
-  tags: ["Konten"],
+  tags: ["Accounts"],
   summary: "Sitzung übernehmen (Playwright storageState: cookies, origins)",
   request: {
     params: idParam,
@@ -79,7 +79,7 @@ const putAccountsIdSession = createRoute({
 const deleteAccountsIdSession = createRoute({
   method: "delete",
   path: "/accounts/{id}/session",
-  tags: ["Konten"],
+  tags: ["Accounts"],
   summary: "Gespeicherte Sitzung vergessen",
   request: { params: idParam },
   responses: { 200: json(Account), ...errors },

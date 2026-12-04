@@ -14,18 +14,18 @@ import { getRecipeSource } from "./own-recipes.ts";
 
 /** OAuth App „Abgeholt“ der Organisation Speicherstadt (öffentlich; Device Flow braucht kein Secret) */
 const CLIENT_ID = "Ov23liK5rpklUCRc18oW";
-const TARGET_REPO = process.env.ABGEHOLT_REZEPTE_REPO ?? "Speicherstadt/abgeholt";
+const TARGET_REPO = process.env.ABGEHOLT_RECIPES_REPO ?? "Speicherstadt/abgeholt";
 
-export type Finding = { zeile: number; art: string; text: string };
+export type Finding = { line: number; kind: string; text: string };
 
 /** Ein bestandener Testlauf: Stand des Rezepts (Hash) und was er gefunden hat, ohne Rechnungsnummern */
-type TestRun = { hash: string; am: string; gefunden: number; proben: number };
+type TestRun = { hash: string; at: string; found: number; samples: number };
 
 type SubmissionState =
-  | { status: "code"; code: string; adresse: string; bis: string }
-  | { status: "laeuft"; schritt: string }
-  | { status: "fertig"; pr: string }
-  | { status: "fehler"; meldung: string };
+  | { status: "code"; code: string; url: string; expiresAt: string }
+  | { status: "running"; step: string }
+  | { status: "done"; pr: string }
+  | { status: "error"; message: string };
 
 const active = new WeakMap<Ctx, Map<string, SubmissionState>>();
 const submissions = (c: Ctx) => {
@@ -52,8 +52,8 @@ export function findPersonalData(text: string, ownNumbers: string[] = []): Findi
   const findings: Finding[] = [];
   const numbers = ownNumbers.filter((n) => n.length >= 6);
   for (const [i, line] of text.split("\n").entries()) {
-    const add = (art: string, match: string) =>
-      findings.push({ zeile: i + 1, art, text: `${match.slice(0, 3)}…${match.slice(-2)}` });
+    const add = (kind: string, match: string) =>
+      findings.push({ line: i + 1, kind, text: `${match.slice(0, 3)}…${match.slice(-2)}` });
     for (const n of numbers) if (line.includes(n)) add("Rechnungsnummer aus deinem Konto", n);
     // Vierergruppen, mit oder ohne Leerzeichen; die letzte Gruppe darf kürzer sein (DE: 22 Zeichen)
     for (const m of line.matchAll(/\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,3})?\b/g))
@@ -72,17 +72,17 @@ export function findPersonalData(text: string, ownNumbers: string[] = []): Findi
   return findings;
 }
 
-const settingsKey = (id: string) => `testlauf:${id}`;
+const settingsKey = (id: string) => `testRun:${id}`;
 
 /** Merkt sich einen bestandenen Testlauf (aus testRecipe), gebunden an den Stand des Rezepts */
 export async function rememberTestRun(c: Ctx, id: string, found: number, samples: number) {
   if (!c.state.own.has(id)) return;
-  const { quelle, readme } = await getRecipeSource(c, id);
+  const { source, readme } = await getRecipeSource(c, id);
   const valueCiphertext = await c.cipher.encrypt({
-    hash: hashOf(quelle, readme),
-    am: c.iso(),
-    gefunden: String(found),
-    proben: String(samples),
+    hash: hashOf(source, readme),
+    at: c.iso(),
+    found: String(found),
+    samples: String(samples),
   });
   c.db
     .insert(settings)
@@ -101,16 +101,16 @@ async function loadTestRun(c: Ctx, id: string): Promise<TestRun | null> {
   const v = await c.cipher.decrypt(row.valueCiphertext);
   return {
     hash: v.hash ?? "",
-    am: v.am ?? "",
-    gefunden: Number(v.gefunden),
-    proben: Number(v.proben),
+    at: v.at ?? "",
+    found: Number(v.found),
+    samples: Number(v.samples),
   };
 }
 
 /** Was vor dem Einreichen zu sehen ist: Funde, Testlauf des aktuellen Stands, Titel, laufende Einreichung */
 export async function getSubmission(c: Ctx, id: string) {
   if (!c.state.own.has(id)) throw new ServiceError(404, `Kein eigenes Rezept „${id}“`);
-  const { quelle, readme } = await getRecipeSource(c, id);
+  const { source, readme } = await getRecipeSource(c, id);
   const numbers = c.db
     .select({ n: invoices.invoiceId })
     .from(invoices)
@@ -118,18 +118,18 @@ export async function getSubmission(c: Ctx, id: string) {
     .all()
     .map((r) => r.n);
   const test = await loadTestRun(c, id);
-  const current = test?.hash === hashOf(quelle, readme) ? test : null;
+  const current = test?.hash === hashOf(source, readme) ? test : null;
   return {
     id,
-    reparatur: c.builtIn.has(id),
-    titel: titleFor(c, id),
-    funde: [
-      ...findPersonalData(quelle, numbers).map((f) => ({ ...f, datei: "recipe.ts" })),
-      ...findPersonalData(readme ?? "", numbers).map((f) => ({ ...f, datei: "README.md" })),
+    repair: c.builtIn.has(id),
+    title: titleFor(c, id),
+    findings: [
+      ...findPersonalData(source, numbers).map((f) => ({ ...f, file: "recipe.ts" })),
+      ...findPersonalData(readme ?? "", numbers).map((f) => ({ ...f, file: "README.md" })),
     ],
     readme: readme !== null,
-    testlauf: current && { am: current.am, gefunden: current.gefunden, proben: current.proben },
-    einreichung: submissions(c).get(id) ?? null,
+    testRun: current && { at: current.at, found: current.found, samples: current.samples },
+    state: submissions(c).get(id) ?? null,
   };
 }
 
@@ -140,25 +140,25 @@ function titleFor(c: Ctx, id: string) {
 
 /**
  * Startet das Einreichen: prüft die Bedingungen, holt bei GitHub einen Code für den Nutzer und wartet im Hintergrund
- * auf seine Bestätigung. `funde_geprueft`: Der Nutzer hat die Funde angesehen und bestätigt, dass es keine
+ * auf seine Bestätigung. `findingsReviewed`: Der Nutzer hat die Funde angesehen und bestätigt, dass es keine
  * persönlichen Daten sind.
  */
-export async function startSubmission(c: Ctx, id: string, input: { fundeGeprueft: boolean }) {
+export async function startSubmission(c: Ctx, id: string, input: { findingsReviewed: boolean }) {
   const overview = await getSubmission(c, id);
   if (!overview.readme)
     throw new ServiceError(400, "Zum Einreichen braucht das Rezept eine README.md");
-  if (!overview.testlauf)
+  if (!overview.testRun)
     throw new ServiceError(
       400,
       "Erst testen: Der aktuelle Stand des Rezepts hat keinen bestandenen Testlauf",
     );
-  if (overview.funde.length > 0 && !input.fundeGeprueft)
+  if (overview.findings.length > 0 && !input.findingsReviewed)
     throw new ServiceError(
       400,
       "Erst die Funde prüfen und bestätigen, dass es keine persönlichen Daten sind",
     );
-  const pending = overview.einreichung;
-  if (pending && (pending.status === "code" || pending.status === "laeuft"))
+  const pending = overview.state;
+  if (pending && (pending.status === "code" || pending.status === "running"))
     throw new ServiceError(409, "Das Rezept wird schon eingereicht");
 
   const f = c.options.fetch ?? fetch;
@@ -180,14 +180,14 @@ export async function startSubmission(c: Ctx, id: string, input: { fundeGeprueft
   submissions(c).set(id, {
     status: "code",
     code: device.user_code,
-    adresse: device.verification_uri ?? "https://github.com/login/device",
-    bis: expiresAt.toISOString(),
+    url: device.verification_uri ?? "https://github.com/login/device",
+    expiresAt: expiresAt.toISOString(),
   });
   void pollForToken(c, id, device.device_code, device.interval ?? 5, expiresAt).catch(
     (error: unknown) =>
       submissions(c).set(id, {
-        status: "fehler",
-        meldung: error instanceof Error ? error.message : String(error),
+        status: "error",
+        message: error instanceof Error ? error.message : String(error),
       }),
   );
   return getSubmission(c, id);
@@ -234,7 +234,7 @@ async function pollForToken(
  */
 async function submit(c: Ctx, id: string, token: string) {
   const f = c.options.fetch ?? fetch;
-  const setStep = (s: string) => submissions(c).set(id, { status: "laeuft", schritt: s });
+  const setStep = (s: string) => submissions(c).set(id, { status: "running", step: s });
   const gh = async <T>(method: string, path: string, body?: unknown): Promise<T> => {
     const r = await f(`https://api.github.com${path}`, {
       method: method,
@@ -251,7 +251,7 @@ async function submit(c: Ctx, id: string, token: string) {
     return json;
   };
 
-  const { quelle, readme } = await getRecipeSource(c, id);
+  const { source, readme } = await getRecipeSource(c, id);
   const overview = await getSubmission(c, id);
   setStep("Konto lesen");
   const { login } = await gh<{ login: string }>("GET", "/user");
@@ -290,41 +290,41 @@ async function submit(c: Ctx, id: string, token: string) {
         path: `${folder}/recipe.ts`,
         mode: "100644",
         type: "blob",
-        content: toRepoRecipeSource(quelle),
+        content: toRepoRecipeSource(source),
       },
       { path: `${folder}/README.md`, mode: "100644", type: "blob", content: readme ?? "" },
     ],
   });
   const commit = await gh<{ sha: string }>("POST", `/repos/${fork}/git/commits`, {
-    message: `${overview.titel}\n\nEingereicht aus Abgeholt.`,
+    message: `${overview.title}\n\nEingereicht aus Abgeholt.`,
     tree: tree.sha,
     parents: [base.object.sha],
   });
   await gh("PATCH", `/repos/${fork}/git/refs/heads/${branch}`, { sha: commit.sha });
   setStep("Pull Request öffnen");
   const pr = await gh<{ html_url: string }>("POST", `/repos/${TARGET_REPO}/pulls`, {
-    title: overview.titel,
+    title: overview.title,
     head: `${login}:${branch}`,
     base: "main",
     body: prBody(overview),
     maintainer_can_modify: true,
   });
-  submissions(c).set(id, { status: "fertig", pr: pr.html_url });
+  submissions(c).set(id, { status: "done", pr: pr.html_url });
 }
 
 function prBody(overview: Awaited<ReturnType<typeof getSubmission>>) {
-  const t = overview.testlauf;
+  const t = overview.testRun;
   return [
     "## Was",
     "",
-    overview.reparatur
+    overview.repair
       ? `Reparatur des Rezepts \`${overview.id}\`, eingereicht aus Abgeholt.`
       : `Neues Rezept \`${overview.id}\`, eingereicht aus Abgeholt.`,
     "",
     "## Geprüft",
     "",
     t
-      ? `Testlauf in Abgeholt am ${t.am.slice(0, 10)}: ${t.gefunden} Rechnungen gefunden, ${t.proben} zur Probe als Datei geladen.`
+      ? `Testlauf in Abgeholt am ${t.at.slice(0, 10)}: ${t.found} Rechnungen gefunden, ${t.samples} zur Probe als Datei geladen.`
       : "Kein Testlauf.",
     "Vor dem Einreichen auf persönliche Daten geprüft (Rechnungsnummern aus dem Konto, IBAN, E-Mail, lange Ziffernfolgen).",
     "",
