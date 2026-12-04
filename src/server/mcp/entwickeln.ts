@@ -14,7 +14,7 @@ const ANLEITUNG = `So entsteht ein Rezept mit Abgeholt:
    Faktor); du siehst und tippst keine Zugangsdaten und löst keine Captchas. Warte, bis er „fertig“ sagt.
 3. Mit portal_seite und portal_netzwerk den Weg zur Rechnungsliste und zum PDF finden. Interne JSON-Endpunkte
    (portal_antwort) sind stabiler als HTML; Selektoren über Rolle und Text, nie generierte Klassen.
-4. rezept_speichern mit recipe.ts und README.md. Vorbilder: rezept_lesen tesla (Browser, JSON), github (Browser mit
+4. rezept_speichern mit recipe.ts und README.md. Vorbilder: rezept_lesen tesla-de (Browser, JSON), github (Browser mit
    Login), cloudflare (API). Der Vertrag steht unten.
 5. rezept_testen, bis status ok ist und proben eine Datei zeigen; dabei Datum (JJJJ-MM-TT), Betrag in Cent und
    stabile IDs prüfen. API-Rezept: Der Mensch legt in Abgeholt ein Konto mit dem Rezept an und trägt das Token ein,
@@ -32,7 +32,11 @@ Regeln:
   sonst scheitert der Pull Request am Lint. Mit einer Shell vor rezept_speichern, dann korrigieren, was es meldet:
   npx @biomejs/biome@2 check --write --error-on-warnings --indent-style=space --line-width=100 recipe.ts
 - hosts: die Domains, die das Rezept aufruft (Angabe fürs Review).
-- README: was das Rezept holt, wo die Rechnungen im Portal liegen, Anmeldung, „Zuletzt geprüft: JJJJ-MM-TT“.
+- Braucht das Rezept die deutsche Seite des Portals (deutsche Texte in Selektoren, deutsche Datums- oder Betragsformate,
+  eine deutsche Adresse wie /de/ oder hl=de), endet die Kennung auf -de, der Name trägt „(DE)“ (außer das Land steht
+  schon darin, etwa „Amazon.de“) und die README ist deutsch, sonst englisch.
+  README: was das Rezept holt, wo die Rechnungen im Portal liegen, Anmeldung, am Ende „Last checked: YYYY-MM-DD“
+  bzw. „Zuletzt geprüft: JJJJ-MM-TT“.
 - Eingebautes Rezept reparieren: gleiche Kennung speichern (überdeckt das eingebaute), Version erhöhen.`;
 
 export const ENTWICKELN_TOOLS: McpTool[] = [
@@ -58,7 +62,7 @@ export const ENTWICKELN_TOOLS: McpTool[] = [
     description:
       "Quelltext (recipe.ts) und README eines Rezepts: eines eigenen oder eines eingebauten, als Vorbild oder zum Reparieren.",
     scope: "entwickeln",
-    input: { id: z.string().describe("Kennung des Rezepts, etwa tesla") },
+    input: { id: z.string().describe("Kennung des Rezepts, etwa tesla-de") },
     run: ({ id }, { service }) => service.getRecipeSource(id),
   }),
   werkzeug({

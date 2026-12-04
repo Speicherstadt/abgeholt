@@ -76,7 +76,7 @@ const beispiel: Beispiel[] = [
     rechnungen: [["01-00000-00001", 20, 7599, "EUR", "eBay Ladekabel Typ 2"]],
   },
   {
-    recipe: "smartmobil",
+    recipe: "smartmobil-de",
     name: "Handyvertrag",
     rechnungen: [
       ["B000000001", 1, 1499, "EUR", "smartmobil Rechnung 11/2026"],
@@ -160,7 +160,7 @@ export function anfang(): Zustand {
   for (const [i, konto] of beispiel.entries()) {
     const accountId = `konto-${konto.recipe}`;
     const runId = `lauf-${konto.recipe}`;
-    const status = konto.recipe === "smartmobil" ? "login_required" : "ok";
+    const status = konto.recipe === "smartmobil-de" ? "login_required" : "ok";
     z.runs.push({
       id: runId,
       accountId,
@@ -188,7 +188,7 @@ export function anfang(): Zustand {
       secretNames: konto.recipe === "cloudflare" ? ["token"] : [],
       // Die Sitzung des Handyvertrags ist älter als der Abruf: nächster Schritt „Anmelden“
       sessionSavedAt:
-        konto.recipe === "cloudflare" ? null : vor(konto.recipe === "smartmobil" ? 40 : 2),
+        konto.recipe === "cloudflare" ? null : vor(konto.recipe === "smartmobil-de" ? 40 : 2),
       login: null,
       createdAt: vor(60),
       lastRunId: runId,

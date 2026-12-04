@@ -64,8 +64,8 @@ const datumVon = (d: Dokument) =>
   (d.invoiceDate ?? d.date ?? d.createdDate ?? "").slice(0, 10) || null;
 
 export default defineBrowserRecipe({
-  id: "tesla",
-  name: "Tesla",
+  id: "tesla-de",
+  name: "Tesla (DE)",
   version: "1.0.0",
   loginUrl: "https://www.tesla.com/de_de/teslaaccount",
 

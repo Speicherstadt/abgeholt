@@ -13,7 +13,7 @@ interface SmartmobilInvoiceData {
 }
 
 export default defineBrowserRecipe({
-  id: "smartmobil",
+  id: "smartmobil-de",
   name: "smartmobil.de",
   version: "1.0.0",
   loginUrl: `${BASE}/`,

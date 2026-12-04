@@ -4,4 +4,4 @@ Fetches the invoices of premium purchases as PDF from **Account › Transactions
 
 - **Sign-in:** in the login window. Automatic login is not built in.
 
-Zuletzt geprüft: 2026-12-01
+Last checked: 2026-12-01

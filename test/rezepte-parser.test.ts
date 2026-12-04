@@ -1,6 +1,6 @@
 /** Was die Rezepte aus den Seiten der Portale lesen: Datum, Betrag, Status */
 import { describe, expect, it } from "vitest";
-import { BELEG } from "../recipes/check24/recipe.ts";
+import { BELEG } from "../recipes/check24-de/recipe.ts";
 import { betragAus as ddBetrag, datumAus as ddDatum } from "../recipes/ddownload/recipe.ts";
 import { OHNE_QUITTUNG, betragAus as temuBetrag } from "../recipes/temu/recipe.ts";
 
@@ -25,7 +25,7 @@ describe("Rezept ddownload", () => {
   });
 });
 
-describe("Rezept check24", () => {
+describe("Rezept check24-de", () => {
   it("nimmt Versicherungsschein und Rechnungen, nicht Grüne Karte oder Bedingungen", () => {
     expect(BELEG.test("Versicherungsschein")).toBe(true);
     expect(BELEG.test("Beitragsrechnung")).toBe(true);

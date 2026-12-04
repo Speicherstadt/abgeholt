@@ -25,7 +25,7 @@ const recipeSchema = z.object({
 
 export interface LoadedRecipe {
   recipe: Recipe;
-  /** Inhalt der README.md des Rezepts (Voraussetzungen, zuletzt geprüft), falls vorhanden. */
+  /** Inhalt der README.md des Rezepts (Voraussetzungen, „Last checked“ bzw. „Zuletzt geprüft“), falls vorhanden. */
   readme: string | null;
 }
 

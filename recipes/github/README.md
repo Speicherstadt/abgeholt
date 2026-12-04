@@ -9,4 +9,4 @@ personal account as PDF, the receipt for refunds. Amounts in USD.
   verification by email from the mailbox under Settings, otherwise it asks for it.
 - **Not covered:** billing of organizations (a separate page per organization).
 
-Zuletzt geprüft: 2026-12-01
+Last checked: 2026-12-01

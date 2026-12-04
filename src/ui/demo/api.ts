@@ -118,7 +118,7 @@ async function abrufen(accountId: string): Promise<Run> {
     }
     fertig(
       r,
-      a.recipeId === "smartmobil" && (a.sessionSavedAt ?? "") < vor(1) ? "login_required" : "ok",
+      a.recipeId === "smartmobil-de" && (a.sessionSavedAt ?? "") < vor(1) ? "login_required" : "ok",
       bekannt,
     );
   })();

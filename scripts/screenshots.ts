@@ -63,7 +63,7 @@ const beispiel = [
     invoices: [["01-00000-00001", 20, 7599, "EUR", "eBay Ladekabel Typ 2"]],
   },
   {
-    recipe: "smartmobil",
+    recipe: "smartmobil-de",
     name: "Handyvertrag",
     invoices: [
       ["B000000001", 1, 1499, "EUR", "smartmobil Rechnung 11/2026"],
@@ -111,7 +111,7 @@ for (const [i, konto] of beispiel.entries()) {
     });
   }
   const runId = crypto.randomUUID();
-  const status = konto.recipe === "smartmobil" ? "login_required" : "ok";
+  const status = konto.recipe === "smartmobil-de" ? "login_required" : "ok";
   db.insert(runs)
     .values({
       id: runId,

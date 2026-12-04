@@ -14,4 +14,4 @@ stays encrypted; invoices are not.
 - **Unverified:** list and PDF links have been checked on a real account in the browser. Whether the API hands
   out the billing history with the API key will only show with the first fetch using a real key.
 
-Zuletzt geprüft: 2026-12-01
+Last checked: 2026-12-01
