@@ -1,8 +1,8 @@
 <div align="center">
 
-<h1>Abgeholt: fetch your invoices from Amazon, eBay, GitHub and other portals automatically</h1>
+<h1>Your invoices? Abgeholt.</h1>
 
-**No more portal marathon at the end of the month.**
+**No more portal marathon at the end of the month.** *Abgeholt* is German for “picked up”.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/rechnungen-dunkel.png">
@@ -171,12 +171,13 @@ recipes and, encrypted with the key `secret.key`, sessions, tokens and credentia
 ## Forwarding to Belegt and Haben
 
 **Belegt**, the document archive of Speicherstadt: under **Forwarding › Connect Belegt** enter address and token.
-In [Belegt](https://belegt.store/) you create an API token with the permission “write” under **Sources › Interface**.
+In [Belegt](https://belegt.store/) you create an API token with the “schreiben” (write) permission under
+**Quellen › Schnittstelle**.
 Every invoice arrives there as a tamper-proof original, with text recognition and retention period;
 Belegt stores the same file only once ([docs](https://speicherstadt.org/abgeholt/weitergabe.html#an-belegt)).
 
-**Haben**, the bookkeeping app: under **Forwarding › Connect Haben** enter address and token. In Haben you create a token under **Settings ›
-AI assistants and API** with only the permission “Create receipts” (`belege:anlegen`).
+**Haben**, the bookkeeping app: under **Forwarding › Connect Haben** enter address and token. In Haben you create a token under **Einstellungen ›
+KI-Assistenten und API** with only the “Belege anlegen” permission (`belege:anlegen`).
 
 | Setting | Value |
 | --- | --- |
@@ -187,7 +188,7 @@ AI assistants and API** with only the permission “Create receipts” (`belege:
 | `externalId` | `{{recipe}}:{{invoice_id}}` |
 | `dateiname` | `{{recipe}} {{date}} {{invoice_id}}` |
 
-The invoices land in Haben under **Receipts** as “To review”; Haben reads e-invoices directly, PDFs with AI
+The invoices land in Haben under **Belege** as “Zu prüfen” (to review); Haben reads e-invoices directly, PDFs with AI
 if you like. Haben stores every file and every reference only once – sending again is safe.
 
 Other targets work the same way: URL, header, file field and parameters are free, with the placeholders `{{recipe}}`,
@@ -261,8 +262,8 @@ path, adjusts the recipe, bumps the version and tests.
 
 ### By hand
 
-1. Create `recipes/<id>/recipe.ts` following one of the examples, with `README.md` next to it (requirements, “Last
-   checked”). The contract is in [`src/recipe/contract.ts`](src/recipe/contract.ts).
+1. Create `recipes/<id>/recipe.ts` following one of the examples, with `README.md` next to it (requirements, a
+   line `Zuletzt geprüft: YYYY-MM-DD`). The contract is in [`src/recipe/contract.ts`](src/recipe/contract.ts).
 2. `listInvoices` returns `{ id, date, total?, currency?, title?, data? }`, `download` the PDF or XML. Every step gets
    a name with `ctx.step("…")`, so that an error says where it breaks.
 3. `bun run start`, add an account, fetch, look at every step in the log. Then `bun run check` and a pull

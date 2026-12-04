@@ -17,7 +17,7 @@ Before every push, run the same checks as the CI; the commands are in the skill 
 - **The docs in `docs/`** that describe the behavior, in the same pull request, short and for humans; steps for agents belong in a skill, internals of a script in its comments. The README only when an area is added or removed.
 - **Changes to the look** with before and after screenshots in the description; the “before” images are taken before the first change.
 - **Interface texts in both languages** (`messages/de.json`, `messages/en.json`).
-- **Language:** README, CONTRIBUTING and the docs are in English; titles, descriptions, commits and code comments are in German (older comments and commits may be English); identifiers are English. Issues are written in German; if you don't speak German, English is fine too.
+- **Language:** README, CONTRIBUTING, the docs and the recipe READMEs are in English; AGENTS.md, DESIGN.md, the skills, SECURITY.md, the code of conduct and the issue forms stay German for now; titles, descriptions, commits and code comments are in German (older comments and commits may be English); identifiers are English. Issues are written in German; if you don't speak German, English is fine too.
 - **No real data:** no invoice numbers, names or recordings from real accounts in the repo; screenshots only with sample data (`bun run screenshots`, on GitHub under Actions › “Screenshots erneuern”, which commits changed images directly to main).
 - **Recipes:** test them on the real portal and state in the description what was checked (number, period, without numbers).
 
@@ -33,7 +33,7 @@ Abgeholt doesn't have a board yet. If you want to help build, pick an [issue](ht
 - **Description:** On squash, it becomes the message of the commit on `main` (repository setting: “Default to pull request title and description”). So it matches the current state until the merge: if a push changes what the pull request does or how it was checked, the description changes with it. It describes the result, not the path.
 - **Sections of the description**, where they apply: `## Aufgeräumt` (boy-scout rule), `## Neue Abhängigkeiten` (per package: what for, why your own code isn't enough, license, how many packages it brings along), `## Für das Release` (what someone needs to know or do when updating).
 - **Issues in the description:** `Umgesetzt #…` if the pull request finishes the issue, otherwise `Refs #…`. Several as a list: `Umgesetzt #12, #13`. Never `Closes` or `Fixes`: GitHub would close the issue at the merge already, but users only get it with the release.
-- **Commits in the pull request:** preferably in the style of [Conventional Commits](https://www.conventionalcommits.org/de/) (a recommendation, not checked).
+- **Commits in the pull request:** preferably in the style of [Conventional Commits](https://www.conventionalcommits.org/en/) (a recommendation, not checked).
 
 ### From issue to release { #vom-issue-zum-release }
 

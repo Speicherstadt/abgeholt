@@ -24,7 +24,7 @@ and in the details the README and “Add account”. On top come your own recipe
 
 | Portal | Type | What is fetched | Sign-in |
 |---|---|---|---|
-| [Cloudflare](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/cloudflare) | API | Invoices of all accounts the token can see | API token with “Billing Read” (Account › Billing › Read) |
+| [Cloudflare](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/cloudflare) | API | Invoices of all accounts the token can see | API token with “Read billing info” (Account › Billing › Read) |
 | [GitHub](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/github) | Browser | Invoices from the payment history, the receipt for refunds | Login window or automatically with password and TOTP |
 | [Amazon.de](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/amazon-de) | Browser | Invoices and credit notes per order | Login window |
 | [eBay.de](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/ebay-de) | Browser | Invoices from business sellers, printed as PDF | Login window |

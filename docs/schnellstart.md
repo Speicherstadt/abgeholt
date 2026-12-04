@@ -20,7 +20,7 @@ menu on Linux and Windows, and opens the interface in its own window, without an
 in the taskbar. All it takes is Chrome, Edge, Brave or Chromium (on Windows Chrome, Edge or Brave), otherwise the
 Chromium that Abgeholt brings along for the portals, and on Linux, as a last resort, a browser as a Flatpak (the
 taskbar under Wayland then shows that browser's icon); without one of them, a browser tab opens. You can change
-this under **Settings › About Abgeholt › Open as**. The interface is always at <http://localhost:4317>;
+this under **Settings › About › Open as**. The interface is always at <http://localhost:4317>;
 `abgeholt oeffnen` opens it and starts Abgeholt if it isn't running. `abgeholt uninstall` undoes all this; your
 data stays.
 

@@ -15,9 +15,9 @@ hide:
 
 <p class="showcase-kicker">Open source · on your computer · no subscription</p>
 
-# Fetch your invoices from online portals <span class="showcase-akzent">automatically</span>
+# Your invoices? <span class="showcase-akzent">Abgeholt.</span>
 
-<p class="showcase-claim">No more portal marathon at the end of the month. Abgeholt fetches your invoices from online portals,
+<p class="showcase-claim">No more portal marathon at the end of the month. Abgeholt (German for “picked up”) fetches your invoices from online portals,
 from Amazon to your mobile provider, and passes them on, for example to the Belegt archive or the Haben bookkeeping. Your logins stay
 with you.</p>
 
