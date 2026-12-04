@@ -120,16 +120,13 @@ flowchart LR
 
 ## Abgeholt and the alternatives
 
-Fetching from portals is hard everywhere: portals tie a session to browser and IP, send captchas to data centers and
-ask for a second factor. That's why services such as GetMyInvoices (desktop app next to its cloud) and Tailride
-(desktop app) fetch on your computer too, and Hubdoc stopped fetching with portal logins in 2022.
-Abgeholt takes the same approach; the difference is what's around it.
-
-| | What it is | Abgeholt |
-|---|---|---|
-| Fetching services such as GetMyInvoices or Tailride | Paid (subscription or credits); a desktop app fetches on your computer, the invoices go to the provider's cloud or app; which portals are supported is up to the provider | Open source and free, no account with us; the invoices stay in your data folder and go where you want them via file webhook; every recipe is open, and a missing portal is built by your own AI agent |
-| Invoices by email | Arrive on their own, but not from every portal; many only send “Your invoice is ready” with a link | Fetches them where they really are. For the ones by email, Haben has its own [email import](https://haben.app/belege.html#belege-per-e-mail) |
-| By hand | Every month log in, click, download, rename, upload | Set up once |
+| | Where it fetches | Price | Open source | Where invoices end up | New portals |
+|---|---|---|---|---|---|
+| **Abgeholt** | On your computer | Free | Yes (AGPL-3.0) | Your data folder, then via file webhook wherever you want | Your own AI agent builds the recipe |
+| **GetMyInvoices** | Cloud, plus a desktop app | Subscription | No | GetMyInvoices cloud | Provider's list |
+| **Tailride** | Desktop app (Mac, Windows) | Credits | No | Tailride account | Provider's list |
+| **Dext** (Invoice Fetch) | Cloud | Subscription | No | Dext | Provider's list |
+| **Hubdoc** (Xero) | Stopped fetching via portal logins in 2022 | – | No | – | – |
 
 ## Quick start
 
@@ -402,6 +399,6 @@ More open source apps for your own server, such as the bookkeeping app [Haben](h
 Anyone who runs a modified version of Abgeholt for others over a network must offer them the source code (§ 13 AGPL).<br>
 For IT service providers and hosters: <a href="https://speicherstadt.org/partner/">partner program</a>.<br>
 The portals' terms of use also apply to automated fetching of your own invoices.<br>
-Amazon, eBay, GitHub, Cloudflare, smartmobil.de, Google, Claude, Anthropic, AliExpress, Temu, Bambu Lab, Tesla, CHECK24, ddownload, Bitwarden, GetMyInvoices, Tailride and Hubdoc are trademarks of their respective owners; Abgeholt is not affiliated with these companies.</sub>
+Amazon, eBay, GitHub, Cloudflare, smartmobil.de, Google, Claude, Anthropic, AliExpress, Temu, Bambu Lab, Tesla, CHECK24, ddownload, Bitwarden, GetMyInvoices, Tailride, Dext, Hubdoc and Xero are trademarks of their respective owners; Abgeholt is not affiliated with these companies.</sub>
 
 </div>
