@@ -185,13 +185,16 @@ describe("Umzug alter Ordner", () => {
     expect(await readdir(flatpak)).toEqual(["abgeholt-window"]);
   });
 
-  it("räumt alte Zwischenstände weg, lässt ein altes Profil neben einem neuen aber liegen", async () => {
+  it("räumt alte Zwischenstände und ein altes Profil neben einem neuen weg, das neue bleibt", async () => {
+    // Etwa wenn das Umbenennen beim ersten Start scheiterte (Windows) und das Fenster schon ein neues Profil anlegte
     const t = await testDir("upgrade-beide");
     cleanups.push(t.cleanup);
     for (const folder of [".migrationen", ".migrations", "fenster", "window"])
       await mkdir(join(t.dir, folder, "x"), { recursive: true });
+    await writeFile(join(t.dir, "window", "neu"), "neu");
     await moveLegacyFolders(t.dir, join(t.dir, "home"));
-    expect((await readdir(t.dir)).sort()).toEqual([".migrations", "fenster", "window"]);
+    expect((await readdir(t.dir)).sort()).toEqual([".migrations", "window"]);
+    expect((await readdir(join(t.dir, "window"))).sort()).toEqual(["neu", "x"]);
   });
 
   it("kommt mit einem neuen, leeren Datenordner zurecht", async () => {

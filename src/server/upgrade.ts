@@ -113,16 +113,20 @@ const exists = (path: string) =>
   );
 
 /**
- * Benennt einen alten Ordner (oder eine Datei) um. Liegt der neue schon da, bleibt er: Zwischenstände (`obsolete`)
- * werden dann gelöscht, alles andere bleibt unangetastet liegen.
+ * Benennt einen alten Ordner (oder eine Datei) um. Liegt der neue schon da, bleibt er, und der alte wird gelöscht,
+ * wenn er entbehrlich ist (`obsolete`: Zwischenstände und Fensterprofile mit nur Größe und Lage des Fensters).
  */
 async function move(from: string, to: string, obsolete = false) {
   if (!(await exists(from))) return;
   if (await exists(to)) {
-    if (obsolete) await rm(from, { recursive: true, force: true });
+    if (obsolete)
+      await rm(from, { recursive: true, force: true }).catch((error) =>
+        console.warn(`${from} nicht gelöscht: ${error}`),
+      );
     return;
   }
-  // Etwa unter Windows, solange das alte App-Fenster das Profil offen hält: dann beim nächsten Start
+  // Scheitert etwa unter Windows, solange das alte App-Fenster das Profil offen hält; der Start geht weiter, und
+  // weil dabei schon das neue Profil entsteht, löscht ein späterer Start das alte (obsolete)
   await rename(from, to).catch((error) =>
     console.warn(`${from} nicht nach ${to} umbenannt: ${error}`),
   );
@@ -139,9 +143,9 @@ export async function moveLegacyFolders(dataDir: string, home = homedir()) {
   for (const entry of await readdir(runtime).catch(() => [])) {
     await move(join(runtime, entry, ".vollstaendig"), join(runtime, entry, ".complete"), true);
   }
-  await move(join(dataDir, "fenster"), join(dataDir, WINDOW_PROFILE));
+  await move(join(dataDir, "fenster"), join(dataDir, WINDOW_PROFILE), true);
   for (const id of FLATPAKS) {
     const data = join(home, ".var", "app", id, "data");
-    await move(join(data, "abgeholt-fenster"), join(data, FLATPAK_PROFILE));
+    await move(join(data, "abgeholt-fenster"), join(data, FLATPAK_PROFILE), true);
   }
 }
