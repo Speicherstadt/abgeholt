@@ -24,17 +24,18 @@ export interface OeffnenOptionen {
   oeffnen?: typeof oeffnenAls;
 }
 
+/** null: Dienst antwortet nicht; eine ältere Version ohne die Einstellung antwortet mit 404, dann gilt die Vorgabe */
+const einstellungLesen = (port: string) => (): Promise<Partial<Einstellung> | null> =>
+  fetch(`http://127.0.0.1:${port}/api/v1/settings/window`)
+    .then(async (r) => (r.ok ? ((await r.json()) as Einstellung) : ({} as Partial<Einstellung>)))
+    .catch(() => null);
+
+/** Antwortet auf dem Port schon ein Dienst? */
+export const dienstLaeuft = async (port: string) => (await einstellungLesen(port)()) !== null;
+
 export async function oeffnenBefehl(datenordner: string, optionen: OeffnenOptionen = {}) {
   const port = optionen.port ?? process.env.ABGEHOLT_PORT ?? "4317";
-  // null: Dienst antwortet nicht; eine ältere Version ohne die Einstellung antwortet mit 404, dann gilt die Vorgabe
-  const lesen =
-    optionen.lesen ??
-    (() =>
-      fetch(`http://127.0.0.1:${port}/api/v1/settings/window`)
-        .then(async (r) =>
-          r.ok ? ((await r.json()) as Einstellung) : ({} as Partial<Einstellung>),
-        )
-        .catch(() => null));
+  const lesen = optionen.lesen ?? einstellungLesen(port);
   const starten =
     optionen.starten ??
     (() => {

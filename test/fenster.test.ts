@@ -162,3 +162,34 @@ describe("oeffnenBefehl", () => {
     });
   });
 });
+
+describe("Start ohne Befehl", () => {
+  it("öffnet einen schon laufenden Dienst, statt am belegten Port abzubrechen", async () => {
+    // Startmenü-Eintrag des AppImages: ein zweiter Klick, oder nach install läuft schon der Autostart
+    const laufend = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      fetch: () => Response.json({ oeffnen: "app", browser: null }),
+    });
+    const daten = await testDir("start-ohne-befehl");
+    try {
+      const proc = Bun.spawn(["bun", "src/server/main.ts"], {
+        env: {
+          ...process.env,
+          ABGEHOLT_PORT: String(laufend.port),
+          ABGEHOLT_DATA: daten.dir,
+        },
+        stdout: "pipe",
+        stderr: "pipe",
+      });
+      const fertig = await Promise.race([proc.exited, Bun.sleep(15_000).then(() => "hängt")]);
+      if (fertig === "hängt") proc.kill();
+      expect(await new Response(proc.stderr).text()).not.toContain("EADDRINUSE");
+      expect(fertig).toBe(0);
+      expect(await new Response(proc.stdout).text()).toContain("läuft schon");
+    } finally {
+      laufend.stop(true);
+      await daten.cleanup();
+    }
+  }, 20_000);
+});

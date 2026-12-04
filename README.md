@@ -148,9 +148,6 @@ or as a browser tab (Settings › About › Open as); it is always at <http://lo
 chmod +x abgeholt-linux-x64 && ./abgeholt-linux-x64 install   # macOS: abgeholt-darwin-arm64, Windows: abgeholt-windows-x64.exe install
 ```
 
-On Linux there is also an AppImage (`abgeholt-x86_64.AppImage`, `abgeholt-aarch64.AppImage`): make it executable and
-start it, or set it up the same way with `install`.
-
 The portals need an installed Google Chrome, Microsoft Edge, Brave or Chromium (not as Flatpak or
 Snap; for the interface window a Flatpak works too).
 
