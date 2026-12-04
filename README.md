@@ -2,7 +2,9 @@
 
 <h1>Your invoices? Abgeholt.</h1>
 
-**No more portal marathon at the end of the month.** *Abgeholt* is German for “picked up”.
+<sub><i>Abgeholt</i> is German for “picked up”: your invoices, collected from the portals for you.</sub>
+
+**No more portal marathon at the end of the month.**
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/rechnungen-dunkel.png">
@@ -31,6 +33,8 @@ without your credentials sitting with a third-party service.
 
 🖱️ **[Try the demo](https://speicherstadt.org/abgeholt/demo/)**: with sample data, in your browser, no installation •
 🖼️ **[Tour in pictures](https://speicherstadt.org/abgeholt/#rundgang)**: accounts, invoices, forwarding and recipes
+
+<sub>🇩🇪 Abgeholt holt deine Rechnungen automatisch aus Online-Portalen wie Amazon, eBay, GitHub oder deinem Mobilfunkanbieter und gibt sie weiter, etwa ins Dokumentenarchiv Belegt oder in die Buchhaltung Haben. Open Source, auf deinem eigenen Rechner, ohne Abo. Die App gibt es auf Deutsch und Englisch.</sub>
 
 </div>
 
