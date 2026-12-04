@@ -94,7 +94,7 @@ export async function openPortal(c: Ctx, id: string, url: string) {
     await existing.page.goto(url).catch(() => {});
     return pageSummary(existing);
   }
-  const opened = await openBrowser(c.options.browser ?? {}, { headless: false });
+  const opened = await openBrowser(c.options.browser ?? {}, { headless: false, recipeId: id });
   const context = await opened.newContext(await loadPortalSession(c, id));
   const page = await context.newPage();
   const portal: Portal = { opened, context, page, requests: [], responses: new Map() };

@@ -168,7 +168,10 @@ async function runInBrowser(
 ): Promise<ExecuteResult> {
   let opened: Awaited<ReturnType<typeof openBrowser>>;
   try {
-    opened = await openBrowser(options.browser ?? {}, { headless: recipe.headless !== false });
+    opened = await openBrowser(options.browser ?? {}, {
+      headless: recipe.headless !== false,
+      recipeId: recipe.id,
+    });
   } catch (error) {
     return failed(0, 0, 0, [{ step: "Browser starten", message: errorMessage(error) }]);
   }

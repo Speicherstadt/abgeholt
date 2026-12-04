@@ -94,3 +94,49 @@ describe("Browser-Rezepte", () => {
     });
   });
 });
+
+describe("Sprache und Zeitzone je Land", () => {
+  /** Ruft ein Rezept mit dieser Kennung ab und liefert, was die Seite über Sprache und Zeitzone sagt */
+  async function seenBy(id: string) {
+    let seen = { language: "", timeZone: "" };
+    const probe = defineBrowserRecipe({
+      id,
+      name: id,
+      version: "1.0.0",
+      loginUrl: `${SITE}/login`,
+      isLoggedIn: async () => true,
+      async listInvoices({ page }) {
+        seen = await page.evaluate(() => ({
+          language: navigator.language,
+          timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        }));
+        return [];
+      },
+      download: async () => ({ bytes: pdf }),
+    });
+    const result = await executeRecipe({
+      recipe: probe,
+      secrets: {},
+      since: "2026-01-01",
+      isKnown: () => false,
+      onInvoice: async () => {},
+    });
+    expect(result.status).toBe("ok");
+    return seen;
+  }
+
+  it("ein deutsches Rezept meldet sich deutsch mit Berliner Zeit", async () => {
+    expect(await seenBy("x-de")).toEqual({ language: "de-DE", timeZone: "Europe/Berlin" });
+  });
+
+  it("ein Rezept für das Vereinigte Königreich meldet sich britisch mit Londoner Zeit", async () => {
+    expect(await seenBy("x-uk")).toEqual({ language: "en-GB", timeZone: "Europe/London" });
+  });
+
+  it("ein globales Rezept meldet sich englisch mit der Zeitzone des Rechners", async () => {
+    expect(await seenBy("x")).toEqual({
+      language: "en-US",
+      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    });
+  });
+});

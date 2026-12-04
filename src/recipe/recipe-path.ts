@@ -45,6 +45,57 @@ export function recipePathFromId(id: string): string {
   return country ? `${country[2]}/${country[1]}` : `${GLOBAL_FOLDER}/${id}`;
 }
 
+/** Land eines Rezepts aus seiner Kennung, etwa `amazon-de` → `de`; ein globales wie `github` hat keins (`null`) */
+export function countryOfRecipe(id: string): string | null {
+  return COUNTRY_SUFFIX.exec(id)?.[2] ?? null;
+}
+
+/** Sprache und Zeitzone, mit denen sich der Browser eines Rezepts meldet */
+export interface BrowserRegion {
+  locale?: string;
+  /** Ohne Angabe die Zeitzone des Rechners */
+  timezoneId?: string;
+}
+
+/** Sprache und Zeitzone je Land (Ordner unter recipes/); `uk` ist das Vereinigte Königreich (ISO: GB) */
+const REGIONS: Record<string, Required<BrowserRegion>> = {
+  at: { locale: "de-AT", timezoneId: "Europe/Vienna" },
+  au: { locale: "en-AU", timezoneId: "Australia/Sydney" },
+  ca: { locale: "en-CA", timezoneId: "America/Toronto" },
+  ch: { locale: "de-CH", timezoneId: "Europe/Zurich" },
+  cz: { locale: "cs-CZ", timezoneId: "Europe/Prague" },
+  de: { locale: "de-DE", timezoneId: "Europe/Berlin" },
+  dk: { locale: "da-DK", timezoneId: "Europe/Copenhagen" },
+  es: { locale: "es-ES", timezoneId: "Europe/Madrid" },
+  fi: { locale: "fi-FI", timezoneId: "Europe/Helsinki" },
+  fr: { locale: "fr-FR", timezoneId: "Europe/Paris" },
+  ie: { locale: "en-IE", timezoneId: "Europe/Dublin" },
+  it: { locale: "it-IT", timezoneId: "Europe/Rome" },
+  nl: { locale: "nl-NL", timezoneId: "Europe/Amsterdam" },
+  no: { locale: "nb-NO", timezoneId: "Europe/Oslo" },
+  pl: { locale: "pl-PL", timezoneId: "Europe/Warsaw" },
+  pt: { locale: "pt-PT", timezoneId: "Europe/Lisbon" },
+  se: { locale: "sv-SE", timezoneId: "Europe/Stockholm" },
+  uk: { locale: "en-GB", timezoneId: "Europe/London" },
+  us: { locale: "en-US", timezoneId: "America/New_York" },
+};
+
+/** Länder, für die {@link browserRegion} Sprache und Zeitzone kennt */
+export const REGION_COUNTRIES = Object.keys(REGIONS);
+
+/**
+ * Sprache und Zeitzone für den Browser eines Rezepts, aus dem Land seiner Kennung: `-de` meldet sich deutsch mit
+ * Berliner Zeit, ein globales Rezept englisch (`en-US`) mit der Zeitzone des Rechners, weil es für jedes Land
+ * gilt. Ein Land, das die Tabelle nicht kennt (etwa ein eigenes Rezept für ein neues Land), bekommt nichts Festes,
+ * also die Vorgabe von Playwright (Sprache und Zeitzone des Rechners): Geraten wäre schlechter, denn viele Länder
+ * haben mehrere Sprachen oder Zeitzonen; das Land kommt dann in die Tabelle.
+ */
+export function browserRegion(id: string): BrowserRegion {
+  const country = countryOfRecipe(id);
+  if (country === null) return { locale: "en-US" };
+  return REGIONS[country] ?? {};
+}
+
 /** Wie ein Rezept im Repo den Vertrag importiert (recipes/<land>/<name>/recipe.ts) */
 const REPO_CONTRACT = "../../../src/recipe/contract.ts";
 /** Wie ein eigenes Rezept im Datenordner ihn importiert (recipes/<kennung>/recipe.ts, eine Ebene weniger) */
