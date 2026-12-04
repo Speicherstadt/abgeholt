@@ -1,6 +1,6 @@
-/** Rezept-Katalog: Suche über Name, Kennung und README; Kurzbeschreibung aus dem ersten Absatz. */
+/** Rezept-Katalog: Suche über Name, Kennung und README; Kurzbeschreibung aus dem ersten Absatz; Name des Landes. */
 import { describe, expect, it } from "vitest";
-import { hue, matches, shortDescription } from "../src/ui/catalog.ts";
+import { countryName, hue, matches, shortDescription } from "../src/ui/catalog.ts";
 
 const tesla = {
   id: "tesla",
@@ -35,4 +35,14 @@ it("farbton bleibt je Rezept gleich und liegt im Farbkreis", () => {
   expect(hue("tesla")).toBe(hue("tesla"));
   expect(hue("tesla")).toBeGreaterThanOrEqual(0);
   expect(hue("tesla")).toBeLessThan(360);
+});
+
+describe("ländername", () => {
+  it("nennt das Land in der Sprache der Oberfläche, uk als Vereinigtes Königreich", () => {
+    expect(countryName("de", "de")).toBe("Deutschland");
+    expect(countryName("de", "en")).toBe("Germany");
+    expect(countryName("uk", "en")).toBe("United Kingdom");
+    expect(countryName("uk", "de")).toBe("Vereinigtes Königreich");
+    expect(countryName("at", "de")).toBe("Österreich");
+  });
 });

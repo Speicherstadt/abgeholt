@@ -3,7 +3,7 @@
  * (scripts/screenshots.ts), nie echte Rechnungen. Zeiten relativ zu jetzt, damit die Demo immer frisch aussieht.
  */
 
-import { recipeIdFromPath } from "../../recipe/recipe-path.ts";
+import { countryOfRecipe, recipeIdFromPath } from "../../recipe/recipe-path.ts";
 import type { Account, Delivery, Invoice, Recipe, Run, Webhook } from "../api.ts";
 
 export const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
@@ -39,6 +39,7 @@ export const recipes: Recipe[] = Object.entries(sources).map(([path, source]) =>
     autoLogin: kind === "browser" && /\basync login\(/.test(source),
     origin: "builtin" as const,
     hosts: [],
+    country: countryOfRecipe(id),
   };
 });
 

@@ -95,6 +95,17 @@ describe("Eigene Rezepte", () => {
     expect((await app.service.getRecipeSource("probe")).source).toContain('version: "1.0.1"');
   });
 
+  it("nimmt das Land eines eigenen Rezepts aus der Kennung wie bei den eingebauten", async () => {
+    expect(recipe("probe")?.country).toBeNull();
+    const source = probeRecipe("1.0.0").replace('id: "probe"', 'id: "probe-uk"');
+    expect(await app.service.saveOwnRecipe({ id: "probe-uk", source })).toMatchObject({
+      loaded: true,
+    });
+    expect(recipe("probe-uk")).toMatchObject({ origin: "own", country: "uk" });
+    await app.service.deleteOwnRecipe("probe-uk");
+    expect(recipe("probe-uk")).toBeUndefined();
+  });
+
   it("Testlauf listet und lädt zwei zur Probe, speichert aber nichts", async () => {
     const testRun = await app.service.testRecipe("probe");
     expect(testRun.status).toBe("ok");

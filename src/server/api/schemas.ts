@@ -45,6 +45,12 @@ export const Recipe = z
       .enum(["builtin", "own"])
       .describe("own: im Datenordner, überdeckt ein eingebautes gleicher Kennung"),
     hosts: z.array(z.string()).describe("Domains, die das Rezept aufruft (Angabe, keine Sperre)"),
+    country: z
+      .string()
+      .nullable()
+      .describe(
+        "Land aus dem Ordner (recipes/<land>/), etwa de oder uk; null für ein globales Rezept",
+      ),
   })
   .openapi("Recipe");
 

@@ -16,9 +16,9 @@ flowchart LR
   Du(["👤 you"]) -.->|"sign in once"| Portal
 ```
 
-In the app, **Recipes** shows a catalog: search, filters (All, In use, Own, Browser, API), one card per portal,
-and in the details the README and “Add account”. On top come your own recipes from your data folder
-([Developing recipes › From the app](rezepte-entwickeln.md#aus-der-app)); the same ID overrides a built-in one.
+In the app, **Recipes** shows a catalog: search, a filter by country (from the recipe's folder, “Global” for
+`recipes/global/`), filters (All, In use, Own, Browser, API), one card per portal with its country, and in the
+details the README and “Add account”. On top come your own recipes from your data folder ([Developing recipes › From the app](rezepte-entwickeln.md#aus-der-app)); the same ID overrides a built-in one.
 
 ![Recipes in Abgeholt as a catalog: search, filters and one card per portal](assets/screenshots/rezepte-hell.png#only-light)
 ![Recipes in Abgeholt as a catalog: search, filters and one card per portal](assets/screenshots/rezepte-dunkel.png#only-dark)

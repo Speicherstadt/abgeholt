@@ -77,7 +77,7 @@ Kein Rot/Grün als einziges Merkmal: dazu immer Text. Text auf `--warning-surfac
 | Konten | Liste: Name mit Rezept, Anmeldung, letzter Abruf mit Ergebnis; je Zeile der nächste Schritt als Knopf (Abrufen, Erneut abrufen, Anmelden, Code eingeben), dazu Icons für Neu anmelden, Protokoll, Bearbeiten; „Alle abrufen“ und Hauptaktion „Konto anlegen“ |
 | Rechnungen | Suche, Filter nach Konto und Monat, Anzahl und Summe je Währung; Tabelle neueste zuerst: Datum, Konto, Nummer, Titel, Betrag, Weitergabe, Herunterladen; Klick öffnet die Vorschau im breiten Dialog; 100 Zeilen, dann „weitere anzeigen“ |
 | Weitergabe | Hauptaktion „Haben anbinden“ (Adresse und Token), daneben „Anderes Ziel“ für jeden Datei-Webhook; Ziele als Liste, darunter die Zustellungen, Gescheiterte und Wartende zuerst |
-| Rezepte | Karten je Rezept mit Art (API, Browser), Version und README als Text mit Listen und Links (eigene kleine Darstellung, kein HTML); Ladefehler oben |
+| Rezepte | Suche, Auswahl „Land“ (nur Länder mit Rezepten, „Global“ zuletzt) und Filter als Knopfleiste; Karten je Rezept mit Art (API, Browser), Land (Name in der Sprache der Oberfläche), Version und README als Text mit Listen und Links (eigene kleine Darstellung, kein HTML); Ladefehler oben |
 | Einstellungen | Je Bereich Erklärung links, Formular rechts: Postfach für Einmalcodes mit Anbieter-Vorlagen und „Verbindung testen“, Sprache |
 
 ## Komponenten
