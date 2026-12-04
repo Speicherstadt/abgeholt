@@ -340,5 +340,10 @@
         "countPlural=other": "{count} Mails senden"
       }
     }
-  ]
+  ],
+  "provider_hint_gmail": "Gmail braucht ein App-Passwort statt deines normalen Passworts; dafür muss die Bestätigung in zwei Schritten an sein.",
+  "provider_hint_gmail_link": "App-Passwort anlegen",
+  "provider_hint_gmx": "Bei GMX erlaubst du zuerst in den E-Mail-Einstellungen den Zugriff per POP3/IMAP; mit Zwei-Faktor-Anmeldung brauchst du ein App-Passwort.",
+  "provider_hint_webde": "Bei web.de erlaubst du zuerst in den E-Mail-Einstellungen den Zugriff per POP3/IMAP; mit Zwei-Faktor-Anmeldung brauchst du ein App-Passwort.",
+  "provider_hint_guide_link": "So legst du ein App-Passwort an"
 }

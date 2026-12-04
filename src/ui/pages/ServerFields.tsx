@@ -1,5 +1,5 @@
 /** Anbieter-Vorlage mit Server und Port, für das Postfach (IMAP) und den Versand (SMTP) in den Einstellungen. */
-import { For } from "solid-js";
+import { For, Show } from "solid-js";
 import { Input } from "../components/input.tsx";
 import { Select } from "../components/select.tsx";
 import { m } from "../paraglide/messages.js";
@@ -12,6 +12,50 @@ const PROVIDER_NAMES: Record<string, string> = {
   posteo: "Posteo",
   mailboxorg: "mailbox.org",
 };
+
+/**
+ * Hinweis zum App-Passwort je Anbieter, mit Link auf die Seite des Anbieters (Stand 12/2026):
+ * Gmail support.google.com/accounts/answer/185833 (App-Passwörter nur mit Bestätigung in zwei Schritten; nennt
+ * myaccount.google.com/apppasswords als Seite zum Anlegen), GMX hilfe.gmx.net/sicherheit/2fa/anwendungsspezifisches-passwort.html
+ * und hilfe.gmx.net/pop-imap/einschalten.html (POP3/IMAP erst einschalten), web.de entsprechend unter hilfe.web.de.
+ */
+// i18n-ignore: Adressen
+const PROVIDER_HELP: Record<string, { text: () => string; link: () => string; url: string }> = {
+  gmail: {
+    text: m.provider_hint_gmail,
+    link: m.provider_hint_gmail_link,
+    url: "https://myaccount.google.com/apppasswords",
+  },
+  gmx: {
+    text: m.provider_hint_gmx,
+    link: m.provider_hint_guide_link,
+    url: "https://hilfe.gmx.net/sicherheit/2fa/anwendungsspezifisches-passwort.html",
+  },
+  webde: {
+    text: m.provider_hint_webde,
+    link: m.provider_hint_guide_link,
+    url: "https://hilfe.web.de/sicherheit/2fa/anwendungsspezifisches-passwort.html",
+  },
+};
+
+/** Hinweis zur gewählten Vorlage, etwa dass Gmail ein App-Passwort braucht; Link in neuem Tab */
+const ProviderHelp = (props: { provider: string }) => (
+  <Show when={PROVIDER_HELP[props.provider]}>
+    {(help) => (
+      <p class="-mt-2 text-meta text-muted-foreground">
+        {help().text()}{" "}
+        <a
+          href={help().url}
+          target="_blank"
+          rel="noopener"
+          class="text-foreground underline underline-offset-4"
+        >
+          {help().link()}
+        </a>
+      </p>
+    )}
+  </Show>
+);
 
 /** Anbieter-Vorlage, Server und Port; eine Vorlage füllt Server und Port aus */
 export const ServerFields = (props: {
@@ -49,6 +93,7 @@ export const ServerFields = (props: {
           )}
         </For>
       </Select>
+      <ProviderHelp provider={provider()} />
       <div class="grid grid-cols-[minmax(0,1fr)_7rem] gap-3">
         <Input
           label={props.label}

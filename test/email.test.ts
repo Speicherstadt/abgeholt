@@ -327,3 +327,28 @@ describe("Versand ohne Verschlüsselung", () => {
     }
   });
 });
+
+describe("App-Passwort verlangt", () => {
+  it("stellt der rohen Antwort 534 5.7.9 einen verständlichen Satz voran, ohne Zugangsdaten", async () => {
+    // So antwortet Gmail auf das normale Passwort (mehrzeilige Antwort, RFC 5321 Abschnitt 4.2.1)
+    const server = await startSmtpServer();
+    server.replies.auth =
+      "534-5.7.9 Application-specific password required. For more information, go to\r\n534 5.7.9  https://support.google.com/mail/?p=InvalidSecondFactor x1-20020a";
+    try {
+      const result = await sendMail(
+        { host: "127.0.0.1", port: server.port, user: "abgeholt@example.org", password: PASSWORD },
+        { from: "abgeholt@example.org", to: "a@b.example", subject: "x", text: "y" },
+        { plain: true },
+      );
+      expect(result).toMatchObject({ ok: false, code: 534 });
+      const error = result.ok ? "" : result.error;
+      expect(error).toMatch(
+        /^Der Anbieter verlangt ein App-Passwort statt deines normalen Passworts\./,
+      );
+      expect(error).toContain("5.7.9 Application-specific password required");
+      expect(error).not.toContain(PASSWORD);
+    } finally {
+      await server.close();
+    }
+  });
+});

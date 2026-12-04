@@ -340,5 +340,10 @@
         "countPlural=other": "Send {count} e-mails"
       }
     }
-  ]
+  ],
+  "provider_hint_gmail": "Gmail needs an app password instead of your normal password; 2-Step Verification must be on for that.",
+  "provider_hint_gmail_link": "Create an app password",
+  "provider_hint_gmx": "At GMX, first allow POP3/IMAP access in the e-mail settings; with two-factor sign-in you need an app password.",
+  "provider_hint_webde": "At web.de, first allow POP3/IMAP access in the e-mail settings; with two-factor sign-in you need an app password.",
+  "provider_hint_guide_link": "How to create an app password"
 }

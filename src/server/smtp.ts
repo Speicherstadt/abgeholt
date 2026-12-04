@@ -43,10 +43,16 @@ function failure(error: unknown): SendResult {
     };
   }
   if (hasCode) {
+    const raw = `SMTP ${response || e.responseCode}`;
+    // 534 5.7.9 (RFC 4954, Abschnitt 6): Der Anbieter will ein App-Passwort, etwa Gmail mit Bestätigung in zwei Schritten
+    const appPassword =
+      e.responseCode === 534 && /5\.7\.9|application-specific password/i.test(response);
     return {
       ok: false,
       code: e.responseCode as number,
-      error: `SMTP ${response || e.responseCode}`,
+      error: appPassword
+        ? `Der Anbieter verlangt ein App-Passwort statt deines normalen Passworts. Leg es in deinem Konto beim Anbieter an und trag es hier ein (${raw})`
+        : raw,
     };
   }
   const kind = e.code ? `${e.code}: ` : "";
