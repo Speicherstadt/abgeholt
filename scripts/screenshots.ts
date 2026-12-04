@@ -4,19 +4,16 @@
  * Schreibt docs/assets/screenshots/{konten,rechnungen,weitergabe,rezepte,rezept-erstellen,ki}-{hell,dunkel}.png,
  * 1280 × 800 Pixel (16:10).
  */
-import { mkdir, readFile, rm } from "node:fs/promises";
+import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium } from "playwright";
+import en from "../messages/en.json";
 import { createApp } from "../src/server/app.ts";
 import { openDb } from "../src/server/db/index.ts";
 import { deliveries, invoices, runs } from "../src/server/db/schema.ts";
 import { storeInvoiceFile } from "../src/server/storage.ts";
 
-/** The English interface (the docs are English), with German sample data; labels from the messages. */
-const en = JSON.parse(
-  await readFile(join(import.meta.dirname, "../messages/en.json"), "utf8"),
-) as Record<string, string>;
-
+// Englische Oberfläche wie die Doku, mit deutschen Beispieldaten; die Beschriftungen kommen aus messages/en.json
 const root = join(import.meta.dirname, "..");
 const dataDir = join(root, ".test-data", "screenshots");
 const outDir = join(root, "docs", "assets", "screenshots");
