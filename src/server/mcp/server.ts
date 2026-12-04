@@ -64,11 +64,11 @@ function createServer(service: Service, access: Access, base: string): McpServer
         inputSchema: tool.input,
         annotations: {
           title: tool.title,
-          readOnlyHint: !tool.schreibt,
+          readOnlyHint: !tool.writes,
           destructiveHint: false,
-          idempotentHint: !tool.schreibt,
+          idempotentHint: !tool.writes,
           // Abrufen spricht mit den Portalen
-          openWorldHint: Boolean(tool.schreibt),
+          openWorldHint: Boolean(tool.writes),
         },
       },
       async (args: Record<string, unknown>) => {

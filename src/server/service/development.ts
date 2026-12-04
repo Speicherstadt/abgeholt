@@ -13,10 +13,10 @@ import { executeRecipe } from "../../recipe/execute.ts";
 import { settings } from "../db/schema.ts";
 import { accountRow, loadSession, saveSession } from "./accounts.ts";
 import { type Ctx, ServiceError } from "./context.ts";
-import { testlaufMerken } from "./einreichen.ts";
 import { mailCodeFor, readAccess } from "./runs.ts";
+import { rememberTestRun } from "./submission.ts";
 
-interface Anfrage {
+interface PortalRequest {
   methode: string;
   url: string;
   status: number;
@@ -28,54 +28,54 @@ interface Portal {
   opened: OpenBrowser;
   context: BrowserContext;
   page: Page;
-  anfragen: Anfrage[];
+  requests: PortalRequest[];
   /** Antworten mit Daten (fetch, xhr, Dokument), neueste zuletzt, zum Nachlesen des Inhalts */
-  antworten: Map<string, Response>;
+  responses: Map<string, Response>;
 }
 
-const portale = new WeakMap<Ctx, Map<string, Portal>>();
-const offen = (c: Ctx) => {
-  const vorhanden = portale.get(c);
-  if (vorhanden) return vorhanden;
-  const neu = new Map<string, Portal>();
-  portale.set(c, neu);
-  return neu;
+const portals = new WeakMap<Ctx, Map<string, Portal>>();
+const openPortals = (c: Ctx) => {
+  const existing = portals.get(c);
+  if (existing) return existing;
+  const created = new Map<string, Portal>();
+  portals.set(c, created);
+  return created;
 };
 
-const MAX_ANFRAGEN = 400;
-const MAX_ANTWORTEN = 150;
-const kuerzen = (text: string, max: number) =>
+const MAX_REQUESTS = 400;
+const MAX_RESPONSES = 150;
+const truncate = (text: string, max: number) =>
   text.length > max ? `${text.slice(0, max)}\n… (${text.length - max} Zeichen gekürzt)` : text;
 
-const schluessel = (id: string) => `entwicklung:${id}`;
+const settingsKey = (id: string) => `entwicklung:${id}`;
 
-async function sitzungLaden(c: Ctx, id: string): Promise<Session | null> {
+async function loadPortalSession(c: Ctx, id: string): Promise<Session | null> {
   const row = c.db
     .select()
     .from(settings)
-    .where(eq(settings.key, schluessel(id)))
+    .where(eq(settings.key, settingsKey(id)))
     .get();
   if (!row) return null;
   const { state } = await c.cipher.decrypt(row.valueCiphertext);
   return state ? (JSON.parse(state) as Session) : null;
 }
 
-async function sitzungSpeichern(c: Ctx, id: string, session: Session) {
+async function savePortalSession(c: Ctx, id: string, session: Session) {
   const valueCiphertext = await c.cipher.encrypt({ state: JSON.stringify(session) });
   c.db
     .insert(settings)
-    .values({ key: schluessel(id), valueCiphertext, updatedAt: c.iso() })
+    .values({ key: settingsKey(id), valueCiphertext, updatedAt: c.iso() })
     .onConflictDoUpdate({ target: settings.key, set: { valueCiphertext, updatedAt: c.iso() } })
     .run();
 }
 
-const pruefeKennung = (id: string) => {
+const checkId = (id: string) => {
   if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(id))
     throw new ServiceError(400, "Kennung: Kleinbuchstaben, Ziffern und -, etwa stadtwerke-xy");
 };
 
-function portalOderFehler(c: Ctx, id: string): Portal {
-  const portal = offen(c).get(id);
+function portalOrThrow(c: Ctx, id: string): Portal {
+  const portal = openPortals(c).get(id);
   if (!portal)
     throw new ServiceError(
       409,
@@ -86,98 +86,98 @@ function portalOderFehler(c: Ctx, id: string): Portal {
 
 /** Öffnet das Portal sichtbar (oder geht im offenen Fenster zur Adresse); anmelden tut sich der Mensch selbst */
 export async function openPortal(c: Ctx, id: string, url: string) {
-  pruefeKennung(id);
+  checkId(id);
   if (!/^https:\/\//.test(url)) throw new ServiceError(400, "Adresse muss mit https:// beginnen");
-  const vorhanden = offen(c).get(id);
-  if (vorhanden && !vorhanden.page.isClosed()) {
-    await vorhanden.page.goto(url).catch(() => {});
-    return seiteKurz(vorhanden);
+  const existing = openPortals(c).get(id);
+  if (existing && !existing.page.isClosed()) {
+    await existing.page.goto(url).catch(() => {});
+    return pageSummary(existing);
   }
   const opened = await openBrowser(c.options.browser ?? {}, { headless: false });
-  const context = await opened.newContext(await sitzungLaden(c, id));
+  const context = await opened.newContext(await loadPortalSession(c, id));
   const page = await context.newPage();
-  const portal: Portal = { opened, context, page, anfragen: [], antworten: new Map() };
+  const portal: Portal = { opened, context, page, requests: [], responses: new Map() };
   context.on("response", (r) => {
     const art = r.request().resourceType();
-    portal.anfragen.push({
+    portal.requests.push({
       methode: r.request().method(),
       url: r.url(),
       status: r.status(),
       art,
       inhalt: r.headers()["content-type"]?.split(";")[0] ?? "",
     });
-    if (portal.anfragen.length > MAX_ANFRAGEN) portal.anfragen.shift();
+    if (portal.requests.length > MAX_REQUESTS) portal.requests.shift();
     if (art === "fetch" || art === "xhr" || art === "document") {
-      portal.antworten.delete(r.url());
-      portal.antworten.set(r.url(), r);
-      if (portal.antworten.size > MAX_ANTWORTEN)
-        portal.antworten.delete(portal.antworten.keys().next().value!);
+      portal.responses.delete(r.url());
+      portal.responses.set(r.url(), r);
+      if (portal.responses.size > MAX_RESPONSES)
+        portal.responses.delete(portal.responses.keys().next().value!);
     }
   });
   // Nach jedem Laden die Sitzung sichern: schließt der Mensch das Fenster, bleibt die Anmeldung erhalten
   page.on("load", () => {
     void context
       .storageState()
-      .then((s) => sitzungSpeichern(c, id, s))
+      .then((s) => savePortalSession(c, id, s))
       .catch(() => {});
   });
   page.on("close", () => {
-    offen(c).delete(id);
+    openPortals(c).delete(id);
     void opened.close();
   });
-  offen(c).set(id, portal);
+  openPortals(c).set(id, portal);
   await page.goto(url).catch(() => {});
   await page.bringToFront().catch(() => {});
-  return seiteKurz(portal);
+  return pageSummary(portal);
 }
 
-const seiteKurz = async (p: Portal) => ({ url: p.page.url(), titel: await p.page.title() });
+const pageSummary = async (p: Portal) => ({ url: p.page.url(), titel: await p.page.title() });
 
 /** Was gerade im Fenster steht: Adresse, Titel und die Seite als Barrierefreiheitsbaum (Text, Links, Felder) */
 export async function readPortalPage(c: Ctx, id: string) {
-  const portal = portalOderFehler(c, id);
-  const baum = await portal.page
+  const portal = portalOrThrow(c, id);
+  const tree = await portal.page
     .locator("body")
     .ariaSnapshot({ timeout: 10_000 })
     .catch((e: unknown) => `(Seite nicht lesbar: ${e instanceof Error ? e.message : String(e)})`);
-  return { ...(await seiteKurz(portal)), seite: kuerzen(baum, 30_000) };
+  return { ...(await pageSummary(portal)), seite: truncate(tree, 30_000) };
 }
 
 /** Letzte Anfragen des Fensters; Vorgabe nur Daten (fetch, xhr) und Seiten */
-export function readPortalNetwork(c: Ctx, id: string, input: { filter?: string; alle?: boolean }) {
-  const portal = portalOderFehler(c, id);
+export function readPortalNetwork(c: Ctx, id: string, input: { filter?: string; all?: boolean }) {
+  const portal = portalOrThrow(c, id);
   const f = input.filter?.toLowerCase();
-  return portal.anfragen
-    .filter((a) => input.alle || ["fetch", "xhr", "document"].includes(a.art))
+  return portal.requests
+    .filter((a) => input.all || ["fetch", "xhr", "document"].includes(a.art))
     .filter((a) => !f || a.url.toLowerCase().includes(f))
     .slice(-100)
-    .map((a) => ({ ...a, url: kuerzen(a.url, 400) }));
+    .map((a) => ({ ...a, url: truncate(a.url, 400) }));
 }
 
 /** Inhalt einer Antwort aus dem Netzwerk (JSON, HTML, Text), gekürzt */
 export async function readPortalResponse(c: Ctx, id: string, url: string) {
-  const portal = portalOderFehler(c, id);
-  const antwort =
-    portal.antworten.get(url) ??
-    [...portal.antworten.entries()].reverse().find(([u]) => u.includes(url))?.[1];
-  if (!antwort)
+  const portal = portalOrThrow(c, id);
+  const response =
+    portal.responses.get(url) ??
+    [...portal.responses.entries()].reverse().find(([u]) => u.includes(url))?.[1];
+  if (!response)
     throw new ServiceError(404, "Keine solche Antwort; portal_netzwerk zeigt die Adressen");
-  const typ = antwort.headers()["content-type"] ?? "";
+  const typ = response.headers()["content-type"] ?? "";
   if (!/json|text|html|xml|javascript/.test(typ))
-    return { url: antwort.url(), status: antwort.status(), typ, inhalt: "(keine Textdaten)" };
-  const text = await antwort.text().catch(() => "(Inhalt nicht mehr verfügbar)");
-  return { url: antwort.url(), status: antwort.status(), typ, inhalt: kuerzen(text, 40_000) };
+    return { url: response.url(), status: response.status(), typ, inhalt: "(keine Textdaten)" };
+  const text = await response.text().catch(() => "(Inhalt nicht mehr verfügbar)");
+  return { url: response.url(), status: response.status(), typ, inhalt: truncate(text, 40_000) };
 }
 
 /** Sitzung sichern und das Fenster schließen */
 export async function closePortal(c: Ctx, id: string) {
-  const portal = offen(c).get(id);
+  const portal = openPortals(c).get(id);
   if (!portal) return { geschlossen: false };
   await portal.context
     .storageState()
-    .then((s) => sitzungSpeichern(c, id, s))
+    .then((s) => savePortalSession(c, id, s))
     .catch(() => {});
-  offen(c).delete(id);
+  openPortals(c).delete(id);
   await portal.context.close().catch(() => {});
   await portal.opened.close();
   return { geschlossen: true };
@@ -185,30 +185,30 @@ export async function closePortal(c: Ctx, id: string) {
 
 /** Schließt alle Fenster (beim Beenden) */
 export async function closeAllPortals(c: Ctx) {
-  await Promise.all([...offen(c).keys()].map((id) => closePortal(c, id)));
+  await Promise.all([...openPortals(c).keys()].map((id) => closePortal(c, id)));
 }
 
 /**
- * Testlauf: listet die Rechnungen ab `since` und lädt bis zu zwei zur Probe, ohne etwas zu speichern. Mit `konto` mit
+ * Testlauf: listet die Rechnungen ab `since` und lädt bis zu zwei zur Probe, ohne etwas zu speichern. Mit `accountId` mit
  * Geheimnissen, Zugangsdaten und Sitzung dieses Kontos (für API-Rezepte nötig), sonst mit der Sitzung des Fensters.
  */
 export async function testRecipe(
   c: Ctx,
   id: string,
-  input: { since?: string; konto?: string | null } = {},
+  input: { since?: string; accountId?: string | null } = {},
 ) {
   const loaded = c.recipes.get(id);
   if (!loaded) {
-    const fehler = c.state.eigeneFehler.find((e) => e.id === id);
+    const loadError = c.state.ownErrors.find((e) => e.id === id);
     throw new ServiceError(
       400,
-      fehler
-        ? `Rezept lädt nicht: ${fehler.message}`
+      loadError
+        ? `Rezept lädt nicht: ${loadError.message}`
         : `Kein Rezept „${id}“; zuerst rezept_speichern`,
     );
   }
   const recipe = loaded.recipe;
-  const account = input.konto ? accountRow(c, input.konto) : null;
+  const account = input.accountId ? accountRow(c, input.accountId) : null;
   if (account && account.recipeId !== id)
     throw new ServiceError(400, `Das Konto nutzt das Rezept „${account.recipeId}“, nicht „${id}“`);
   if (!account && (recipe.secrets ?? []).length > 0)
@@ -218,32 +218,32 @@ export async function testRecipe(
     );
 
   // Offenes Fenster: dessen aktuelle Sitzung nehmen
-  const portal = offen(c).get(id);
-  if (portal) await portal.context.storageState().then((s) => sitzungSpeichern(c, id, s));
+  const portal = openPortals(c).get(id);
+  if (portal) await portal.context.storageState().then((s) => savePortalSession(c, id, s));
 
-  const zugang = account ? await readAccess(c, account) : { secrets: {}, credentials: null };
+  const access = account ? await readAccess(c, account) : { secrets: {}, credentials: null };
   const log: string[] = [];
-  const gelistet: InvoiceRef[] = [];
+  const listed: InvoiceRef[] = [];
   const proben: { id: string; art: string; bytes: number; dateiname: string | null }[] = [];
-  const probe = {
+  const probeRecipe = {
     ...recipe,
     listInvoices: async (ctx: never, options: { since: string }) => {
-      const liste = await (recipe.listInvoices as (c: never, o: unknown) => Promise<InvoiceRef[]>)(
+      const list = await (recipe.listInvoices as (c: never, o: unknown) => Promise<InvoiceRef[]>)(
         ctx,
         options,
       );
-      gelistet.push(...liste);
-      return liste;
+      listed.push(...list);
+      return list;
     },
   } as Recipe;
   const since =
     input.since ?? new Date(c.now().getTime() - 365 * 86_400_000).toISOString().slice(0, 10);
   const result = await executeRecipe({
-    recipe: probe,
-    secrets: zugang.secrets,
-    credentials: zugang.credentials,
-    session: account ? await loadSession(c, account) : await sitzungLaden(c, id),
-    onSession: (s) => (account ? saveSession(c, account.id, s) : sitzungSpeichern(c, id, s)),
+    recipe: probeRecipe,
+    secrets: access.secrets,
+    credentials: access.credentials,
+    session: account ? await loadSession(c, account) : await loadPortalSession(c, id),
+    onSession: (s) => (account ? saveSession(c, account.id, s) : savePortalSession(c, id, s)),
     browser: c.options.browser,
     since,
     // Nach zwei Proben gilt der Rest als bekannt: der Test lädt nicht alles
@@ -261,20 +261,20 @@ export async function testRecipe(
     fetch: c.options.fetch,
   });
   // Bestanden: für das Einreichen merken, gebunden an diesen Stand des Rezepts
-  if (result.status === "ok" && gelistet.length > 0 && proben.length > 0)
-    await testlaufMerken(c, id, gelistet.length, proben.length);
+  if (result.status === "ok" && listed.length > 0 && proben.length > 0)
+    await rememberTestRun(c, id, listed.length, proben.length);
   return {
     status: result.status,
     hinweis:
       result.status === "login_required"
         ? "Nicht angemeldet: portal_oeffnen mit der Login-Seite, den Nutzer anmelden lassen, dann erneut testen"
-        : result.status === "ok" && gelistet.length > 0 && proben.length > 0
+        : result.status === "ok" && listed.length > 0 && proben.length > 0
           ? "Bestanden: Rechnungen gefunden und als Datei geladen"
           : result.status === "ok"
             ? "Lief durch, aber ohne Rechnung zum Prüfen; since früher setzen oder die Liste prüfen"
             : "Gescheitert: Schritt und Meldung in fehler",
-    gefunden: gelistet.length,
-    rechnungen: gelistet.slice(0, 15).map((i) => ({
+    gefunden: listed.length,
+    rechnungen: listed.slice(0, 15).map((i) => ({
       id: i.id,
       datum: i.date,
       betrag: i.total === undefined ? null : i.total / 100,

@@ -5,11 +5,11 @@ import { Hono } from "hono";
 import { serveStatic } from "hono/bun";
 import type { BrowserSettings } from "../recipe/browser.ts";
 import { type LoadedRecipe, loadRecipes, type RecipeLoadError } from "../recipe/loader.ts";
+import { accessGuard } from "./access-guard.ts";
 import { createApi, localGuard } from "./api.ts";
 import { openDb } from "./db/index.ts";
 import { loadCipher } from "./secrets.ts";
 import { createService } from "./service.ts";
-import { zugangGuard } from "./zugang-guard.ts";
 
 export interface AppConfig {
   dataDir: string;
@@ -23,7 +23,7 @@ export interface AppConfig {
   /** Ordner der Migrationen, falls nicht drizzle/ im Repo */
   migrationsFolder?: string;
   /** Desktop-Meldung, wenn ein Konto dich braucht */
-  notify?: (titel: string, text: string) => void;
+  notify?: (title: string, text: string) => void;
   allowedHosts?: string[];
   browser?: BrowserSettings;
   fetch?: typeof fetch;
@@ -51,14 +51,14 @@ export async function createApp(config: AppConfig) {
   });
 
   // Eigene Rezepte aus dem Datenordner (von dir oder deinem Agenten), über den eingebauten
-  const eigene = await service.loadOwnRecipes();
-  for (const e of eigene.fehler) console.warn(`Eigenes Rezept ${e.id} nicht geladen: ${e.message}`);
+  const own = await service.loadOwnRecipes();
+  for (const e of own.errors) console.warn(`Eigenes Rezept ${e.id} nicht geladen: ${e.message}`);
 
   const app = new Hono();
-  // Mit Token (MCP unter /api/mcp, REST mit Bearer) prüft zugangGuard, sonst Host und Origin (localGuard)
+  // Mit Token (MCP unter /api/mcp, REST mit Bearer) prüft accessGuard, sonst Host und Origin (localGuard)
   app.use(
     "*",
-    zugangGuard(service, localGuard(config.allowedHosts ?? ["localhost", "127.0.0.1", "::1"])),
+    accessGuard(service, localGuard(config.allowedHosts ?? ["localhost", "127.0.0.1", "::1"])),
   );
   app.route("/api/v1", createApi(service));
   app.all("/api/*", (c) =>
@@ -78,18 +78,18 @@ export async function createApp(config: AppConfig) {
   if (timer) void service.processDueDeliveries();
 
   // Zeitplan „Automatisch abrufen“: jede Minute schauen, ob er fällig ist (auch gleich nach dem Start)
-  const zeitplan =
+  const scheduleTimer =
     interval > 0
       ? setInterval(() => void service.runScheduleIfDue().catch(console.error), 60_000)
       : null;
-  if (zeitplan) void service.runScheduleIfDue().catch(console.error);
+  if (scheduleTimer) void service.runScheduleIfDue().catch(console.error);
 
   return {
     app,
     service,
     async close() {
       if (timer) clearInterval(timer);
-      if (zeitplan) clearInterval(zeitplan);
+      if (scheduleTimer) clearInterval(scheduleTimer);
       await service.idle();
       await service.closeAllPortals();
       db.$client.close();
@@ -101,9 +101,9 @@ export async function createApp(config: AppConfig) {
 function serveEmbedded(app: Hono, files: Map<string, string>) {
   app.get("*", (c) => {
     const path = new URL(c.req.url).pathname;
-    const datei = files.get(path === "/" ? "/index.html" : path) ?? files.get("/index.html");
-    if (!datei) return c.notFound();
-    const file = Bun.file(datei);
+    const filePath = files.get(path === "/" ? "/index.html" : path) ?? files.get("/index.html");
+    if (!filePath) return c.notFound();
+    const file = Bun.file(filePath);
     // Dateien mit Hash im Namen ändern sich nie; index.html immer frisch
     const cache = path.startsWith("/assets/") ? "public, max-age=31536000, immutable" : "no-cache";
     return new Response(file, { headers: { "Content-Type": file.type, "Cache-Control": cache } });

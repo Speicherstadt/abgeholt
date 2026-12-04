@@ -1,0 +1,163 @@
+/**
+ * Zugang für KI-Assistenten (MCP unter /api/mcp) und Programme (REST mit Bearer-Token): ohne eingeschalteten Zugang
+ * und gültiges Token nichts, Werkzeuge und Routen nur mit dem passenden Recht, jeder Aufruf im Protokoll.
+ */
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { requiredScope } from "../src/server/access-guard.ts";
+import { createApp } from "../src/server/app.ts";
+import { rateLimited } from "../src/server/mcp/server.ts";
+import { testDir } from "./helpers.ts";
+
+let app: Awaited<ReturnType<typeof createApp>>;
+let cleanup: () => Promise<void>;
+
+beforeAll(async () => {
+  const t = await testDir("zugang");
+  cleanup = t.cleanup;
+  app = await createApp({ dataDir: t.dir, recipesDir: "recipes", deliveryIntervalMs: 0 });
+  await app.service.createAccount({
+    recipeId: "cloudflare",
+    name: "Cloudflare",
+    secrets: { token: "x" },
+  });
+});
+
+afterAll(async () => {
+  await app.close();
+  await cleanup();
+});
+
+/** Aus der Oberfläche (localhost, ohne Token) */
+async function uiRequest(method: string, path: string, body?: unknown) {
+  const response = await app.app.request(`http://localhost/api/v1${path}`, {
+    method,
+    headers: { host: "localhost", ...(body ? { "content-type": "application/json" } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const text = await response.text();
+  return { status: response.status, json: text ? JSON.parse(text) : null };
+}
+
+/** Mit Token, von einem anderen Rechner (Host nicht localhost) */
+async function withToken(token: string, method: string, path: string, body?: unknown) {
+  const response = await app.app.request(`http://rechner.lan${path}`, {
+    method,
+    headers: {
+      host: "rechner.lan",
+      authorization: `Bearer ${token}`,
+      ...(body ? { "content-type": "application/json" } : {}),
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  return { status: response.status, text: await response.text() };
+}
+
+/** Eine JSON-RPC-Nachricht an /api/mcp */
+async function mcpCall(token: string, method: string, params: unknown = {}) {
+  const response = await app.app.request("http://localhost/api/mcp", {
+    method: "POST",
+    headers: {
+      host: "localhost",
+      authorization: `Bearer ${token}`,
+      "content-type": "application/json",
+      accept: "application/json, text/event-stream",
+    },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+  });
+  const text = await response.text();
+  return { status: response.status, json: text ? JSON.parse(text) : null };
+}
+
+const newToken = async (scopes: string[]) =>
+  (await uiRequest("POST", "/settings/access/tokens", { name: `Test ${scopes.join("+")}`, scopes }))
+    .json.token as string;
+
+describe("Zugang mit API-Token", () => {
+  it("ist ausgeschaltet, bis man ihn einschaltet; das Token steht nur einmal im Klartext", async () => {
+    const created = await uiRequest("POST", "/settings/access/tokens", {
+      name: "Claude Code",
+      scopes: ["lesen"],
+    });
+    expect(created.status).toBe(201);
+    expect(created.json.token).toMatch(/^abg_/);
+    expect(JSON.stringify((await uiRequest("GET", "/settings/access")).json)).not.toContain(
+      created.json.token,
+    );
+
+    expect((await withToken(created.json.token, "GET", "/api/v1/accounts")).status).toBe(401);
+    await uiRequest("PUT", "/settings/access", { enabled: true });
+    expect((await withToken(created.json.token, "GET", "/api/v1/accounts")).status).toBe(200);
+    expect((await withToken("abg_falsch", "GET", "/api/v1/accounts")).status).toBe(401);
+  });
+
+  it("REST nur mit dem passenden Recht, nie die Einstellungen; alles im Protokoll", async () => {
+    const readToken = await newToken(["lesen"]);
+    const runToken = await newToken(["abrufen"]);
+    const account = (await uiRequest("GET", "/accounts")).json.data[0].id;
+
+    expect((await withToken(readToken, "GET", "/api/v1/invoices")).status).toBe(200);
+    expect((await withToken(readToken, "POST", "/api/v1/runs/all")).status).toBe(403);
+    expect((await withToken(runToken, "GET", "/api/v1/invoices")).status).toBe(403);
+    expect((await withToken(readToken, "GET", "/api/v1/settings/access")).status).toBe(403);
+    expect((await withToken(readToken, "POST", "/api/v1/accounts", {})).status).toBe(403);
+    expect(requiredScope("POST", `/api/v1/accounts/${account}/runs`)).toBe("abrufen");
+    expect(requiredScope("DELETE", `/api/v1/accounts/${account}`)).toBeNull();
+
+    const calls = (await uiRequest("GET", "/settings/access")).json.calls;
+    expect(calls[0]).toMatchObject({ was: "GET /api/v1/invoices", ok: true });
+  });
+
+  it("MCP: Werkzeuge je nach Recht, Aufrufe mit Antwort und Protokoll", async () => {
+    const readToken = await newToken(["lesen"]);
+    const bothToken = await newToken(["lesen", "abrufen"]);
+
+    expect((await mcpCall("abg_falsch", "tools/list")).status).toBe(401);
+    const init = await mcpCall(readToken, "initialize", {
+      protocolVersion: "2025-06-18",
+      capabilities: {},
+      clientInfo: { name: "test", version: "1" },
+    });
+    expect(init.json.result.serverInfo.name).toBe("abgeholt");
+
+    const toolNames = async (token: string) =>
+      (await mcpCall(token, "tools/list")).json.result.tools.map((t: { name: string }) => t.name);
+    expect(await toolNames(readToken)).toEqual([
+      "uebersicht",
+      "konten",
+      "rechnungen",
+      "zustellungen",
+    ]);
+    expect(await toolNames(bothToken)).toContain("abrufen");
+
+    const overview = await mcpCall(readToken, "tools/call", { name: "uebersicht", arguments: {} });
+    const data = JSON.parse(overview.json.result.content[0].text);
+    expect(data.konten[0]).toMatchObject({ name: "Cloudflare", letzterAbruf: "noch nie" });
+
+    const missing = await mcpCall(bothToken, "tools/call", {
+      name: "code_eingeben",
+      arguments: { konto: "Cloudflare", code: "1" },
+    });
+    expect(missing.json.result.isError).toBe(true);
+    expect(missing.json.result.content[0].text).toContain("wartet auf keinen Code");
+
+    const calls = (await uiRequest("GET", "/settings/access")).json.calls;
+    expect(calls[0]).toMatchObject({ was: "code_eingeben", ok: false });
+    expect(calls[1]).toMatchObject({ was: "uebersicht", ok: true });
+  });
+
+  it("widerrufene Tokens gelten nicht mehr", async () => {
+    const created = (
+      await uiRequest("POST", "/settings/access/tokens", { name: "Weg", scopes: ["lesen"] })
+    ).json;
+    expect((await withToken(created.token, "GET", "/api/v1/accounts")).status).toBe(200);
+    expect((await uiRequest("DELETE", `/settings/access/tokens/${created.id}`)).status).toBe(204);
+    expect((await withToken(created.token, "GET", "/api/v1/accounts")).status).toBe(401);
+  });
+
+  it("begrenzt die Aufrufe je Token und Minute", () => {
+    const now = 1_000_000;
+    expect(rateLimited("t-limit", now, 120)).toBe(false);
+    expect(rateLimited("t-limit", now + 1)).toBe(true);
+    expect(rateLimited("t-limit", now + 60_001)).toBe(false);
+  });
+});

@@ -2,7 +2,7 @@
  * Lädt Playwright erst, wenn es gebraucht wird. Aus dem Repo kommt es aus node_modules. In der App als eine Datei ist
  * es nicht mitgebündelt: Playwright liest zur Laufzeit eigene Dateien (package.json, browsers.json) relativ zu seinem
  * Ordner, und den setzt das Bündeln fest auf den Pfad des Build-Rechners. Die App entpackt Playwright deshalb in
- * ihren Datenordner (src/server/eingebettet.ts) und lädt es von dort.
+ * ihren Datenordner (src/server/embedded.ts) und lädt es von dort.
  */
 import type { BrowserType } from "playwright";
 

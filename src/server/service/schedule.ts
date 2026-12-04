@@ -8,7 +8,7 @@ import { settings } from "../db/schema.ts";
 import type { Ctx } from "./context.ts";
 import { startAllRuns } from "./runs.ts";
 
-export interface Zeitplan {
+export interface Schedule {
   aktiv: boolean;
   /** „HH:MM“, Ortszeit des Rechners */
   uhrzeit: string;
@@ -16,20 +16,20 @@ export interface Zeitplan {
   zuletzt: string | null;
 }
 
-const VORGABE: Zeitplan = { aktiv: false, uhrzeit: "07:00", zuletzt: null };
+const DEFAULT_SCHEDULE: Schedule = { aktiv: false, uhrzeit: "07:00", zuletzt: null };
 
-export async function getSchedule(c: Ctx): Promise<Zeitplan> {
+export async function getSchedule(c: Ctx): Promise<Schedule> {
   const row = c.db.select().from(settings).where(eq(settings.key, "zeitplan")).get();
-  if (!row) return VORGABE;
+  if (!row) return DEFAULT_SCHEDULE;
   const v = await c.cipher.decrypt(row.valueCiphertext);
   return {
     aktiv: v.aktiv === "1",
-    uhrzeit: v.uhrzeit || VORGABE.uhrzeit,
+    uhrzeit: v.uhrzeit || DEFAULT_SCHEDULE.uhrzeit,
     zuletzt: v.zuletzt || null,
   };
 }
 
-async function speichern(c: Ctx, z: Zeitplan) {
+async function save(c: Ctx, z: Schedule) {
   const valueCiphertext = await c.cipher.encrypt({
     aktiv: z.aktiv ? "1" : "0",
     uhrzeit: z.uhrzeit,
@@ -44,27 +44,27 @@ async function speichern(c: Ctx, z: Zeitplan) {
 
 export async function saveSchedule(c: Ctx, input: { aktiv: boolean; uhrzeit: string }) {
   const z = await getSchedule(c);
-  await speichern(c, { ...z, ...input });
+  await save(c, { ...z, ...input });
   return getSchedule(c);
 }
 
-/** Der letzte geplante Zeitpunkt bis `jetzt` (heute zur Uhrzeit, sonst gestern) */
-export function faelligSeit(uhrzeit: string, jetzt: Date): Date {
-  const [h = 7, m = 0] = uhrzeit.split(":").map(Number);
-  const heute = new Date(jetzt);
-  heute.setHours(h, m, 0, 0);
-  if (heute <= jetzt) return heute;
-  heute.setDate(heute.getDate() - 1);
-  return heute;
+/** Der letzte geplante Zeitpunkt bis `now` (heute zur Uhrzeit, sonst gestern) */
+export function dueSince(time: string, now: Date): Date {
+  const [h = 7, m = 0] = time.split(":").map(Number);
+  const today = new Date(now);
+  today.setHours(h, m, 0, 0);
+  if (today <= now) return today;
+  today.setDate(today.getDate() - 1);
+  return today;
 }
 
 /** Im Takt aufgerufen (app.ts): startet „Alle abrufen“, wenn der geplante Zeitpunkt seit dem letzten Mal vorbei ist */
 export async function runScheduleIfDue(c: Ctx): Promise<boolean> {
   const z = await getSchedule(c);
   if (!z.aktiv || c.state.batch) return false;
-  const faellig = faelligSeit(z.uhrzeit, c.now());
-  if (z.zuletzt && new Date(z.zuletzt) >= faellig) return false;
-  await speichern(c, { ...z, zuletzt: c.iso() });
+  const due = dueSince(z.uhrzeit, c.now());
+  if (z.zuletzt && new Date(z.zuletzt) >= due) return false;
+  await save(c, { ...z, zuletzt: c.iso() });
   startAllRuns(c);
   return true;
 }

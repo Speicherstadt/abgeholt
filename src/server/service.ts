@@ -3,6 +3,15 @@
  * REST (api.ts) und Tests rufen nur diese Funktionen. Sie stehen nach Bereich in service/ und bekommen den
  * gemeinsamen Zustand (service/context.ts) als ersten Parameter; hier werden sie daran gebunden.
  */
+
+import {
+  authenticate,
+  createAccessToken,
+  getAccessSettings,
+  recordCall,
+  revokeAccessToken,
+  setAccessEnabled,
+} from "./service/access.ts";
 import {
   createAccount,
   deleteAccount,
@@ -15,14 +24,6 @@ import {
 } from "./service/accounts.ts";
 import { type Ctx, createContext, type ServiceOptions } from "./service/context.ts";
 import {
-  contractSource,
-  deleteOwnRecipe,
-  getRecipeSource,
-  loadOwnRecipes,
-  saveOwnRecipe,
-} from "./service/eigene.ts";
-import { getSubmission, startSubmission } from "./service/einreichen.ts";
-import {
   closeAllPortals,
   closePortal,
   openPortal,
@@ -30,10 +31,16 @@ import {
   readPortalPage,
   readPortalResponse,
   testRecipe,
-} from "./service/entwicklung.ts";
+} from "./service/development.ts";
 import { getInvoice, getInvoiceFile, listInvoices } from "./service/invoices.ts";
 import { deleteMailSettings, getMailSettings, saveMailSettings, testMail } from "./service/mail.ts";
-import { getWindowSettings, saveWindowSettings } from "./service/oberflaeche.ts";
+import {
+  contractSource,
+  deleteOwnRecipe,
+  getRecipeSource,
+  loadOwnRecipes,
+  saveOwnRecipe,
+} from "./service/own-recipes.ts";
 import { listRecipes, recipeErrors } from "./service/recipes.ts";
 import {
   answerPrompt,
@@ -44,6 +51,8 @@ import {
   startAllRuns,
   startRun,
 } from "./service/runs.ts";
+import { getSchedule, runScheduleIfDue, saveSchedule } from "./service/schedule.ts";
+import { getSubmission, startSubmission } from "./service/submission.ts";
 import {
   createWebhook,
   deleteWebhook,
@@ -55,18 +64,10 @@ import {
   sendExisting,
   updateWebhook,
 } from "./service/webhooks.ts";
-import { getSchedule, runScheduleIfDue, saveSchedule } from "./service/zeitplan.ts";
-import {
-  authenticate,
-  createAccessToken,
-  getAccessSettings,
-  recordCall,
-  revokeAccessToken,
-  setAccessEnabled,
-} from "./service/zugang.ts";
+import { getWindowSettings, saveWindowSettings } from "./service/window.ts";
 
+export { type Access, TOKEN_SCOPES, type TokenScope } from "./service/access.ts";
 export { retryDelaysMs, ServiceError, type ServiceOptions } from "./service/context.ts";
-export { type Access, TOKEN_SCOPES, type TokenScope } from "./service/zugang.ts";
 
 export type Service = ReturnType<typeof createService>;
 

@@ -341,7 +341,7 @@ describe("Abruf und Weitergabe", () => {
         return { bytes: pdf("x") };
       },
     });
-    const gelesen: string[] = [];
+    const usersRead: string[] = [];
     const svc = createService({
       db,
       dataDir: t.dir,
@@ -349,7 +349,7 @@ describe("Abruf und Weitergabe", () => {
       cipher: await loadCipher(t.dir),
       now: () => now,
       mailSource: (settings) => async () => {
-        gelesen.push(settings.user);
+        usersRead.push(settings.user);
         return [
           {
             from: "Werbung <news@shop.example>",
@@ -396,7 +396,7 @@ describe("Abruf und Weitergabe", () => {
     const second = await svc.startRun(account.id, { since: "2026-01-01" });
     await svc.idle();
     expect(svc.getRun(second.id).status).toBe("ok");
-    expect(gelesen).toEqual(["ich@example"]);
+    expect(usersRead).toEqual(["ich@example"]);
     expect(
       svc
         .listInvoices({})
@@ -426,8 +426,8 @@ describe("Abruf und Weitergabe", () => {
     const runs = service.listRuns();
     expect(runs.map((r) => r.status).sort()).toEqual(["failed", "ok"]);
     // nacheinander: der zweite Abruf begann erst, als der erste fertig war
-    const [spaeter, frueher] = runs;
-    expect(spaeter!.startedAt >= frueher!.finishedAt!).toBe(true);
+    const [later, earlier] = runs;
+    expect(later!.startedAt >= earlier!.finishedAt!).toBe(true);
     expect(service.overview()).toEqual({
       accountsNeedingAttention: 1,
       failedDeliveries: 0,

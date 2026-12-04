@@ -28,7 +28,7 @@ async function dateien(ordner: string): Promise<string[]> {
 const pfad = (datei: string) => relative(app, datei).split("\\").join("/");
 
 async function einstiegSchreiben(version: string) {
-  const zeilen = ['import { setzeEingebettet } from "../src/server/eingebettet.ts";'];
+  const zeilen = ['import { setEmbedded } from "../src/server/embedded.ts";'];
   const rezepte: string[] = [];
   for (const id of (await readdir(join(root, "recipes"))).sort()) {
     const ordner = join(root, "recipes", id);
@@ -44,7 +44,7 @@ async function einstiegSchreiben(version: string) {
     if (readme)
       zeilen.push(`import t${n} from "${pfad(join(ordner, "README.md"))}" with { type: "text" };`);
     rezepte.push(
-      `{ id: ${JSON.stringify(id)}, mod: { default: r${n} }, readme: ${readme ? `t${n}` : "null"}, quelle: ${JSON.stringify(await readFile(join(ordner, "recipe.ts"), "utf8"))} }`,
+      `{ id: ${JSON.stringify(id)}, mod: { default: r${n} }, readme: ${readme ? `t${n}` : "null"}, source: ${JSON.stringify(await readFile(join(ordner, "recipe.ts"), "utf8"))} }`,
     );
   }
   const ui: string[] = [];
@@ -76,14 +76,14 @@ async function einstiegSchreiben(version: string) {
   }
   zeilen.push(
     "",
-    "setzeEingebettet({",
+    "setEmbedded({",
     `  version: ${JSON.stringify(version)},`,
     // Als Text eingesetzt, nicht importiert: Bun bündelt sonst denselben Pfad als Code und als Text
-    `  vertrag: ${JSON.stringify(await readFile(join(root, "src", "recipe", "contract.ts"), "utf8"))},`,
-    `  rezepte: [${rezepte.join(", ")}],`,
+    `  contract: ${JSON.stringify(await readFile(join(root, "src", "recipe", "contract.ts"), "utf8"))},`,
+    `  recipes: [${rezepte.join(", ")}],`,
     `  ui: { ${ui.join(", ")} },`,
-    `  migrationen: { ${migrationen.join(", ")} },`,
-    `  playwright: { version: ${JSON.stringify(pwVersion)}, dateien: { ${pw.join(", ")} } },`,
+    `  migrations: { ${migrationen.join(", ")} },`,
+    `  playwright: { version: ${JSON.stringify(pwVersion)}, files: { ${pw.join(", ")} } },`,
     "});",
     'await import("../src/server/main.ts");',
     "",

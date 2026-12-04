@@ -46,7 +46,7 @@ export interface ServiceOptions {
   mailSource?: (settings: MailSettings) => MailSource;
   testMailbox?: (settings: MailSettings) => Promise<{ messages: number }>;
   /** Meldung am Desktop, wenn ein Konto dich braucht (Anmeldung, Code, Fehler); in der App als eine Datei an */
-  notify?: (titel: string, text: string) => void;
+  notify?: (title: string, text: string) => void;
 }
 
 /** Zugangsdaten liegen mit diesen Schlüsseln bei den Geheimnissen des Kontos. */
@@ -64,7 +64,7 @@ export function createContext(options: ServiceOptions) {
     dataDir,
     recipes,
     /** Die eingebauten Rezepte; eigene im Datenordner überdecken sie in `recipes` */
-    eingebaut: new Map(recipes),
+    builtIn: new Map(recipes),
     cipher,
     options,
     now,
@@ -89,8 +89,8 @@ export function createContext(options: ServiceOptions) {
       /** „Alle abrufen“: die Konten nacheinander */
       batch: null as Promise<void> | null,
       /** Eigene Rezepte im Datenordner (Kennungen) und ihre Ladefehler */
-      eigene: new Set<string>(),
-      eigeneFehler: [] as RecipeLoadError[],
+      own: new Set<string>(),
+      ownErrors: [] as RecipeLoadError[],
     },
     recipeOrThrow(id: string) {
       const loaded = recipes.get(id);

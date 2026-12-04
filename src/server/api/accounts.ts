@@ -85,7 +85,7 @@ const deleteAccountsIdSession = createRoute({
   responses: { 200: json(Account), ...errors },
 });
 
-export function registerKonten(api: OpenAPIHono, service: Service) {
+export function registerAccounts(api: OpenAPIHono, service: Service) {
   api.openapi(getAccounts, async (c) => c.json({ data: await service.listAccounts() }, 200));
   api.openapi(postAccounts, async (c) =>
     c.json(await service.createAccount(c.req.valid("json")), 201),

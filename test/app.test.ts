@@ -9,36 +9,31 @@ import { browserCandidates } from "../src/recipe/find-browser.ts";
 import { recipesFromModules } from "../src/recipe/loader.ts";
 import { createApp } from "../src/server/app.ts";
 import { openDb } from "../src/server/db/index.ts";
-import {
-  dateiErsetzen,
-  installationsZiel,
-  launchAgent,
-  systemdUnit,
-} from "../src/server/installieren.ts";
-import { befehlFuerMeldung } from "../src/server/melden.ts";
-import { appDatenordner } from "../src/server/pfade.ts";
+import { installTarget, launchAgent, replaceFile, systemdUnit } from "../src/server/install.ts";
+import { notificationCommand } from "../src/server/notify.ts";
+import { appDataDir } from "../src/server/paths.ts";
 import { loadCipher } from "../src/server/secrets.ts";
-import { faelligSeit } from "../src/server/service/zeitplan.ts";
+import { dueSince } from "../src/server/service/schedule.ts";
 import { createService } from "../src/server/service.ts";
 import { testDir } from "./helpers.ts";
 
-const aufraeumen: (() => Promise<void>)[] = [];
+const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => {
-  for (const fn of aufraeumen.splice(0)) await fn();
+  for (const fn of cleanups.splice(0)) await fn();
 });
 
 describe("Zeitplan „Automatisch abrufen“", () => {
   it("fällig ist der letzte geplante Zeitpunkt bis jetzt, heute oder gestern", () => {
-    const morgens = new Date(2026, 11, 1, 6, 0);
-    const mittags = new Date(2026, 11, 1, 12, 0);
-    expect(faelligSeit("07:00", mittags)).toEqual(new Date(2026, 11, 1, 7, 0));
-    expect(faelligSeit("07:00", morgens)).toEqual(new Date(2026, 10, 30, 7, 0));
+    const morning = new Date(2026, 11, 1, 6, 0);
+    const noon = new Date(2026, 11, 1, 12, 0);
+    expect(dueSince("07:00", noon)).toEqual(new Date(2026, 11, 1, 7, 0));
+    expect(dueSince("07:00", morning)).toEqual(new Date(2026, 10, 30, 7, 0));
   });
 
   it("startet einmal je Tag und holt einen verpassten Abruf nach", async () => {
     const t = await testDir("zeitplan");
     const db = openDb(join(t.dir, "abgeholt.db"));
-    aufraeumen.push(async () => {
+    cleanups.push(async () => {
       db.$client.close();
       await t.cleanup();
     });
@@ -65,14 +60,14 @@ describe("Zeitplan „Automatisch abrufen“", () => {
 
 describe("Desktop-Meldung", () => {
   it("nutzt die Bordmittel je System und maskiert Anführungszeichen", () => {
-    expect(befehlFuerMeldung("Abgeholt: Amazon", "Code nötig", "linux")).toEqual([
+    expect(notificationCommand("Abgeholt: Amazon", "Code nötig", "linux")).toEqual([
       "notify-send",
       ["--app-name=Abgeholt", "Abgeholt: Amazon", "Code nötig"],
     ]);
-    const [mac, macArgs] = befehlFuerMeldung('Ti"tel', "Text", "darwin");
+    const [mac, macArgs] = notificationCommand('Ti"tel', "Text", "darwin");
     expect(mac).toBe("osascript");
     expect(macArgs[1]).toContain('with title "Ti\\"tel"');
-    const [win, winArgs] = befehlFuerMeldung("Abgeholt", "Bob's Konto", "win32");
+    const [win, winArgs] = notificationCommand("Abgeholt", "Bob's Konto", "win32");
     expect(win).toBe("powershell");
     expect(winArgs.at(-1)).toContain("Bob''s Konto");
   });
@@ -80,13 +75,13 @@ describe("Desktop-Meldung", () => {
 
 describe("Installieren und Datenordner", () => {
   it("legt die Datei und den Autostart dorthin, wo das System sie erwartet", () => {
-    const linux = installationsZiel("linux", {}, "/home/a");
-    expect(linux.datei).toBe("/home/a/.local/bin/abgeholt");
+    const linux = installTarget("linux", {}, "/home/a");
+    expect(linux.file).toBe("/home/a/.local/bin/abgeholt");
     expect(linux.autostart).toBe("/home/a/.config/systemd/user/abgeholt.service");
-    const windows = installationsZiel("win32", { LOCALAPPDATA: "C:\\L" }, "C:\\U");
-    expect(windows.datei).toContain("abgeholt.exe");
+    const windows = installTarget("win32", { LOCALAPPDATA: "C:\\L" }, "C:\\U");
+    expect(windows.file).toContain("abgeholt.exe");
     // Eine .lnk-Verknüpfung, denn sie startet `abgeholt oeffnen`; eine .url kennt keine Argumente
-    expect(windows.startmenue).toMatch(/Abgeholt\.lnk$/);
+    expect(windows.startMenu).toMatch(/Abgeholt\.lnk$/);
     expect(systemdUnit("/home/a/.local/bin/abgeholt")).toContain(
       'ExecStart="/home/a/.local/bin/abgeholt" --hintergrund',
     );
@@ -97,31 +92,31 @@ describe("Installieren und Datenordner", () => {
     "ersetzt beim Update auch eine laufende Datei; dieselbe Datei über einen Symlink bleibt",
     async () => {
       const t = await testDir("ersetzen");
-      const ziel = join(t.dir, "bin", "abgeholt");
-      await mkdir(dirname(ziel), { recursive: true });
+      const target = join(t.dir, "bin", "abgeholt");
+      await mkdir(dirname(target), { recursive: true });
       // Eine laufende „alte Version“: ein kopiertes sleep, das noch läuft
-      await copyFile("/bin/sleep", ziel);
-      await chmod(ziel, 0o755);
-      const alt = Bun.spawn([ziel, "5"]);
-      const neu = join(t.dir, "neu");
-      await writeFile(neu, "neue Version");
+      await copyFile("/bin/sleep", target);
+      await chmod(target, 0o755);
+      const oldVersion = Bun.spawn([target, "5"]);
+      const newFile = join(t.dir, "neu");
+      await writeFile(newFile, "neue Version");
       try {
-        expect(await dateiErsetzen(neu, ziel)).toBe(true);
-        expect(await readFile(ziel, "utf8")).toBe("neue Version");
-        await symlink(dirname(ziel), join(t.dir, "verweis"));
-        expect(await dateiErsetzen(join(t.dir, "verweis", "abgeholt"), ziel)).toBe(false);
-        expect(await readFile(ziel, "utf8")).toBe("neue Version");
+        expect(await replaceFile(newFile, target)).toBe(true);
+        expect(await readFile(target, "utf8")).toBe("neue Version");
+        await symlink(dirname(target), join(t.dir, "verweis"));
+        expect(await replaceFile(join(t.dir, "verweis", "abgeholt"), target)).toBe(false);
+        expect(await readFile(target, "utf8")).toBe("neue Version");
       } finally {
-        alt.kill();
+        oldVersion.kill();
         await t.cleanup();
       }
     },
   );
 
   it("speichert die Daten im Ordner des Systems", () => {
-    expect(appDatenordner({}, "linux", "/home/a")).toBe("/home/a/.local/share/abgeholt");
-    expect(appDatenordner({ XDG_DATA_HOME: "/d" }, "linux", "/home/a")).toBe("/d/abgeholt");
-    expect(appDatenordner({}, "darwin", "/Users/a")).toBe(
+    expect(appDataDir({}, "linux", "/home/a")).toBe("/home/a/.local/share/abgeholt");
+    expect(appDataDir({ XDG_DATA_HOME: "/d" }, "linux", "/home/a")).toBe("/d/abgeholt");
+    expect(appDataDir({}, "darwin", "/Users/a")).toBe(
       "/Users/a/Library/Application Support/Abgeholt",
     );
   });
@@ -158,16 +153,16 @@ describe("Eingebettete Rezepte und Oberfläche", () => {
       ]),
       deliveryIntervalMs: 0,
     });
-    aufraeumen.push(async () => {
+    cleanups.push(async () => {
       await app.close();
       await t.cleanup();
     });
-    const holen = (pfad: string) =>
-      app.app.request(`http://localhost${pfad}`, { headers: { host: "localhost" } });
-    expect(await (await holen("/")).text()).toContain("Abgeholt");
-    expect(await (await holen("/irgendwo")).text()).toContain("Abgeholt");
-    const js = await holen("/assets/a.js");
+    const fetchPath = (path: string) =>
+      app.app.request(`http://localhost${path}`, { headers: { host: "localhost" } });
+    expect(await (await fetchPath("/")).text()).toContain("Abgeholt");
+    expect(await (await fetchPath("/irgendwo")).text()).toContain("Abgeholt");
+    const js = await fetchPath("/assets/a.js");
     expect(js.headers.get("cache-control")).toContain("immutable");
-    expect((await holen("/api/v1/nichts")).status).toBe(404);
+    expect((await fetchPath("/api/v1/nichts")).status).toBe(404);
   });
 });

@@ -11,7 +11,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { browserCandidates } from "../recipe/find-browser.ts";
 
-export type Oeffnen = "app" | "browser";
+export type OpenMode = "app" | "browser";
 
 /** Chromium-Browser als Flatpak, nur fürs Fenster */
 const FLATPAKS = [
@@ -22,62 +22,62 @@ const FLATPAKS = [
 ];
 
 /** Fensterklasse unter X11 (`--class`), passend zu StartupWMClass im Startmenü-Eintrag */
-const FENSTERKLASSE = "Abgeholt";
+const WINDOW_CLASS = "Abgeholt";
 
 /**
  * StartupWMClass für den Startmenü-Eintrag, damit die Taskleiste das Fenster Abgeholt zuordnet. Unter Wayland übergeht
  * Chrome `--class` und leitet die App-ID aus der Adresse und dem Profil ab (`chrome-localhost__-Default`).
  */
-export function fensterKlasse(env = process.env) {
+export function windowClass(env = process.env) {
   return env.XDG_SESSION_TYPE === "wayland" || env.WAYLAND_DISPLAY
     ? "chrome-localhost__-Default"
-    : FENSTERKLASSE;
+    : WINDOW_CLASS;
 }
 
-const argumente = (url: string, profil: string) => [
+const appArgs = (url: string, profile: string) => [
   `--app=${url}`,
-  `--user-data-dir=${profil}`,
-  `--class=${FENSTERKLASSE}`,
+  `--user-data-dir=${profile}`,
+  `--class=${WINDOW_CLASS}`,
   "--no-first-run",
   "--no-default-browser-check",
   "--window-size=1280,860",
 ];
 
 /**
- * Befehl für das Fenster oder null, wenn kein Chromium-Browser da ist: installiert, sonst `zusatz` (ein Browser, den
+ * Befehl für das Fenster oder null, wenn kein Chromium-Browser da ist: installiert, sonst `fallback` (ein Browser, den
  * Abgeholt schon gefunden hat, etwa das Chromium von Playwright), zuletzt als Flatpak (Linux).
  */
-export function fensterBefehl(
+export function windowCommand(
   url: string,
-  datenordner: string,
-  zusatz?: string | null,
+  dataDir: string,
+  fallback?: string | null,
   platform = process.platform,
-  istDa: (pfad: string) => boolean = existsSync,
-  flatpaks: () => string[] = installierteFlatpaks,
+  exists: (path: string) => boolean = existsSync,
+  flatpaks: () => string[] = installedFlatpaks,
 ): [string, string[]] | null {
-  const profil = join(datenordner, "fenster");
-  const installiert = browserCandidates(platform).find(istDa);
-  if (installiert) return [installiert, argumente(url, profil)];
-  if (zusatz && istDa(zusatz)) return [zusatz, argumente(url, profil)];
+  const profile = join(dataDir, "fenster");
+  const installed = browserCandidates(platform).find(exists);
+  if (installed) return [installed, appArgs(url, profile)];
+  if (fallback && exists(fallback)) return [fallback, appArgs(url, profile)];
   const flatpak = platform === "linux" ? FLATPAKS.find((id) => flatpaks().includes(id)) : undefined;
   if (flatpak) {
     // Im Flatpak ist nur der eigene Datenordner beschreibbar: das Profil liegt dort
-    const imFlatpak = join(homedir(), ".var", "app", flatpak, "data", "abgeholt-fenster");
-    return ["flatpak", ["run", flatpak, ...argumente(url, imFlatpak)]];
+    const flatpakProfile = join(homedir(), ".var", "app", flatpak, "data", "abgeholt-fenster");
+    return ["flatpak", ["run", flatpak, ...appArgs(url, flatpakProfile)]];
   }
   return null;
 }
 
-function installierteFlatpaks(): string[] {
+function installedFlatpaks(): string[] {
   const r = spawnSync("flatpak", ["list", "--app", "--columns=application"], { encoding: "utf8" });
   return r.status === 0 ? r.stdout.split("\n").map((z) => z.trim()) : [];
 }
 
-function starten(befehl: string, args: string[]) {
+function launch(command: string, args: string[]) {
   try {
-    const kind = spawn(befehl, args, { detached: true, stdio: "ignore", windowsHide: true });
-    kind.on("error", () => {});
-    kind.unref();
+    const child = spawn(command, args, { detached: true, stdio: "ignore", windowsHide: true });
+    child.on("error", () => {});
+    child.unref();
     return true;
   } catch {
     return false;
@@ -85,20 +85,15 @@ function starten(befehl: string, args: string[]) {
 }
 
 /** Öffnet die Oberfläche im Standardbrowser */
-function imBrowser(url: string) {
-  if (process.platform === "win32") return starten("cmd", ["/c", "start", "", url]);
-  return starten(process.platform === "darwin" ? "open" : "xdg-open", [url]);
+function openInBrowser(url: string) {
+  if (process.platform === "win32") return launch("cmd", ["/c", "start", "", url]);
+  return launch(process.platform === "darwin" ? "open" : "xdg-open", [url]);
 }
 
 /** Als Fenster, wenn so eingestellt und ein Chromium-Browser da ist, sonst als Tab */
-export function oeffnenAls(
-  modus: Oeffnen,
-  url: string,
-  datenordner: string,
-  zusatz?: string | null,
-) {
-  const befehl = modus === "app" ? fensterBefehl(url, datenordner, zusatz) : null;
-  if (befehl && starten(...befehl)) return "fenster";
-  imBrowser(url);
+export function openAs(mode: OpenMode, url: string, dataDir: string, fallback?: string | null) {
+  const command = mode === "app" ? windowCommand(url, dataDir, fallback) : null;
+  if (command && launch(...command)) return "fenster";
+  openInBrowser(url);
   return "browser";
 }

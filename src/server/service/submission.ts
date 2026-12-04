@@ -9,35 +9,35 @@ import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { invoices, settings } from "../db/schema.ts";
 import { type Ctx, ServiceError } from "./context.ts";
-import { getRecipeSource } from "./eigene.ts";
+import { getRecipeSource } from "./own-recipes.ts";
 
 /** OAuth App „Abgeholt“ der Organisation Speicherstadt (öffentlich; Device Flow braucht kein Secret) */
 const CLIENT_ID = "Ov23liK5rpklUCRc18oW";
-const ZIEL = process.env.ABGEHOLT_REZEPTE_REPO ?? "Speicherstadt/abgeholt";
+const TARGET_REPO = process.env.ABGEHOLT_REZEPTE_REPO ?? "Speicherstadt/abgeholt";
 
-export type Fund = { zeile: number; art: string; text: string };
+export type Finding = { zeile: number; art: string; text: string };
 
 /** Ein bestandener Testlauf: Stand des Rezepts (Hash) und was er gefunden hat, ohne Rechnungsnummern */
-type Testlauf = { hash: string; am: string; gefunden: number; proben: number };
+type TestRun = { hash: string; am: string; gefunden: number; proben: number };
 
-type Einreichung =
+type SubmissionState =
   | { status: "code"; code: string; adresse: string; bis: string }
   | { status: "laeuft"; schritt: string }
   | { status: "fertig"; pr: string }
   | { status: "fehler"; meldung: string };
 
-const laufend = new WeakMap<Ctx, Map<string, Einreichung>>();
-const einreichungen = (c: Ctx) => {
-  const vorhanden = laufend.get(c);
-  if (vorhanden) return vorhanden;
-  const neu = new Map<string, Einreichung>();
-  laufend.set(c, neu);
-  return neu;
+const active = new WeakMap<Ctx, Map<string, SubmissionState>>();
+const submissions = (c: Ctx) => {
+  const existing = active.get(c);
+  if (existing) return existing;
+  const created = new Map<string, SubmissionState>();
+  active.set(c, created);
+  return created;
 };
 
-const hashVon = (quelle: string, readme: string | null) =>
+const hashOf = (source: string, readme: string | null) =>
   createHash("sha256")
-    .update(quelle)
+    .update(source)
     .update("\0")
     .update(readme ?? "")
     .digest("hex");
@@ -47,54 +47,54 @@ const hashVon = (quelle: string, readme: string | null) =>
  * E-Mail-Adressen (außer Beispiel- und noreply-Adressen) und lange Ziffernfolgen. Kein Beweis, dass nichts drin ist,
  * aber das Häufige; den Rest siehst du in der Vorschau.
  */
-export function persoenlicheDaten(text: string, eigeneNummern: string[] = []): Fund[] {
-  const funde: Fund[] = [];
-  const nummern = eigeneNummern.filter((n) => n.length >= 6);
-  for (const [i, zeile] of text.split("\n").entries()) {
-    const fund = (art: string, treffer: string) =>
-      funde.push({ zeile: i + 1, art, text: `${treffer.slice(0, 3)}…${treffer.slice(-2)}` });
-    for (const n of nummern) if (zeile.includes(n)) fund("Rechnungsnummer aus deinem Konto", n);
+export function findPersonalData(text: string, ownNumbers: string[] = []): Finding[] {
+  const findings: Finding[] = [];
+  const numbers = ownNumbers.filter((n) => n.length >= 6);
+  for (const [i, line] of text.split("\n").entries()) {
+    const add = (art: string, match: string) =>
+      findings.push({ zeile: i + 1, art, text: `${match.slice(0, 3)}…${match.slice(-2)}` });
+    for (const n of numbers) if (line.includes(n)) add("Rechnungsnummer aus deinem Konto", n);
     // Vierergruppen, mit oder ohne Leerzeichen; die letzte Gruppe darf kürzer sein (DE: 22 Zeichen)
-    for (const m of zeile.matchAll(/\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,3})?\b/g))
-      fund("IBAN", m[0]);
-    for (const m of zeile.matchAll(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g)) {
+    for (const m of line.matchAll(/\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,3})?\b/g))
+      add("IBAN", m[0]);
+    for (const m of line.matchAll(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g)) {
       if (
         !/@(?:example\.|[\w-]+\.example|[\w.-]*\.test\b)|^(?:no-?reply|support|rechnung|billing)@/i.test(
           m[0],
         )
       )
-        fund("E-Mail-Adresse", m[0]);
+        add("E-Mail-Adresse", m[0]);
     }
     // Lange Ziffernfolgen (Kunden-, Vertrags-, Telefonnummern); Zahlen mit _ wie 30_000 sind Code
-    for (const m of zeile.matchAll(/(?<![\w_.])\d{9,}(?![\w_])/g)) fund("lange Ziffernfolge", m[0]);
+    for (const m of line.matchAll(/(?<![\w_.])\d{9,}(?![\w_])/g)) add("lange Ziffernfolge", m[0]);
   }
-  return funde;
+  return findings;
 }
 
-const schluessel = (id: string) => `testlauf:${id}`;
+const settingsKey = (id: string) => `testlauf:${id}`;
 
 /** Merkt sich einen bestandenen Testlauf (aus testRecipe), gebunden an den Stand des Rezepts */
-export async function testlaufMerken(c: Ctx, id: string, gefunden: number, proben: number) {
-  if (!c.state.eigene.has(id)) return;
+export async function rememberTestRun(c: Ctx, id: string, found: number, samples: number) {
+  if (!c.state.own.has(id)) return;
   const { quelle, readme } = await getRecipeSource(c, id);
   const valueCiphertext = await c.cipher.encrypt({
-    hash: hashVon(quelle, readme),
+    hash: hashOf(quelle, readme),
     am: c.iso(),
-    gefunden: String(gefunden),
-    proben: String(proben),
+    gefunden: String(found),
+    proben: String(samples),
   });
   c.db
     .insert(settings)
-    .values({ key: schluessel(id), valueCiphertext, updatedAt: c.iso() })
+    .values({ key: settingsKey(id), valueCiphertext, updatedAt: c.iso() })
     .onConflictDoUpdate({ target: settings.key, set: { valueCiphertext, updatedAt: c.iso() } })
     .run();
 }
 
-async function testlauf(c: Ctx, id: string): Promise<Testlauf | null> {
+async function loadTestRun(c: Ctx, id: string): Promise<TestRun | null> {
   const row = c.db
     .select()
     .from(settings)
-    .where(eq(settings.key, schluessel(id)))
+    .where(eq(settings.key, settingsKey(id)))
     .get();
   if (!row) return null;
   const v = await c.cipher.decrypt(row.valueCiphertext);
@@ -108,33 +108,33 @@ async function testlauf(c: Ctx, id: string): Promise<Testlauf | null> {
 
 /** Was vor dem Einreichen zu sehen ist: Funde, Testlauf des aktuellen Stands, Titel, laufende Einreichung */
 export async function getSubmission(c: Ctx, id: string) {
-  if (!c.state.eigene.has(id)) throw new ServiceError(404, `Kein eigenes Rezept „${id}“`);
+  if (!c.state.own.has(id)) throw new ServiceError(404, `Kein eigenes Rezept „${id}“`);
   const { quelle, readme } = await getRecipeSource(c, id);
-  const nummern = c.db
+  const numbers = c.db
     .select({ n: invoices.invoiceId })
     .from(invoices)
     .where(eq(invoices.recipeId, id))
     .all()
     .map((r) => r.n);
-  const test = await testlauf(c, id);
-  const aktuell = test?.hash === hashVon(quelle, readme) ? test : null;
+  const test = await loadTestRun(c, id);
+  const current = test?.hash === hashOf(quelle, readme) ? test : null;
   return {
     id,
-    reparatur: c.eingebaut.has(id),
-    titel: titelFuer(c, id),
+    reparatur: c.builtIn.has(id),
+    titel: titleFor(c, id),
     funde: [
-      ...persoenlicheDaten(quelle, nummern).map((f) => ({ ...f, datei: "recipe.ts" })),
-      ...persoenlicheDaten(readme ?? "", nummern).map((f) => ({ ...f, datei: "README.md" })),
+      ...findPersonalData(quelle, numbers).map((f) => ({ ...f, datei: "recipe.ts" })),
+      ...findPersonalData(readme ?? "", numbers).map((f) => ({ ...f, datei: "README.md" })),
     ],
     readme: readme !== null,
-    testlauf: aktuell && { am: aktuell.am, gefunden: aktuell.gefunden, proben: aktuell.proben },
-    einreichung: einreichungen(c).get(id) ?? null,
+    testlauf: current && { am: current.am, gefunden: current.gefunden, proben: current.proben },
+    einreichung: submissions(c).get(id) ?? null,
   };
 }
 
-function titelFuer(c: Ctx, id: string) {
+function titleFor(c: Ctx, id: string) {
   const name = c.recipes.get(id)?.recipe.name ?? id;
-  return c.eingebaut.has(id) ? `Rezept ${name}: Reparatur` : `Rezept: ${name}`;
+  return c.builtIn.has(id) ? `Rezept ${name}: Reparatur` : `Rezept: ${name}`;
 }
 
 /**
@@ -143,75 +143,82 @@ function titelFuer(c: Ctx, id: string) {
  * persönlichen Daten sind.
  */
 export async function startSubmission(c: Ctx, id: string, input: { fundeGeprueft: boolean }) {
-  const stand = await getSubmission(c, id);
-  if (!stand.readme)
+  const overview = await getSubmission(c, id);
+  if (!overview.readme)
     throw new ServiceError(400, "Zum Einreichen braucht das Rezept eine README.md");
-  if (!stand.testlauf)
+  if (!overview.testlauf)
     throw new ServiceError(
       400,
       "Erst testen: Der aktuelle Stand des Rezepts hat keinen bestandenen Testlauf",
     );
-  if (stand.funde.length > 0 && !input.fundeGeprueft)
+  if (overview.funde.length > 0 && !input.fundeGeprueft)
     throw new ServiceError(
       400,
       "Erst die Funde prüfen und bestätigen, dass es keine persönlichen Daten sind",
     );
-  const laufende = stand.einreichung;
-  if (laufende && (laufende.status === "code" || laufende.status === "laeuft"))
+  const pending = overview.einreichung;
+  if (pending && (pending.status === "code" || pending.status === "laeuft"))
     throw new ServiceError(409, "Das Rezept wird schon eingereicht");
 
   const f = c.options.fetch ?? fetch;
-  const antwort = await f("https://github.com/login/device/code", {
+  const response = await f("https://github.com/login/device/code", {
     method: "POST",
     headers: { Accept: "application/json", "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ client_id: CLIENT_ID, scope: "public_repo" }),
   });
-  const geraet = (await antwort.json().catch(() => null)) as {
+  const device = (await response.json().catch(() => null)) as {
     device_code?: string;
     user_code?: string;
     verification_uri?: string;
     expires_in?: number;
     interval?: number;
   } | null;
-  if (!antwort.ok || !geraet?.device_code || !geraet.user_code)
-    throw new ServiceError(400, `GitHub hat keinen Code geliefert (HTTP ${antwort.status})`);
-  const bis = new Date(c.now().getTime() + (geraet.expires_in ?? 900) * 1000);
-  einreichungen(c).set(id, {
+  if (!response.ok || !device?.device_code || !device.user_code)
+    throw new ServiceError(400, `GitHub hat keinen Code geliefert (HTTP ${response.status})`);
+  const expiresAt = new Date(c.now().getTime() + (device.expires_in ?? 900) * 1000);
+  submissions(c).set(id, {
     status: "code",
-    code: geraet.user_code,
-    adresse: geraet.verification_uri ?? "https://github.com/login/device",
-    bis: bis.toISOString(),
+    code: device.user_code,
+    adresse: device.verification_uri ?? "https://github.com/login/device",
+    bis: expiresAt.toISOString(),
   });
-  void warten(c, id, geraet.device_code, geraet.interval ?? 5, bis).catch((error: unknown) =>
-    einreichungen(c).set(id, {
-      status: "fehler",
-      meldung: error instanceof Error ? error.message : String(error),
-    }),
+  void pollForToken(c, id, device.device_code, device.interval ?? 5, expiresAt).catch(
+    (error: unknown) =>
+      submissions(c).set(id, {
+        status: "fehler",
+        meldung: error instanceof Error ? error.message : String(error),
+      }),
   );
   return getSubmission(c, id);
 }
 
 /** Fragt GitHub im Takt, bis der Nutzer den Code bestätigt hat, und reicht dann ein */
-async function warten(c: Ctx, id: string, geraet: string, takt: number, bis: Date) {
+async function pollForToken(
+  c: Ctx,
+  id: string,
+  deviceCode: string,
+  interval: number,
+  expiresAt: Date,
+) {
   const f = c.options.fetch ?? fetch;
-  let pause = takt;
-  while (c.now() < bis) {
+  let pause = interval;
+  while (c.now() < expiresAt) {
     await Bun.sleep(pause * 1000);
-    const antwort = await f("https://github.com/login/oauth/access_token", {
+    const response = await f("https://github.com/login/oauth/access_token", {
       method: "POST",
       headers: { Accept: "application/json", "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({
         client_id: CLIENT_ID,
-        device_code: geraet,
+        device_code: deviceCode,
         grant_type: "urn:ietf:params:oauth:grant-type:device_code",
       }),
     });
-    const json = (await antwort.json().catch(() => ({}))) as {
+    const json = (await response.json().catch(() => ({}))) as {
       access_token?: string;
       error?: string;
       interval?: number;
     };
-    if (json.access_token) return einreichen(c, id, json.access_token);
+    if (json.access_token) return submit(c, id, json.access_token);
     if (json.error === "slow_down") pause = json.interval ?? pause + 5;
     else if (json.error === "access_denied") throw new Error("Bei GitHub abgelehnt");
     else if (json.error && json.error !== "authorization_pending")
@@ -221,12 +228,12 @@ async function warten(c: Ctx, id: string, geraet: string, takt: number, bis: Dat
 }
 
 /** Fork, Zweig, ein Commit mit recipe.ts und README.md, Pull Request; das Token verlässt diese Funktion nicht */
-async function einreichen(c: Ctx, id: string, token: string) {
+async function submit(c: Ctx, id: string, token: string) {
   const f = c.options.fetch ?? fetch;
-  const schritt = (s: string) => einreichungen(c).set(id, { status: "laeuft", schritt: s });
-  const gh = async <T>(methode: string, pfad: string, body?: unknown): Promise<T> => {
-    const r = await f(`https://api.github.com${pfad}`, {
-      method: methode,
+  const setStep = (s: string) => submissions(c).set(id, { status: "laeuft", schritt: s });
+  const gh = async <T>(method: string, path: string, body?: unknown): Promise<T> => {
+    const r = await f(`https://api.github.com${path}`, {
+      method: method,
       headers: {
         Authorization: `Bearer ${token}`,
         Accept: "application/vnd.github+json",
@@ -236,17 +243,17 @@ async function einreichen(c: Ctx, id: string, token: string) {
       body: body ? JSON.stringify(body) : undefined,
     });
     const json = (await r.json().catch(() => ({}))) as T & { message?: string };
-    if (!r.ok) throw new Error(`GitHub ${methode} ${pfad}: ${json.message ?? r.status}`);
+    if (!r.ok) throw new Error(`GitHub ${method} ${path}: ${json.message ?? r.status}`);
     return json;
   };
 
   const { quelle, readme } = await getRecipeSource(c, id);
-  const stand = await getSubmission(c, id);
-  schritt("Konto lesen");
+  const overview = await getSubmission(c, id);
+  setStep("Konto lesen");
   const { login } = await gh<{ login: string }>("GET", "/user");
-  const [, repo] = ZIEL.split("/");
-  schritt("Fork anlegen");
-  await gh("POST", `/repos/${ZIEL}/forks`, { default_branch_only: true });
+  const [, repo] = TARGET_REPO.split("/");
+  setStep("Fork anlegen");
+  await gh("POST", `/repos/${TARGET_REPO}/forks`, { default_branch_only: true });
   const fork = `${login}/${repo}`;
   for (let i = 0; i < 20; i++) {
     const ok = await gh("GET", `/repos/${fork}`).then(
@@ -256,50 +263,53 @@ async function einreichen(c: Ctx, id: string, token: string) {
     if (ok) break;
     await Bun.sleep(2000);
   }
-  schritt("Zweig anlegen");
-  const basis = await gh<{ object: { sha: string } }>("GET", `/repos/${ZIEL}/git/ref/heads/main`);
-  const commitBasis = await gh<{ tree: { sha: string } }>(
+  setStep("Zweig anlegen");
+  const base = await gh<{ object: { sha: string } }>(
     "GET",
-    `/repos/${ZIEL}/git/commits/${basis.object.sha}`,
+    `/repos/${TARGET_REPO}/git/ref/heads/main`,
   );
-  const zweig = `rezept-${id}-${c.now().getTime().toString(36)}`;
+  const baseCommit = await gh<{ tree: { sha: string } }>(
+    "GET",
+    `/repos/${TARGET_REPO}/git/commits/${base.object.sha}`,
+  );
+  const branch = `rezept-${id}-${c.now().getTime().toString(36)}`;
   await gh("POST", `/repos/${fork}/git/refs`, {
-    ref: `refs/heads/${zweig}`,
-    sha: basis.object.sha,
+    ref: `refs/heads/${branch}`,
+    sha: base.object.sha,
   });
-  schritt("Rezept hochladen");
-  const baum = await gh<{ sha: string }>("POST", `/repos/${fork}/git/trees`, {
-    base_tree: commitBasis.tree.sha,
+  setStep("Rezept hochladen");
+  const tree = await gh<{ sha: string }>("POST", `/repos/${fork}/git/trees`, {
+    base_tree: baseCommit.tree.sha,
     tree: [
       { path: `recipes/${id}/recipe.ts`, mode: "100644", type: "blob", content: quelle },
       { path: `recipes/${id}/README.md`, mode: "100644", type: "blob", content: readme ?? "" },
     ],
   });
   const commit = await gh<{ sha: string }>("POST", `/repos/${fork}/git/commits`, {
-    message: `${stand.titel}\n\nEingereicht aus Abgeholt.`,
-    tree: baum.sha,
-    parents: [basis.object.sha],
+    message: `${overview.titel}\n\nEingereicht aus Abgeholt.`,
+    tree: tree.sha,
+    parents: [base.object.sha],
   });
-  await gh("PATCH", `/repos/${fork}/git/refs/heads/${zweig}`, { sha: commit.sha });
-  schritt("Pull Request öffnen");
-  const pr = await gh<{ html_url: string }>("POST", `/repos/${ZIEL}/pulls`, {
-    title: stand.titel,
-    head: `${login}:${zweig}`,
+  await gh("PATCH", `/repos/${fork}/git/refs/heads/${branch}`, { sha: commit.sha });
+  setStep("Pull Request öffnen");
+  const pr = await gh<{ html_url: string }>("POST", `/repos/${TARGET_REPO}/pulls`, {
+    title: overview.titel,
+    head: `${login}:${branch}`,
     base: "main",
-    body: prText(stand),
+    body: prBody(overview),
     maintainer_can_modify: true,
   });
-  einreichungen(c).set(id, { status: "fertig", pr: pr.html_url });
+  submissions(c).set(id, { status: "fertig", pr: pr.html_url });
 }
 
-function prText(stand: Awaited<ReturnType<typeof getSubmission>>) {
-  const t = stand.testlauf;
+function prBody(overview: Awaited<ReturnType<typeof getSubmission>>) {
+  const t = overview.testlauf;
   return [
     "## Was",
     "",
-    stand.reparatur
-      ? `Reparatur des Rezepts \`${stand.id}\`, eingereicht aus Abgeholt.`
-      : `Neues Rezept \`${stand.id}\`, eingereicht aus Abgeholt.`,
+    overview.reparatur
+      ? `Reparatur des Rezepts \`${overview.id}\`, eingereicht aus Abgeholt.`
+      : `Neues Rezept \`${overview.id}\`, eingereicht aus Abgeholt.`,
     "",
     "## Geprüft",
     "",
