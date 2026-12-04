@@ -1,7 +1,7 @@
 /**
  * Baut Abgeholt als eine Datei (`bun run app`): erst die Oberfläche (vite build), dann ein erzeugter Einstieg
- * (.app/start.ts), der Rezepte mit README, die gebaute Oberfläche und die Migrationen einbettet, daraus
- * `bun build --compile`. Ohne Argument für dieses System, sonst je Ziel, etwa:
+ * (.app/start.ts), der Rezepte mit README (aus recipes/<land>/<name>/ und recipes/global/<name>/), die gebaute
+ * Oberfläche und die Migrationen einbettet, daraus `bun build --compile`. Ohne Argument für dieses System, sonst je Ziel, etwa:
  *
  *   bun scripts/app.ts linux-x64 linux-arm64 windows-x64 darwin-arm64 darwin-x64
  *
@@ -9,6 +9,7 @@
  */
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join, relative } from "node:path";
+import { recipeIdFromPath } from "../src/recipe/recipe-path.ts";
 
 const root = join(import.meta.dirname, "..");
 const app = join(root, ".app");
@@ -24,20 +25,29 @@ async function listFiles(folder: string): Promise<string[]> {
   return all.flat().sort();
 }
 
+/** Rezeptordner auf zwei Ebenen, recipes/<land>/<name>/ und recipes/global/<name>/, die ein recipe.ts haben */
+async function recipeFolders(): Promise<string[]> {
+  const visible = async (folder: string) =>
+    (await readdir(folder, { withFileTypes: true }))
+      .filter((e) => e.isDirectory() && !e.name.startsWith(".") && !e.name.startsWith("_"))
+      .map((e) => join(folder, e.name))
+      .sort();
+  const folders: string[] = [];
+  for (const group of await visible(join(root, "recipes")))
+    for (const folder of await visible(group))
+      if (await Bun.file(join(folder, "recipe.ts")).exists()) folders.push(folder);
+  return folders;
+}
+
 /** Import-Pfad aus .app/ heraus, immer mit / */
 const importPath = (file: string) => relative(app, file).split("\\").join("/");
 
 async function writeEntry(version: string) {
   const lines = ['import { setEmbedded } from "../src/server/embedded.ts";'];
   const recipes: string[] = [];
-  for (const id of (await readdir(join(root, "recipes"))).sort()) {
-    const folder = join(root, "recipes", id);
-    if (
-      id.startsWith(".") ||
-      id.startsWith("_") ||
-      !(await Bun.file(join(folder, "recipe.ts")).exists())
-    )
-      continue;
+  for (const folder of await recipeFolders()) {
+    // Kennung aus dem Ordner wie beim Laden aus dem Repo; ein ungültiger Ordner bricht den Bau ab
+    const id = recipeIdFromPath(relative(join(root, "recipes"), folder).split("\\").join("/"));
     const n = recipes.length;
     lines.push(`import r${n} from "${importPath(join(folder, "recipe.ts"))}";`);
     const readme = await Bun.file(join(folder, "README.md")).exists();

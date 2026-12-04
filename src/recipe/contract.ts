@@ -1,5 +1,5 @@
 /**
- * Rezept-Vertrag: Was ein Rezept unter recipes/<id>/recipe.ts exportiert und was die App ihm gibt.
+ * Rezept-Vertrag: Was ein Rezept unter recipes/<land>/<name>/recipe.ts exportiert und was die App ihm gibt.
  *
  * Ein Rezept läuft deterministisch, ohne LLM. Jeder Schritt hat einen Namen (`ctx.step`), damit ein
  * Fehlerbericht sagt, wo es bricht: Rezept, Version, Schritt.
@@ -108,7 +108,7 @@ export interface ListOptions {
 }
 
 interface RecipeMeta {
-  /** Gleich dem Ordnernamen unter recipes/, z. B. `amazon-de`. */
+  /** Aus dem Ordner gebildet (src/recipe/recipe-path.ts), z. B. `amazon-de` für recipes/de/amazon/. */
   id: string;
   /** Anzeigename, z. B. „Amazon.de“. */
   name: string;

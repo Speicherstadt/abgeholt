@@ -16,23 +16,26 @@ describe("importe", () => {
 });
 
 describe("Modulgrenzen", () => {
-  it("Rezepte: nur der Vertrag und Typen aus playwright", () => {
-    expect(
-      regeln(
-        "recipes/x/recipe.ts",
-        `import { defineApiRecipe } from "../../src/recipe/contract.ts";`,
-      ),
-    ).toEqual([]);
-    expect(regeln("recipes/x/recipe.ts", `import type { Page } from "playwright";`)).toEqual([]);
-    expect(
-      regeln("recipes/x/recipe.ts", `import { openDb } from "../../src/server/db/index.ts";`),
-    ).toEqual(["Rezepte importieren aus dem Projekt nur src/recipe/contract.ts"]);
-    expect(regeln("recipes/x/recipe.ts", `import { chromium } from "playwright";`)).toEqual([
-      "Rezepte importieren von außen nur Typen aus playwright",
-    ]);
-    expect(regeln("recipes/x/recipe.ts", `import { readFile } from "node:fs/promises";`)).toEqual([
-      "Rezepte importieren von außen nur Typen aus playwright",
-    ]);
+  it("Rezepte in Länderordnern: nur der Vertrag und Typen aus playwright", () => {
+    for (const datei of ["recipes/de/x/recipe.ts", "recipes/global/x/recipe.ts"]) {
+      expect(
+        regeln(datei, `import { defineApiRecipe } from "../../../src/recipe/contract.ts";`),
+      ).toEqual([]);
+      expect(regeln(datei, `import type { Page } from "playwright";`)).toEqual([]);
+      expect(regeln(datei, `import { openDb } from "../../../src/server/db/index.ts";`)).toEqual([
+        "Rezepte importieren aus dem Projekt nur src/recipe/contract.ts",
+      ]);
+      // Der Pfad von vor den Länderordnern zeigt eine Ebene zu kurz
+      expect(
+        regeln(datei, `import { defineApiRecipe } from "../../src/recipe/contract.ts";`),
+      ).toEqual(["Rezepte importieren aus dem Projekt nur src/recipe/contract.ts"]);
+      expect(regeln(datei, `import { chromium } from "playwright";`)).toEqual([
+        "Rezepte importieren von außen nur Typen aus playwright",
+      ]);
+      expect(regeln(datei, `import { readFile } from "node:fs/promises";`)).toEqual([
+        "Rezepte importieren von außen nur Typen aus playwright",
+      ]);
+    }
   });
 
   it("src/recipe kennt den Server nicht, der Server die Oberfläche nicht", () => {
@@ -52,5 +55,20 @@ describe("Modulgrenzen", () => {
     expect(
       regeln("src/ui/api.ts", `import { createService } from "../server/service.ts";`),
     ).toEqual(["Die Oberfläche holt vom Server nur Typen (import type)"]);
+  });
+
+  it("die Oberfläche nutzt recipe-path.ts als Code, das darum nichts importiert", () => {
+    expect(
+      regeln(
+        "src/ui/demo/daten.ts",
+        `import { recipeIdFromPath } from "../../recipe/recipe-path.ts";`,
+      ),
+    ).toEqual([]);
+    expect(
+      regeln("src/ui/demo/daten.ts", `import { loadRecipes } from "../../recipe/loader.ts";`),
+    ).toEqual(["Die Oberfläche holt vom Server nur Typen (import type)"]);
+    expect(regeln("src/recipe/recipe-path.ts", `import { z } from "zod";`)).toEqual([
+      "src/recipe/recipe-path.ts nutzt auch die Oberfläche und importiert darum nichts",
+    ]);
   });
 });

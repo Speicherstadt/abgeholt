@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseAmount, parseDate } from "../recipes/google-de/recipe.ts";
+import { parseAmount, parseDate } from "../recipes/de/google/recipe.ts";
 
 describe("Rezept google-de: Datum und Betrag aus der Liste", () => {
   const today = new Date("2026-12-01T12:00:00Z");

@@ -78,20 +78,20 @@ These recipes are included, each tested on a real account:
 
 | Portal | Type | What gets fetched |
 |---|---|---|
-| [Cloudflare](recipes/cloudflare/) | API | Invoices of all accounts, with a token that may only read billing |
-| [GitHub](recipes/github/) | Browser | Invoices from the payment history, the receipt for refunds |
-| [Amazon.de](recipes/amazon-de/) | Browser | Invoices and credit notes per order |
-| [eBay.de](recipes/ebay-de/) | Browser | Invoices from commercial sellers, printed as PDF |
-| [smartmobil.de](recipes/smartmobil-de/) | Browser | Monthly invoices from the Servicewelt |
-| [Google (DE)](recipes/google-de/) | Browser | Invoices from the payments center: Google One with Gemini, Play, Store |
-| [Claude](recipes/claude/) | Browser | Invoices of the Claude subscription (Pro, Max) |
-| [AliExpress](recipes/aliexpress/) | Browser | Receipt of every paid order with payment, taxes and customs, printed as PDF |
-| [Temu](recipes/temu/) | Browser | Receipt of every paid order, printed as PDF |
-| [Bambu Lab (DE)](recipes/bambulab-de/) | Browser | Invoices and credit notes from the EU Store |
-| [Tesla (DE)](recipes/tesla-de/) | Browser | Deposit and final invoice, credit note, subscription invoices per vehicle |
-| [CHECK24 (DE)](recipes/check24-de/) | Browser | Insurance policy and premium invoice of the car insurance, invoices and installments for electricity and gas |
-| [ddownload](recipes/ddownload/) | Browser | Invoices of premium purchases |
-| [Bitwarden](recipes/bitwarden/) | API | Invoices of the subscription, with the personal API key (without master password) |
+| [Cloudflare](recipes/global/cloudflare/) | API | Invoices of all accounts, with a token that may only read billing |
+| [GitHub](recipes/global/github/) | Browser | Invoices from the payment history, the receipt for refunds |
+| [Amazon.de](recipes/de/amazon/) | Browser | Invoices and credit notes per order |
+| [eBay.de](recipes/de/ebay/) | Browser | Invoices from commercial sellers, printed as PDF |
+| [smartmobil.de](recipes/de/smartmobil/) | Browser | Monthly invoices from the Servicewelt |
+| [Google (DE)](recipes/de/google/) | Browser | Invoices from the payments center: Google One with Gemini, Play, Store |
+| [Claude](recipes/global/claude/) | Browser | Invoices of the Claude subscription (Pro, Max) |
+| [AliExpress (DE)](recipes/de/aliexpress/) | Browser | Receipt of every paid order with payment, taxes and customs, printed as PDF |
+| [Temu (DE)](recipes/de/temu/) | Browser | Receipt of every paid order, printed as PDF |
+| [Bambu Lab (DE)](recipes/de/bambulab/) | Browser | Invoices and credit notes from the EU Store |
+| [Tesla (DE)](recipes/de/tesla/) | Browser | Deposit and final invoice, credit note, subscription invoices per vehicle |
+| [CHECK24 (DE)](recipes/de/check24/) | Browser | Insurance policy and premium invoice of the car insurance, invoices and installments for electricity and gas |
+| [ddownload (DE)](recipes/de/ddownload/) | Browser | Invoices of premium purchases |
+| [Bitwarden](recipes/global/bitwarden/) | API | Invoices of the subscription, with the personal API key (without master password) |
 
 Your portal is missing? Under **Recipes › Create recipe** your agent builds it with you ([Developing recipes](#developing-recipes)), usually in a few minutes.
 
@@ -202,8 +202,8 @@ without AI, the same every month.
 
 | Type | When | How |
 | --- | --- | --- |
-| **API recipe** (`defineApiRecipe`) | The portal has an API with invoices as PDF | `ctx.fetch` with a token the user stores on the account. Always preferred. Example: [`recipes/cloudflare/`](recipes/cloudflare/) |
-| **Browser recipe** (`defineBrowserRecipe`) | No API | Playwright in the portal: `isLoggedIn`, `loginUrl`, optionally `login`. Example: [`recipes/github/`](recipes/github/) |
+| **API recipe** (`defineApiRecipe`) | The portal has an API with invoices as PDF | `ctx.fetch` with a token the user stores on the account. Always preferred. Example: [`recipes/global/cloudflare/`](recipes/global/cloudflare/) |
+| **Browser recipe** (`defineBrowserRecipe`) | No API | Playwright in the portal: `isLoggedIn`, `loginUrl`, optionally `login`. Example: [`recipes/global/github/`](recipes/global/github/) |
 
 ### From the app, without the repo
 
@@ -252,7 +252,7 @@ This is what it looks like:
 2. Tell your agent: **“Write a recipe for netcup.”**
 3. The agent checks whether there is an API. If not, it explores the path to the invoices in the profile, looks
    at the login page in an empty browser (it never sees your credentials), writes
-   `recipes/netcup/recipe.ts` and a README with the requirements.
+   `recipes/global/netcup/recipe.ts` and a README with the requirements.
 4. It adds an account in Abgeholt, takes over your session from the profile
    (`bun scripts/session-from-profile.ts <Konto-ID> netcup.de`), fetches and checks the PDFs.
 5. Pull request “Rezept: netcup” – done.
@@ -262,8 +262,10 @@ path, adjusts the recipe, bumps the version and tests.
 
 ### By hand
 
-1. Create `recipes/<id>/recipe.ts` following one of the examples, with `README.md` next to it (requirements, a
-   line `Last checked: YYYY-MM-DD`; German for a recipe that needs the German page, whose id ends in `-de`). The contract is in [`src/recipe/contract.ts`](src/recipe/contract.ts).
+1. Create `recipes/global/<name>/recipe.ts` following one of the examples, with `README.md` next to it
+   (requirements, a line `Last checked: YYYY-MM-DD`). A recipe that needs the German page goes to
+   `recipes/de/<name>/`, its id is `<name>-de` and its README German. The id comes from the folder
+   ([`recipes/README.md`](recipes/README.md)), the contract is in [`src/recipe/contract.ts`](src/recipe/contract.ts).
 2. `listInvoices` returns `{ id, date, total?, currency?, title?, data? }`, `download` the PDF or XML. Every step gets
    a name with `ctx.step("…")`, so that an error says where it breaks.
 3. `bun run start`, add an account, fetch, look at every step in the log. Then `bun run check` and a pull
