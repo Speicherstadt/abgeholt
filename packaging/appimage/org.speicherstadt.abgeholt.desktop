@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Abgeholt
+GenericName=Invoice fetcher
+GenericName[de]=Rechnungen abholen
+Comment=Fetch invoices from online portals and forward them
+Comment[de]=Rechnungen aus Online-Portalen holen und weitergeben
+Exec=abgeholt
+Icon=abgeholt
+Terminal=false
+Categories=Office;Finance;
+Keywords=invoices;receipts;bookkeeping;portal;rechnungen;belege;buchhaltung;
+StartupWMClass=Abgeholt
