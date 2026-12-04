@@ -163,7 +163,7 @@ const Tile = (props: { recipe: Recipe; large?: boolean }) => (
     }}
     class={cn(
       "flex shrink-0 items-center justify-center rounded-lg font-semibold",
-      props.large ? "size-12 text-marke" : "size-10 text-titel",
+      props.large ? "size-12 text-brand" : "size-10 text-title",
     )}
   >
     {props.recipe.name.slice(0, 1).toUpperCase()}
@@ -200,7 +200,7 @@ const Card = (props: { recipe: Recipe; accountCount: number; onOpen: () => void 
     <span class="flex items-start gap-3">
       <Tile recipe={props.recipe} />
       <span class="flex min-w-0 flex-1 flex-col gap-1">
-        <span class="truncate font-semibold text-titel">{props.recipe.name}</span>
+        <span class="truncate font-semibold text-title">{props.recipe.name}</span>
         <RecipeBadges recipe={props.recipe} accountCount={props.accountCount} />
       </span>
     </span>

@@ -38,7 +38,7 @@ export const PageHeader = (props: {
 }) => (
   <div class="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
     <div class="flex min-w-0 max-w-2xl flex-col gap-1">
-      <h1 class="font-semibold text-seite tracking-tight">{props.title}</h1>
+      <h1 class="font-semibold text-page tracking-tight">{props.title}</h1>
       <Show when={props.description}>
         <p class="text-muted-foreground">{props.description}</p>
       </Show>
@@ -52,7 +52,7 @@ export const PageHeader = (props: {
 export const Section = (props: { title: string; action?: JSX.Element; children: JSX.Element }) => (
   <section class="flex flex-col gap-3">
     <div class="flex flex-wrap items-center justify-between gap-3">
-      <h2 class="font-semibold text-titel">{props.title}</h2>
+      <h2 class="font-semibold text-title">{props.title}</h2>
       {props.action}
     </div>
     {props.children}

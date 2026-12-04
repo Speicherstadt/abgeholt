@@ -32,7 +32,7 @@ const PROVIDER_NAMES: Record<string, string> = {
 const SettingsSection = (props: { title: string; text: string; children: JSX.Element }) => (
   <section class="grid gap-x-10 gap-y-4 border-t border-border pt-6 first:border-0 first:pt-0 lg:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]">
     <div class="flex flex-col gap-1">
-      <h2 class="font-semibold text-titel">{props.title}</h2>
+      <h2 class="font-semibold text-title">{props.title}</h2>
       <p class="text-muted-foreground">{props.text}</p>
     </div>
     <div class="min-w-0 max-w-xl">{props.children}</div>

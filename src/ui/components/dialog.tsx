@@ -53,7 +53,7 @@ export const Dialog = (props: DialogProps) => {
       )}
     >
       <div class="flex flex-col gap-4 p-5">
-        <h2 id={id} class="font-semibold text-titel">
+        <h2 id={id} class="font-semibold text-title">
           {props.title}
         </h2>
         <div>{props.children}</div>

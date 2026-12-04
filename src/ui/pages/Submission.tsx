@@ -130,7 +130,7 @@ const SubmissionStatus = (props: { e: FlatSubmission; onRetry: () => void }) => 
     <Show when={props.e.status === "code"}>
       <p>{m.submit_code()}</p>
       <code
-        class="rounded-md bg-muted px-3 py-2 font-mono text-titel tracking-widest"
+        class="rounded-md bg-muted px-3 py-2 font-mono text-title tracking-widest"
         translate="no"
       >
         {props.e.code}

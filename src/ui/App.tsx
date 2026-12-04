@@ -44,7 +44,7 @@ const Brand = () => (
       <Icon icon={PackageCheck} size={18} />
     </span>
     <span class="flex min-w-0 flex-col leading-tight">
-      <span class="font-semibold text-titel" translate="no">
+      <span class="font-semibold text-title" translate="no">
         {PRODUCT}
       </span>
       <span class="text-meta text-muted-foreground">{m.app_subtitle()}</span>

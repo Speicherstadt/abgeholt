@@ -17,7 +17,7 @@ export const buttonClasses = variants({
     size: {
       sm: "h-8 px-3 text-meta max-md:h-11 max-md:px-4",
       md: "h-9 px-4 max-md:h-11",
-      lg: "h-11 px-5 text-titel",
+      lg: "h-11 px-5 text-title",
     },
   },
   defaults: { variant: "primary", size: "md" },
