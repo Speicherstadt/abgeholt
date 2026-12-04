@@ -46,7 +46,7 @@ without your credentials sitting with a third-party service.
 
 Phone, hosting, Amazon, eBay, cloud services: every invoice sits in a different portal, behind a different
 login, in the menu “Account › Billing › Receipts › Download”. Services that do this for you cost money every
-month and want your passwords for it. Abgeholt does the same on your own computer.
+month and keep your invoices in their cloud. Abgeholt is free and open, and keeps everything in your data folder.
 
 - **Set it up once, then it runs**: add an account, sign in once, “Fetch”. Every invoice arrives exactly
   once, even on the hundredth fetch.
@@ -121,13 +121,13 @@ flowchart LR
 ## Abgeholt and the alternatives
 
 Fetching from portals is hard everywhere: portals tie a session to browser and IP, send captchas to data centers and
-ask for a second factor. That's why most services fetch on your computer too – GetMyInvoices with a desktop app
-next to its cloud, Tailride as a desktop app – and Hubdoc has largely given up fetching with portal logins.
+ask for a second factor. That's why services such as GetMyInvoices (desktop app next to its cloud) and Tailride
+(desktop app) fetch on your computer too, and Hubdoc stopped fetching with portal logins in 2022.
 Abgeholt takes the same approach; the difference is what's around it.
 
 | | What it is | Abgeholt |
 |---|---|---|
-| Fetching services such as GetMyInvoices or Tailride | Subscription; a desktop app fetches on your computer, the invoices go to the provider's cloud or app; the portals are a closed list of the provider | Open source and free, no account with anyone; the invoices stay in your data folder and go where you want them via file webhook; every recipe is open, and a missing portal is built by your own AI agent |
+| Fetching services such as GetMyInvoices or Tailride | Paid (subscription or credits); a desktop app fetches on your computer, the invoices go to the provider's cloud or app; which portals are supported is up to the provider | Open source and free, no account with us; the invoices stay in your data folder and go where you want them via file webhook; every recipe is open, and a missing portal is built by your own AI agent |
 | Invoices by email | Arrive on their own, but not from every portal; many only send “Your invoice is ready” with a link | Fetches them where they really are. For the ones by email, Haben has its own [email import](https://haben.app/belege.html#belege-per-e-mail) |
 | By hand | Every month log in, click, download, rename, upload | Set up once |
 
