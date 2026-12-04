@@ -42,8 +42,8 @@ Regeln:
   Kennung (-de: Deutsch mit Berliner Zeit, ohne Land: Englisch en-US mit der Zeitzone des Rechners).
 - hosts: die Domains, die das Rezept aufruft (Angabe fürs Review).
 - Braucht das Rezept die deutsche Seite des Portals (deutsche Texte in Selektoren, deutsche Datums- oder Betragsformate,
-  eine deutsche Adresse wie /de/ oder hl=de), endet die Kennung auf -de, der Name trägt „(DE)“ (außer das Land steht
-  schon darin, etwa „Amazon.de“) und die README ist deutsch, sonst englisch.
+  eine deutsche Adresse wie /de/ oder hl=de), endet die Kennung auf -de, der Name ist der des Portals ohne Land (das zeigt
+  der Katalog) und die README ist deutsch, sonst englisch.
   README: was das Rezept holt, wo die Rechnungen im Portal liegen, Anmeldung, am Ende „Last checked: YYYY-MM-DD“
   bzw. „Zuletzt geprüft: JJJJ-MM-TT“.
 - Eingebautes Rezept reparieren: gleiche Kennung speichern (überdeckt das eingebaute), Version erhöhen.`;

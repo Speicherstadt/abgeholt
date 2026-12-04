@@ -1,4 +1,4 @@
-# CHECK24 (DE)
+# CHECK24
 
 Holt aus dem **CHECK24 Kundenbereich** die Belege der Verträge, die über CHECK24 laufen:
 

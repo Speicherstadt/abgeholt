@@ -95,8 +95,8 @@ den Weg einmal, das Rezept spielt ihn danach immer gleich ab. Vertrag: `src/reci
    (`{ status, contentType, bytes }`). Vorbilder: `recipes/global/github/` (Browser), `recipes/global/cloudflare/` (API).
 5. **README.md** daneben: Voraussetzungen (Konto-Art, 2FA, wo die Rechnungen im Portal liegen), was das Rezept
    liest, am Ende „Last checked: YYYY-MM-DD“ (deutsch „Zuletzt geprüft: JJJJ-MM-TT“). Ein deutsches Rezept nach
-   docs/mitwirken.md („Language“) liegt unter `recipes/de/` (Kennung auf `-de`), bekommt „(DE)“ im Namen, sofern
-   der Name das Land nicht schon trägt, und eine deutsche README; unter `recipes/global/` ist sie englisch.
+   docs/mitwirken.md („Language“) liegt unter `recipes/de/` (Kennung auf `-de`), heißt wie das Portal ohne Land
+   (das zeigt der Katalog als Abzeichen) und bekommt eine deutsche README; unter `recipes/global/` ist sie englisch.
    Beschriftungen des Portals so, wie sie dort stehen. Keine persönlichen Daten.
 6. **Testen in der App:** `bun run build && bun run start`, unter <http://localhost:4317> ein Konto mit dem
    Rezept anlegen. Browser-Rezept: Sitzung aus dem Entwickler-Profil übernehmen

@@ -1,4 +1,4 @@
-# ddownload (DE)
+# ddownload
 
 Holt aus **Konto › Transaktionen** die Rechnungen der Premium-Käufe als PDF (Link „PDF“ in jeder Zeile).
 

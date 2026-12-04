@@ -133,8 +133,8 @@ async function openDetail(frame: Frame, index: number): Promise<string | null> {
 
 export default defineBrowserRecipe({
   id: "google-de",
-  name: "Google (DE)",
-  version: "1.0.0",
+  name: "Google",
+  version: "1.0.1",
   loginUrl:
     "https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fpay.google.com%2Fgp%2Fw%2Fhome%2Factivity",
 

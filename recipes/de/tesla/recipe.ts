@@ -65,8 +65,8 @@ const dateOf = (d: TeslaDocument) =>
 
 export default defineBrowserRecipe({
   id: "tesla-de",
-  name: "Tesla (DE)",
-  version: "1.0.0",
+  name: "Tesla",
+  version: "1.0.1",
   loginUrl: "https://www.tesla.com/de_de/teslaaccount",
 
   async isLoggedIn({ page }) {

@@ -81,8 +81,8 @@ function invoicesOf(orders: Order[], since: string): InvoiceRef[] {
 
 export default defineBrowserRecipe({
   id: "bambulab-de",
-  name: "Bambu Lab (DE)",
-  version: "1.0.0",
+  name: "Bambu Lab",
+  version: "1.0.1",
   loginUrl: "https://eu.store.bambulab.com/de/account",
 
   async isLoggedIn({ page }) {

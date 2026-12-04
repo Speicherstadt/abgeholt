@@ -95,8 +95,8 @@ async function readRows(page: Page): Promise<Row[]> {
 
 export default defineBrowserRecipe({
   id: "aliexpress-de",
-  name: "AliExpress (DE)",
-  version: "1.0.1",
+  name: "AliExpress",
+  version: "1.0.2",
   loginUrl: "https://login.aliexpress.com/",
 
   async isLoggedIn({ page }) {
