@@ -292,7 +292,7 @@ const NewToken = (props: { token: string }) => {
         label={m.token_claude_code()}
         text={command()}
         onCopy={() => copy(command(), "command")}
-        copied={copied() === "befehl"}
+        copied={copied() === "command"}
       />
       <p class="text-meta text-muted-foreground">{m.token_andere_clients({ adresse: mcpUrl() })}</p>
     </div>

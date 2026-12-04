@@ -386,9 +386,8 @@ export function demoFileUrl(invoiceId: string) {
   if (existing) return existing;
   const i = state.invoices.find((x) => x.id === invoiceId);
   if (!i) return "about:blank";
-  const url = URL.createObjectURL(
-    samplePdf(i, state.accounts.find((a) => a.id === i.accountId)?.name ?? ""),
-  );
+  const name = state.accounts.find((a) => a.id === i.accountId)?.name ?? "";
+  const url = URL.createObjectURL(samplePdf(i, name));
   files.set(invoiceId, url);
   return url;
 }

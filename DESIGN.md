@@ -89,7 +89,7 @@ Eigene Komponenten in `src/ui/components/`, ohne Bibliothek, auf nativen Element
 | Button | `<button>` | Varianten `primary`, `outline`, `ghost`, `icon`; Größen `sm`, `md`, `lg` |
 | Badge | `<span>` | Ton `neutral`, `success`, `warning`, `danger`, immer mit Wort |
 | Eingabe, Auswahl | `<input>`, `<select>` mit `<label>` | Hinweis und Fehler darunter, per `aria-describedby` verbunden |
-| Dialog | `<dialog>` mit `showModal()` | Fokusfalle und Esc vom Browser; Hauptaktion rechts unten, Löschen links; `breite="breit"` für Vorschau und Protokoll |
+| Dialog | `<dialog>` mit `showModal()` | Fokusfalle und Esc vom Browser; Hauptaktion rechts unten, Löschen links; `width="wide"` für Vorschau und Protokoll |
 | Rückfrage | Dialog `ConfirmDialog` | vor Löschen und Entfernen, nie `confirm()` |
 | Mehrzeiliges Feld | `<textarea>` mit `<label>` | Mono, ohne Rechtschreibprüfung; für Header und Parameter |
 | Tabelle | `<table>` mit `<caption>` (unsichtbar) | dicht, Zeilen mit Linie, waagerecht scrollbar |
