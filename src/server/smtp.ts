@@ -28,6 +28,20 @@ interface TransportOptions {
   plain?: boolean;
 }
 
+/**
+ * Ein verständlicher Satz vor Antworten, bei denen die Person selbst etwas ändern muss (RFC 4954, Abschnitt 6):
+ * 534 5.7.9 will ein App-Passwort (etwa Gmail mit Bestätigung in zwei Schritten), 535 lehnt die Anmeldung ab.
+ */
+function explain(code: number, response: string): string | null {
+  if (code === 534 && /5\.7\.9|application-specific password/i.test(response)) {
+    return "Der Anbieter verlangt ein App-Passwort statt deines normalen Passworts. Leg es in deinem Konto beim Anbieter an und trag es hier ein";
+  }
+  if (code === 535) {
+    return "Benutzername oder Passwort wurden abgelehnt. Prüf den Zugang in den Einstellungen";
+  }
+  return null;
+}
+
 /** Fehler von nodemailer auf Code und Antwort des Servers zurückführen; nodemailer nimmt keine Zugangsdaten in die Meldung auf */
 function failure(error: unknown): SendResult {
   const e = error as { responseCode?: number; response?: string; code?: string; message?: string };
@@ -44,15 +58,11 @@ function failure(error: unknown): SendResult {
   }
   if (hasCode) {
     const raw = `SMTP ${response || e.responseCode}`;
-    // 534 5.7.9 (RFC 4954, Abschnitt 6): Der Anbieter will ein App-Passwort, etwa Gmail mit Bestätigung in zwei Schritten
-    const appPassword =
-      e.responseCode === 534 && /5\.7\.9|application-specific password/i.test(response);
+    const explanation = explain(e.responseCode as number, response);
     return {
       ok: false,
       code: e.responseCode as number,
-      error: appPassword
-        ? `Der Anbieter verlangt ein App-Passwort statt deines normalen Passworts. Leg es in deinem Konto beim Anbieter an und trag es hier ein (${raw})`
-        : raw,
+      error: explanation ? `${explanation} (${raw})` : raw,
     };
   }
   const kind = e.code ? `${e.code}: ` : "";

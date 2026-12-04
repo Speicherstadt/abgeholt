@@ -205,7 +205,9 @@ describe("Ziel E-Mail", () => {
     await fetchInvoices();
     const failed = service.listDeliveries({})[0]!;
     expect(failed).toMatchObject({ status: "failed", responseStatus: 535 });
-    expect(failed.lastError).toBe("SMTP 535 5.7.8 Authentication credentials invalid");
+    expect(failed.lastError).toBe(
+      "Benutzername oder Passwort wurden abgelehnt. Prüf den Zugang in den Einstellungen (SMTP 535 5.7.8 Authentication credentials invalid)",
+    );
     await expect(service.testSmtp()).rejects.toThrow("535 5.7.8");
     await expect(service.testSmtp()).rejects.not.toThrow(PASSWORD);
 
@@ -347,6 +349,29 @@ describe("App-Passwort verlangt", () => {
       );
       expect(error).toContain("5.7.9 Application-specific password required");
       expect(error).not.toContain(PASSWORD);
+    } finally {
+      await server.close();
+    }
+  });
+});
+
+describe("Anmeldung abgelehnt", () => {
+  it("stellt 535 einen verständlichen Satz voran, auch ohne erweiterten Code, ohne Zugangsdaten", async () => {
+    // So antwortet ein Hetzner-Server (Exim) auf ein falsches Passwort; RFC 4954 Abschnitt 6 nennt 535 5.7.8
+    const server = await startSmtpServer();
+    server.replies.auth = "535 Incorrect authentication data";
+    try {
+      const result = await sendMail(
+        { host: "127.0.0.1", port: server.port, user: "abgeholt@example.org", password: PASSWORD },
+        { from: "abgeholt@example.org", to: "a@b.example", subject: "x", text: "y" },
+        { plain: true },
+      );
+      expect(result).toMatchObject({ ok: false, code: 535 });
+      const error = result.ok ? "" : result.error;
+      expect(error).toMatch(/^Benutzername oder Passwort wurden abgelehnt\./);
+      expect(error).toContain("SMTP 535 Incorrect authentication data");
+      expect(error).not.toContain(PASSWORD);
+      expect(error).not.toContain("abgeholt@example.org");
     } finally {
       await server.close();
     }
