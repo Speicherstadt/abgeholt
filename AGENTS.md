@@ -62,8 +62,8 @@ Aus diesem Projekt: `checks` (alle Prüfungen), `recipe-author` (Rezept schreibe
 
 ## Arbeitsweise
 
-- Sprache: nach dem Punkt „Language“ in [`docs/mitwirken.md`](docs/mitwirken.md) (Doku und README englisch, Rezept-READMEs in der
-  Sprache des Portals, Zusammenarbeit deutsch); Bezeichner englisch.
+- Sprache: nach dem Punkt „Language“ in [`docs/mitwirken.md`](docs/mitwirken.md) (Doku und README englisch, deutsche Rezepte mit
+  `-de` und deutscher README, Zusammenarbeit deutsch); Bezeichner englisch.
 - Funktional, keine Klassen; eine Datei über ~400 Zeilen und eine Funktion über ~80 werden geteilt.
 - Fremde, nicht committete Änderungen gehören jemand anderem (oft einem anderen Agenten): beim eigenen Umfang bleiben.
 - Quellen nennen, wo sie ein Detail entscheiden; GitHub-Quellen flach in ein temporäres Verzeichnis klonen.

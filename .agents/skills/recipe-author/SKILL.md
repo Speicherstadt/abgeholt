@@ -86,9 +86,11 @@ den Weg einmal, das Rezept spielt ihn danach immer gleich ab. Vertrag: `src/reci
    PDF hinter einer URL ohne Download-Dialog: `ctx.fetchFile(url)` lädt sie mit der Sitzung des Kontos
    (`{ status, contentType, bytes }`). Vorbilder: `recipes/github/` (Browser), `recipes/cloudflare/` (API).
 5. **README.md** daneben: Voraussetzungen (Konto-Art, 2FA, wo die Rechnungen im Portal liegen), was das Rezept
-   liest, am Ende „Last checked: YYYY-MM-DD“ (deutsch „Zuletzt geprüft: JJJJ-MM-TT“). In der Sprache des Portals:
-   deutsch für ein Portal für Deutschland (amazon.de, eine andere .de-Domain), sonst englisch (docs/mitwirken.md, „Language“); Beschriftungen
-   des Portals so, wie sie dort stehen. Keine persönlichen Daten.
+   liest, am Ende „Last checked: YYYY-MM-DD“ (deutsch „Zuletzt geprüft: JJJJ-MM-TT“). Braucht das Rezept die
+   deutsche Seite des Portals (deutsche Texte in Selektoren, deutsche Datums- oder Betragsformate, eine deutsche
+   Adresse wie `/de/` oder `hl=de`), ist es ein deutsches Rezept: Kennung und Ordner enden auf `-de`, die README ist
+   deutsch. Sonst englisch (docs/mitwirken.md, „Language“). Beschriftungen des Portals so, wie sie dort stehen.
+   Keine persönlichen Daten.
 6. **Testen in der App:** `bun run build && bun run start`, unter <http://localhost:4317> ein Konto mit dem
    Rezept anlegen. Browser-Rezept: Sitzung aus dem Entwickler-Profil übernehmen
    (`bun scripts/session-from-profile.ts <Konto-ID> <Domain>`) oder den Nutzer „Anmelden“ klicken lassen.

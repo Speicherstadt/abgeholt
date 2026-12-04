@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { betragAus, datumAus } from "../recipes/google/recipe.ts";
+import { betragAus, datumAus } from "../recipes/google-de/recipe.ts";
 
-describe("Rezept google: Datum und Betrag aus der Liste", () => {
+describe("Rezept google-de: Datum und Betrag aus der Liste", () => {
   const heute = new Date("2026-12-01T12:00:00Z");
 
   it("ergänzt das laufende Jahr, außer das Datum läge in der Zukunft", () => {

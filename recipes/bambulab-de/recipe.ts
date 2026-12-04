@@ -80,8 +80,8 @@ function rechnungen(bestellungen: Bestellung[], since: string): InvoiceRef[] {
 }
 
 export default defineBrowserRecipe({
-  id: "bambulab",
-  name: "Bambu Lab",
+  id: "bambulab-de",
+  name: "Bambu Lab (DE)",
   version: "1.0.0",
   loginUrl: "https://eu.store.bambulab.com/de/account",
 
