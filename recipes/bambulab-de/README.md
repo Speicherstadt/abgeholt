@@ -1,4 +1,4 @@
-# Bambu Lab
+# Bambu Lab (DE)
 
 Holt aus dem **Bambu Lab EU Store** (eu.store.bambulab.com) unter **Meine Bestellungen** die Rechnungen und
 Gutschriften als PDF, so wie der Knopf „Rechnung“ an der Bestellung.

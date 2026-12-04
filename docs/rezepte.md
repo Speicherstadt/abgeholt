@@ -22,8 +22,8 @@ and in the details the README and “Add account”. On top come your own recipe
 ![Recipes in Abgeholt as a catalog: search, filters and one card per portal](assets/screenshots/rezepte-hell.png#only-light)
 ![Recipes in Abgeholt as a catalog: search, filters and one card per portal](assets/screenshots/rezepte-dunkel.png#only-dark)
 
-Recipes whose ID ends in `-de` read the German page of their portal and are for German accounts; they may not work
-with an account from another country. A recipe for your country is welcome: your agent builds it with you
+Recipes for German portals (“(DE)” or “.de” in the name, ID ending in `-de`) read the German page of their portal
+and are for German accounts; they may not work with an account from another country. A recipe for your country is welcome: your agent builds it with you
 ([Developing recipes](rezepte-entwickeln.md)).
 
 | Portal | Type | What is fetched | Sign-in |
@@ -33,13 +33,13 @@ with an account from another country. A recipe for your country is welcome: your
 | [Amazon.de](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/amazon-de) | Browser | Invoices and credit notes per order | Login window |
 | [eBay.de](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/ebay-de) | Browser | Invoices from business sellers, printed as PDF | Login window |
 | [smartmobil.de](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/smartmobil-de) | Browser | Monthly invoices from the Servicewelt | Login window (Servicewelt login) |
-| [Google](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/google-de) | Browser | Invoices from the payments center (pay.google.com): Google One with Gemini, Play, Store | Login window |
+| [Google (DE)](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/google-de) | Browser | Invoices from the payments center (pay.google.com): Google One with Gemini, Play, Store | Login window |
 | [Claude](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/claude) | Browser | Invoices of the Claude subscription (Pro, Max), PDF from Stripe | Login window |
 | [AliExpress](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/aliexpress) | Browser | Receipt for every paid order (payment, taxes, customs), printed as PDF | Login window |
 | [Temu](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/temu) | Browser | Receipt for every paid order, printed as PDF | Login window |
-| [Bambu Lab](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/bambulab-de) | Browser | Invoices and credit notes from the EU Store | Login window |
-| [Tesla](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/tesla-de) | Browser | Deposit and final invoice, credit note, subscription invoices per vehicle | Login window |
-| [CHECK24](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/check24-de) | Browser | Insurance policy and premium invoice (car), invoices and installments (electricity, gas) | Login window |
+| [Bambu Lab (DE)](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/bambulab-de) | Browser | Invoices and credit notes from the EU Store | Login window |
+| [Tesla (DE)](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/tesla-de) | Browser | Deposit and final invoice, credit note, subscription invoices per vehicle | Login window |
+| [CHECK24 (DE)](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/check24-de) | Browser | Insurance policy and premium invoice (car), invoices and installments (electricity, gas) | Login window |
 | [ddownload](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/ddownload) | Browser | Invoices for premium purchases | Login window |
 | [Bitwarden](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/bitwarden) | API | Invoices of the subscription | Personal API key (client_id, client_secret), no master password |
 

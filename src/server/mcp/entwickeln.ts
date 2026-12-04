@@ -33,7 +33,8 @@ Regeln:
   npx @biomejs/biome@2 check --write --error-on-warnings --indent-style=space --line-width=100 recipe.ts
 - hosts: die Domains, die das Rezept aufruft (Angabe fürs Review).
 - Braucht das Rezept die deutsche Seite des Portals (deutsche Texte in Selektoren, deutsche Datums- oder Betragsformate,
-  eine deutsche Adresse wie /de/ oder hl=de), endet die Kennung auf -de und die README ist deutsch, sonst englisch.
+  eine deutsche Adresse wie /de/ oder hl=de), endet die Kennung auf -de, der Name trägt „(DE)“ (außer das Land steht
+  schon darin, etwa „Amazon.de“) und die README ist deutsch, sonst englisch.
   README: was das Rezept holt, wo die Rechnungen im Portal liegen, Anmeldung, am Ende „Last checked: YYYY-MM-DD“
   bzw. „Zuletzt geprüft: JJJJ-MM-TT“.
 - Eingebautes Rezept reparieren: gleiche Kennung speichern (überdeckt das eingebaute), Version erhöhen.`;

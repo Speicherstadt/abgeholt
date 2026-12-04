@@ -272,7 +272,7 @@
   "einreichen_testen": "Test",
   "einreichen_testet": "Testing …",
   "einreichen_readme_da": "README.md is present",
-  "einreichen_readme_fehlt": "README.md missing: what the recipe fetches, where the invoices are, “Last checked”",
+  "einreichen_readme_fehlt": "README.md missing: what the recipe fetches, where the invoices are, “Last checked” or “Zuletzt geprüft”",
   "einreichen_test_da": "Test passed on {datum}: {gefunden} invoices, {proben} downloaded as samples",
   "einreichen_test_fehlt": "No passed test for this version: test first",
   "einreichen_keine_funde": "No personal data found",

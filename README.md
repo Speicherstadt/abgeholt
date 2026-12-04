@@ -83,13 +83,13 @@ These recipes are included, each tested on a real account:
 | [Amazon.de](recipes/amazon-de/) | Browser | Invoices and credit notes per order |
 | [eBay.de](recipes/ebay-de/) | Browser | Invoices from commercial sellers, printed as PDF |
 | [smartmobil.de](recipes/smartmobil-de/) | Browser | Monthly invoices from the Servicewelt |
-| [Google](recipes/google-de/) | Browser | Invoices from the payments center: Google One with Gemini, Play, Store |
+| [Google (DE)](recipes/google-de/) | Browser | Invoices from the payments center: Google One with Gemini, Play, Store |
 | [Claude](recipes/claude/) | Browser | Invoices of the Claude subscription (Pro, Max) |
 | [AliExpress](recipes/aliexpress/) | Browser | Receipt of every paid order with payment, taxes and customs, printed as PDF |
 | [Temu](recipes/temu/) | Browser | Receipt of every paid order, printed as PDF |
-| [Bambu Lab](recipes/bambulab-de/) | Browser | Invoices and credit notes from the EU Store |
-| [Tesla](recipes/tesla-de/) | Browser | Deposit and final invoice, credit note, subscription invoices per vehicle |
-| [CHECK24](recipes/check24-de/) | Browser | Insurance policy and premium invoice of the car insurance, invoices and installments for electricity and gas |
+| [Bambu Lab (DE)](recipes/bambulab-de/) | Browser | Invoices and credit notes from the EU Store |
+| [Tesla (DE)](recipes/tesla-de/) | Browser | Deposit and final invoice, credit note, subscription invoices per vehicle |
+| [CHECK24 (DE)](recipes/check24-de/) | Browser | Insurance policy and premium invoice of the car insurance, invoices and installments for electricity and gas |
 | [ddownload](recipes/ddownload/) | Browser | Invoices of premium purchases |
 | [Bitwarden](recipes/bitwarden/) | API | Invoices of the subscription, with the personal API key (without master password) |
 
