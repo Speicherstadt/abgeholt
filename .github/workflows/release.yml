@@ -16,7 +16,7 @@ jobs:
   build:
     # Das älteste Ubuntu LTS mit Standard-Support: Auf diesem Stand prüft der AppImage-Katalog, ob das AppImage startet
     # (wie in firsttris/pd200x-control, AppImage/appimage.github.io#11956). Renovate lässt den Runner in Ruhe
-    # (.github/renovate.json5); erst umstellen, wenn dieses LTS endet.
+    # (.github/renovate.json5); erst umstellen, wenn dieses LTS endet (Standard-Support bis April 2027).
     runs-on: ubuntu-22.04
     timeout-minutes: 20
     steps:
@@ -38,8 +38,13 @@ jobs:
       - name: AppImage
         env:
           APPIMAGETOOL: https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage
-          # Prüfsumme der Datei 1.9.1: ein ausgetauschtes Werkzeug bricht den Bau ab, statt in den Release zu gelangen
+          # Prüfsummen der festen Versionen: Eine ausgetauschte Datei bricht den Bau ab, statt in den Release zu
+          # gelangen. Die Laufzeit steckt am Anfang jedes AppImages; ohne --runtime-file holte appimagetool sie aus dem
+          # wechselnden Release „continuous“. Renovate kennt diese Pins nicht: von Hand erneuern.
           APPIMAGETOOL_SHA256: ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0
+          RUNTIME: https://github.com/AppImage/type2-runtime/releases/download/20251108
+          RUNTIME_X86_64_SHA256: 2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d
+          RUNTIME_AARCH64_SHA256: 00cbdfcf917cc6c0ff6d3347d59e0ca1f7f45a6df1a428a0d6d8a78664d87444
           # Ohne FUSE auf dem Runner: entpacken statt einhängen
           APPIMAGE_EXTRACT_AND_RUN: "1"
         run: |
@@ -57,7 +62,10 @@ jobs:
             cp packaging/appimage/org.speicherstadt.abgeholt.desktop public/icon-512.png "$dir/"
             mv "$dir/icon-512.png" "$dir/abgeholt.png"
             ln -s usr/bin/abgeholt "$dir/AppRun"
-            (cd out && ARCH="$arch" ../appimagetool \
+            curl -fsSL -o "runtime-$arch" "$RUNTIME/runtime-$arch"
+            pruef="RUNTIME_${arch^^}_SHA256"
+            echo "${!pruef}  runtime-$arch" | sha256sum --check --strict
+            (cd out && ARCH="$arch" ../appimagetool --runtime-file "../runtime-$arch" \
               -u "gh-releases-zsync|Speicherstadt|abgeholt|latest|abgeholt-$arch.AppImage.zsync" \
               "../$dir" "abgeholt-$arch.AppImage")
           done
