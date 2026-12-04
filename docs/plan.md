@@ -37,7 +37,8 @@ headless in the background. Integrations come from the community.
 ## Recipes { #rezepte }
 
 One folder per portal, no central list, sorted by country (`recipes/global/` for every country); the ID comes from
-the path (`recipes/de/amazon/` is `amazon-de`):
+the path (`recipes/de/amazon/` is `amazon-de`). The country decides the browser's language and time zone and shows in
+the catalog, as a badge and a filter:
 
 ```
 recipes/de/amazon/

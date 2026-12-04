@@ -1,8 +1,8 @@
-import { Code, Globe, Plug, Plus, Search, Sparkles, Trash2, Wrench } from "lucide";
+import { Code, Globe, MapPin, Plug, Plus, Search, Sparkles, Trash2, Wrench } from "lucide";
 import { createMemo, createSignal, For, Loading, Show } from "solid-js";
 import { recipePathFromId } from "../../recipe/recipe-path.ts";
 import { api, type Recipe } from "../api.ts";
-import { hue, matches, shortDescription } from "../catalog.ts";
+import { countryName, hue, matches, shortDescription } from "../catalog.ts";
 import { Badge } from "../components/badge.tsx";
 import { Button } from "../components/button.tsx";
 import { cn } from "../components/cn.ts";
@@ -10,6 +10,7 @@ import { Dialog } from "../components/dialog.tsx";
 import { Icon } from "../components/icon.tsx";
 import { createAccountFor } from "../navigation.ts";
 import { m } from "../paraglide/messages.js";
+import { getLocale } from "../paraglide/runtime.js";
 import { CreateRecipe } from "./CreateRecipe.tsx";
 import { Markdown } from "./Markdown.tsx";
 import { ConfirmDialog, createAction, ErrorMessage, LoadingText, PageHeader } from "./Shared.tsx";
@@ -25,6 +26,13 @@ const FILTERS: { value: Filter; name: () => string }[] = [
   { value: "api", name: m.kind_api },
 ];
 
+/** Wert des Länderfilters für Rezepte ohne Land (recipes/global/); ein Land hat zwei Buchstaben */
+const GLOBAL = "global";
+
+/** Land eines Rezepts in der Sprache der Oberfläche, „Global“ ohne Land */
+const countryLabel = (country: string | null) =>
+  country === null || country === GLOBAL ? m.country_global() : countryName(country, getLocale());
+
 // i18n-ignore: Adresse des Repos
 const SOURCE_URL = "https://github.com/Speicherstadt/abgeholt/tree/main/recipes/";
 
@@ -33,9 +41,15 @@ export const Recipes = () => {
   const accounts = createMemo(() => api.accounts());
   const [query, setQuery] = createSignal("");
   const [filter, setFilter] = createSignal<Filter>("all");
+  const [country, setCountry] = createSignal("");
   const [openRecipe, setOpenRecipe] = createSignal<Recipe | null>(null);
   const [createFor, setCreateFor] = createSignal<string | null>(null);
 
+  /** Länder, für die es Rezepte gibt, nach Namen; Global zuletzt */
+  const countries = () =>
+    [...new Set(recipes().data.map((r) => r.country ?? GLOBAL))].sort((a, b) =>
+      a === GLOBAL ? 1 : b === GLOBAL ? -1 : countryLabel(a).localeCompare(countryLabel(b)),
+    );
   const accountCount = (id: string) => accounts().filter((a) => a.recipeId === id).length;
   const filtered = () =>
     recipes()
@@ -49,6 +63,7 @@ export const Recipes = () => {
               ? true
               : r.kind === filter(),
       )
+      .filter((r) => !country() || (r.country ?? GLOBAL) === country())
       .sort((a, b) => a.name.localeCompare(b.name));
 
   return (
@@ -78,6 +93,9 @@ export const Recipes = () => {
             class="h-9 w-full min-w-0 rounded-md border border-control-border bg-background ps-9 pe-3 outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-foreground max-md:h-11"
           />
         </label>
+        <Loading fallback={<CountrySelect countries={[]} onChange={setCountry} />}>
+          <CountrySelect countries={countries()} onChange={setCountry} />
+        </Loading>
         <fieldset
           aria-label={m.catalog_filter()}
           class="grid grid-cols-5 gap-0.5 rounded-md border border-border bg-background p-0.5"
@@ -89,7 +107,7 @@ export const Recipes = () => {
                 aria-pressed={filter() === f.value ? "true" : "false"}
                 onClick={() => setFilter(f.value)}
                 class={cn(
-                  "h-7 whitespace-nowrap rounded-sm px-3 text-meta transition-colors focus-visible:outline-2 focus-visible:outline-foreground max-md:h-10",
+                  "h-7 min-w-0 rounded-sm px-1 text-meta leading-tight transition-colors focus-visible:outline-2 focus-visible:outline-foreground max-md:h-10 md:whitespace-nowrap md:px-3",
                   filter() === f.value
                     ? "bg-accent text-foreground"
                     : "text-muted-foreground hover:text-foreground",
@@ -153,6 +171,20 @@ export const Recipes = () => {
   );
 };
 
+/** Filter nach Land, schlicht wie die Suche daneben; nur Länder, für die es Rezepte gibt */
+const CountrySelect = (props: { countries: string[]; onChange: (country: string) => void }) => (
+  <label class="flex">
+    <span class="sr-only">{m.catalog_country()}</span>
+    <select
+      onChange={(e) => props.onChange(e.currentTarget.value)}
+      class="h-9 w-full min-w-0 rounded-md border border-control-border bg-background px-3 outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-foreground max-md:h-11"
+    >
+      <option value="">{m.catalog_country_all()}</option>
+      <For each={props.countries}>{(c) => <option value={c}>{countryLabel(c)}</option>}</For>
+    </select>
+  </label>
+);
+
 /** Kachel mit dem Anfangsbuchstaben, in einem Farbton je Rezept */
 const Tile = (props: { recipe: Recipe; large?: boolean }) => (
   <span
@@ -175,6 +207,10 @@ const RecipeBadges = (props: { recipe: Recipe; accountCount: number; full?: bool
     <Badge>
       <Icon icon={props.recipe.kind === "api" ? Plug : Globe} size={12} />
       {props.recipe.kind === "api" ? m.kind_api() : m.kind_browser()}
+    </Badge>
+    <Badge>
+      <Icon icon={MapPin} size={12} />
+      {countryLabel(props.recipe.country)}
     </Badge>
     <Show when={props.recipe.origin === "own"}>
       <Badge tone="warning">

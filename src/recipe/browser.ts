@@ -1,13 +1,15 @@
 /**
  * Der Browser für Browser-Rezepte. Abgeholt startet ihn selbst (headless für Abrufe, mit Fenster
  * zum Anmelden) und beendet ihn danach. Jedes Konto bekommt einen eigenen Kontext mit seiner
- * gespeicherten Sitzung (storageState).
+ * gespeicherten Sitzung (storageState) und meldet sich in Sprache und Zeitzone des Landes, für das
+ * das Rezept ist (`browserRegion` in recipe-path.ts).
  *
  * Zum Entwickeln kann statt dessen ein laufender Browser per CDP dienen (ABGEHOLT_CDP, Skill
  * browser-profile); dann trennt `close` nur die Verbindung.
  */
 import type { Browser, BrowserContext } from "playwright";
 import { chromium } from "./playwright.ts";
+import { type BrowserRegion, browserRegion } from "./recipe-path.ts";
 
 /** Cookies und Local Storage eines Kontexts, wie Playwright sie speichert. */
 export type Session = Awaited<ReturnType<BrowserContext["storageState"]>>;
@@ -29,13 +31,18 @@ export interface OpenBrowser {
 
 export async function openBrowser(
   settings: BrowserSettings,
-  options: { headless: boolean },
+  options: {
+    headless: boolean;
+    /** Kennung des Rezepts; ihr Land bestimmt Sprache und Zeitzone */
+    recipeId: string;
+  },
 ): Promise<OpenBrowser> {
+  const region = browserRegion(options.recipeId);
   if (settings.cdpEndpoint) {
     const browser = await chromium().connectOverCDP(settings.cdpEndpoint, { timeout: 10_000 });
     return {
       browser,
-      newContext: (session) => contextFor(browser, session, undefined),
+      newContext: (session) => contextFor(browser, session, region, undefined),
       // Trennt nur die Verbindung; der Browser läuft weiter
       close: () => browser.close().catch(() => {}),
     };
@@ -60,17 +67,22 @@ export async function openBrowser(
   const userAgent = headless ? await plainUserAgent(browser) : undefined;
   return {
     browser,
-    newContext: (session) => contextFor(browser, session, userAgent),
+    newContext: (session) => contextFor(browser, session, region, userAgent),
     close: () => browser.close().catch(() => {}),
   };
 }
 
-function contextFor(browser: Browser, session: Session | null, userAgent: string | undefined) {
+function contextFor(
+  browser: Browser,
+  session: Session | null,
+  region: BrowserRegion,
+  userAgent: string | undefined,
+) {
   return browser.newContext({
     storageState: session ?? undefined,
     acceptDownloads: true,
-    locale: "de-DE",
-    timezoneId: "Europe/Berlin",
+    locale: region.locale,
+    timezoneId: region.timezoneId,
     viewport: { width: 1280, height: 900 },
     userAgent,
   });

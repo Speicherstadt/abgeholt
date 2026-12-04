@@ -16,6 +16,7 @@ const GUIDE = `So entsteht ein Rezept mit Abgeholt:
    Faktor); du siehst und tippst keine Zugangsdaten und löst keine Captchas. Warte, bis er „fertig“ sagt.
 3. Mit portal_page und portal_network den Weg zur Rechnungsliste und zum PDF finden. Interne JSON-Endpunkte
    (portal_response) sind stabiler als HTML; Selektoren über Rolle und Text, nie generierte Klassen.
+   Das Fenster meldet sich in der Sprache des Landes aus der Kennung, wie später der Abruf.
 4. recipe_save mit recipe.ts und README.md. Vorbilder: recipe_read tesla-de (Browser, JSON), github (Browser mit
    Login), cloudflare (API). Der Vertrag steht unten.
 5. recipe_test, bis status ok ist und samples eine Datei zeigen; dabei Datum (JJJJ-MM-TT), Betrag in Cent und
@@ -36,6 +37,9 @@ Regeln:
 - Format wie im Repo (Biome: 2 Leerzeichen, doppelte Anführungszeichen, Semikolons, höchstens 100 Zeichen je Zeile),
   sonst scheitert der Pull Request am Lint. Mit einer Shell vor recipe_save, dann korrigieren, was es meldet:
   npx @biomejs/biome@2 check --write --error-on-warnings --indent-style=space --line-width=100 recipe.ts
+- Selektoren möglichst ohne Sprache: Rollen ohne Namen, Links und ihr href, data-Attribute, die JSON-Aufrufe hinter
+  der Seite. Text nur in der Sprache des Landesordners. Der Browser meldet sich in der Sprache des Landes aus der
+  Kennung (-de: Deutsch mit Berliner Zeit, ohne Land: Englisch en-US mit der Zeitzone des Rechners).
 - hosts: die Domains, die das Rezept aufruft (Angabe fürs Review).
 - Braucht das Rezept die deutsche Seite des Portals (deutsche Texte in Selektoren, deutsche Datums- oder Betragsformate,
   eine deutsche Adresse wie /de/ oder hl=de), endet die Kennung auf -de, der Name trägt „(DE)“ (außer das Land steht

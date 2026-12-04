@@ -35,6 +35,10 @@ describe("REST", () => {
     expect((await call("GET", "/recipes")).json.data.map((r: { id: string }) => r.id)).toContain(
       "cloudflare",
     );
+    const recipes: { id: string; country: string | null }[] = (await call("GET", "/recipes")).json
+      .data;
+    expect(recipes.find((r) => r.id === "amazon-de")?.country).toBe("de");
+    expect(recipes.find((r) => r.id === "cloudflare")?.country).toBeNull();
     const spec = await call("GET", "/openapi.json");
     expect(spec.json.openapi).toBe("3.1.0");
     expect(Object.keys(spec.json.paths)).toContain("/accounts/{id}/runs");

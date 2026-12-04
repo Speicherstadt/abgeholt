@@ -26,7 +26,10 @@ export async function interactiveLogin(options: {
 }): Promise<LoginResult> {
   const { recipe } = options;
   const log = options.log ?? (() => {});
-  const opened = await openBrowser(options.browser ?? {}, { headless: false });
+  const opened = await openBrowser(options.browser ?? {}, {
+    headless: false,
+    recipeId: recipe.id,
+  });
   let context: BrowserContext | undefined;
   try {
     context = await opened.newContext(options.session);

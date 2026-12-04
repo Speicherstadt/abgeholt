@@ -27,6 +27,19 @@ export function matches(
     .every((word) => haystack.includes(word));
 }
 
+/**
+ * Name eines Landes (Kürzel des Rezeptordners) in der Sprache `locale`, etwa `de` → „Deutschland“. Der Ordner fürs
+ * Vereinigte Königreich heißt `uk`, der ISO-Code ist aber `GB`.
+ */
+export function countryName(country: string, locale: string): string {
+  const region = country === "uk" ? "GB" : country.toUpperCase();
+  try {
+    return new Intl.DisplayNames([locale], { type: "region" }).of(region) ?? region;
+  } catch {
+    return region;
+  }
+}
+
 /** Gleichbleibender Farbton je Rezept für die Kachel mit dem Anfangsbuchstaben */
 export function hue(id: string): number {
   let h = 0;

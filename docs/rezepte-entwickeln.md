@@ -161,7 +161,12 @@ request.
 
 - No AI at runtime.
 - Selectors by role and text (`getByRole`, `getByLabel`) or internal JSON endpoints of the portal, no generated CSS
-  classes.
+  classes. Better still without language: roles without a name, links and their `href`, `data-` attributes, the JSON
+  calls behind the page; text only in the language of the country folder.
+- The browser speaks the language of the recipe's country, with its time zone: `recipes/de/` German with Berlin time
+  (`de-DE`), `recipes/uk/` British English (`en-GB`), `recipes/global/` English (`en-US`) with your computer's time
+  zone. A country Abgeholt doesn't know yet gets the defaults of the browser; add it to the table in
+  `src/recipe/recipe-path.ts`. Your own recipes follow the same rule by their ID.
 - No personal data in the repo: no customer numbers, invoice numbers, names or recordings.
 - Read only: never order, cancel or confirm anything.
 - The recipe doesn't solve captchas; that's what the login window is for.

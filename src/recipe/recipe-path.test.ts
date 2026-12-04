@@ -2,6 +2,9 @@ import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  browserRegion,
+  countryOfRecipe,
+  REGION_COUNTRIES,
   recipeIdFromPath,
   recipePathFromId,
   toOwnRecipeSource,
@@ -42,6 +45,42 @@ describe("Kennung und Ordner eines Rezepts", () => {
     expect(() => recipeIdFromPath("global/amazon-de")).toThrow("endet nicht auf ein Länderkürzel");
     expect(() => recipeIdFromPath("de/Amazon")).toThrow("kein Rezeptordner");
     expect(() => recipePathFromId("../x")).toThrow("keine Kennung");
+  });
+});
+
+describe("Land, Sprache und Zeitzone eines Rezepts", () => {
+  it("liest das Land aus der Kennung, ein globales hat keins", () => {
+    expect(countryOfRecipe("amazon-de")).toBe("de");
+    expect(countryOfRecipe("stadtwerke-ulm-de")).toBe("de");
+    expect(countryOfRecipe("amazon-uk")).toBe("uk");
+    expect(countryOfRecipe("github")).toBeNull();
+    expect(countryOfRecipe("check24")).toBeNull();
+  });
+
+  it("gibt dem Browser Sprache und Zeitzone des Landes", () => {
+    expect(browserRegion("amazon-de")).toEqual({ locale: "de-DE", timezoneId: "Europe/Berlin" });
+    expect(browserRegion("x-at")).toEqual({ locale: "de-AT", timezoneId: "Europe/Vienna" });
+    expect(browserRegion("x-ch")).toEqual({ locale: "de-CH", timezoneId: "Europe/Zurich" });
+    expect(browserRegion("amazon-uk")).toEqual({ locale: "en-GB", timezoneId: "Europe/London" });
+    expect(browserRegion("x-us")).toEqual({ locale: "en-US", timezoneId: "America/New_York" });
+    expect(browserRegion("x-fr")).toEqual({ locale: "fr-FR", timezoneId: "Europe/Paris" });
+  });
+
+  it("ein globales Rezept spricht Englisch ohne feste Zeitzone", () => {
+    expect(browserRegion("github")).toEqual({ locale: "en-US" });
+  });
+
+  it("ein unbekanntes Land legt nichts fest", () => {
+    expect(browserRegion("x-zz")).toEqual({});
+  });
+
+  it("kennt jedes Land, für das es im Repo Rezepte gibt", () => {
+    const root = join(import.meta.dirname, "../../recipes");
+    const countries = readdirSync(root, { withFileTypes: true })
+      .filter((d) => d.isDirectory() && d.name !== "global")
+      .map((d) => d.name);
+    expect(countries).toContain("de");
+    for (const country of countries) expect(REGION_COUNTRIES).toContain(country);
   });
 });
 
