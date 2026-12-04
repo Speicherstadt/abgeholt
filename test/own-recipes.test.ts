@@ -111,13 +111,24 @@ describe("Eigene Rezepte", () => {
       /version: "[^"]+"/,
       'version: "9.9.9"',
     );
-    await app.service.saveOwnRecipe({ id: "cloudflare", quelle });
+    // Der Vertrag liegt im Datenordner eine Ebene höher als im Repo (recipes/global/cloudflare/)
+    expect(quelle).toContain('from "../../src/recipe/contract.ts"');
+    expect(await app.service.saveOwnRecipe({ id: "cloudflare", quelle })).toMatchObject({
+      geladen: true,
+    });
     expect(recipe("cloudflare")).toMatchObject({ herkunft: "eigen", version: "9.9.9" });
     await app.service.deleteOwnRecipe("cloudflare");
     expect(recipe("cloudflare")).toMatchObject({
       herkunft: "eingebaut",
       version: builtIn.version,
     });
+  });
+
+  it("liest den Quelltext eines eingebauten Rezepts aus seinem Länderordner", async () => {
+    const source = await app.service.getRecipeSource("tesla-de");
+    expect(source).toMatchObject({ herkunft: "eingebaut" });
+    expect(source.quelle).toContain('id: "tesla-de"');
+    expect(source.readme).toContain("(DE)");
   });
 
   it("lädt nur mit den Imports eines Repo-Rezepts", async () => {

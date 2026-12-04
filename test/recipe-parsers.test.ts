@@ -1,10 +1,10 @@
 /** Was die Rezepte aus den Seiten der Portale lesen: Datum, Betrag, Status */
 import { describe, expect, it } from "vitest";
-import { RECEIPT } from "../recipes/check24-de/recipe.ts";
-import { parseAmount as ddAmount, parseDate as ddDate } from "../recipes/ddownload/recipe.ts";
-import { NO_RECEIPT, parseAmount as temuAmount } from "../recipes/temu/recipe.ts";
+import { RECEIPT } from "../recipes/de/check24/recipe.ts";
+import { parseAmount as ddAmount, parseDate as ddDate } from "../recipes/de/ddownload/recipe.ts";
+import { NO_RECEIPT, parseAmount as temuAmount } from "../recipes/de/temu/recipe.ts";
 
-describe("Rezept temu", () => {
+describe("Rezept temu-de", () => {
   it("liest den Betrag der Liste in Cent", () => {
     expect(temuAmount("23,21")).toBe(2321);
     expect(temuAmount("1.234,56")).toBe(123456);
@@ -16,7 +16,7 @@ describe("Rezept temu", () => {
   });
 });
 
-describe("Rezept ddownload", () => {
+describe("Rezept ddownload-de", () => {
   it("liest Datum und Betrag einer Transaktion", () => {
     const row = "18. August 2026 10:12 #1234567890 365 Days Premium €39.99 EUR PDF";
     expect(ddDate(row)).toBe("2026-08-18");

@@ -11,8 +11,8 @@ code and tests it in the app. After that the recipe runs without AI, the same ev
 
 | Type | When | How | Example |
 | --- | --- | --- | --- |
-| **API recipe** (`defineApiRecipe`) | The portal has an API that delivers invoices as PDF | `ctx.fetch` with a token the user stores on the account. Always preferred | [`recipes/cloudflare/`](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/cloudflare) |
-| **Browser recipe** (`defineBrowserRecipe`) | No API | Playwright in the portal: `isLoggedIn`, `loginUrl`, optionally `login` | [`recipes/github/`](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/github) |
+| **API recipe** (`defineApiRecipe`) | The portal has an API that delivers invoices as PDF | `ctx.fetch` with a token the user stores on the account. Always preferred | [`recipes/global/cloudflare/`](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/global/cloudflare) |
+| **Browser recipe** (`defineBrowserRecipe`) | No API | Playwright in the portal: `isLoggedIn`, `loginUrl`, optionally `login` | [`recipes/global/github/`](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/global/github) |
 
 ## From the app { #aus-der-app }
 
@@ -68,9 +68,11 @@ sequenceDiagram
   App-->>Du: recipe under “Own”, add account
 ```
 
-Your own recipes are in the data folder under `recipes/<id>/`, structured like in the repo: `recipe.ts` imports
-the contract via `../../src/recipe/contract.ts`, which Abgeholt puts into the data folder for this. Only this
-import and types from `playwright` are allowed; that way you can submit your own recipe unchanged. The same ID as a
+Your own recipes are in the data folder under `recipes/<id>/`, one level instead of the repo's
+`recipes/<country>/<name>/`: `recipe.ts` imports the contract via `../../src/recipe/contract.ts`, which Abgeholt
+puts into the data folder for this. Only this import and types from `playwright` are allowed; that way you can
+submit your own recipe unchanged, and submitting puts it into the right folder (`stadtwerke-ulm-de` into
+`recipes/de/stadtwerke-ulm/`) with the import one level deeper. The same ID as a
 built-in recipe overrides it, for example for a repair; once deleted (only in the interface, under **Own**), the
 built-in one applies again.
 
@@ -93,7 +95,7 @@ The repo has two skills under `.agents/skills/` (for Claude Code also under `.cl
 2. Tell your agent: “Write a recipe for netcup.”
 3. The agent checks whether there is an API with invoices. If not, it explores the way to the invoices in the
    profile and looks at the login page in an empty browser. It never sees your credentials.
-4. It writes `recipes/netcup/recipe.ts` and a README, adds an account in Abgeholt, takes over your session from
+4. It writes `recipes/global/netcup/recipe.ts` and a README, adds an account in Abgeholt, takes over your session from
    the profile (`bun scripts/session-from-profile.ts <Konto-ID> netcup.de`), fetches and checks the PDFs.
 5. Pull request “Rezept: netcup”.
 
@@ -103,11 +105,13 @@ fixes the recipe, bumps the version and tests.
 
 ## By hand { #von-hand }
 
+In the repo as `recipes/de/beispiel/recipe.ts` (a recipe for every country under `recipes/global/<name>/`):
+
 ```ts
-import { defineBrowserRecipe } from "../../src/recipe/contract.ts";
+import { defineBrowserRecipe } from "../../../src/recipe/contract.ts";
 
 export default defineBrowserRecipe({
-  id: "beispiel-de", // same as the folder name
+  id: "beispiel-de", // from the folder: recipes/de/beispiel/
   name: "Beispiel.de",
   version: "1.0.0", // bump with every repair
   loginUrl: "https://www.beispiel.de/login",

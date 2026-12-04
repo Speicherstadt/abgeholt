@@ -36,12 +36,13 @@ headless in the background. Integrations come from the community.
 
 ## Recipes { #rezepte }
 
-One folder per portal, no central list:
+One folder per portal, no central list, sorted by country (`recipes/global/` for every country); the ID comes from
+the path (`recipes/de/amazon/` is `amazon-de`):
 
 ```
-recipes/amazon-de/
+recipes/de/amazon/
   recipe.ts
-  README.md    requirements (2FA …), line “Last checked: YYYY-MM-DD”; German for a recipe ending in -de
+  README.md    requirements (2FA …), line “Last checked: YYYY-MM-DD”; German for a recipe under de/
 ```
 
 | Type | When | Technique |

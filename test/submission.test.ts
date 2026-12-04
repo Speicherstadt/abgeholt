@@ -151,11 +151,15 @@ describe("Einreichen", () => {
       tree: { path: string; content: string }[];
     };
     expect(tree.base_tree).toBe("baum-basis");
+    // Im Repo liegt ein Rezept ohne Land unter recipes/global/, eine Ebene tiefer als im Datenordner
     expect(tree.tree.map((t) => t.path)).toEqual([
-      "recipes/probe/recipe.ts",
-      "recipes/probe/README.md",
+      "recipes/global/probe/recipe.ts",
+      "recipes/global/probe/README.md",
     ]);
     expect(tree.tree[0]!.content).toContain('version: "1.0.1"');
+    expect(tree.tree[0]!.content).toContain(
+      'import { defineApiRecipe } from "../../../src/recipe/contract.ts";',
+    );
     const pr = calls.find((a) => a.url.endsWith("/repos/Speicherstadt/abgeholt/pulls"))!.body as {
       title: string;
       head: string;
@@ -171,6 +175,30 @@ describe("Einreichen", () => {
         .every((a) => a.url.startsWith("https://api.github.com/")),
     ).toBe(true);
     expect(JSON.stringify(await app.service.getSubmission("probe"))).not.toContain("gho_geheim");
+  });
+
+  it("legt ein deutsches Rezept unter recipes/de/<name>/ ab", async () => {
+    const id = "probe-de";
+    await app.service.saveOwnRecipe({
+      id,
+      quelle: recipeSource.replace('id: "probe"', `id: "${id}"`),
+      readme: "# Probe (DE)\n\nTest.",
+    });
+    await app.service.testRecipe(id);
+    calls.length = 0;
+    await app.service.startSubmission(id, { fundeGeprueft: false });
+    const done = await until(
+      () => app.service.getSubmission(id),
+      (s) => s.einreichung?.status === "fertig" || s.einreichung?.status === "fehler",
+    );
+    expect(done.einreichung?.status).toBe("fertig");
+    const tree = calls.find((a) => a.url.endsWith("/repos/nutzer/abgeholt/git/trees"))!.body as {
+      tree: { path: string }[];
+    };
+    expect(tree.tree.map((t) => t.path)).toEqual([
+      "recipes/de/probe/recipe.ts",
+      "recipes/de/probe/README.md",
+    ]);
   });
 
   it("ist mit einem API-Token nicht erreichbar", async () => {

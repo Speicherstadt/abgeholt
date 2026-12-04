@@ -62,8 +62,8 @@ Aus diesem Projekt: `checks` (alle Prüfungen), `recipe-author` (Rezept schreibe
 
 ## Arbeitsweise
 
-- Sprache: nach dem Punkt „Language“ in [`docs/mitwirken.md`](docs/mitwirken.md) (Doku und README englisch, deutsche Rezepte mit
-  `-de` und deutscher README, Zusammenarbeit deutsch).
+- Sprache: nach dem Punkt „Language“ in [`docs/mitwirken.md`](docs/mitwirken.md) (Doku und README englisch, deutsche Rezepte unter
+  `recipes/de/` mit Kennung auf `-de` und deutscher README, Zusammenarbeit deutsch).
 - Bezeichner englisch, Kommentare deutsch; was dazugehört und wann umbenannt wird, steht unter „Language“ in
   docs/mitwirken.md.
 - Funktional, keine Klassen; eine Datei über ~400 Zeilen und eine Funktion über ~80 werden geteilt.

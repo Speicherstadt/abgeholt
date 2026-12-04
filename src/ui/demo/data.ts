@@ -3,25 +3,26 @@
  * (scripts/screenshots.ts), nie echte Rechnungen. Zeiten relativ zu jetzt, damit die Demo immer frisch aussieht.
  */
 
+import { recipeIdFromPath } from "../../recipe/recipe-path.ts";
 import type { Account, Delivery, Invoice, Recipe, Run, Webhook } from "../api.ts";
 
 export const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
 const isoDaysAgo = (days: number) => daysAgo(days).slice(0, 10);
 
 // Alle Rezepte des Repos, Angaben aus dem Quelltext gelesen: der Katalog der Demo zeigt, was es wirklich gibt
-const sources = import.meta.glob<string>("../../../recipes/*/recipe.ts", {
+const sources = import.meta.glob<string>("../../../recipes/*/*/recipe.ts", {
   query: "?raw",
   import: "default",
   eager: true,
 });
-const readmes = import.meta.glob<string>("../../../recipes/*/README.md", {
+const readmes = import.meta.glob<string>("../../../recipes/*/*/README.md", {
   query: "?raw",
   import: "default",
   eager: true,
 });
 
 export const recipes: Recipe[] = Object.entries(sources).map(([path, source]) => {
-  const folder = path.split("/").at(-2) ?? "";
+  const id = recipeIdFromPath(path.split("/").slice(-3, -1).join("/"));
   const field = (name: string) => source.match(new RegExp(`${name}: "([^"]+)"`))?.[1];
   const kind = source.includes("defineApiRecipe") ? "api" : "browser";
   const secrets = [...source.matchAll(/\{ name: "([^"]+)", label: "([^"]+)" \}/g)].map((t) => ({
@@ -29,8 +30,8 @@ export const recipes: Recipe[] = Object.entries(sources).map(([path, source]) =>
     label: t[2]!,
   }));
   return {
-    id: field("id") ?? folder,
-    name: field("name") ?? folder,
+    id,
+    name: field("name") ?? id,
     kind,
     version: field("version") ?? "1.0.0",
     readme: readmes[path.replace("recipe.ts", "README.md")] ?? null,

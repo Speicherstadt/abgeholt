@@ -1,6 +1,7 @@
 /**
- * Eigene Rezepte im Datenordner (recipes/<id>/recipe.ts und README.md), gleich aufgebaut wie im Repo: Sie importieren
- * den Vertrag über ../../src/recipe/contract.ts, den Abgeholt dafür in den Datenordner legt. Sie überdecken ein
+ * Eigene Rezepte im Datenordner, flach unter ihrer Kennung (recipes/<id>/recipe.ts und README.md, im Repo dagegen
+ * recipes/<land>/<name>/): Sie importieren den Vertrag über ../../src/recipe/contract.ts, den Abgeholt dafür in den
+ * Datenordner legt; der Quelltext eines eingebauten Rezepts kommt darum mit diesem Pfad heraus. Sie überdecken ein
  * eingebautes Rezept gleicher Kennung (Reparatur) und werden ohne Neustart neu geladen. Ein eigenes Rezept läuft mit den
  * Rechten der App; darum dürfen nur die Oberfläche und Tokens mit dem Recht „entwickeln“ sie anlegen.
  * Teil von createService (../service.ts).
@@ -8,7 +9,8 @@
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { loadRecipes } from "../../recipe/loader.ts";
+import { loadOwnRecipeFolders } from "../../recipe/loader.ts";
+import { recipePathFromId, toOwnRecipeSource } from "../../recipe/recipe-path.ts";
 import { getEmbedded } from "../embedded.ts";
 import { type Ctx, ServiceError } from "./context.ts";
 
@@ -29,7 +31,7 @@ export async function loadOwnRecipes(c: Ctx) {
   const contractFile = join(c.dataDir, "src", "recipe", "contract.ts");
   await mkdir(join(c.dataDir, "src", "recipe"), { recursive: true });
   await writeFile(contractFile, await contractSource());
-  const { recipes, errors } = await loadRecipes(ownRecipesDir(c), { fresh: true });
+  const { recipes, errors } = await loadOwnRecipeFolders(ownRecipesDir(c));
   for (const id of c.state.own) {
     const builtIn = c.builtIn.get(id);
     if (builtIn) c.recipes.set(id, builtIn);
@@ -43,10 +45,13 @@ export async function loadOwnRecipes(c: Ctx) {
 
 function checkId(id: string) {
   if (!ID_PATTERN.test(id))
-    throw new ServiceError(400, "Kennung: Kleinbuchstaben, Ziffern und -, etwa stadtwerke-xy");
+    throw new ServiceError(400, "Kennung: Kleinbuchstaben, Ziffern und -, etwa stadtwerke-ulm-de");
 }
 
-/** Quelltext eines Rezepts: eigenes aus dem Datenordner, sonst das eingebaute */
+/**
+ * Quelltext eines Rezepts: eigenes aus dem Datenordner, sonst das eingebaute, mit dem Import des Vertrags wie im
+ * Datenordner, damit es sich unverändert als eigenes speichern lässt (Reparatur)
+ */
 export async function getRecipeSource(c: Ctx, id: string) {
   checkId(id);
   if (c.state.own.has(id) || c.state.ownErrors.some((e) => e.id === id)) {
@@ -60,11 +65,13 @@ export async function getRecipeSource(c: Ctx, id: string) {
   }
   if (!c.builtIn.has(id)) throw new ServiceError(404, `Kein Rezept „${id}“`);
   const embedded = getEmbedded()?.recipes.find((r) => r.id === id);
-  const folder = resolve(c.options.recipesDir ?? "recipes", id);
+  const folder = resolve(c.options.recipesDir ?? "recipes", recipePathFromId(id));
   return {
     id,
     herkunft: "eingebaut" as const,
-    quelle: embedded?.source ?? (await readFile(join(folder, "recipe.ts"), "utf8")),
+    quelle: toOwnRecipeSource(
+      embedded?.source ?? (await readFile(join(folder, "recipe.ts"), "utf8")),
+    ),
     readme: c.builtIn.get(id)?.readme ?? null,
   };
 }

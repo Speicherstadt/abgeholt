@@ -1,6 +1,6 @@
 {
   "$schema": "https://unpkg.com/knip@5/schema.json",
-  "entry": ["recipes/*/recipe.ts", "scripts/*.ts"],
+  "entry": ["recipes/*/*/recipe.ts", "scripts/*.ts"],
   "project": ["src/**/*.{ts,tsx}", "recipes/**/*.ts", "scripts/**/*.ts", "test/**/*.ts"],
   "ignoreDependencies": [
     "@fontsource-variable/geist",

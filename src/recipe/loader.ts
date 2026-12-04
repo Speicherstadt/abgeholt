@@ -1,11 +1,12 @@
 /**
- * Lädt die Rezepte: ein Ordner pro Portal unter recipes/, darin recipe.ts mit dem Rezept als
- * Default-Export. Keine zentrale Liste.
+ * Lädt die Rezepte: ein Ordner pro Portal unter recipes/<land>/ oder recipes/global/, darin recipe.ts mit dem Rezept
+ * als Default-Export. Keine zentrale Liste.
  */
-import { readdir, readFile, stat } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { z } from "zod";
 import type { Recipe } from "./contract.ts";
+import { OWN_CONTRACT, recipeIdFromPath } from "./recipe-path.ts";
 
 const fn = z.custom<(...args: never[]) => unknown>((v) => typeof v === "function", {
   message: "muss eine Funktion sein",
@@ -35,35 +36,71 @@ export interface RecipeLoadError {
 }
 
 /**
- * `fresh`: eigene Rezepte im Datenordner, die sich zur Laufzeit ändern. Sie werden jedes Mal neu geladen (Bun hält
- * Module sonst im Speicher) und dürfen nur importieren, was ein Rezept im Repo darf: den Vertrag und Typen aus
- * playwright. Das ist keine Sandbox (ein Rezept läuft mit den Rechten der App), sondern hält sie einreichbar.
+ * Die eingebauten Rezepte im Repo: zwei Ebenen, `recipes/<land>/<name>/` und `recipes/global/<name>/`; die Kennung
+ * kommt aus dem Ordner (recipe-path.ts) und muss gleich der `id` im Rezept sein.
  */
 export async function loadRecipes(
   dir: string,
-  options: { fresh?: boolean } = {},
 ): Promise<{ recipes: Map<string, LoadedRecipe>; errors: RecipeLoadError[] }> {
   const recipes = new Map<string, LoadedRecipe>();
   const errors: RecipeLoadError[] = [];
-  let entries: string[];
-  try {
-    entries = (await readdir(dir)).sort();
-  } catch {
-    return { recipes, errors };
+  for (const group of await subfolders(dir)) {
+    // Ein Rezept direkt unter recipes/ (wie vor den Länderordnern) nicht stillschweigend übergehen
+    if (await Bun.file(join(dir, group, "recipe.ts")).exists()) {
+      errors.push({
+        id: group,
+        message: `recipes/${group}/ liegt in keinem Länderordner: recipes/<land>/<name>/ oder recipes/global/<name>/`,
+      });
+      continue;
+    }
+    for (const name of await subfolders(join(dir, group))) {
+      const path = `${group}/${name}`;
+      let id = path;
+      try {
+        id = recipeIdFromPath(path);
+        recipes.set(id, await loadFolder(resolve(dir, group, name), id, false));
+      } catch (error) {
+        errors.push({ id, message: error instanceof Error ? error.message : String(error) });
+      }
+    }
   }
-  for (const id of entries) {
-    if (id.startsWith(".") || id.startsWith("_")) continue;
-    const folder = resolve(dir, id);
-    if (!(await stat(folder)).isDirectory()) continue;
+  return { recipes, errors };
+}
+
+/**
+ * Eigene Rezepte im Datenordner, flach unter ihrer Kennung (`recipes/<kennung>/`). Sie ändern sich zur Laufzeit und
+ * werden jedes Mal neu geladen (Bun hält Module sonst im Speicher). Sie dürfen nur importieren, was ein Rezept im Repo
+ * darf: den Vertrag und Typen aus playwright. Das ist keine Sandbox (ein Rezept läuft mit den Rechten der App), sondern
+ * hält sie einreichbar.
+ */
+export async function loadOwnRecipeFolders(
+  dir: string,
+): Promise<{ recipes: Map<string, LoadedRecipe>; errors: RecipeLoadError[] }> {
+  const recipes = new Map<string, LoadedRecipe>();
+  const errors: RecipeLoadError[] = [];
+  for (const id of await subfolders(dir)) {
     try {
-      const recipe = await loadRecipe(folder, id, options.fresh === true);
-      const readme = await readFile(join(folder, "README.md"), "utf8").catch(() => null);
-      recipes.set(id, { recipe, readme });
+      recipes.set(id, await loadFolder(resolve(dir, id), id, true));
     } catch (error) {
       errors.push({ id, message: error instanceof Error ? error.message : String(error) });
     }
   }
   return { recipes, errors };
+}
+
+/** Unterordner, sortiert, ohne versteckte und mit _ beginnende; ein fehlender Ordner ist leer */
+async function subfolders(dir: string): Promise<string[]> {
+  const entries = await readdir(dir, { withFileTypes: true }).catch(() => []);
+  return entries
+    .filter((e) => e.isDirectory() && !e.name.startsWith(".") && !e.name.startsWith("_"))
+    .map((e) => e.name)
+    .sort();
+}
+
+async function loadFolder(folder: string, id: string, fresh: boolean): Promise<LoadedRecipe> {
+  const recipe = await loadRecipe(folder, id, fresh);
+  const readme = await readFile(join(folder, "README.md"), "utf8").catch(() => null);
+  return { recipe, readme };
 }
 
 let loadCount = 0;
@@ -76,7 +113,7 @@ async function loadRecipe(folder: string, id: string, fresh: boolean): Promise<R
   const forbidden = forbiddenImports(source);
   if (forbidden.length > 0)
     throw new Error(
-      `recipe.ts importiert ${forbidden.map((v) => `„${v}“`).join(", ")}; erlaubt sind nur der Vertrag (../../src/recipe/contract.ts) und Typen aus playwright`,
+      `recipe.ts importiert ${forbidden.map((v) => `„${v}“`).join(", ")}; erlaubt sind nur der Vertrag (${OWN_CONTRACT}) und Typen aus playwright`,
     );
   // Jede Fassung unter eigener Adresse, auch zwei Speichern in derselben Millisekunde
   loadCount++;
@@ -113,7 +150,7 @@ function forbiddenImports(source: string): string[] {
       continue;
     }
     const target = m[2] ?? "";
-    if (target === "../../src/recipe/contract.ts") continue;
+    if (target === OWN_CONTRACT) continue;
     if (target === "playwright" && m[1]) continue;
     found.push(target);
   }
@@ -146,7 +183,8 @@ function checkRecipe(mod: { default?: unknown }, id: string): Recipe {
     throw new Error(`recipe.ts ungültig: ${issues.join("; ")}`);
   }
   const recipe = mod.default as Recipe;
-  if (recipe.id !== id) throw new Error(`id „${recipe.id}“ passt nicht zum Ordner „${id}“`);
+  if (recipe.id !== id)
+    throw new Error(`id „${recipe.id}“ passt nicht zur Kennung „${id}“, die der Ordner vorgibt`);
   if (recipe.kind === "browser" && typeof recipe.isLoggedIn !== "function") {
     throw new Error("Browser-Rezepte brauchen isLoggedIn");
   }

@@ -1,6 +1,6 @@
 ---
 name: recipe-author
-description: "Rezept für ein Portal schreiben oder reparieren: recipes/<id>/recipe.ts (API- oder Browser-Rezept) nach dem Vertrag in src/recipe/contract.ts, in der App testen, Pull Request. Wenn ein neues Portal dazukommen soll oder ein Abruf mit Fehlerbericht (Rezept, Version, Schritt) gescheitert ist."
+description: "Rezept für ein Portal schreiben oder reparieren: recipes/<land>/<name>/recipe.ts (API- oder Browser-Rezept) nach dem Vertrag in src/recipe/contract.ts, in der App testen, Pull Request. Wenn ein neues Portal dazukommen soll oder ein Abruf mit Fehlerbericht (Rezept, Version, Schritt) gescheitert ist."
 ---
 
 # Rezept schreiben oder reparieren
@@ -28,9 +28,10 @@ den Weg einmal, das Rezept spielt ihn danach immer gleich ab. Vertrag: `src/reci
 - **Selektoren über Rolle und Text** (`getByRole`, `getByLabel`, `getByText`) oder **interne JSON-Endpunkte**
   des Portals (im Netzwerk-Tab sichtbar, mit der Sitzung über `ctx.context.request` abrufbar). Keine
   generierten Klassen oder tiefen CSS-Pfade.
-- **Jeder Schritt hat einen Namen:** `await ctx.step("Open invoice list", () => …)`, in einem `-de`-Rezept
-  `"Rechnungsliste öffnen"`. Bricht er, steht der Name im Fehlerbericht. Kleine Schritte, sprechende Namen in der
-  Sprache des Rezepts, ebenso Fehlermeldungen (docs/mitwirken.md, „Language“); Bezeichner im Code englisch.
+- **Jeder Schritt hat einen Namen:** `await ctx.step("Open invoice list", () => …)`, in einem Rezept unter
+  `recipes/<land>/` in der Sprache des Landes (unter `de/`: `"Rechnungsliste öffnen"`). Bricht er, steht der Name im
+  Fehlerbericht. Kleine Schritte, sprechende Namen, ebenso Fehlermeldungen in der Sprache des Rezepts
+  (docs/mitwirken.md, „Language“); Bezeichner im Code englisch.
 - **Stabile IDs:** `id` ist die Rechnungsnummer oder eine andere Kennung, die sich nie ändert; Abgeholt lädt
   jede ID je Rezept nur einmal und gibt sie als `externalId` `<rezept>:<id>` an Haben (höchstens 100 Zeichen).
 - **Datum** als `JJJJ-MM-TT`, **Betrag** in ganzen Cent (`total`), Währung nur, wenn nicht EUR.
@@ -51,11 +52,14 @@ den Weg einmal, das Rezept spielt ihn danach immer gleich ab. Vertrag: `src/reci
    Woran erkennt man „angemeldet“? Das wird `isLoggedIn` (navigiert zur Rechnungsseite und prüft, ob
    das Portal auf den Login umleitet). Die Login-Seite ohne Sitzung in einem eigenen Headless-Chromium
    ansehen (`chromium.launch()`), nicht im Profil des Nutzers abmelden.
-4. **Rezept schreiben:** `recipes/<id>/recipe.ts`, `id` gleich dem Ordnernamen (Kleinbuchstaben, Ziffern,
-   `-`), `version: "1.0.0"`. Gerüst:
+4. **Rezept schreiben:** `recipes/de/<name>/recipe.ts` für ein deutsches Rezept (Schritt 5), sonst
+   `recipes/global/<name>/recipe.ts`; `<name>` ist der Name des Portals (Kleinbuchstaben, Ziffern, `-`). Die `id`
+   kommt aus dem Ordner (`src/recipe/recipe-path.ts`, siehe `recipes/README.md`): `recipes/de/beispiel/` →
+   `beispiel-de`, `recipes/global/beispiel/` → `beispiel`; ein globaler Name endet nicht auf `-` und zwei
+   Buchstaben. `version: "1.0.0"`. Gerüst für `recipes/de/beispiel/recipe.ts`:
 
    ```ts
-   import { defineBrowserRecipe } from "../../src/recipe/contract.ts";
+   import { defineBrowserRecipe } from "../../../src/recipe/contract.ts";
 
    export default defineBrowserRecipe({
      id: "beispiel-de",
@@ -85,12 +89,12 @@ den Weg einmal, das Rezept spielt ihn danach immer gleich ab. Vertrag: `src/reci
    ```
 
    PDF hinter einer URL ohne Download-Dialog: `ctx.fetchFile(url)` lädt sie mit der Sitzung des Kontos
-   (`{ status, contentType, bytes }`). Vorbilder: `recipes/github/` (Browser), `recipes/cloudflare/` (API).
+   (`{ status, contentType, bytes }`). Vorbilder: `recipes/global/github/` (Browser), `recipes/global/cloudflare/` (API).
 5. **README.md** daneben: Voraussetzungen (Konto-Art, 2FA, wo die Rechnungen im Portal liegen), was das Rezept
    liest, am Ende „Last checked: YYYY-MM-DD“ (deutsch „Zuletzt geprüft: JJJJ-MM-TT“). Ein deutsches Rezept nach
-   docs/mitwirken.md („Language“) bekommt Kennung und Ordner mit `-de`, „(DE)“ im Namen, sofern der Name das Land
-   nicht schon trägt, und eine deutsche README; sonst ist sie englisch. Beschriftungen des Portals so, wie sie dort stehen.
-   Keine persönlichen Daten.
+   docs/mitwirken.md („Language“) liegt unter `recipes/de/` (Kennung auf `-de`), bekommt „(DE)“ im Namen, sofern
+   der Name das Land nicht schon trägt, und eine deutsche README; unter `recipes/global/` ist sie englisch.
+   Beschriftungen des Portals so, wie sie dort stehen. Keine persönlichen Daten.
 6. **Testen in der App:** `bun run build && bun run start`, unter <http://localhost:4317> ein Konto mit dem
    Rezept anlegen. Browser-Rezept: Sitzung aus dem Entwickler-Profil übernehmen
    (`bun scripts/session-from-profile.ts <Konto-ID> <Domain>`) oder den Nutzer „Anmelden“ klicken lassen.
@@ -109,7 +113,8 @@ den Weg einmal, das Rezept spielt ihn danach immer gleich ab. Vertrag: `src/reci
 Eingang ist der Fehlerbericht eines Abrufs (UI „Protokoll“ oder `GET /api/v1/runs/<id>`): Rezept, Version,
 Schritt, Meldung.
 
-1. Version im Bericht mit `recipes/<id>/recipe.ts` vergleichen; ist das Rezept schon neuer, erst damit
+1. Version im Bericht mit dem Rezept vergleichen (Kennung `amazon-de` → `recipes/de/amazon/recipe.ts`,
+   `github` → `recipes/global/github/recipe.ts`); ist das Rezept schon neuer, erst damit
    abrufen.
 2. Den Weg bis zum gescheiterten Schritt per MCP nachspielen und sehen, was sich geändert hat (Beschriftung,
    Ablauf, Endpunkt). `login_required` ist kein Rezeptfehler: Nutzer bitten, sich anzumelden – außer

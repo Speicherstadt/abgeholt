@@ -7,6 +7,7 @@
  */
 import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
+import { recipePathFromId, toRepoRecipeSource } from "../../recipe/recipe-path.ts";
 import { invoices, settings } from "../db/schema.ts";
 import { type Ctx, ServiceError } from "./context.ts";
 import { getRecipeSource } from "./own-recipes.ts";
@@ -227,7 +228,10 @@ async function pollForToken(
   throw new Error("Der Code ist abgelaufen, bitte noch einmal einreichen");
 }
 
-/** Fork, Zweig, ein Commit mit recipe.ts und README.md, Pull Request; das Token verlässt diese Funktion nicht */
+/**
+ * Fork, Zweig, ein Commit mit recipe.ts und README.md unter recipes/<land>/<name>/ bzw. recipes/global/<name>/ (Import
+ * des Vertrags auf die tiefere Ebene umgeschrieben), Pull Request; das Token verlässt diese Funktion nicht
+ */
 async function submit(c: Ctx, id: string, token: string) {
   const f = c.options.fetch ?? fetch;
   const setStep = (s: string) => submissions(c).set(id, { status: "laeuft", schritt: s });
@@ -278,11 +282,17 @@ async function submit(c: Ctx, id: string, token: string) {
     sha: base.object.sha,
   });
   setStep("Rezept hochladen");
+  const folder = `recipes/${recipePathFromId(id)}`;
   const tree = await gh<{ sha: string }>("POST", `/repos/${fork}/git/trees`, {
     base_tree: baseCommit.tree.sha,
     tree: [
-      { path: `recipes/${id}/recipe.ts`, mode: "100644", type: "blob", content: quelle },
-      { path: `recipes/${id}/README.md`, mode: "100644", type: "blob", content: readme ?? "" },
+      {
+        path: `${folder}/recipe.ts`,
+        mode: "100644",
+        type: "blob",
+        content: toRepoRecipeSource(quelle),
+      },
+      { path: `${folder}/README.md`, mode: "100644", type: "blob", content: readme ?? "" },
     ],
   });
   const commit = await gh<{ sha: string }>("POST", `/repos/${fork}/git/commits`, {

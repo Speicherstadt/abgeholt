@@ -71,7 +71,7 @@ async function savePortalSession(c: Ctx, id: string, session: Session) {
 
 const checkId = (id: string) => {
   if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(id))
-    throw new ServiceError(400, "Kennung: Kleinbuchstaben, Ziffern und -, etwa stadtwerke-xy");
+    throw new ServiceError(400, "Kennung: Kleinbuchstaben, Ziffern und -, etwa stadtwerke-ulm-de");
 };
 
 function portalOrThrow(c: Ctx, id: string): Portal {

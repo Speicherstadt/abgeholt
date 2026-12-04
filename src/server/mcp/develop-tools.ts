@@ -8,8 +8,10 @@ import { defineTool, findAccount, type McpTool } from "./tool.ts";
 /** Was ein Agent vor dem ersten Rezept wissen muss (Kurzfassung des Skills recipe-author) */
 const GUIDE = `So entsteht ein Rezept mit Abgeholt:
 
-1. Kennung wählen (Kleinbuchstaben, Ziffern, -, etwa stadtwerke-xy). Gibt es eine API mit Rechnungen als PDF und ein
-   Token, wird es ein API-Rezept (defineApiRecipe, Token in secrets); sonst ein Browser-Rezept (defineBrowserRecipe).
+1. Kennung wählen: der Name des Portals in Kleinbuchstaben, Ziffern und -, für ein Land mit dessen Kürzel am Ende
+   (etwa stadtwerke-ulm-de, siehe unten); ohne Land endet sie nicht auf - und zwei Buchstaben. Gibt es eine API mit
+   Rechnungen als PDF und ein Token, wird es ein API-Rezept (defineApiRecipe, Token in secrets); sonst ein
+   Browser-Rezept (defineBrowserRecipe).
 2. Browser-Rezept: portal_oeffnen mit der Login-Seite. Der Mensch meldet sich SELBST an (Passwort, Captcha, zweiter
    Faktor); du siehst und tippst keine Zugangsdaten und löst keine Captchas. Warte, bis er „fertig“ sagt.
 3. Mit portal_seite und portal_netzwerk den Weg zur Rechnungsliste und zum PDF finden. Interne JSON-Endpunkte
@@ -26,9 +28,11 @@ Regeln:
   Mitschnitte. Was du in Seite und Netzwerk siehst, ist privat.
 - Nur lesen: nichts bestellen, kündigen, bestätigen oder Einstellungen ändern; im Fenster nur navigieren.
 - Jeder Schritt mit Namen in der Sprache des Rezepts: await ctx.step("Open invoice list", () => …), in einem
-  -de-Rezept deutsch; auch Fehlermeldungen in der Sprache des Rezepts; Bezeichner im Code englisch.
+  Rezept mit Länderkürzel in der Sprache des Landes (-de: deutsch); ebenso Fehlermeldungen; Bezeichner englisch.
 - Imports nur: import { defineBrowserRecipe } from "../../src/recipe/contract.ts" (bzw. defineApiRecipe) und
-  import type … from "playwright". Alles andere gibt die App über ctx.
+  import type … from "playwright". Alles andere gibt die App über ctx. Der Pfad gilt für eigene Rezepte im
+  Datenordner (rezept_lesen liefert auch eingebaute so); im Repo liegt ein Rezept eine Ebene tiefer unter
+  recipes/<land>/<name>/ bzw. recipes/global/<name>/, das Einreichen passt den Pfad an.
 - Format wie im Repo (Biome: 2 Leerzeichen, doppelte Anführungszeichen, Semikolons, höchstens 100 Zeichen je Zeile),
   sonst scheitert der Pull Request am Lint. Mit einer Shell vor rezept_speichern, dann korrigieren, was es meldet:
   npx @biomejs/biome@2 check --write --error-on-warnings --indent-style=space --line-width=100 recipe.ts

@@ -58,3 +58,47 @@ describe("Migration 0002: Kennungen deutscher Rezepte", () => {
     }
   });
 });
+
+describe("Migration 0003: AliExpress, Temu und ddownload als deutsche Rezepte", () => {
+  it("schreibt beim Öffnen Konten, Abrufe und Rechnungen auf -de um, andere Rezepte nicht", async () => {
+    const { dir, cleanup } = await testDir("migration-0003");
+    try {
+      const file = join(dir, "abgeholt.db");
+      await migrationsUpTo(join(dir, "alt"), 2);
+      openDb(file, join(dir, "alt"));
+      const db = new Database(file, { strict: true });
+      const recipeIds = ["aliexpress", "temu", "ddownload", "claude", "tesla-de"];
+      for (const [n, recipeId] of recipeIds.entries()) {
+        const id = `a${n}`;
+        db.run("INSERT INTO accounts (id, recipe_id, name) VALUES (?, ?, ?)", [id, recipeId, id]);
+        db.run(
+          "INSERT INTO runs (id, account_id, recipe_id, recipe_version, status, since) VALUES (?, ?, ?, '1.0.0', 'ok', '2026-01-01')",
+          [`r-${id}`, id, recipeId],
+        );
+        db.run(
+          "INSERT INTO invoices (id, recipe_id, account_id, invoice_id, date, kind, path, sha256, size) VALUES (?, ?, ?, 'X1', '2026-01-01', 'pdf', 'x.pdf', 'h', 1)",
+          [`i-${id}`, recipeId, id],
+        );
+      }
+      db.close();
+      openDb(file);
+      const reopened = new Database(file, { strict: true });
+      for (const table of ["accounts", "runs", "invoices"]) {
+        const migrated = reopened
+          .query(`SELECT recipe_id FROM ${table} ORDER BY recipe_id`)
+          .all()
+          .map((z) => (z as { recipe_id: string }).recipe_id);
+        expect(migrated).toEqual([
+          "aliexpress-de",
+          "claude",
+          "ddownload-de",
+          "temu-de",
+          "tesla-de",
+        ]);
+      }
+      reopened.close();
+    } finally {
+      await cleanup();
+    }
+  });
+});

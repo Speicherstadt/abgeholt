@@ -1,5 +1,6 @@
 import { Code, Globe, Plug, Plus, Search, Sparkles, Trash2, Wrench } from "lucide";
 import { createMemo, createSignal, For, Loading, Show } from "solid-js";
+import { recipePathFromId } from "../../recipe/recipe-path.ts";
 import { api, type Recipe } from "../api.ts";
 import { hue, matches, shortDescription } from "../catalog.ts";
 import { Badge } from "../components/badge.tsx";
@@ -225,7 +226,7 @@ const Details = (props: { recipe: Recipe; accountCount: number; onClose: () => v
             fallback={
               <a
                 class="me-auto self-center text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-                href={`${SOURCE_URL}${props.recipe.id}`}
+                href={`${SOURCE_URL}${recipePathFromId(props.recipe.id)}`}
                 target="_blank"
                 rel="noopener"
               >
