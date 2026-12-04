@@ -28,6 +28,11 @@ den Weg einmal, das Rezept spielt ihn danach immer gleich ab. Vertrag: `src/reci
 - **Selektoren über Rolle und Text** (`getByRole`, `getByLabel`, `getByText`) oder **interne JSON-Endpunkte**
   des Portals (im Netzwerk-Tab sichtbar, mit der Sitzung über `ctx.context.request` abrufbar). Keine
   generierten Klassen oder tiefen CSS-Pfade.
+- **Möglichst ohne Sprache:** Rollen ohne Namen, Links und ihr `href`, `data-`-Attribute, die JSON-Aufrufe hinter
+  der Seite. Text in Selektoren nur in der Sprache des Landesordners. Der Browser meldet sich in der Sprache und
+  Zeitzone des Landes aus der Kennung (`browserRegion` in `src/recipe/recipe-path.ts`): `de/` deutsch mit Berliner
+  Zeit, `global/` englisch (`en-US`) mit der Zeitzone des Rechners; das gilt für Abruf, Login-Fenster und
+  `portal_open`. Ein neues Land kommt in die Tabelle dort, sonst gelten die Vorgaben des Browsers.
 - **Jeder Schritt hat einen Namen:** `await ctx.step("Open invoice list", () => …)`, in einem Rezept unter
   `recipes/<land>/` in der Sprache des Landes (unter `de/`: `"Rechnungsliste öffnen"`). Bricht er, steht der Name im
   Fehlerbericht. Kleine Schritte, sprechende Namen, ebenso Fehlermeldungen in der Sprache des Rezepts
