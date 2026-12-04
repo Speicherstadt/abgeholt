@@ -2,8 +2,6 @@
 
 <h1>Your invoices? Abgeholt.</h1>
 
-<sub><i>Abgeholt</i> is German for “picked up”: your invoices, collected from the portals for you.</sub>
-
 **No more portal marathon at the end of the month.**
 
 <picture>
@@ -44,7 +42,7 @@ without your credentials sitting with a third-party service.
 
 ## Why Abgeholt?
 
-**Because you don't want to make the rounds of twenty customer portals every month.** 🧾
+*Abgeholt* is German for “picked up”. **Because you don't want to make the rounds of twenty customer portals every month.** 🧾
 
 Phone, hosting, Amazon, eBay, cloud services: every invoice sits in a different portal, behind a different
 login, in the menu “Account › Billing › Receipts › Download”. Services that do this for you cost money every
