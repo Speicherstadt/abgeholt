@@ -7,25 +7,25 @@
 import type { Frame, Page } from "playwright";
 import { defineBrowserRecipe } from "../../src/recipe/contract.ts";
 
-const AKTIVITAET = "https://pay.google.com/gp/w/home/activity?hl=de";
-const RECHNUNG = /Rechnung mit ausgewiesener\s+Umsatzsteuer herunterladen/;
+const ACTIVITY = "https://pay.google.com/gp/w/home/activity?hl=de";
+const INVOICE_LINK = /Rechnung mit ausgewiesener\s+Umsatzsteuer herunterladen/;
 
-interface Zeile {
+interface Row {
   /** Händler, etwa „Google One“ oder „Google Play Apps“ */
-  haendler: string;
+  merchant: string;
   /** „12. Nov. · Google AI Pro (2 TB) (Google One)“ */
   text: string;
   /** „−21,99 €“ */
-  betrag: string;
-  erstattet: boolean;
+  amount: string;
+  refunded: boolean;
 }
 
 interface GoogleData {
   text: string;
-  betrag: string;
+  amount: string;
 }
 
-const MONATE = [
+const MONTHS = [
   "jan",
   "feb",
   "märz",
@@ -41,20 +41,20 @@ const MONATE = [
 ];
 
 /** „12. Nov.“ oder „3. Dez. 2024“ als JJJJ-MM-TT; ohne Jahr das laufende, außer das Datum läge in der Zukunft */
-export function datumAus(text: string, heute = new Date()): string | null {
+export function parseDate(text: string, today = new Date()): string | null {
   const m = text.match(/^(\d{1,2})\.\s*([A-Za-zä]+)\.?\s*(\d{4})?/);
-  const monat = m
-    ? MONATE.findIndex((name) => m[2]!.toLowerCase().startsWith(name.slice(0, 3)))
+  const month = m
+    ? MONTHS.findIndex((name) => m[2]!.toLowerCase().startsWith(name.slice(0, 3)))
     : -1;
-  if (!m || monat < 0) return null;
-  let jahr = m[3] ? Number(m[3]) : heute.getFullYear();
-  const datum = () => `${jahr}-${String(monat + 1).padStart(2, "0")}-${m[1]!.padStart(2, "0")}`;
-  if (!m[3] && datum() > heute.toISOString().slice(0, 10)) jahr--;
-  return datum();
+  if (!m || month < 0) return null;
+  let year = m[3] ? Number(m[3]) : today.getFullYear();
+  const isoDate = () => `${year}-${String(month + 1).padStart(2, "0")}-${m[1]!.padStart(2, "0")}`;
+  if (!m[3] && isoDate() > today.toISOString().slice(0, 10)) year--;
+  return isoDate();
 }
 
 /** „−21,99 €“ als Cent (positiv für eine Zahlung) und Währung */
-export function betragAus(text: string): { total: number; currency: string } | null {
+export function parseAmount(text: string): { total: number; currency: string } | null {
   const m = text.replace(/\s/g, "").match(/([−-]?)([\d.]+),(\d{2})(€|\$|£)/);
   if (!m) return null;
   const cents = Number(m[2]!.replace(/\./g, "")) * 100 + Number(m[3]);
@@ -63,8 +63,8 @@ export function betragAus(text: string): { total: number; currency: string } | n
 }
 
 /** Der Frame mit der Liste der Aktivitäten */
-async function liste(page: Page): Promise<Frame> {
-  await page.goto(AKTIVITAET);
+async function openActivities(page: Page): Promise<Frame> {
+  await page.goto(ACTIVITY);
   for (let i = 0; i < 40; i++) {
     const frame = page.frames().find((f) => f.url().includes("/timelineview"));
     if (frame && (await frame.locator("[role=row]").count()) > 0) return frame;
@@ -73,7 +73,7 @@ async function liste(page: Page): Promise<Frame> {
   throw new Error("Liste der Aktivitäten nicht gefunden");
 }
 
-async function zeilen(frame: Frame): Promise<Zeile[]> {
+async function readRows(frame: Frame): Promise<Row[]> {
   return frame.locator("[role=row]").evaluateAll((rows) =>
     rows.map((row) => {
       const info = [...row.querySelectorAll("[data-info-message]")].map((e) => {
@@ -86,43 +86,43 @@ async function zeilen(frame: Frame): Promise<Zeile[]> {
         }
       });
       return {
-        haendler: info[0] ?? "",
+        merchant: info[0] ?? "",
         text: info[1] ?? "",
-        betrag: info[2] ?? "",
-        erstattet: info.slice(3).some((t) => /erstattet/i.test(t)),
+        amount: info[2] ?? "",
+        refunded: info.slice(3).some((t) => /erstattet/i.test(t)),
       };
     }),
   );
 }
 
 /** „Weitere Transaktionen anzeigen“, bis die älteste Zeile vor `since` liegt oder nichts mehr kommt */
-async function nachladen(frame: Frame, since: string) {
-  for (let runde = 0; runde < 30; runde++) {
-    const alle = await zeilen(frame);
-    const aelteste = alle
-      .map((z) => datumAus(z.text))
+async function loadMore(frame: Frame, since: string) {
+  for (let round = 0; round < 30; round++) {
+    const rows = await readRows(frame);
+    const oldest = rows
+      .map((row) => parseDate(row.text))
       .filter(Boolean)
       .pop();
-    const mehr = frame.getByText("Weitere Transaktionen anzeigen");
-    if ((aelteste && aelteste < since) || !(await mehr.isVisible().catch(() => false))) return;
-    await mehr.click();
-    for (let i = 0; i < 20 && (await zeilen(frame)).length <= alle.length; i++)
+    const more = frame.getByText("Weitere Transaktionen anzeigen");
+    if ((oldest && oldest < since) || !(await more.isVisible().catch(() => false))) return;
+    await more.click();
+    for (let i = 0; i < 20 && (await readRows(frame)).length <= rows.length; i++)
       await frame.page().waitForTimeout(500);
   }
 }
 
 /** Öffnet das Detail der Zeile `index` und liest die Transaktions-ID */
-async function detail(frame: Frame, index: number): Promise<string | null> {
-  const lesen = async () =>
+async function openDetail(frame: Frame, index: number): Promise<string | null> {
+  const readId = async () =>
     // biome-ignore lint/performance/useDomNodeTextContent: die Bezeichnung und die ID stehen erst im gerenderten Text getrennt
     (await frame.locator("body").innerText()).match(/TRANSAKTIONS-ID\s+(\S+)/i)?.[1] ?? null;
   // Das Detail der vorigen Transaktion bleibt stehen, bis das neue geladen ist: auf eine andere ID warten
-  const vorher = await lesen();
+  const previous = await readId();
   await frame.locator("[role=row]").nth(index).click();
   for (let i = 0; i < 30; i++) {
     await frame.page().waitForTimeout(500);
-    const id = await lesen();
-    if (id && id !== vorher) {
+    const id = await readId();
+    if (id && id !== previous) {
       // Kurz warten, bis auch der Knopf für die Rechnung im neuen Detail steht
       await frame.page().waitForTimeout(500);
       return id;
@@ -139,57 +139,57 @@ export default defineBrowserRecipe({
     "https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fpay.google.com%2Fgp%2Fw%2Fhome%2Factivity",
 
   async isLoggedIn({ page }) {
-    await page.goto(AKTIVITAET);
+    await page.goto(ACTIVITY);
     await page.waitForLoadState("load");
     // Ohne Sitzung leitet Google auf accounts.google.com um
     return new URL(page.url()).host === "pay.google.com";
   },
 
   async listInvoices({ page, step, log }, { since }) {
-    const frame = await step("Aktivitäten öffnen", () => liste(page));
-    await step("Ältere Transaktionen nachladen", () => nachladen(frame, since));
-    const alle = await step("Transaktionen lesen", () => zeilen(frame));
+    const frame = await step("Aktivitäten öffnen", () => openActivities(page));
+    await step("Ältere Transaktionen nachladen", () => loadMore(frame, since));
+    const rows = await step("Transaktionen lesen", () => readRows(frame));
     const invoices = [];
-    let ohneRechnung = 0;
-    for (const [index, zeile] of alle.entries()) {
-      const date = datumAus(zeile.text);
-      const betrag = betragAus(zeile.betrag);
-      if (!date || date < since || !betrag) continue;
-      const id = await step("Transaktion öffnen", () => detail(frame, index));
-      const hatRechnung = await frame
-        .getByText(RECHNUNG)
+    let withoutInvoice = 0;
+    for (const [index, row] of rows.entries()) {
+      const date = parseDate(row.text);
+      const amount = parseAmount(row.amount);
+      if (!date || date < since || !amount) continue;
+      const id = await step("Transaktion öffnen", () => openDetail(frame, index));
+      const hasInvoice = await frame
+        .getByText(INVOICE_LINK)
         .last()
         .isVisible()
         .catch(() => false);
-      if (!id || !hatRechnung) {
-        ohneRechnung++;
+      if (!id || !hasInvoice) {
+        withoutInvoice++;
         continue;
       }
-      const titel = zeile.text.split(" · ").slice(1).join(" · ") || zeile.haendler;
+      const title = row.text.split(" · ").slice(1).join(" · ") || row.merchant;
       invoices.push({
         id,
         date,
-        ...betrag,
-        title: `${titel}${zeile.erstattet ? " (erstattet)" : ""}`,
-        data: { text: zeile.text, betrag: zeile.betrag } satisfies GoogleData,
+        ...amount,
+        title: `${title}${row.refunded ? " (erstattet)" : ""}`,
+        data: { text: row.text, amount: row.amount } satisfies GoogleData,
       });
     }
     // Ohne Rechnung: etwa Käufe bei Drittanbietern oder Gutschriften ohne eigenen Beleg
-    log(`${invoices.length} Rechnungen, ${ohneRechnung} Transaktionen ohne Rechnung`);
+    log(`${invoices.length} Rechnungen, ${withoutInvoice} Transaktionen ohne Rechnung`);
     return invoices;
   },
 
   async download({ page, step, download }, invoice) {
     const data = invoice.data as GoogleData;
-    const frame = await step("Aktivitäten öffnen", () => liste(page));
-    await step("Transaktion suchen", () => nachladen(frame, invoice.date));
-    const alle = await zeilen(frame);
-    const index = alle.findIndex((z) => z.text === data.text && z.betrag === data.betrag);
+    const frame = await step("Aktivitäten öffnen", () => openActivities(page));
+    await step("Transaktion suchen", () => loadMore(frame, invoice.date));
+    const rows = await readRows(frame);
+    const index = rows.findIndex((row) => row.text === data.text && row.amount === data.amount);
     if (index < 0) throw new Error("Transaktion nicht mehr in der Liste");
-    const id = await step("Transaktion öffnen", () => detail(frame, index));
+    const id = await step("Transaktion öffnen", () => openDetail(frame, index));
     if (id !== invoice.id) throw new Error("Transaktion passt nicht zur Rechnung");
     const file = await step("Rechnung herunterladen", () =>
-      download(() => frame.getByText(RECHNUNG).last().click()),
+      download(() => frame.getByText(INVOICE_LINK).last().click()),
     );
     return { bytes: file.bytes, filename: `google-${invoice.id}.pdf` };
   },

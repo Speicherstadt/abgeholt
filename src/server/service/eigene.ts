@@ -29,7 +29,7 @@ export async function loadOwnRecipes(c: Ctx) {
   const ziel = join(c.dataDir, "src", "recipe", "contract.ts");
   await mkdir(join(c.dataDir, "src", "recipe"), { recursive: true });
   await writeFile(ziel, await contractSource());
-  const { recipes, errors } = await loadRecipes(eigeneOrdner(c), { frisch: true });
+  const { recipes, errors } = await loadRecipes(eigeneOrdner(c), { fresh: true });
   for (const id of c.state.eigene) {
     const eingebaut = c.eingebaut.get(id);
     if (eingebaut) c.recipes.set(id, eingebaut);

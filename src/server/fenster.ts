@@ -9,7 +9,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { browserKandidaten } from "../recipe/browser-finden.ts";
+import { browserCandidates } from "../recipe/find-browser.ts";
 
 export type Oeffnen = "app" | "browser";
 
@@ -56,7 +56,7 @@ export function fensterBefehl(
   flatpaks: () => string[] = installierteFlatpaks,
 ): [string, string[]] | null {
   const profil = join(datenordner, "fenster");
-  const installiert = browserKandidaten(platform).find(istDa);
+  const installiert = browserCandidates(platform).find(istDa);
   if (installiert) return [installiert, argumente(url, profil)];
   if (zusatz && istDa(zusatz)) return [zusatz, argumente(url, profil)];
   const flatpak = platform === "linux" ? FLATPAKS.find((id) => flatpaks().includes(id)) : undefined;

@@ -8,49 +8,75 @@ import type { Page } from "playwright";
 import type { InvoiceRef } from "../../src/recipe/contract.ts";
 import { defineBrowserRecipe } from "../../src/recipe/contract.ts";
 
-const BESTELLUNGEN = "https://www.aliexpress.com/p/order/index.html";
-const beleg = (orderId: string) =>
+const ORDERS = "https://www.aliexpress.com/p/order/index.html";
+const receiptUrl = (orderId: string) =>
   `https://www.aliexpress.com/p/tax-ui/index.html?isGrayMatch=true&orderId=${orderId}`;
 
-const MONATE = ["jan", "feb", "mär", "apr", "mai", "jun", "jul", "aug", "sep", "okt", "nov", "dez"];
-const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+const MONTHS_DE = [
+  "jan",
+  "feb",
+  "mär",
+  "apr",
+  "mai",
+  "jun",
+  "jul",
+  "aug",
+  "sep",
+  "okt",
+  "nov",
+  "dez",
+];
+const MONTHS_EN = [
+  "jan",
+  "feb",
+  "mar",
+  "apr",
+  "may",
+  "jun",
+  "jul",
+  "aug",
+  "sep",
+  "oct",
+  "nov",
+  "dec",
+];
 
 /** „9. Nov 2026“ (deutsch) oder „Nov 9, 2026“ (englisch) → 2026-11-09 */
-export function datumAus(text: string): string | null {
+export function parseDate(text: string): string | null {
   const de = text.match(/(\d{1,2})\.\s*([A-Za-zä]+)\.?\s+(\d{4})/);
   const en = text.match(/([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2}),\s*(\d{4})/);
-  const [tag, monat, jahr] = de
-    ? [de[1]!, MONATE.indexOf(de[2]!.slice(0, 3).toLowerCase()), de[3]!]
+  const [day, month, year] = de
+    ? [de[1]!, MONTHS_DE.indexOf(de[2]!.slice(0, 3).toLowerCase()), de[3]!]
     : en
-      ? [en[2]!, MONTHS.indexOf(en[1]!.toLowerCase()), en[3]!]
+      ? [en[2]!, MONTHS_EN.indexOf(en[1]!.toLowerCase()), en[3]!]
       : ["", -1, ""];
-  if (monat < 0) return null;
-  return `${jahr}-${String(monat + 1).padStart(2, "0")}-${tag.padStart(2, "0")}`;
+  if (month < 0) return null;
+  return `${year}-${String(month + 1).padStart(2, "0")}-${day.padStart(2, "0")}`;
 }
 
 /** „Gesamt: 1.234,56€“ bzw. „Total: €1,234.56“ → Cent */
-export function betragAus(text: string): number | undefined {
+export function parseAmount(text: string): number | undefined {
   const m = text.match(/(?:Gesamt|Total)\s*:?\s*€?\s*([\d.,]+)/i);
   if (!m) return undefined;
-  const zahl = m[1]!;
+  const amount = m[1]!;
   // Das letzte Trennzeichen vor zwei Ziffern ist das Dezimalzeichen
-  const d = zahl.match(/^(.*)[.,](\d{2})$/);
+  const d = amount.match(/^(.*)[.,](\d{2})$/);
   return d
     ? Number(d[1]!.replace(/[.,]/g, "")) * 100 + Number(d[2])
-    : Number(zahl.replace(/[.,]/g, "")) * 100;
+    : Number(amount.replace(/[.,]/g, "")) * 100;
 }
 
 /** Unbezahlte und abgebrochene Bestellungen haben keinen Beleg; am Wortanfang, sonst träfe „geschlossen“ auch „Abgeschlossen“ */
-export const OHNE_BELEG = /\b(zu zahlen|awaiting payment|geschlossen|storniert|closed|cancel)/i;
+export const NO_RECEIPT = /\b(zu zahlen|awaiting payment|geschlossen|storniert|closed|cancel)/i;
 
-interface Zeile {
+interface Row {
   orderId: string;
   status: string;
   text: string;
   shop: string;
 }
 
-async function zeilen(page: Page): Promise<Zeile[]> {
+async function readRows(page: Page): Promise<Row[]> {
   return page.locator(".order-item").evaluateAll((items) =>
     items.map((item) => {
       const link = item.querySelector<HTMLAnchorElement>('a[href*="order/detail.html"]');
@@ -74,75 +100,74 @@ export default defineBrowserRecipe({
   loginUrl: "https://login.aliexpress.com/",
 
   async isLoggedIn({ page }) {
-    await page.goto(BESTELLUNGEN);
+    await page.goto(ORDERS);
     await page.waitForLoadState("load");
     // Ohne Sitzung leitet AliExpress auf login.aliexpress.com um
     return new URL(page.url()).pathname.startsWith("/p/order");
   },
 
   async listInvoices({ page, step, log }, { since }) {
-    await step("Bestellungen öffnen", async () => {
-      await page.goto(BESTELLUNGEN);
+    await step("Open orders", async () => {
+      await page.goto(ORDERS);
       await page.locator(".order-item").first().waitFor({ timeout: 30_000 });
     });
     // Neueste zuerst: weiter nachladen, bis die älteste Bestellung vor `since` liegt
-    for (let runde = 0; runde < 50; runde++) {
-      const alle = await zeilen(page);
-      const aelteste = alle
-        .map((z) => datumAus(z.text))
+    for (let round = 0; round < 50; round++) {
+      const rows = await readRows(page);
+      const oldest = rows
+        .map((row) => parseDate(row.text))
         .filter(Boolean)
         .pop();
-      const mehr = page.getByRole("button", {
+      const more = page.getByRole("button", {
         name: /Weitere Bestellungen anzeigen|View orders|More orders/i,
       });
-      if ((aelteste && aelteste < since) || !(await mehr.isVisible().catch(() => false))) break;
-      await step("Weitere Bestellungen laden", async () => {
-        await mehr.click();
-        for (let i = 0; i < 20 && (await zeilen(page)).length <= alle.length; i++)
+      if ((oldest && oldest < since) || !(await more.isVisible().catch(() => false))) break;
+      await step("Load more orders", async () => {
+        await more.click();
+        for (let i = 0; i < 20 && (await readRows(page)).length <= rows.length; i++)
           await page.waitForTimeout(500);
       });
     }
     const invoices: InvoiceRef[] = [];
-    let ohneBeleg = 0;
-    for (const z of await zeilen(page)) {
-      const date = datumAus(z.text);
-      if (!z.orderId || !date || date < since) continue;
-      if (OHNE_BELEG.test(z.status)) {
-        ohneBeleg++;
+    let withoutReceipt = 0;
+    for (const row of await readRows(page)) {
+      const date = parseDate(row.text);
+      if (!row.orderId || !date || date < since) continue;
+      if (NO_RECEIPT.test(row.status)) {
+        withoutReceipt++;
         continue;
       }
       invoices.push({
-        id: z.orderId,
+        id: row.orderId,
         date,
-        total: betragAus(z.text),
+        total: parseAmount(row.text),
         currency: "EUR",
-        title: z.shop ? `AliExpress: ${z.shop}` : "AliExpress Bestellung",
+        title: row.shop ? `AliExpress: ${row.shop}` : "AliExpress order",
       });
     }
-    log(`${invoices.length} Bestellungen mit Beleg, ${ohneBeleg} unbezahlt oder abgebrochen`);
+    log(`${invoices.length} orders with receipt, ${withoutReceipt} unpaid or cancelled`);
     return invoices;
   },
 
   async download({ page, step }, invoice) {
-    await step("Beleg öffnen", async () => {
-      const geladen = page.waitForResponse((r) => r.url().includes("queryorderreceiptinfo"), {
+    await step("Open receipt", async () => {
+      const loaded = page.waitForResponse((r) => r.url().includes("queryorderreceiptinfo"), {
         timeout: 30_000,
       });
-      await page.goto(beleg(invoice.id));
-      const antwort = await geladen;
-      const json = (await antwort.json().catch(() => null)) as {
+      await page.goto(receiptUrl(invoice.id));
+      const response = await loaded;
+      const json = (await response.json().catch(() => null)) as {
         data?: { succeeded?: boolean };
       } | null;
-      if (!json?.data?.succeeded)
-        throw new Error("AliExpress liefert zu dieser Bestellung keinen Beleg");
+      if (!json?.data?.succeeded) throw new Error("AliExpress returns no receipt for this order");
       await page.waitForLoadState("networkidle").catch(() => {});
     });
-    return step("Beleg als PDF drucken", async () => {
+    return step("Print receipt as PDF", async () => {
       // Der Cookie-Hinweis gehört nicht in den Beleg: das fest stehende Element um seine Knöpfe ausblenden
       await page.evaluate(() => {
-        for (const knopf of document.querySelectorAll("button, a, [role=button]")) {
-          if (!/cookie/i.test(knopf.textContent ?? "")) continue;
-          let e: HTMLElement | null = knopf as HTMLElement;
+        for (const button of document.querySelectorAll("button, a, [role=button]")) {
+          if (!/cookie/i.test(button.textContent ?? "")) continue;
+          let e: HTMLElement | null = button as HTMLElement;
           while (e && getComputedStyle(e).position !== "fixed") e = e.parentElement;
           if (e) e.style.display = "none";
         }
