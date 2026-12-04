@@ -6,9 +6,9 @@ const badgeClasses = variants({
   variants: {
     tone: {
       neutral: "bg-accent text-foreground",
-      success: "text-success",
+      success: "bg-success-surface text-success",
       warning: "bg-warning-surface text-warning",
-      danger: "text-danger",
+      danger: "bg-danger-surface text-danger",
     },
   },
   defaults: { tone: "neutral" },

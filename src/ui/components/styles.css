@@ -27,6 +27,7 @@
   --warning: #b45309;
   --warning-surface: #fef3c7;
   --danger: #b91c1c;
+  --danger-surface: #fee2e2;
   color-scheme: light;
 }
 
@@ -48,6 +49,7 @@
     --warning: #fbbf24;
     --warning-surface: #422006;
     --danger: #f87171;
+    --danger-surface: #450a0a;
     color-scheme: dark;
   }
 }
@@ -69,6 +71,7 @@
   --warning: #fbbf24;
   --warning-surface: #422006;
   --danger: #f87171;
+  --danger-surface: #450a0a;
   color-scheme: dark;
 }
 
@@ -87,6 +90,7 @@
   --color-warning: var(--warning);
   --color-warning-surface: var(--warning-surface);
   --color-danger: var(--danger);
+  --color-danger-surface: var(--danger-surface);
   --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "Geist Mono Variable", ui-monospace, monospace;
   /* Schriftgrößen aus DESIGN.md: Leiste am Handy, Nebentext, Abschnittstitel, Name im Kopf, Seitentitel */
@@ -199,6 +203,7 @@ select:not([data-custom-select]) {
     --warning: #b45309;
     --warning-surface: #fef3c7;
     --danger: #b91c1c;
+    --danger-surface: #fee2e2;
     color-scheme: light;
   }
   * {
