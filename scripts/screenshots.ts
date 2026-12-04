@@ -7,11 +7,13 @@
 import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium } from "playwright";
+import en from "../messages/en.json";
 import { createApp } from "../src/server/app.ts";
 import { openDb } from "../src/server/db/index.ts";
 import { deliveries, invoices, runs } from "../src/server/db/schema.ts";
 import { storeInvoiceFile } from "../src/server/storage.ts";
 
+// Englische Oberfläche wie die Doku, mit deutschen Beispieldaten; die Beschriftungen kommen aus messages/en.json
 const root = join(import.meta.dirname, "..");
 const dataDir = join(root, ".test-data", "screenshots");
 const outDir = join(root, "docs", "assets", "screenshots");
@@ -182,7 +184,7 @@ for (const [schema, name] of [
   const page = await browser.newPage({
     viewport: { width: 1280, height: 800 },
     colorScheme: schema,
-    locale: "de-DE",
+    locale: "en-GB",
   });
   for (const [bereich, fertig] of [
     ["konten", "list"],
@@ -198,17 +200,17 @@ for (const [schema, name] of [
   // Rezept erstellen: der Weg mit dem eigenen Agenten
   await page.goto(`http://127.0.0.1:${server.port}/#rezepte`);
   await page.getByRole("main").getByRole("list").first().waitFor();
-  await page.getByRole("button", { name: "Rezept erstellen" }).first().click();
-  await page.getByLabel("Portal").fill("stadtwerke-musterstadt.de");
+  await page.getByRole("button", { name: en.rezept_erstellen }).first().click();
+  await page.getByLabel(en.erstellen_portal).fill("stadtwerke-musterstadt.de");
   await page.waitForTimeout(300);
   await page.screenshot({ path: join(outDir, `rezept-erstellen-${name}.png`) });
   // KI-Assistenten: Token anlegen mit den Rechten, dahinter der Abschnitt unter Einstellungen
   await page.goto(`http://127.0.0.1:${server.port}/#einstellungen/ki`);
-  const ki = page.getByRole("heading", { name: "KI-Assistenten und API" });
+  const ki = page.getByRole("heading", { name: en.zugang_titel });
   await ki.waitFor();
   await page.getByText("Claude Code").first().waitFor();
-  await page.getByRole("button", { name: "Token anlegen" }).click();
-  await page.getByRole("dialog").getByLabel("Name").fill("Claude Desktop");
+  await page.getByRole("button", { name: en.token_anlegen }).click();
+  await page.getByRole("dialog").getByLabel(en.token_name).fill("Claude Desktop");
   await page.waitForTimeout(300);
   await page.screenshot({ path: join(outDir, `ki-${name}.png`) });
   await page.close();
