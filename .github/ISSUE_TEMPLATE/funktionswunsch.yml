@@ -1,6 +1,6 @@
 name: Funktionswunsch oder neues Portal
 description: Etwas fehlt in Abgeholt, oder dein Portal hat noch kein Rezept.
-labels: ["enhancement"]
+labels: ["wunsch"]
 body:
   - type: textarea
     id: anlass
