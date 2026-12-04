@@ -74,24 +74,13 @@ month and want your passwords for it. Abgeholt does the same on your own compute
 
 ## Recipes
 
-These recipes are included, each tested on a real account:
+14 recipes are included, each tested on a real account:
 
-| Portal | Type | What gets fetched |
-|---|---|---|
-| [Cloudflare](recipes/global/cloudflare/) | API | Invoices of all accounts, with a token that may only read billing |
-| [GitHub](recipes/global/github/) | Browser | Invoices from the payment history, the receipt for refunds |
-| [Amazon.de](recipes/de/amazon/) | Browser | Invoices and credit notes per order |
-| [eBay.de](recipes/de/ebay/) | Browser | Invoices from commercial sellers, printed as PDF |
-| [smartmobil.de](recipes/de/smartmobil/) | Browser | Monthly invoices from the Servicewelt |
-| [Google (DE)](recipes/de/google/) | Browser | Invoices from the payments center: Google One with Gemini, Play, Store |
-| [Claude](recipes/global/claude/) | Browser | Invoices of the Claude subscription (Pro, Max) |
-| [AliExpress (DE)](recipes/de/aliexpress/) | Browser | Receipt of every paid order with payment, taxes and customs, printed as PDF |
-| [Temu (DE)](recipes/de/temu/) | Browser | Receipt of every paid order, printed as PDF |
-| [Bambu Lab (DE)](recipes/de/bambulab/) | Browser | Invoices and credit notes from the EU Store |
-| [Tesla (DE)](recipes/de/tesla/) | Browser | Deposit and final invoice, credit note, subscription invoices per vehicle |
-| [CHECK24 (DE)](recipes/de/check24/) | Browser | Insurance policy and premium invoice of the car insurance, invoices and installments for electricity and gas |
-| [ddownload (DE)](recipes/de/ddownload/) | Browser | Invoices of premium purchases |
-| [Bitwarden](recipes/global/bitwarden/) | API | Invoices of the subscription, with the personal API key (without master password) |
+- **Global**, for accounts from any country: GitHub, Claude, and via API Cloudflare and Bitwarden.
+- **Germany**, for German accounts: Amazon.de, eBay.de, Google, AliExpress, Temu, Tesla, Bambu Lab, CHECK24,
+  smartmobil.de and ddownload.
+
+What each one fetches and what it needs: [list of recipes](https://speicherstadt.org/abgeholt/rezepte.html).
 
 Your portal is missing? Under **Recipes › Create recipe** your agent builds it with you ([Developing recipes](#developing-recipes)), usually in a few minutes.
 
