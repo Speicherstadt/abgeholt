@@ -3,14 +3,14 @@ import { createEffect, createUniqueId, Show } from "solid-js";
 import { cn } from "./cn.ts";
 
 export type DialogProps = {
-  offen: boolean;
-  titel: string;
-  /** breit: für Vorschau und Protokoll */
-  breite?: "schmal" | "breit";
-  onSchliessen: () => void;
+  open: boolean;
+  title: string;
+  /** wide: für Vorschau und Protokoll */
+  width?: "narrow" | "wide";
+  onClose: () => void;
   children: JSX.Element;
   /** Buttons at the foot, the main action last */
-  aktionen?: JSX.Element;
+  actions?: JSX.Element;
 };
 
 /**
@@ -21,13 +21,13 @@ export type DialogProps = {
 export const Dialog = (props: DialogProps) => {
   const id = createUniqueId();
   let element: HTMLDialogElement | undefined;
-  let aufHintergrund = false;
+  let pressedOnBackdrop = false;
   createEffect(
-    () => props.offen,
-    (offen) => {
+    () => props.open,
+    (open) => {
       if (!element) return;
-      if (offen && !element.open) element.showModal();
-      if (!offen && element.open) element.close();
+      if (open && !element.open) element.showModal();
+      if (!open && element.open) element.close();
     },
   );
   return (
@@ -37,28 +37,28 @@ export const Dialog = (props: DialogProps) => {
         element = el;
       }}
       aria-labelledby={id}
-      onClose={() => props.onSchliessen()}
+      onClose={() => props.onClose()}
       onPointerDown={(event) => {
-        aufHintergrund = event.target === element;
+        pressedOnBackdrop = event.target === element;
       }}
       onClick={(event) => {
-        if (aufHintergrund && event.target === element) element?.close();
-        aufHintergrund = false;
+        if (pressedOnBackdrop && event.target === element) element?.close();
+        pressedOnBackdrop = false;
       }}
       class={cn(
         "m-auto max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain rounded-lg border border-border bg-background p-0 text-foreground shadow-xl backdrop:bg-black/40",
-        props.breite === "breit"
+        props.width === "wide"
           ? "w-[min(60rem,calc(100vw-2rem))]"
           : "w-[min(32rem,calc(100vw-2rem))]",
       )}
     >
       <div class="flex flex-col gap-4 p-5">
         <h2 id={id} class="font-semibold text-titel">
-          {props.titel}
+          {props.title}
         </h2>
         <div>{props.children}</div>
-        <Show when={props.aktionen}>
-          <div class="flex flex-wrap justify-end gap-2">{props.aktionen}</div>
+        <Show when={props.actions}>
+          <div class="flex flex-wrap justify-end gap-2">{props.actions}</div>
         </Show>
       </div>
     </dialog>

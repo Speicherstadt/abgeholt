@@ -9,7 +9,7 @@ import { Icon } from "../components/icon.tsx";
 import { m } from "../paraglide/messages.js";
 
 /** Fehler einer Aktion; role=alert, damit Screenreader ihn sofort ansagen */
-export const Fehler = (props: { text: string | null }) => (
+export const ErrorMessage = (props: { text: string | null }) => (
   <Show when={props.text}>
     <p role="alert" class="rounded-md border border-danger px-3 py-2 text-danger">
       {props.text}
@@ -18,136 +18,136 @@ export const Fehler = (props: { text: string | null }) => (
 );
 
 /** Rückmeldung nach einer Aktion; die Live-Region bleibt stehen, nur der Text wechselt */
-export const Meldung = (props: { text: string | null }) => (
+export const StatusMessage = (props: { text: string | null }) => (
   <p role="status" class="text-success empty:hidden">
     {props.text ?? ""}
   </p>
 );
 
-export const Leer = (props: { children: JSX.Element }) => (
+export const Empty = (props: { children: JSX.Element }) => (
   <p class="rounded-lg border border-dashed border-border px-4 py-10 text-center text-muted-foreground">
     {props.children}
   </p>
 );
 
 /** Kopf einer Seite: Titel, ein Satz zur Einordnung, rechts die Aktionen (höchstens eine primary) */
-export const Kopf = (props: { titel: string; beschreibung?: string; aktionen?: JSX.Element }) => (
+export const PageHeader = (props: {
+  title: string;
+  description?: string;
+  actions?: JSX.Element;
+}) => (
   <div class="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
     <div class="flex min-w-0 max-w-2xl flex-col gap-1">
-      <h1 class="font-semibold text-seite tracking-tight">{props.titel}</h1>
-      <Show when={props.beschreibung}>
-        <p class="text-muted-foreground">{props.beschreibung}</p>
+      <h1 class="font-semibold text-seite tracking-tight">{props.title}</h1>
+      <Show when={props.description}>
+        <p class="text-muted-foreground">{props.description}</p>
       </Show>
     </div>
-    <Show when={props.aktionen}>
-      <div class="flex flex-wrap gap-2">{props.aktionen}</div>
+    <Show when={props.actions}>
+      <div class="flex flex-wrap gap-2">{props.actions}</div>
     </Show>
   </div>
 );
 
-export const Abschnitt = (props: {
-  titel: string;
-  aktion?: JSX.Element;
-  children: JSX.Element;
-}) => (
+export const Section = (props: { title: string; action?: JSX.Element; children: JSX.Element }) => (
   <section class="flex flex-col gap-3">
     <div class="flex flex-wrap items-center justify-between gap-3">
-      <h2 class="font-semibold text-titel">{props.titel}</h2>
-      {props.aktion}
+      <h2 class="font-semibold text-titel">{props.title}</h2>
+      {props.action}
     </div>
     {props.children}
   </section>
 );
 
 /** Umrandete Fläche für Listen und Formulare */
-export const Flaeche = (props: { children: JSX.Element; class?: string }) => (
+export const Panel = (props: { children: JSX.Element; class?: string }) => (
   <div class={`rounded-lg border border-border bg-background ${props.class ?? ""}`}>
     {props.children}
   </div>
 );
 
-export const Laedt = () => <p class="text-muted-foreground">{m.laedt()}</p>;
+export const LoadingText = () => <p class="text-muted-foreground">{m.laedt()}</p>;
 
 const runStatus = {
-  running: { ton: "warning", text: m.status_running },
-  waiting: { ton: "warning", text: m.status_waiting },
-  ok: { ton: "success", text: m.status_ok },
-  failed: { ton: "danger", text: m.status_failed },
-  login_required: { ton: "warning", text: m.status_login_required },
+  running: { tone: "warning", text: m.status_running },
+  waiting: { tone: "warning", text: m.status_waiting },
+  ok: { tone: "success", text: m.status_ok },
+  failed: { tone: "danger", text: m.status_failed },
+  login_required: { tone: "warning", text: m.status_login_required },
 } as const;
 
 export const RunBadge = (props: { status: keyof typeof runStatus }) => (
-  <Badge ton={runStatus[props.status].ton}>{runStatus[props.status].text()}</Badge>
+  <Badge tone={runStatus[props.status].tone}>{runStatus[props.status].text()}</Badge>
 );
 
 const deliveryStatus = {
-  pending: { ton: "warning", text: m.zustellung_pending },
-  sent: { ton: "success", text: m.zustellung_sent },
-  failed: { ton: "danger", text: m.zustellung_failed },
+  pending: { tone: "warning", text: m.zustellung_pending },
+  sent: { tone: "success", text: m.zustellung_sent },
+  failed: { tone: "danger", text: m.zustellung_failed },
 } as const;
 
 export const DeliveryBadge = (props: { status: keyof typeof deliveryStatus }) => (
-  <Badge ton={deliveryStatus[props.status].ton}>{deliveryStatus[props.status].text()}</Badge>
+  <Badge tone={deliveryStatus[props.status].tone}>{deliveryStatus[props.status].text()}</Badge>
 );
 
 /** Nachricht eines Fehlers für die Anzeige */
-const meldung = (error: unknown) => (error instanceof Error ? error.message : String(error));
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /**
  * Eine Aktion mit Fehler und „läuft“: Solange sie läuft, ist der Knopf gesperrt (kein Doppelklick);
- * ein Fehler steht danach in `fehler`. Gibt zurück, ob sie geklappt hat.
+ * ein Fehler steht danach in `error`. Gibt zurück, ob sie geklappt hat.
  */
-export function aktion() {
-  const [laeuft, setLaeuft] = createSignal(false);
-  const [fehler, setFehler] = createSignal<string | null>(null);
-  const ausfuehren = async (fn: () => Promise<unknown>) => {
-    if (laeuft()) return false;
-    setFehler(null);
-    setLaeuft(true);
+export function createAction() {
+  const [running, setRunning] = createSignal(false);
+  const [error, setError] = createSignal<string | null>(null);
+  const run = async (fn: () => Promise<unknown>) => {
+    if (running()) return false;
+    setError(null);
+    setRunning(true);
     try {
       await fn();
       return true;
-    } catch (error) {
-      setFehler(meldung(error));
+    } catch (caught) {
+      setError(messageOf(caught));
       return false;
     } finally {
-      setLaeuft(false);
+      setRunning(false);
     }
   };
-  return { laeuft, fehler, setFehler, ausfuehren };
+  return { running, error, setError, run };
 }
 
 /** Rückfrage vor etwas, das sich nicht rückgängig machen lässt (Löschen, Entfernen) */
-export const Bestaetigung = (props: {
-  titel: string;
+export const ConfirmDialog = (props: {
+  title: string;
   text: string;
-  knopf: string;
-  onJa: () => Promise<unknown>;
-  onNein: () => void;
+  confirmLabel: string;
+  onConfirm: () => Promise<unknown>;
+  onCancel: () => void;
 }) => {
-  const ja = aktion();
+  const confirmAction = createAction();
   return (
     <Dialog
-      offen
-      titel={props.titel}
-      onSchliessen={props.onNein}
-      aktionen={
+      open
+      title={props.title}
+      onClose={props.onCancel}
+      actions={
         <>
-          <Button variant="outline" onClick={props.onNein}>
+          <Button variant="outline" onClick={props.onCancel}>
             {m.abbrechen()}
           </Button>
           <Button
             variant="danger"
-            disabled={ja.laeuft()}
-            onClick={() => void ja.ausfuehren(props.onJa)}
+            disabled={confirmAction.running()}
+            onClick={() => void confirmAction.run(props.onConfirm)}
           >
-            {props.knopf}
+            {props.confirmLabel}
           </Button>
         </>
       }
     >
       <div class="flex flex-col gap-3">
-        <Fehler text={ja.fehler()} />
+        <ErrorMessage text={confirmAction.error()} />
         <p>{props.text}</p>
       </div>
     </Dialog>
@@ -155,19 +155,19 @@ export const Bestaetigung = (props: {
 };
 
 /** Text zum Kopieren (Token, Befehl, Auftrag) mit Knopf daneben */
-export const Kopierfeld = (props: {
+export const CopyField = (props: {
   label: string;
   text: string;
   /** Satz statt Token oder Befehl: normale Schrift, Umbruch zwischen Wörtern */
-  fliesstext?: boolean;
-  kopiert: boolean;
-  onKopieren: () => void;
+  prose?: boolean;
+  copied: boolean;
+  onCopy: () => void;
 }) => (
   <div class="flex w-full flex-col gap-1.5">
     <span class="font-medium">{props.label}</span>
     <div class="flex items-start gap-2">
       <Show
-        when={props.fliesstext}
+        when={props.prose}
         fallback={
           <code
             class="min-w-0 flex-1 break-all rounded-md bg-muted px-3 py-2 font-mono text-meta"
@@ -182,9 +182,9 @@ export const Kopierfeld = (props: {
       <Button
         size="sm"
         variant="icon"
-        aria-label={props.kopiert ? m.kopiert() : m.kopieren()}
-        title={props.kopiert ? m.kopiert() : m.kopieren()}
-        onClick={props.onKopieren}
+        aria-label={props.copied ? m.kopiert() : m.kopieren()}
+        title={props.copied ? m.kopiert() : m.kopieren()}
+        onClick={props.onCopy}
       >
         <Icon icon={Copy} />
       </Button>

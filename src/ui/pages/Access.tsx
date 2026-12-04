@@ -4,57 +4,70 @@
  */
 import { KeyRound, Plus } from "lucide";
 import { createMemo, createSignal, For, Loading, refresh, Show } from "solid-js";
-import { type AccessSettings, type AccessToken, api, type TokenScope, zeit } from "../api.ts";
+import {
+  type AccessSettings,
+  type AccessToken,
+  api,
+  formatDateTime,
+  type TokenScope,
+} from "../api.ts";
 import { Badge } from "../components/badge.tsx";
 import { Button } from "../components/button.tsx";
 import { Dialog } from "../components/dialog.tsx";
 import { Icon } from "../components/icon.tsx";
 import { Input } from "../components/input.tsx";
 import { m } from "../paraglide/messages.js";
-import { aktion, Bestaetigung, Fehler, Kopierfeld, Laedt, Leer } from "./Teile.tsx";
+import {
+  ConfirmDialog,
+  CopyField,
+  createAction,
+  Empty,
+  ErrorMessage,
+  LoadingText,
+} from "./Shared.tsx";
 
-const rechtText: Record<TokenScope, () => string> = {
+const SCOPE_TEXT: Record<TokenScope, () => string> = {
   lesen: m.recht_lesen,
   abrufen: m.recht_abrufen,
   entwickeln: m.recht_entwickeln,
 };
 
 /** Adresse des MCP-Endpunkts dieser App */
-const mcpAdresse = () => `${location.origin}/api/mcp`;
+const mcpUrl = () => `${location.origin}/api/mcp`;
 
-export const Zugang = () => {
-  const zugang = createMemo(() => api.access());
+export const Access = () => {
+  const access = createMemo(() => api.access());
   return (
-    <Loading fallback={<Laedt />}>
-      <ZugangInhalt zugang={zugang()} onGeaendert={() => refresh(zugang)} />
+    <Loading fallback={<LoadingText />}>
+      <AccessContent access={access()} onChanged={() => refresh(access)} />
     </Loading>
   );
 };
 
-const ZugangInhalt = (props: { zugang: AccessSettings; onGeaendert: () => void }) => {
-  const schalten = aktion();
+const AccessContent = (props: { access: AccessSettings; onChanged: () => void }) => {
+  const toggle = createAction();
   // Sofort umschalten, nicht erst nach dem Neuladen; scheitert das Speichern, zurück
-  const [an, setAn] = createSignal(props.zugang.enabled);
-  const [anlegen, setAnlegen] = createSignal(false);
-  const [widerrufen, setWiderrufen] = createSignal<AccessToken | null>(null);
-  const aktive = () => props.zugang.tokens.filter((t) => !t.revokedAt);
+  const [enabled, setEnabled] = createSignal(props.access.enabled);
+  const [creating, setCreating] = createSignal(false);
+  const [revoking, setRevoking] = createSignal<AccessToken | null>(null);
+  const activeTokens = () => props.access.tokens.filter((t) => !t.revokedAt);
   return (
     <div class="flex flex-col gap-5">
-      <Fehler text={schalten.fehler()} />
+      <ErrorMessage text={toggle.error()} />
       <label class="flex min-h-9 items-center gap-3">
         <input
           type="checkbox"
           class="size-4 accent-primary"
-          checked={an()}
-          disabled={schalten.laeuft()}
+          checked={enabled()}
+          disabled={toggle.running()}
           onChange={(e) => {
-            const neu = e.currentTarget.checked;
-            setAn(neu);
-            void schalten
-              .ausfuehren(() => api.setAccess(neu))
+            const next = e.currentTarget.checked;
+            setEnabled(next);
+            void toggle
+              .run(() => api.setAccess(next))
               .then((ok) => {
-                if (!ok) setAn(!neu);
-                props.onGeaendert();
+                if (!ok) setEnabled(!next);
+                props.onChanged();
               });
           }}
         />
@@ -67,41 +80,41 @@ const ZugangInhalt = (props: { zugang: AccessSettings; onGeaendert: () => void }
       <div class="flex flex-col gap-2">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h3 class="font-medium">{m.tokens_titel()}</h3>
-          <Button size="sm" variant="outline" onClick={() => setAnlegen(true)}>
+          <Button size="sm" variant="outline" onClick={() => setCreating(true)}>
             <Icon icon={Plus} />
             {m.token_anlegen()}
           </Button>
         </div>
-        <Show when={aktive().length > 0} fallback={<Leer>{m.tokens_leer()}</Leer>}>
+        <Show when={activeTokens().length > 0} fallback={<Empty>{m.tokens_leer()}</Empty>}>
           <ul class="divide-y divide-border rounded-lg border border-border">
-            <For each={aktive()}>
-              {(t) => <TokenZeile token={t} onWiderrufen={() => setWiderrufen(t)} />}
+            <For each={activeTokens()}>
+              {(t) => <TokenRow token={t} onRevoke={() => setRevoking(t)} />}
             </For>
           </ul>
         </Show>
       </div>
 
-      <Aufrufe calls={props.zugang.calls} />
+      <CallLog calls={props.access.calls} />
 
-      <Show when={anlegen()}>
+      <Show when={creating()}>
         <TokenDialog
-          onFertig={() => {
-            setAnlegen(false);
-            props.onGeaendert();
+          onDone={() => {
+            setCreating(false);
+            props.onChanged();
           }}
         />
       </Show>
-      <Show when={widerrufen()}>
+      <Show when={revoking()}>
         {(t) => (
-          <Bestaetigung
-            titel={m.token_widerrufen()}
+          <ConfirmDialog
+            title={m.token_widerrufen()}
             text={m.token_widerrufen_frage({ name: t().name })}
-            knopf={m.token_widerrufen()}
-            onNein={() => setWiderrufen(null)}
-            onJa={async () => {
+            confirmLabel={m.token_widerrufen()}
+            onCancel={() => setRevoking(null)}
+            onConfirm={async () => {
               await api.revokeToken(t().id);
-              setWiderrufen(null);
-              props.onGeaendert();
+              setRevoking(null);
+              props.onChanged();
             }}
           />
         )}
@@ -110,12 +123,12 @@ const ZugangInhalt = (props: { zugang: AccessSettings; onGeaendert: () => void }
   );
 };
 
-const TokenZeile = (props: { token: AccessToken; onWiderrufen: () => void }) => (
+const TokenRow = (props: { token: AccessToken; onRevoke: () => void }) => (
   <li class="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
     <div class="flex min-w-0 flex-1 flex-col">
       <span class="flex flex-wrap items-center gap-2">
         <span class="font-medium">{props.token.name}</span>
-        <For each={props.token.scopes}>{(s) => <Badge>{rechtText[s]()}</Badge>}</For>
+        <For each={props.token.scopes}>{(s) => <Badge>{SCOPE_TEXT[s]()}</Badge>}</For>
       </span>
       <span class="text-meta text-muted-foreground">
         <span class="font-mono" translate="no">
@@ -123,17 +136,17 @@ const TokenZeile = (props: { token: AccessToken; onWiderrufen: () => void }) => 
         </span>{" "}
         ·{" "}
         {props.token.lastUsedAt
-          ? m.token_genutzt({ zeit: zeit(props.token.lastUsedAt) })
+          ? m.token_genutzt({ zeit: formatDateTime(props.token.lastUsedAt) })
           : m.token_nie_genutzt()}
       </span>
     </div>
-    <Button size="sm" variant="ghost" class="text-danger" onClick={props.onWiderrufen}>
+    <Button size="sm" variant="ghost" class="text-danger" onClick={props.onRevoke}>
       {m.token_widerrufen()}
     </Button>
   </li>
 );
 
-const Aufrufe = (props: { calls: AccessSettings["calls"] }) => (
+const CallLog = (props: { calls: AccessSettings["calls"] }) => (
   <Show when={props.calls.length > 0}>
     <details class="rounded-lg border border-border px-4 py-3">
       <summary class="cursor-pointer font-medium">
@@ -143,13 +156,13 @@ const Aufrufe = (props: { calls: AccessSettings["calls"] }) => (
         <For each={props.calls}>
           {(call) => (
             <li class="flex flex-wrap items-baseline gap-x-3 text-meta">
-              <span class="text-muted-foreground tabular-nums">{zeit(call.at)}</span>
+              <span class="text-muted-foreground tabular-nums">{formatDateTime(call.at)}</span>
               <span class="font-mono" translate="no">
                 {call.was}
               </span>
               <span class="text-muted-foreground">{call.tokenName ?? "–"}</span>
               <Show when={!call.ok}>
-                <Badge ton="danger">{m.aufruf_fehler()}</Badge>
+                <Badge tone="danger">{m.aufruf_fehler()}</Badge>
               </Show>
             </li>
           )}
@@ -159,55 +172,52 @@ const Aufrufe = (props: { calls: AccessSettings["calls"] }) => (
   </Show>
 );
 
-const TokenDialog = (props: { onFertig: () => void }) => {
-  const speichern = aktion();
-  const [neu, setNeu] = createSignal<string | null>(null);
-  const absenden = async (event: SubmitEvent) => {
+const TokenDialog = (props: { onDone: () => void }) => {
+  const save = createAction();
+  const [created, setCreated] = createSignal<string | null>(null);
+  const submit = async (event: SubmitEvent) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget as HTMLFormElement);
     const scopes = form.getAll("scope").map(String) as TokenScope[];
-    await speichern.ausfuehren(async () => {
+    await save.run(async () => {
       const t = await api.createToken(String(form.get("name")).trim(), scopes);
-      setNeu(t.token);
+      setCreated(t.token);
     });
   };
   return (
     <Dialog
-      offen
-      titel={m.token_anlegen()}
-      onSchliessen={props.onFertig}
-      aktionen={
+      open
+      title={m.token_anlegen()}
+      onClose={props.onDone}
+      actions={
         <Show
-          when={neu()}
+          when={created()}
           fallback={
             <>
-              <Button variant="outline" onClick={props.onFertig}>
+              <Button variant="outline" onClick={props.onDone}>
                 {m.abbrechen()}
               </Button>
-              <Button type="submit" form="token-formular" disabled={speichern.laeuft()}>
+              <Button type="submit" form="token-formular" disabled={save.running()}>
                 <Icon icon={KeyRound} />
                 {m.token_erstellen()}
               </Button>
             </>
           }
         >
-          <Button onClick={props.onFertig}>{m.fertig()}</Button>
+          <Button onClick={props.onDone}>{m.fertig()}</Button>
         </Show>
       }
     >
-      <Show
-        when={neu()}
-        fallback={<TokenFormular fehler={speichern.fehler()} onSubmit={absenden} />}
-      >
-        {(token) => <NeuesToken token={token()} />}
+      <Show when={created()} fallback={<TokenForm error={save.error()} onSubmit={submit} />}>
+        {(token) => <NewToken token={token()} />}
       </Show>
     </Dialog>
   );
 };
 
-const TokenFormular = (props: { fehler: string | null; onSubmit: (e: SubmitEvent) => void }) => (
+const TokenForm = (props: { error: string | null; onSubmit: (e: SubmitEvent) => void }) => (
   <form id="token-formular" class="flex flex-col gap-4" onSubmit={props.onSubmit}>
-    <Fehler text={props.fehler} />
+    <ErrorMessage text={props.error} />
     <Input
       label={m.token_name()}
       name="name"
@@ -261,32 +271,30 @@ const TokenFormular = (props: { fehler: string | null; onSubmit: (e: SubmitEvent
 );
 
 /** Das Token einmal im Klartext, dazu der Befehl für Claude Code */
-const NeuesToken = (props: { token: string }) => {
-  const befehl = () =>
-    `claude mcp add --transport http abgeholt ${mcpAdresse()} --header "Authorization: Bearer ${props.token}"`;
-  const [kopiert, setKopiert] = createSignal<string | null>(null);
-  const kopieren = (text: string, was: string) =>
-    void navigator.clipboard.writeText(text).then(() => setKopiert(was));
+const NewToken = (props: { token: string }) => {
+  const command = () =>
+    `claude mcp add --transport http abgeholt ${mcpUrl()} --header "Authorization: Bearer ${props.token}"`;
+  const [copied, setCopied] = createSignal<string | null>(null);
+  const copy = (text: string, what: string) =>
+    void navigator.clipboard.writeText(text).then(() => setCopied(what));
   return (
     <div class="flex flex-col gap-4">
       <p role="status" class="text-success">
         {m.token_einmal()}
       </p>
-      <Kopierfeld
+      <CopyField
         label={m.token_name_feld()}
         text={props.token}
-        onKopieren={() => kopieren(props.token, "token")}
-        kopiert={kopiert() === "token"}
+        onCopy={() => copy(props.token, "token")}
+        copied={copied() === "token"}
       />
-      <Kopierfeld
+      <CopyField
         label={m.token_claude_code()}
-        text={befehl()}
-        onKopieren={() => kopieren(befehl(), "befehl")}
-        kopiert={kopiert() === "befehl"}
+        text={command()}
+        onCopy={() => copy(command(), "command")}
+        copied={copied() === "command"}
       />
-      <p class="text-meta text-muted-foreground">
-        {m.token_andere_clients({ adresse: mcpAdresse() })}
-      </p>
+      <p class="text-meta text-muted-foreground">{m.token_andere_clients({ adresse: mcpUrl() })}</p>
     </div>
   );
 };

@@ -12,7 +12,7 @@
     <link rel="manifest" href="/manifest.webmanifest" />
     <title>Abgeholt</title>
     <script>
-      // Gespeichertes Thema vor dem ersten Bild setzen, damit nichts hell aufblitzt (src/ui/thema.ts)
+      // Gespeichertes Thema vor dem ersten Bild setzen, damit nichts hell aufblitzt (src/ui/theme.ts)
       try {
         const t = localStorage.getItem("abgeholt-thema");
         if (t === "hell" || t === "dunkel") document.documentElement.dataset.theme = t === "dunkel" ? "dark" : "light";

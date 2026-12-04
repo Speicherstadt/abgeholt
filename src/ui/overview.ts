@@ -6,25 +6,25 @@
 import { createSignal } from "solid-js";
 import { api } from "./api.ts";
 
-type Ueberblick = Awaited<ReturnType<typeof api.overview>>;
+type Overview = Awaited<ReturnType<typeof api.overview>>;
 
-const [ueberblick, setUeberblick] = createSignal<Ueberblick>({
+const [overview, setOverview] = createSignal<Overview>({
   accountsNeedingAttention: 0,
   failedDeliveries: 0,
   fetchingAll: false,
 });
 
-export { ueberblick };
+export { overview };
 
 /** Neu fragen, etwa nach einer Aktion; ein Fehler lässt den letzten Stand stehen */
-export const ueberblickNeu = () =>
-  api.overview().then(setUeberblick, () => {
+export const refreshOverview = () =>
+  api.overview().then(setOverview, () => {
     // Server kurz weg: der letzte Stand bleibt, die nächste Runde fragt wieder
   });
 
 /** Alle 10 Sekunden nachfragen; gibt die Funktion zum Aufhören zurück */
-export const ueberblickBeobachten = () => {
-  void ueberblickNeu();
-  const timer = setInterval(ueberblickNeu, 10_000);
+export const watchOverview = () => {
+  void refreshOverview();
+  const timer = setInterval(refreshOverview, 10_000);
   return () => clearInterval(timer);
 };

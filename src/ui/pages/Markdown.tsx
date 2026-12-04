@@ -5,27 +5,27 @@
  */
 import type { JSX } from "@solidjs/web";
 import { For, Match, Switch } from "solid-js";
-import { datum } from "../api.ts";
+import { formatDate } from "../api.ts";
 
-type Block = { art: "absatz"; text: string } | { art: "liste"; punkte: string[] };
+type Block = { kind: "paragraph"; text: string } | { kind: "list"; items: string[] };
 
-const bloecke = (text: string): Block[] =>
+const blocks = (text: string): Block[] =>
   text
     .split(/\n\s*\n/)
     .map((b) => b.trim())
     .filter((b) => b && !b.startsWith("# "))
     .map((b): Block => {
       if (!b.startsWith("- "))
-        return { art: "absatz", text: b.replace(/^#+\s*/, "").replace(/\s*\n\s*/g, " ") };
-      const punkte: string[] = [];
-      for (const zeile of b.split("\n")) {
-        if (zeile.startsWith("- ")) punkte.push(zeile.slice(2).trim());
-        else if (punkte.length > 0) punkte[punkte.length - 1] += ` ${zeile.trim()}`;
+        return { kind: "paragraph", text: b.replace(/^#+\s*/, "").replace(/\s*\n\s*/g, " ") };
+      const items: string[] = [];
+      for (const line of b.split("\n")) {
+        if (line.startsWith("- ")) items.push(line.slice(2).trim());
+        else if (items.length > 0) items[items.length - 1] += ` ${line.trim()}`;
       }
-      return { art: "liste", punkte };
+      return { kind: "list", items };
     });
 
-const muster =
+const PATTERN =
   /\*\*(.+?)\*\*|\*(.+?)\*|`([^`]+)`|\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)|<(https?:\/\/[^>\s]+)>|\b(\d{4}-\d{2}-\d{2})\b/g;
 
 const Link = (props: { href: string; children: JSX.Element }) => (
@@ -40,39 +40,39 @@ const Link = (props: { href: string; children: JSX.Element }) => (
 );
 
 /** Text mit Auszeichnungen in Elemente; alles andere bleibt Text */
-const zeile = (text: string): JSX.Element[] => {
-  const teile: JSX.Element[] = [];
+const inline = (text: string): JSX.Element[] => {
+  const parts: JSX.Element[] = [];
   let rest = 0;
-  for (const t of text.matchAll(muster)) {
-    if (t.index > rest) teile.push(text.slice(rest, t.index));
-    const [, fett, kursiv, code, linkText, linkZiel, auto, iso] = t;
-    if (fett) teile.push(<strong class="font-semibold text-foreground">{zeile(fett)}</strong>);
-    else if (kursiv) teile.push(<em>{zeile(kursiv)}</em>);
+  for (const t of text.matchAll(PATTERN)) {
+    if (t.index > rest) parts.push(text.slice(rest, t.index));
+    const [, bold, italic, code, linkText, linkHref, auto, iso] = t;
+    if (bold) parts.push(<strong class="font-semibold text-foreground">{inline(bold)}</strong>);
+    else if (italic) parts.push(<em>{inline(italic)}</em>);
     else if (code)
-      teile.push(<code class="rounded-sm bg-muted px-1 font-mono text-meta">{code}</code>);
-    else if (linkZiel) teile.push(<Link href={linkZiel}>{zeile(linkText ?? "")}</Link>);
-    else if (auto) teile.push(<Link href={auto}>{auto.replace(/^https?:\/\//, "")}</Link>);
-    else if (iso) teile.push(<time datetime={iso}>{datum(iso)}</time>);
+      parts.push(<code class="rounded-sm bg-muted px-1 font-mono text-meta">{code}</code>);
+    else if (linkHref) parts.push(<Link href={linkHref}>{inline(linkText ?? "")}</Link>);
+    else if (auto) parts.push(<Link href={auto}>{auto.replace(/^https?:\/\//, "")}</Link>);
+    else if (iso) parts.push(<time datetime={iso}>{formatDate(iso)}</time>);
     rest = t.index + t[0].length;
   }
-  if (rest < text.length) teile.push(text.slice(rest));
-  return teile;
+  if (rest < text.length) parts.push(text.slice(rest));
+  return parts;
 };
 
 export const Markdown = (props: { text: string; class?: string }) => (
   <div class={`flex flex-col gap-2 break-words ${props.class ?? ""}`}>
-    <For each={bloecke(props.text)}>
+    <For each={blocks(props.text)}>
       {(block) => (
         <Switch>
-          <Match when={block.art === "liste" && block}>
-            {(liste) => (
+          <Match when={block.kind === "list" && block}>
+            {(list) => (
               <ul class="flex list-disc flex-col gap-1 ps-5 marker:text-muted-foreground">
-                <For each={liste().punkte}>{(punkt) => <li>{zeile(punkt)}</li>}</For>
+                <For each={list().items}>{(item) => <li>{inline(item)}</li>}</For>
               </ul>
             )}
           </Match>
-          <Match when={block.art === "absatz" && block}>
-            {(absatz) => <p>{zeile(absatz().text)}</p>}
+          <Match when={block.kind === "paragraph" && block}>
+            {(paragraph) => <p>{inline(paragraph().text)}</p>}
           </Match>
         </Switch>
       )}

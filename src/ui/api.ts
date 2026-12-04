@@ -25,13 +25,13 @@ class ApiError extends Error {}
 /** Die Demo (Build mit VITE_DEMO=1) beantwortet die Aufrufe im Browser; main.tsx lädt sie vor dem Start */
 type Demo = typeof import("./demo/api.ts");
 let demo: Demo | null = null;
-export const demoStarten = (modul: Demo) => {
-  demo = modul;
+export const startDemo = (mod: Demo) => {
+  demo = mod;
 };
-export const istDemo = () => demo !== null;
+export const isDemo = () => demo !== null;
 
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
-  if (demo) return demo.demoAntwort<T>(method, path, body);
+  if (demo) return demo.demoResponse<T>(method, path, body);
   const response = await fetch(`/api/v1${path}`, {
     method,
     headers: body === undefined ? {} : { "Content-Type": "application/json" },
@@ -44,7 +44,7 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
 }
 
 /** So viele Rechnungen lädt die Oberfläche auf einmal; Suche und Filter laufen über diese */
-export const RECHNUNGEN_GRENZE = 500;
+export const INVOICE_LIMIT = 500;
 
 export const api = {
   recipes: () =>
@@ -84,7 +84,7 @@ export const api = {
       (r) => r.data,
     ),
   invoices: () =>
-    call<{ data: Invoice[]; total: number }>("GET", `/invoices?limit=${RECHNUNGEN_GRENZE}`),
+    call<{ data: Invoice[]; total: number }>("GET", `/invoices?limit=${INVOICE_LIMIT}`),
   webhooks: () =>
     call<{ data: Webhook[]; placeholders: Record<string, string> }>("GET", "/webhooks"),
   createWebhook: (body: unknown) => call<Webhook>("POST", "/webhooks", body),
@@ -116,14 +116,14 @@ export const api = {
 
 export const fileUrl = (invoiceId: string, download = false) =>
   demo
-    ? demo.demoDatei(invoiceId)
+    ? demo.demoFileUrl(invoiceId)
     : `/api/v1/invoices/${invoiceId}/file${download ? "?download=1" : ""}`;
 
 /**
  * Rechnung herunterladen, ohne sichtbaren Link: im App-Fenster zeigt Chrome sonst beim Überfahren unten links die
  * Adresse (localhost:4317/…). Der Server schickt das PDF als Anhang mit Dateinamen.
  */
-export function herunterladen(invoiceId: string) {
+export function downloadInvoice(invoiceId: string) {
   const a = document.createElement("a");
   a.href = fileUrl(invoiceId, true);
   if (demo) a.download = `${invoiceId}.pdf`;
@@ -134,37 +134,34 @@ export function herunterladen(invoiceId: string) {
 const intl = () => (getLocale() === "en" ? "en-GB" : "de-DE");
 
 /** Ein Datumsformat überall: 01.12.2026, auf Englisch 1 Dec 2026 (eindeutig, anders als 01/12/2026) */
-const datumsFormat = (): Intl.DateTimeFormatOptions =>
+const dateFormat = (): Intl.DateTimeFormatOptions =>
   getLocale() === "en"
     ? { day: "numeric", month: "short", year: "numeric" }
     : { day: "2-digit", month: "2-digit", year: "numeric" };
 
-export const euro = (cents: number | null, currency: string | null) =>
+export const formatMoney = (cents: number | null, currency: string | null) =>
   cents === null
     ? ""
     : new Intl.NumberFormat(intl(), { style: "currency", currency: currency ?? "EUR" }).format(
         cents / 100,
       );
 
-export const datum = (iso: string | null) =>
+export const formatDate = (iso: string | null) =>
   iso
-    ? new Date(iso.length === 10 ? `${iso}T00:00:00` : iso).toLocaleDateString(
-        intl(),
-        datumsFormat(),
-      )
+    ? new Date(iso.length === 10 ? `${iso}T00:00:00` : iso).toLocaleDateString(intl(), dateFormat())
     : "";
 
-export const zeit = (iso: string | null) =>
+export const formatDateTime = (iso: string | null) =>
   iso
     ? new Date(iso).toLocaleString(intl(), {
-        ...datumsFormat(),
+        ...dateFormat(),
         hour: "2-digit",
         minute: "2-digit",
       })
     : "";
 
 /** Monat einer Rechnung als Schlüssel (2026-11) und lesbar (November 2026) */
-export const monat = (iso: string) =>
+export const formatMonth = (iso: string) =>
   new Date(`${iso.slice(0, 7)}-01T00:00:00`).toLocaleDateString(intl(), {
     month: "long",
     year: "numeric",

@@ -4,16 +4,16 @@ import { For } from "solid-js";
 import { cn } from "./components/cn.ts";
 import { Icon } from "./components/icon.tsx";
 import { m } from "./paraglide/messages.js";
-import { THEMEN, type Thema, thema, waehleThema } from "./thema.ts";
+import { chooseTheme, THEMES, type Theme, theme } from "./theme.ts";
 
-const NAMEN: Record<Thema, () => string> = {
+const NAMES: Record<Theme, () => string> = {
   system: m.thema_system,
   hell: m.thema_hell,
   dunkel: m.thema_dunkel,
 };
 const ICONS = { system: Monitor, hell: Sun, dunkel: Moon } as const;
 
-export const Themawahl = (props: { class?: string }) => (
+export const ThemePicker = (props: { class?: string }) => (
   <fieldset
     aria-label={m.thema_label()}
     class={cn(
@@ -21,22 +21,22 @@ export const Themawahl = (props: { class?: string }) => (
       props.class,
     )}
   >
-    <For each={THEMEN}>
-      {(wert) => (
+    <For each={THEMES}>
+      {(value) => (
         <button
           type="button"
-          aria-pressed={thema() === wert ? "true" : "false"}
-          aria-label={NAMEN[wert]()}
-          title={NAMEN[wert]()}
+          aria-pressed={theme() === value ? "true" : "false"}
+          aria-label={NAMES[value]()}
+          title={NAMES[value]()}
           class={cn(
             "flex h-7 items-center justify-center rounded-sm transition-colors focus-visible:outline-2 focus-visible:outline-foreground max-md:h-10",
-            thema() === wert
+            theme() === value
               ? "bg-accent text-foreground"
               : "text-muted-foreground hover:text-foreground",
           )}
-          onClick={() => waehleThema(wert)}
+          onClick={() => chooseTheme(value)}
         >
-          <Icon icon={ICONS[wert]} size={15} />
+          <Icon icon={ICONS[value]} size={15} />
         </button>
       )}
     </For>

@@ -5,13 +5,13 @@
  */
 import { Check, ExternalLink, FlaskConical, GitPullRequest, X } from "lucide";
 import { createMemo, createSignal, For, Loading, onCleanup, refresh, Show } from "solid-js";
-import { api, datum, type RecipeTest } from "../api.ts";
+import { api, formatDate, type RecipeTest } from "../api.ts";
 import { Button } from "../components/button.tsx";
 import { Icon } from "../components/icon.tsx";
 import { m } from "../paraglide/messages.js";
-import { aktion, Fehler } from "./Teile.tsx";
+import { createAction, ErrorMessage } from "./Shared.tsx";
 
-const Punkt = (props: { ok: boolean; text: string }) => (
+const CheckItem = (props: { ok: boolean; text: string }) => (
   <li class="flex items-start gap-2">
     <Icon
       icon={props.ok ? Check : X}
@@ -22,52 +22,52 @@ const Punkt = (props: { ok: boolean; text: string }) => (
   </li>
 );
 
-export const Einreichen = (props: { id: string }) => {
-  const stand = createMemo(() => api.submission(props.id));
-  const [geprueft, setGeprueft] = createSignal(false);
-  const starten = aktion();
+export const Submission = (props: { id: string }) => {
+  const state = createMemo(() => api.submission(props.id));
+  const [reviewed, setReviewed] = createSignal(false);
+  const start = createAction();
   // Solange GitHub auf die Bestätigung wartet oder eingereicht wird: alle zwei Sekunden den Stand holen
-  const takt = setInterval(() => {
-    const e = stand().einreichung;
-    if (e?.status === "code" || e?.status === "laeuft") refresh(stand);
+  const timer = setInterval(() => {
+    const e = state().einreichung;
+    if (e?.status === "code" || e?.status === "laeuft") refresh(state);
   }, 2000);
-  onCleanup(() => clearInterval(takt));
-  const nochmal = () =>
-    void starten.ausfuehren(async () => {
-      await api.startSubmission(props.id, geprueft());
-      refresh(stand);
+  onCleanup(() => clearInterval(timer));
+  const retry = () =>
+    void start.run(async () => {
+      await api.startSubmission(props.id, reviewed());
+      refresh(state);
     });
 
   return (
     <section class="flex flex-col gap-4 rounded-lg border border-border p-4">
       <h3 class="font-semibold">{m.einreichen_titel()}</h3>
-      <Testen id={props.id} onBestanden={() => refresh(stand)} />
+      <TestRun id={props.id} onTested={() => refresh(state)} />
       <Loading>
         <ul class="flex flex-col gap-1.5">
-          <Punkt
-            ok={stand().readme}
-            text={stand().readme ? m.einreichen_readme_da() : m.einreichen_readme_fehlt()}
+          <CheckItem
+            ok={state().readme}
+            text={state().readme ? m.einreichen_readme_da() : m.einreichen_readme_fehlt()}
           />
-          <Punkt
-            ok={stand().testlauf !== null}
+          <CheckItem
+            ok={state().testlauf !== null}
             text={
-              stand().testlauf
+              state().testlauf
                 ? m.einreichen_test_da({
-                    datum: datum(stand().testlauf!.am),
-                    gefunden: stand().testlauf!.gefunden,
-                    proben: stand().testlauf!.proben,
+                    datum: formatDate(state().testlauf!.am),
+                    gefunden: state().testlauf!.gefunden,
+                    proben: state().testlauf!.proben,
                   })
                 : m.einreichen_test_fehlt()
             }
           />
-          <Punkt
-            ok={stand().funde.length === 0}
-            text={stand().funde.length === 0 ? m.einreichen_keine_funde() : m.einreichen_funde()}
+          <CheckItem
+            ok={state().funde.length === 0}
+            text={state().funde.length === 0 ? m.einreichen_keine_funde() : m.einreichen_funde()}
           />
         </ul>
-        <Show when={stand().funde.length > 0}>
+        <Show when={state().funde.length > 0}>
           <ul class="flex flex-col gap-1 rounded-md bg-warning-surface px-3 py-2 text-meta text-warning">
-            <For each={stand().funde}>
+            <For each={state().funde}>
               {(f) => (
                 <li translate="no">
                   {f.datei}:{f.zeile} · {f.art} · {f.text}
@@ -79,28 +79,28 @@ export const Einreichen = (props: { id: string }) => {
             <input
               type="checkbox"
               class="mt-0.5 size-4 accent-primary"
-              checked={geprueft()}
-              onChange={(e) => setGeprueft(e.currentTarget.checked)}
+              checked={reviewed()}
+              onChange={(e) => setReviewed(e.currentTarget.checked)}
             />
             <span>{m.einreichen_funde_geprueft()}</span>
           </label>
         </Show>
-        <Fehler text={starten.fehler()} />
+        <ErrorMessage text={start.error()} />
         <Show
-          when={stand().einreichung}
+          when={state().einreichung}
           fallback={
             <div class="flex flex-col items-start gap-2">
               <p class="text-meta text-muted-foreground">
-                {m.einreichen_hinweis({ titel: stand().titel })}
+                {m.einreichen_hinweis({ titel: state().titel })}
               </p>
               <Button
                 disabled={
-                  starten.laeuft() ||
-                  !stand().readme ||
-                  !stand().testlauf ||
-                  (stand().funde.length > 0 && !geprueft())
+                  start.running() ||
+                  !state().readme ||
+                  !state().testlauf ||
+                  (state().funde.length > 0 && !reviewed())
                 }
-                onClick={nochmal}
+                onClick={retry}
               >
                 <Icon icon={GitPullRequest} />
                 {m.einreichen_starten()}
@@ -108,7 +108,7 @@ export const Einreichen = (props: { id: string }) => {
             </div>
           }
         >
-          {(e) => <Stand e={e() as Flach} onNochmal={nochmal} />}
+          {(e) => <SubmissionStatus e={e() as FlatSubmission} onRetry={retry} />}
         </Show>
       </Loading>
     </section>
@@ -116,7 +116,7 @@ export const Einreichen = (props: { id: string }) => {
 };
 
 /** Stand der Einreichung, flach: je nach status sind die übrigen Felder gesetzt */
-type Flach = {
+type FlatSubmission = {
   status: "code" | "laeuft" | "fertig" | "fehler";
   code?: string;
   adresse?: string;
@@ -125,7 +125,7 @@ type Flach = {
   meldung?: string;
 };
 
-const Stand = (props: { e: Flach; onNochmal: () => void }) => (
+const SubmissionStatus = (props: { e: FlatSubmission; onRetry: () => void }) => (
   <div class="flex flex-col items-start gap-2" role="status">
     <Show when={props.e.status === "code"}>
       <p>{m.einreichen_code()}</p>
@@ -156,32 +156,32 @@ const Stand = (props: { e: Flach; onNochmal: () => void }) => (
     </Show>
     <Show when={props.e.status === "fehler"}>
       <p class="text-danger">{props.e.meldung}</p>
-      <Button variant="outline" onClick={props.onNochmal}>
+      <Button variant="outline" onClick={props.onRetry}>
         {m.einreichen_nochmal()}
       </Button>
     </Show>
   </div>
 );
 
-const Testen = (props: { id: string; onBestanden: () => void }) => {
+const TestRun = (props: { id: string; onTested: () => void }) => {
   const [test, setTest] = createSignal<RecipeTest | null>(null);
-  const testen = aktion();
+  const testAction = createAction();
   return (
     <div class="flex flex-col items-start gap-2">
       <Button
         variant="outline"
-        disabled={testen.laeuft()}
+        disabled={testAction.running()}
         onClick={() =>
-          void testen.ausfuehren(async () => {
+          void testAction.run(async () => {
             setTest(await api.testRecipe(props.id));
-            props.onBestanden();
+            props.onTested();
           })
         }
       >
         <Icon icon={FlaskConical} />
-        {testen.laeuft() ? m.einreichen_testet() : m.einreichen_testen()}
+        {testAction.running() ? m.einreichen_testet() : m.einreichen_testen()}
       </Button>
-      <Fehler text={testen.fehler()} />
+      <ErrorMessage text={testAction.error()} />
       <Show when={test()}>
         {(t) => (
           <div class="flex flex-col gap-1 text-meta">

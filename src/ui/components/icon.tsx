@@ -27,8 +27,8 @@ export const Icon = (props: IconProps) => (
     class={props.class}
   >
     <For each={props.icon}>
-      {([tag, roh]) => {
-        const attrs = roh as Attribute;
+      {([tag, raw]) => {
+        const attrs = raw as Attribute;
         return tag === "path" ? (
           <path {...attrs} />
         ) : tag === "circle" ? (

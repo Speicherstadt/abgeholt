@@ -4,10 +4,10 @@ import { m } from "./paraglide/messages.js";
 import { getLocale, type Locale, locales, setLocale } from "./paraglide/runtime.js";
 
 /** Name jeder Sprache in ihr selbst, damit man sie auch in der fremden Oberfläche findet */
-const sprachNamen: Record<Locale, string> = { de: "Deutsch", en: "English" };
+const LANGUAGE_NAMES: Record<Locale, string> = { de: "Deutsch", en: "English" };
 
 /** Auswahl der Sprache; setLocale lädt die Seite neu, alle Texte kommen dann in der neuen Sprache */
-export const Sprachwahl = (props: { class?: string }) => (
+export const LanguagePicker = (props: { class?: string }) => (
   <select
     aria-label={m.sprache_label()}
     class={cn(
@@ -19,7 +19,7 @@ export const Sprachwahl = (props: { class?: string }) => (
     <For each={locales}>
       {(locale) => (
         <option value={locale} lang={locale} translate="no" selected={locale === getLocale()}>
-          {sprachNamen[locale]}
+          {LANGUAGE_NAMES[locale]}
         </option>
       )}
     </For>

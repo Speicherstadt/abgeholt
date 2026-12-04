@@ -4,17 +4,24 @@ import { api, type MailSettings } from "../api.ts";
 import { Button } from "../components/button.tsx";
 import { Input } from "../components/input.tsx";
 import { Select } from "../components/select.tsx";
-import { Themawahl } from "../darstellung.tsx";
-import { geheZu, teil } from "../navigation.ts";
+import { LanguagePicker } from "../language-picker.tsx";
+import { goTo, part } from "../navigation.ts";
 import { m } from "../paraglide/messages.js";
-import { Sprachwahl } from "../sprache.tsx";
-import { Fensterwahl } from "./Fensterwahl.tsx";
-import { aktion, Bestaetigung, Fehler, Kopf, Laedt, Meldung } from "./Teile.tsx";
-import { Zeitplan } from "./Zeitplan.tsx";
-import { Zugang } from "./Zugang.tsx";
+import { ThemePicker } from "../theme-picker.tsx";
+import { Access } from "./Access.tsx";
+import { ScheduleSettings } from "./ScheduleSettings.tsx";
+import {
+  ConfirmDialog,
+  createAction,
+  ErrorMessage,
+  LoadingText,
+  PageHeader,
+  StatusMessage,
+} from "./Shared.tsx";
+import { WindowPicker } from "./WindowPicker.tsx";
 
 // i18n-ignore: Namen der Anbieter
-const anbieterNamen: Record<string, string> = {
+const PROVIDER_NAMES: Record<string, string> = {
   gmail: "Gmail",
   gmx: "GMX",
   webde: "web.de",
@@ -22,10 +29,10 @@ const anbieterNamen: Record<string, string> = {
   mailboxorg: "mailbox.org",
 };
 
-const Bereich = (props: { titel: string; text: string; children: JSX.Element }) => (
+const SettingsSection = (props: { title: string; text: string; children: JSX.Element }) => (
   <section class="grid gap-x-10 gap-y-4 border-t border-border pt-6 first:border-0 first:pt-0 lg:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]">
     <div class="flex flex-col gap-1">
-      <h2 class="font-semibold text-titel">{props.titel}</h2>
+      <h2 class="font-semibold text-titel">{props.title}</h2>
       <p class="text-muted-foreground">{props.text}</p>
     </div>
     <div class="min-w-0 max-w-xl">{props.children}</div>
@@ -48,18 +55,18 @@ const LINKS = [
 ];
 
 /** Einstellungen in Tabs; der Tab steht im Anker (#einstellungen/ki), damit Links und Zurück dorthin führen */
-export const Einstellungen = () => {
+export const Settings = () => {
   const mail = createMemo(() => api.mailSettings());
-  const offen = (): Tab => TABS.find((t) => t.id === teil())?.id ?? "abrufen";
+  const activeTab = (): Tab => TABS.find((t) => t.id === part())?.id ?? "abrufen";
   const tabs: HTMLButtonElement[] = [];
-  const wechseln = (index: number) => {
+  const switchTab = (index: number) => {
     const t = TABS[(index + TABS.length) % TABS.length]!;
-    geheZu("einstellungen", t.id);
+    goTo("einstellungen", t.id);
     tabs[TABS.indexOf(t)]?.focus();
   };
   return (
     <>
-      <Kopf titel={m.tab_einstellungen()} />
+      <PageHeader title={m.tab_einstellungen()} />
       <div
         role="tablist"
         aria-label={m.tab_einstellungen()}
@@ -72,15 +79,15 @@ export const Einstellungen = () => {
               role="tab"
               id={`tab-${t.id}`}
               aria-controls={`tabinhalt-${t.id}`}
-              aria-selected={offen() === t.id ? "true" : "false"}
-              tabindex={offen() === t.id ? 0 : -1}
+              aria-selected={activeTab() === t.id ? "true" : "false"}
+              tabindex={activeTab() === t.id ? 0 : -1}
               ref={(el) => {
                 tabs[i()] = el;
               }}
-              onClick={() => geheZu("einstellungen", t.id)}
+              onClick={() => goTo("einstellungen", t.id)}
               onKeyDown={(e) => {
-                if (e.key === "ArrowRight") wechseln(i() + 1);
-                else if (e.key === "ArrowLeft") wechseln(i() - 1);
+                if (e.key === "ArrowRight") switchTab(i() + 1);
+                else if (e.key === "ArrowLeft") switchTab(i() - 1);
                 else return;
                 e.preventDefault();
               }}
@@ -93,33 +100,33 @@ export const Einstellungen = () => {
       </div>
       <div
         role="tabpanel"
-        id={`tabinhalt-${offen()}`}
-        aria-labelledby={`tab-${offen()}`}
+        id={`tabinhalt-${activeTab()}`}
+        aria-labelledby={`tab-${activeTab()}`}
         class="flex flex-col gap-6"
       >
-        <Show when={offen() === "abrufen"}>
-          <Bereich titel={m.zeitplan_titel()} text={m.zeitplan_intro()}>
-            <Zeitplan />
-          </Bereich>
-          <Bereich titel={m.postfach_titel()} text={m.postfach_intro()}>
-            <Loading fallback={<Laedt />}>
-              <PostfachFormular
-                gespeichert={mail().data}
+        <Show when={activeTab() === "abrufen"}>
+          <SettingsSection title={m.zeitplan_titel()} text={m.zeitplan_intro()}>
+            <ScheduleSettings />
+          </SettingsSection>
+          <SettingsSection title={m.postfach_titel()} text={m.postfach_intro()}>
+            <Loading fallback={<LoadingText />}>
+              <MailboxForm
+                saved={mail().data}
                 presets={mail().presets}
-                onGeaendert={() => refresh(mail)}
+                onChanged={() => refresh(mail)}
               />
             </Loading>
-          </Bereich>
+          </SettingsSection>
         </Show>
-        <Show when={offen() === "ki"}>
-          <Bereich titel={m.zugang_titel()} text={m.zugang_intro()}>
-            <Zugang />
-          </Bereich>
+        <Show when={activeTab() === "ki"}>
+          <SettingsSection title={m.zugang_titel()} text={m.zugang_intro()}>
+            <Access />
+          </SettingsSection>
         </Show>
-        <Show when={offen() === "ueber"}>
-          <Bereich titel={m.ueber_titel()} text={m.ueber_intro()}>
+        <Show when={activeTab() === "ueber"}>
+          <SettingsSection title={m.ueber_titel()} text={m.ueber_intro()}>
             <div class="flex max-w-xs flex-col gap-4">
-              <Fensterwahl />
+              <WindowPicker />
               <p class="tabular-nums" translate="no">
                 {m.version({ version: __APP_VERSION__ })}
               </p>
@@ -140,39 +147,39 @@ export const Einstellungen = () => {
                 </For>
               </ul>
             </div>
-          </Bereich>
+          </SettingsSection>
         </Show>
         {/* Am Handy fehlt die Seitenleiste mit Farben und Sprache: dort stehen sie hier, unter jedem Tab */}
         <div class="md:hidden">
-          <Bereich titel={m.darstellung_titel()} text={m.darstellung_intro()}>
+          <SettingsSection title={m.darstellung_titel()} text={m.darstellung_intro()}>
             <div class="flex max-w-xs flex-col gap-3">
-              <Themawahl />
-              <Sprachwahl />
+              <ThemePicker />
+              <LanguagePicker />
             </div>
-          </Bereich>
+          </SettingsSection>
         </div>
       </div>
     </>
   );
 };
 
-const PostfachFormular = (props: {
-  gespeichert: MailSettings | null;
+const MailboxForm = (props: {
+  saved: MailSettings | null;
   presets: Record<string, { host: string; port: number }>;
-  onGeaendert: () => void;
+  onChanged: () => void;
 }) => {
-  const [host, setHost] = createSignal(props.gespeichert?.host ?? "");
-  const [port, setPort] = createSignal(String(props.gespeichert?.port ?? 993));
-  const [hinweis, setHinweis] = createSignal<string | null>(null);
-  const [entfernenFragen, setEntfernenFragen] = createSignal(false);
-  const speichern = aktion();
-  const testen = aktion();
+  const [host, setHost] = createSignal(props.saved?.host ?? "");
+  const [port, setPort] = createSignal(String(props.saved?.port ?? 993));
+  const [notice, setNotice] = createSignal<string | null>(null);
+  const [confirmRemove, setConfirmRemove] = createSignal(false);
+  const save = createAction();
+  const test = createAction();
 
-  const absenden = async (event: SubmitEvent) => {
+  const submit = async (event: SubmitEvent) => {
     event.preventDefault();
-    setHinweis(null);
+    setNotice(null);
     const form = new FormData(event.currentTarget as HTMLFormElement);
-    const ok = await speichern.ausfuehren(() =>
+    const ok = await save.run(() =>
       api.saveMailSettings({
         host: host().trim(),
         port: Number(port()),
@@ -182,27 +189,27 @@ const PostfachFormular = (props: {
       }),
     );
     if (ok) {
-      setHinweis(m.postfach_gespeichert());
-      props.onGeaendert();
+      setNotice(m.postfach_gespeichert());
+      props.onChanged();
     }
   };
 
-  const verbindungTesten = async () => {
-    setHinweis(null);
-    await testen.ausfuehren(async () => {
+  const testConnection = async () => {
+    setNotice(null);
+    await test.run(async () => {
       const { messages } = await api.testMail();
-      setHinweis(m.postfach_ok({ anzahl: messages }));
+      setNotice(m.postfach_ok({ anzahl: messages }));
     });
   };
 
   return (
-    <form class="flex flex-col gap-4" onSubmit={absenden}>
-      <Fehler text={speichern.fehler() ?? testen.fehler()} />
-      <Meldung text={hinweis()} />
-      <Show when={!props.gespeichert}>
+    <form class="flex flex-col gap-4" onSubmit={submit}>
+      <ErrorMessage text={save.error() ?? test.error()} />
+      <StatusMessage text={notice()} />
+      <Show when={!props.saved}>
         <p class="text-muted-foreground">{m.postfach_keins()}</p>
       </Show>
-      <ServerFelder
+      <ServerFields
         presets={props.presets}
         host={host()}
         port={port()}
@@ -216,51 +223,51 @@ const PostfachFormular = (props: {
         autocomplete="off"
         spellcheck={false}
         autocapitalize="off"
-        value={props.gespeichert?.user ?? ""}
+        value={props.saved?.user ?? ""}
       />
       <Input
         label={m.postfach_passwort()}
         name="password"
         type="password"
         autocomplete="new-password"
-        required={!props.gespeichert?.hasPassword}
-        hinweis={props.gespeichert?.hasPassword ? m.gespeichert() : m.postfach_passwort_hinweis()}
+        required={!props.saved?.hasPassword}
+        hint={props.saved?.hasPassword ? m.gespeichert() : m.postfach_passwort_hinweis()}
       />
       <Input
         label={m.postfach_ordner()}
         name="folder"
         spellcheck={false}
         autocapitalize="off"
-        value={props.gespeichert?.folder ?? "INBOX"}
+        value={props.saved?.folder ?? "INBOX"}
       />
       <div class="flex flex-wrap gap-2 pt-1">
-        <Button type="submit" disabled={speichern.laeuft()}>
+        <Button type="submit" disabled={save.running()}>
           {m.speichern()}
         </Button>
-        <Show when={props.gespeichert}>
-          <Button variant="outline" disabled={testen.laeuft()} onClick={verbindungTesten}>
-            {testen.laeuft() ? m.postfach_testet() : m.postfach_testen()}
+        <Show when={props.saved}>
+          <Button variant="outline" disabled={test.running()} onClick={testConnection}>
+            {test.running() ? m.postfach_testet() : m.postfach_testen()}
           </Button>
           <Button
             variant="ghost"
             class="text-danger sm:ms-auto"
-            onClick={() => setEntfernenFragen(true)}
+            onClick={() => setConfirmRemove(true)}
           >
             {m.postfach_entfernen()}
           </Button>
         </Show>
       </div>
-      <Show when={entfernenFragen()}>
-        <Bestaetigung
-          titel={m.postfach_entfernen()}
+      <Show when={confirmRemove()}>
+        <ConfirmDialog
+          title={m.postfach_entfernen()}
           text={m.postfach_entfernen_frage()}
-          knopf={m.entfernen()}
-          onNein={() => setEntfernenFragen(false)}
-          onJa={async () => {
+          confirmLabel={m.entfernen()}
+          onCancel={() => setConfirmRemove(false)}
+          onConfirm={async () => {
             await api.deleteMailSettings();
-            setEntfernenFragen(false);
-            setHinweis(null);
-            props.onGeaendert();
+            setConfirmRemove(false);
+            setNotice(null);
+            props.onChanged();
           }}
         />
       </Show>
@@ -269,14 +276,14 @@ const PostfachFormular = (props: {
 };
 
 /** Anbieter-Vorlage, Server und Port; eine Vorlage füllt Server und Port aus */
-const ServerFelder = (props: {
+const ServerFields = (props: {
   presets: Record<string, { host: string; port: number }>;
   host: string;
   port: string;
   onHost: (host: string) => void;
   onPort: (port: string) => void;
 }) => {
-  const anbieter = () =>
+  const provider = () =>
     Object.entries(props.presets).find(([, p]) => p.host === props.host)?.[0] ?? "";
   return (
     <>
@@ -290,13 +297,13 @@ const ServerFelder = (props: {
           }
         }}
       >
-        <option value="" selected={anbieter() === ""}>
+        <option value="" selected={provider() === ""}>
           {m.postfach_eigener()}
         </option>
         <For each={Object.keys(props.presets)}>
           {(key) => (
-            <option value={key} selected={anbieter() === key} translate="no">
-              {anbieterNamen[key] ?? key}
+            <option value={key} selected={provider() === key} translate="no">
+              {PROVIDER_NAMES[key] ?? key}
             </option>
           )}
         </For>

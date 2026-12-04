@@ -54,7 +54,7 @@ Kein Rot/Grün als einziges Merkmal: dazu immer Text. Text auf `--warning-surfac
   `text-seite` 22 px (Titel der Seite).
 - Abstände im 4-px-Raster (Tailwind-Stufen), keine freien Pixelwerte; Radien 6 px Knöpfe, 8 px Felder, 12 px Karten
   und Dialoge.
-- Datum, Uhrzeit und Beträge über `datum`, `zeit` und `euro` (`src/ui/api.ts`), im Format der Sprache.
+- Datum, Uhrzeit und Beträge über `formatDate`, `formatDateTime` und `formatMoney` (`src/ui/api.ts`), im Format der Sprache.
 - Icons aus `lucide` über eine eigene `Icon`-Komponente (`lucide-solid` kennt nur Solid 1), 16 px am Desktop,
   20 px am Handy; Icon-Knöpfe immer mit `aria-label`.
 
@@ -89,8 +89,8 @@ Eigene Komponenten in `src/ui/components/`, ohne Bibliothek, auf nativen Element
 | Button | `<button>` | Varianten `primary`, `outline`, `ghost`, `icon`; Größen `sm`, `md`, `lg` |
 | Badge | `<span>` | Ton `neutral`, `success`, `warning`, `danger`, immer mit Wort |
 | Eingabe, Auswahl | `<input>`, `<select>` mit `<label>` | Hinweis und Fehler darunter, per `aria-describedby` verbunden |
-| Dialog | `<dialog>` mit `showModal()` | Fokusfalle und Esc vom Browser; Hauptaktion rechts unten, Löschen links; `breite="breit"` für Vorschau und Protokoll |
-| Rückfrage | Dialog `Bestaetigung` | vor Löschen und Entfernen, nie `confirm()` |
+| Dialog | `<dialog>` mit `showModal()` | Fokusfalle und Esc vom Browser; Hauptaktion rechts unten, Löschen links; `width="wide"` für Vorschau und Protokoll |
+| Rückfrage | Dialog `ConfirmDialog` | vor Löschen und Entfernen, nie `confirm()` |
 | Mehrzeiliges Feld | `<textarea>` mit `<label>` | Mono, ohne Rechtschreibprüfung; für Header und Parameter |
 | Tabelle | `<table>` mit `<caption>` (unsichtbar) | dicht, Zeilen mit Linie, waagerecht scrollbar |
 

@@ -8,7 +8,7 @@ import { createSignal } from "solid-js";
 import type { IconNode } from "./components/icon.tsx";
 import { m } from "./paraglide/messages.js";
 
-export const bereiche = [
+export const sections = [
   { id: "konten", name: m.tab_konten, icon: KeyRound },
   { id: "rechnungen", name: m.tab_rechnungen, icon: Receipt },
   { id: "weitergabe", name: m.tab_weitergabe, icon: Send },
@@ -16,44 +16,44 @@ export const bereiche = [
   { id: "einstellungen", name: m.tab_einstellungen, icon: Settings },
 ] as const satisfies readonly { id: string; name: () => string; icon: IconNode }[];
 
-export type BereichId = (typeof bereiche)[number]["id"];
+export type SectionId = (typeof sections)[number]["id"];
 
-const ausAnker = (): { id: BereichId; teil: string | null } | null => {
-  const [hash = "", teil] = location.hash.slice(1).split("/");
-  const id = bereiche.find((b) => b.id === hash)?.id;
-  return id ? { id, teil: teil || null } : null;
+const fromHash = (): { id: SectionId; part: string | null } | null => {
+  const [hash = "", part] = location.hash.slice(1).split("/");
+  const id = sections.find((b) => b.id === hash)?.id;
+  return id ? { id, part: part || null } : null;
 };
 
-const start = ausAnker();
-const [bereich, setBereich] = createSignal<BereichId>(start?.id ?? "konten");
-const [teil, setTeil] = createSignal<string | null>(start?.teil ?? null);
+const start = fromHash();
+const [section, setSection] = createSignal<SectionId>(start?.id ?? "konten");
+const [part, setPart] = createSignal<string | null>(start?.part ?? null);
 
 /** Der Teil des Bereichs aus dem Anker (`#einstellungen/ki` → „ki“), sonst null */
-export { bereich, teil };
+export { part, section };
 
 addEventListener("hashchange", () => {
-  const neu = ausAnker();
-  if (!neu) return;
-  setBereich(neu.id);
-  setTeil(neu.teil);
+  const next = fromHash();
+  if (!next) return;
+  setSection(next.id);
+  setPart(next.part);
 });
 
 /** Zu einem Bereich wechseln, auch aus einer Seite heraus („Zu den Konten“), wahlweise zu einem Teil davon */
-export const geheZu = (id: BereichId, zuTeil?: string) => {
-  location.hash = zuTeil ? `${id}/${zuTeil}` : id;
+export const goTo = (id: SectionId, toPart?: string) => {
+  location.hash = toPart ? `${id}/${toPart}` : id;
 };
 
 /** Aus dem Katalog: Konto für ein Rezept anlegen; die Seite Konten öffnet das Formular damit */
-const [kontoFuer, setKontoFuer] = createSignal<string | null>(null);
+const [pendingRecipe, setPendingRecipe] = createSignal<string | null>(null);
 
-export const kontoAnlegenFuer = (recipeId: string) => {
-  setKontoFuer(recipeId);
-  geheZu("konten");
+export const createAccountFor = (recipeId: string) => {
+  setPendingRecipe(recipeId);
+  goTo("konten");
 };
 
 /** Das vorgemerkte Rezept, einmal: danach ist es vergessen */
-export const vorgemerktesRezept = () => {
-  const id = kontoFuer();
-  setKontoFuer(null);
+export const takePendingRecipe = () => {
+  const id = pendingRecipe();
+  setPendingRecipe(null);
   return id;
 };
