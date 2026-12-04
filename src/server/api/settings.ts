@@ -23,7 +23,15 @@ const getSettingsMail = createRoute({
     200: json(
       z.object({
         data: MailSettings.nullable(),
-        presets: z.record(z.string(), z.object({ host: z.string(), port: z.number().int() })),
+        presets: z.record(
+          z.string(),
+          z.object({
+            host: z.string(),
+            port: z.number().int(),
+            /** Server zum Senden (Weitergabe per E-Mail) */
+            smtp: z.object({ host: z.string(), port: z.number().int() }),
+          }),
+        ),
       }),
     ),
   },
@@ -63,6 +71,67 @@ const postSettingsMailTest = createRoute({
   tags: ["Settings"],
   summary: "Am Postfach anmelden und den Ordner öffnen",
   responses: { 200: json(z.object({ messages: z.number().int() })), ...errors },
+});
+
+const server = { host: z.string().min(1).max(253), port: z.number().int().min(1).max(65535) };
+
+const SmtpSettings = z
+  .object({
+    /** mailbox: Benutzer und Passwort des Postfachs für Einmalcodes; own: eigene */
+    source: z.enum(["mailbox", "own"]),
+    host: z.string(),
+    port: z.number().int(),
+    user: z.string(),
+    hasPassword: z.boolean(),
+  })
+  .openapi("SmtpSettings");
+
+const getSettingsSmtp = createRoute({
+  method: "get",
+  path: "/settings/smtp",
+  tags: ["Settings"],
+  summary: "Zugang zum Senden per E-Mail (ohne Passwort)",
+  responses: { 200: json(z.object({ data: SmtpSettings.nullable() })) },
+});
+
+const putSettingsSmtp = createRoute({
+  method: "put",
+  path: "/settings/smtp",
+  tags: ["Settings"],
+  summary:
+    "Zugang zum Senden speichern: Zugang des Postfachs für Einmalcodes oder ein eigener (leeres Passwort behält das gespeicherte)",
+  request: body(
+    z
+      .discriminatedUnion("source", [
+        z.object({ source: z.literal("mailbox"), ...server }).strict(),
+        z
+          .object({
+            source: z.literal("own"),
+            ...server,
+            user: z.string().min(1).max(320),
+            password: z.string().max(1000).optional(),
+          })
+          .strict(),
+      ])
+      .openapi("SmtpSettingsInput"),
+  ),
+  responses: { 200: json(SmtpSettings), ...errors },
+});
+
+const deleteSettingsSmtp = createRoute({
+  method: "delete",
+  path: "/settings/smtp",
+  tags: ["Settings"],
+  summary: "Zugang zum Senden entfernen",
+  responses: { 204: { description: "Entfernt" } },
+});
+
+const postSettingsSmtpTest = createRoute({
+  method: "post",
+  path: "/settings/smtp/test",
+  tags: ["Settings"],
+  summary: "Testmail an die eigene Adresse des Zugangs senden",
+  responses: { 200: json(z.object({ to: z.string() })), ...errors },
 });
 
 const Schedule = z
@@ -132,6 +201,15 @@ export function registerSettings(api: OpenAPIHono, service: Service) {
     return c.body(null, 204);
   });
   api.openapi(postSettingsMailTest, async (c) => c.json(await service.testMail(), 200));
+  api.openapi(getSettingsSmtp, async (c) => c.json({ data: await service.getSmtpSettings() }, 200));
+  api.openapi(putSettingsSmtp, async (c) =>
+    c.json((await service.saveSmtpSettings(c.req.valid("json")))!, 200),
+  );
+  api.openapi(deleteSettingsSmtp, (c) => {
+    service.deleteSmtpSettings();
+    return c.body(null, 204);
+  });
+  api.openapi(postSettingsSmtpTest, async (c) => c.json(await service.testSmtp(), 200));
   api.openapi(getSettingsWindow, async (c) => c.json(await service.getWindowSettings(), 200));
   api.openapi(putSettingsWindow, async (c) =>
     c.json(await service.saveWindowSettings(c.req.valid("json")), 200),

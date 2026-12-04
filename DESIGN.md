@@ -76,9 +76,9 @@ Kein Rot/Grün als einziges Merkmal: dazu immer Text. Text auf `--warning-surfac
 | --- | --- |
 | Konten | Liste: Name mit Rezept, Anmeldung, letzter Abruf mit Ergebnis; je Zeile der nächste Schritt als Knopf (Abrufen, Erneut abrufen, Anmelden, Code eingeben), dazu Icons für Neu anmelden, Protokoll, Bearbeiten; „Alle abrufen“ und Hauptaktion „Konto anlegen“ |
 | Rechnungen | Suche, Filter nach Konto und Monat, Anzahl und Summe je Währung; Tabelle neueste zuerst: Datum, Konto, Nummer, Titel, Betrag, Weitergabe, Herunterladen; Klick öffnet die Vorschau im breiten Dialog; 100 Zeilen, dann „weitere anzeigen“ |
-| Weitergabe | Hauptaktion „Haben anbinden“ (Adresse und Token), daneben „Anderes Ziel“ für jeden Datei-Webhook; Ziele als Liste, darunter die Zustellungen, Gescheiterte und Wartende zuerst |
+| Weitergabe | Hauptaktion „Haben anbinden“ (Adresse und Token), daneben „Anderes Ziel“ für jeden Datei-Webhook und „Per E-Mail“ (eine Mail je Rechnung an eine Adresse); Ziele als Liste mit URL oder Adresse, E-Mail-Ziele mit Badge, darunter die Zustellungen, Gescheiterte und Wartende zuerst; „Vorhandene senden“ an ein E-Mail-Ziel fragt vorher mit der Anzahl nach |
 | Rezepte | Suche, Auswahl „Land“ (nur Länder mit Rezepten, „Global“ zuletzt) und Filter als Knopfleiste; Karten je Rezept mit Art (API, Browser), Land (Name in der Sprache der Oberfläche), Version und README als Text mit Listen und Links (eigene kleine Darstellung, kein HTML); Ladefehler oben |
-| Einstellungen | Je Bereich Erklärung links, Formular rechts: Postfach für Einmalcodes mit Anbieter-Vorlagen und „Verbindung testen“, Sprache |
+| Einstellungen | Tabs Abrufen, Weitergabe, KI und API, Über; je Bereich Erklärung links, Formular rechts: Postfach für Einmalcodes mit Anbieter-Vorlagen und „Verbindung testen“, Versand per E-Mail (Zugang des Postfachs oder eigener, SMTP-Server aus der Vorlage, „Testmail senden“), Sprache |
 
 ## Komponenten
 
@@ -90,7 +90,7 @@ Eigene Komponenten in `src/ui/components/`, ohne Bibliothek, auf nativen Element
 | Badge | `<span>` | Ton `neutral`, `success`, `warning`, `danger`, immer mit Wort |
 | Eingabe, Auswahl | `<input>`, `<select>` mit `<label>` | Hinweis und Fehler darunter, per `aria-describedby` verbunden |
 | Dialog | `<dialog>` mit `showModal()` | Fokusfalle und Esc vom Browser; Hauptaktion rechts unten, Löschen links; `width="wide"` für Vorschau und Protokoll |
-| Rückfrage | Dialog `ConfirmDialog` | vor Löschen und Entfernen, nie `confirm()` |
+| Rückfrage | Dialog `ConfirmDialog` | vor Löschen und Entfernen (Knopf `danger`) und vor vielen Mails auf einmal (`primary`), nie `confirm()` |
 | Mehrzeiliges Feld | `<textarea>` mit `<label>` | Mono, ohne Rechtschreibprüfung; für Header und Parameter |
 | Tabelle | `<table>` mit `<caption>` (unsichtbar) | dicht, Zeilen mit Linie, waagerecht scrollbar |
 

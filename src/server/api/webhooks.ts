@@ -1,4 +1,4 @@
-/** REST: Webhooks. Teil von createApi (../api.ts). */
+/** REST: Ziele der Weitergabe (Webhook, E-Mail) und Zustellungen. Teil von createApi (../api.ts). */
 import { createRoute, type OpenAPIHono, z } from "@hono/zod-openapi";
 import type { Service } from "../service.ts";
 import { placeholders } from "../webhook/template.ts";
@@ -17,7 +17,7 @@ const getWebhooks = createRoute({
   method: "get",
   path: "/webhooks",
   tags: ["Forwarding"],
-  summary: "Webhook-Ziele auflisten, mit Platzhaltern",
+  summary: "Ziele der Weitergabe (Webhook oder E-Mail) auflisten, mit Platzhaltern",
   responses: {
     200: json(z.object({ data: z.array(Webhook), placeholders: z.record(z.string(), z.string()) })),
   },
@@ -27,7 +27,8 @@ const postWebhooks = createRoute({
   method: "post",
   path: "/webhooks",
   tags: ["Forwarding"],
-  summary: "Webhook-Ziel anlegen",
+  summary:
+    "Ziel anlegen: Webhook (Vorgabe) oder mit kind „email“ eine Mail je Rechnung an eine Adresse",
   request: body(WebhookCreate),
   responses: { 201: json(Webhook, "Angelegt"), ...errors },
 });
@@ -36,7 +37,7 @@ const patchWebhooksId = createRoute({
   method: "patch",
   path: "/webhooks/{id}",
   tags: ["Forwarding"],
-  summary: "Webhook-Ziel ändern (leere Header-Werte bleiben unverändert)",
+  summary: "Ziel ändern (leere Header-Werte bleiben unverändert; die Art bleibt)",
   request: { params: idParam, ...body(WebhookUpdate) },
   responses: { 200: json(Webhook), ...errors },
 });
@@ -45,7 +46,7 @@ const deleteWebhooksId = createRoute({
   method: "delete",
   path: "/webhooks/{id}",
   tags: ["Forwarding"],
-  summary: "Webhook-Ziel löschen",
+  summary: "Ziel löschen",
   request: { params: idParam },
   responses: { 204: { description: "Gelöscht" }, ...errors },
 });
@@ -57,6 +58,15 @@ const postWebhooksIdSendExisting = createRoute({
   summary: "Alle schon abgeholten Rechnungen an dieses Ziel schicken",
   request: { params: idParam },
   responses: { 202: json(z.object({ queued: z.number().int() }), "Eingereiht"), ...errors },
+});
+
+const getWebhooksIdExisting = createRoute({
+  method: "get",
+  path: "/webhooks/{id}/send-existing",
+  tags: ["Forwarding"],
+  summary: "Wie viele schon abgeholte Rechnungen „send-existing“ an dieses Ziel schicken würde",
+  request: { params: idParam },
+  responses: { 200: json(z.object({ count: z.number().int() })), ...errors },
 });
 
 const getDeliveries = createRoute({
@@ -98,6 +108,9 @@ export function registerWebhooks(api: OpenAPIHono, service: Service) {
     service.deleteWebhook(c.req.valid("param").id);
     return c.body(null, 204);
   });
+  api.openapi(getWebhooksIdExisting, (c) =>
+    c.json(service.countExisting(c.req.valid("param").id), 200),
+  );
   api.openapi(postWebhooksIdSendExisting, (c) =>
     c.json(service.sendExisting(c.req.valid("param").id), 202),
   );

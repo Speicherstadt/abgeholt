@@ -1,15 +1,15 @@
 import type { JSX } from "@solidjs/web";
 import { createMemo, createSignal, For, Loading, refresh, Show } from "solid-js";
-import { api, type MailSettings } from "../api.ts";
+import { api, type MailPreset, type MailSettings } from "../api.ts";
 import { Button } from "../components/button.tsx";
 import { Input } from "../components/input.tsx";
-import { Select } from "../components/select.tsx";
 import { LanguagePicker } from "../language-picker.tsx";
 import { goTo, part } from "../navigation.ts";
 import { m } from "../paraglide/messages.js";
 import { ThemePicker } from "../theme-picker.tsx";
 import { Access } from "./Access.tsx";
 import { ScheduleSettings } from "./ScheduleSettings.tsx";
+import { ServerFields } from "./ServerFields.tsx";
 import {
   ConfirmDialog,
   createAction,
@@ -18,16 +18,8 @@ import {
   PageHeader,
   StatusMessage,
 } from "./Shared.tsx";
+import { SmtpForm } from "./SmtpSettings.tsx";
 import { WindowPicker } from "./WindowPicker.tsx";
-
-// i18n-ignore: Namen der Anbieter
-const PROVIDER_NAMES: Record<string, string> = {
-  gmail: "Gmail",
-  gmx: "GMX",
-  webde: "web.de",
-  posteo: "Posteo",
-  mailboxorg: "mailbox.org",
-};
 
 const SettingsSection = (props: { title: string; text: string; children: JSX.Element }) => (
   <section class="grid gap-x-10 gap-y-4 border-t border-border pt-6 first:border-0 first:pt-0 lg:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]">
@@ -39,10 +31,11 @@ const SettingsSection = (props: { title: string; text: string; children: JSX.Ele
   </section>
 );
 
-type Tab = "fetching" | "ai" | "about";
+type Tab = "fetching" | "forwarding" | "ai" | "about";
 
 const TABS: { id: Tab; name: () => string }[] = [
   { id: "fetching", name: m.settings_fetch },
+  { id: "forwarding", name: m.tab_forwarding },
   { id: "ai", name: m.settings_ai },
   { id: "about", name: m.settings_about },
 ];
@@ -57,6 +50,7 @@ const LINKS = [
 /** Einstellungen in Tabs; der Tab steht im Anker (#settings/ai), damit Links und Zurück dorthin führen */
 export const Settings = () => {
   const mail = createMemo(() => api.mailSettings());
+  const smtp = createMemo(() => api.smtpSettings());
   const activeTab = (): Tab => TABS.find((t) => t.id === part())?.id ?? "fetching";
   const tabs: HTMLButtonElement[] = [];
   const switchTab = (index: number) => {
@@ -118,6 +112,18 @@ export const Settings = () => {
             </Loading>
           </SettingsSection>
         </Show>
+        <Show when={activeTab() === "forwarding"}>
+          <SettingsSection title={m.smtp_title()} text={m.smtp_intro()}>
+            <Loading fallback={<LoadingText />}>
+              <SmtpForm
+                saved={smtp()}
+                mailbox={mail().data}
+                presets={mail().presets}
+                onChanged={() => refresh(smtp)}
+              />
+            </Loading>
+          </SettingsSection>
+        </Show>
         <Show when={activeTab() === "ai"}>
           <SettingsSection title={m.access_title()} text={m.access_intro()}>
             <Access />
@@ -165,7 +171,7 @@ export const Settings = () => {
 
 const MailboxForm = (props: {
   saved: MailSettings | null;
-  presets: Record<string, { host: string; port: number }>;
+  presets: Record<string, MailPreset>;
   onChanged: () => void;
 }) => {
   const [host, setHost] = createSignal(props.saved?.host ?? "");
@@ -213,6 +219,8 @@ const MailboxForm = (props: {
         presets={props.presets}
         host={host()}
         port={port()}
+        label={m.mailbox_server()}
+        portHint={m.mailbox_port_hint()}
         onHost={setHost}
         onPort={setPort}
       />
@@ -272,60 +280,5 @@ const MailboxForm = (props: {
         />
       </Show>
     </form>
-  );
-};
-
-/** Anbieter-Vorlage, Server und Port; eine Vorlage füllt Server und Port aus */
-const ServerFields = (props: {
-  presets: Record<string, { host: string; port: number }>;
-  host: string;
-  port: string;
-  onHost: (host: string) => void;
-  onPort: (port: string) => void;
-}) => {
-  const provider = () =>
-    Object.entries(props.presets).find(([, p]) => p.host === props.host)?.[0] ?? "";
-  return (
-    <>
-      <Select
-        label={m.mailbox_provider()}
-        onChange={(e) => {
-          const preset = props.presets[e.currentTarget.value];
-          if (preset) {
-            props.onHost(preset.host);
-            props.onPort(String(preset.port));
-          }
-        }}
-      >
-        <option value="" selected={provider() === ""}>
-          {m.mailbox_custom()}
-        </option>
-        <For each={Object.keys(props.presets)}>
-          {(key) => (
-            <option value={key} selected={provider() === key} translate="no">
-              {PROVIDER_NAMES[key] ?? key}
-            </option>
-          )}
-        </For>
-      </Select>
-      <div class="grid grid-cols-[minmax(0,1fr)_7rem] gap-3">
-        <Input
-          label={m.mailbox_server()}
-          required
-          spellcheck={false}
-          autocapitalize="off"
-          value={props.host}
-          onInput={(e) => props.onHost(e.currentTarget.value)}
-        />
-        <Input
-          label={m.mailbox_port()}
-          required
-          inputmode="numeric"
-          value={props.port}
-          onInput={(e) => props.onPort(e.currentTarget.value)}
-        />
-      </div>
-      <p class="-mt-2 text-meta text-muted-foreground">{m.mailbox_port_hint()}</p>
-    </>
   );
 };

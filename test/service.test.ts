@@ -176,7 +176,7 @@ describe("Abruf und Weitergabe", () => {
         dateiname: "{{recipe}} {{date}} {{invoice_id}}",
       },
     });
-    expect(hook.headerNames).toEqual(["Authorization"]);
+    expect(hook).toMatchObject({ kind: "webhook", headerNames: ["Authorization"] });
     expect(JSON.stringify(hook)).not.toContain("hb_test");
 
     const account = await service.createAccount({

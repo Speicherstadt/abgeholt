@@ -122,6 +122,8 @@ export const ConfirmDialog = (props: {
   title: string;
   text: string;
   confirmLabel: string;
+  /** Vorgabe danger (Löschen, Entfernen); primary für eine Rückfrage ohne Verlust, etwa vor vielen Mails */
+  confirmVariant?: "danger" | "primary";
   onConfirm: () => Promise<unknown>;
   onCancel: () => void;
 }) => {
@@ -137,7 +139,7 @@ export const ConfirmDialog = (props: {
             {m.cancel()}
           </Button>
           <Button
-            variant="danger"
+            variant={props.confirmVariant ?? "danger"}
             disabled={confirmAction.running()}
             onClick={() => void confirmAction.run(props.onConfirm)}
           >

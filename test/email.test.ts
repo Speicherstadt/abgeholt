@@ -1,0 +1,308 @@
+/**
+ * Ziel „E-Mail“ der Weitergabe (#63): Versand über einen lokalen SMTP-Testserver (smtp-server.ts) mit dem echten
+ * nodemailer, Wiederholung nach SMTP-Antwortcode (RFC 5321, Abschnitt 4.2.1: 4xx vorübergehend, 5xx dauerhaft),
+ * dasselbe Einreihen und dieselbe Tabelle wie beim Webhook, Zugang verschlüsselt und nie in API oder Fehlertext.
+ */
+import { readFile } from "node:fs/promises";
+import PostalMime from "postal-mime";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { defineApiRecipe } from "../src/recipe/contract.ts";
+import { openDb } from "../src/server/db/index.ts";
+import { loadCipher } from "../src/server/secrets.ts";
+import { createService, retryDelaysMs, type Service } from "../src/server/service.ts";
+import { sendMail } from "../src/server/smtp.ts";
+import { testDir } from "./helpers.ts";
+import { type SmtpTestServer, startSmtpServer } from "./smtp-server.ts";
+
+const PASSWORD = "Pw-smtp-9f3k";
+const pdf = (text: string) => new TextEncoder().encode(`%PDF-1.4\n% ${text}\n%%EOF\n`);
+
+const recipe = defineApiRecipe({
+  id: "beispiel",
+  name: "Beispiel",
+  version: "1.0.0",
+  secrets: [],
+  async listInvoices() {
+    return [
+      { id: "R-2", date: "2026-11-02", total: 1999, title: "November" },
+      { id: "R-1", date: "2026-10-02", total: 1999, title: "Oktober" },
+    ];
+  },
+  async download(_ctx, invoice) {
+    return { bytes: pdf(invoice.id), filename: `${invoice.id}.pdf` };
+  },
+});
+
+describe("Ziel E-Mail", () => {
+  let service: Service;
+  let smtp: SmtpTestServer;
+  let dbFile: string;
+  let cleanup: () => Promise<void>;
+  let close: () => void;
+  let now: Date;
+  let posted: string[];
+
+  beforeEach(async () => {
+    const t = await testDir("email");
+    cleanup = t.cleanup;
+    smtp = await startSmtpServer();
+    now = new Date("2026-12-01T10:00:00Z");
+    posted = [];
+    dbFile = `${t.dir}/abgeholt.db`;
+    const db = openDb(dbFile);
+    close = () => db.$client.close();
+    service = createService({
+      db,
+      dataDir: t.dir,
+      recipes: new Map([["beispiel", { recipe, readme: null }]]),
+      cipher: await loadCipher(t.dir),
+      now: () => now,
+      fetch: (async (input: RequestInfo | URL) => {
+        posted.push(String(input));
+        return new Response("{}", { status: 201 });
+      }) as typeof fetch,
+      // Der echte Versand, nur ohne TLS an den Testserver
+      sendMail: (settings, mail) => sendMail(settings, mail, { plain: true }),
+    });
+  });
+
+  afterEach(async () => {
+    await service.idle();
+    close();
+    await smtp.close();
+    await cleanup();
+  });
+
+  const saveOwnSmtp = () =>
+    service.saveSmtpSettings({
+      source: "own",
+      host: "127.0.0.1",
+      port: smtp.port,
+      user: "abgeholt@example.org",
+      password: PASSWORD,
+    });
+
+  async function fetchInvoices() {
+    const account = await service.createAccount({ recipeId: "beispiel", name: "Privat" });
+    await service.startRun(account.id, { since: "2026-01-01" });
+    await service.idle();
+    await service.processDueDeliveries();
+  }
+
+  it("schickt jede neue Rechnung als Anhang einer Mail, Platzhalter ersetzt", async () => {
+    await saveOwnSmtp();
+    await service.createWebhook({
+      kind: "email",
+      name: "Steuerberatung",
+      to: "belege@kanzlei.example",
+      subject: "Rechnung {{invoice_id}} von {{recipe_name}}",
+      text: "{{account}}, {{date}}: {{title}}",
+    });
+    await fetchInvoices();
+
+    expect(service.listDeliveries({}).map((d) => [d.status, d.responseStatus])).toEqual([
+      ["sent", 250],
+      ["sent", 250],
+    ]);
+    expect(smtp.logins).toEqual([
+      { user: "abgeholt@example.org", password: PASSWORD },
+      { user: "abgeholt@example.org", password: PASSWORD },
+    ]);
+    const mails = await Promise.all(
+      smtp.mails.map(async (m) => ({ envelope: m, parsed: await PostalMime.parse(m.raw) })),
+    );
+    const r2 = mails.find((m) => m.parsed.subject === "Rechnung R-2 von Beispiel")!;
+    expect(r2.envelope).toMatchObject({
+      from: "abgeholt@example.org",
+      to: ["belege@kanzlei.example"],
+    });
+    expect(r2.parsed.text?.trim()).toBe("Privat, 2026-11-02: November");
+    expect(r2.parsed.attachments).toHaveLength(1);
+    const attachment = r2.parsed.attachments[0]!;
+    expect(attachment.filename).toBe("beispiel_2026-11-02_R-2.pdf");
+    expect(attachment.mimeType).toBe("application/pdf");
+    const bytes =
+      typeof attachment.content === "string"
+        ? attachment.content
+        : new TextDecoder().decode(attachment.content);
+    expect(bytes).toContain("R-2");
+  });
+
+  it("Webhook und E-Mail laufen durch dasselbe Einreihen und dieselbe Tabelle", async () => {
+    await saveOwnSmtp();
+    const hook = await service.createWebhook({ name: "Hook", url: "https://ziel.example/upload" });
+    const mail = await service.createWebhook({
+      kind: "email",
+      name: "Mail",
+      to: "a@b.example",
+      subject: "x",
+    });
+    await fetchInvoices();
+    const list = service.listDeliveries({});
+    expect(list.filter((d) => d.webhookId === hook.id).map((d) => d.status)).toEqual([
+      "sent",
+      "sent",
+    ]);
+    expect(list.filter((d) => d.webhookId === mail.id).map((d) => d.status)).toEqual([
+      "sent",
+      "sent",
+    ]);
+    expect(posted).toHaveLength(2);
+    expect(smtp.mails).toHaveLength(2);
+  });
+
+  it("wiederholt 4xx mit wachsendem Abstand und gibt bei 5xx mit der Antwort auf", async () => {
+    await saveOwnSmtp();
+    await service.createWebhook({ kind: "email", name: "M", to: "a@b.example", subject: "x" });
+    smtp.replies.rcpt = "451 4.3.0 Try again later";
+    const account = await service.createAccount({ recipeId: "beispiel", name: "Privat" });
+    await service.startRun(account.id, { since: "2026-11-01" });
+    await service.idle();
+    await service.processDueDeliveries();
+    let [delivery] = service.listDeliveries({});
+    expect(delivery).toMatchObject({
+      status: "pending",
+      attempts: 1,
+      responseStatus: 451,
+      lastError: "SMTP 451 4.3.0 Try again later",
+    });
+    expect(delivery!.nextAttemptAt).toBe(new Date(now.getTime() + retryDelaysMs[0]!).toISOString());
+
+    now = new Date(now.getTime() + retryDelaysMs[0]!);
+    smtp.replies.rcpt = "550 5.1.1 No such user";
+    await service.processDueDeliveries();
+    [delivery] = service.listDeliveries({});
+    expect(delivery).toMatchObject({
+      status: "failed",
+      attempts: 2,
+      responseStatus: 550,
+      lastError: "SMTP 550 5.1.1 No such user",
+    });
+    expect(smtp.mails).toHaveLength(0);
+  });
+
+  it("ohne Zugang wartet die Zustellung, statt zu scheitern", async () => {
+    await service.createWebhook({ kind: "email", name: "M", to: "a@b.example", subject: "x" });
+    await fetchInvoices();
+    expect(service.listDeliveries({})[0]).toMatchObject({
+      status: "pending",
+      responseStatus: null,
+      lastError: "Versand per E-Mail ist nicht eingerichtet",
+    });
+  });
+
+  it("Passwort nur verschlüsselt, nie in Antworten oder Fehlertexten", async () => {
+    const saved = await saveOwnSmtp();
+    expect(saved).toEqual({
+      source: "own",
+      host: "127.0.0.1",
+      port: smtp.port,
+      user: "abgeholt@example.org",
+      hasPassword: true,
+    });
+    await service.createWebhook({ kind: "email", name: "M", to: "a@b.example", subject: "x" });
+    smtp.replies.auth = "535 5.7.8 Authentication credentials invalid";
+    await fetchInvoices();
+    const failed = service.listDeliveries({})[0]!;
+    expect(failed).toMatchObject({ status: "failed", responseStatus: 535 });
+    expect(failed.lastError).toBe("SMTP 535 5.7.8 Authentication credentials invalid");
+    await expect(service.testSmtp()).rejects.toThrow("535 5.7.8");
+    await expect(service.testSmtp()).rejects.not.toThrow(PASSWORD);
+
+    const everything = JSON.stringify([
+      await service.getSmtpSettings(),
+      await service.listWebhooks(),
+      service.listDeliveries({}),
+    ]);
+    expect(everything).not.toContain(PASSWORD);
+    // Auch die Datei der Datenbank enthält das Passwort nicht im Klartext
+    expect((await readFile(dbFile)).includes(PASSWORD)).toBe(false);
+  });
+
+  it("nimmt Benutzer und Passwort des Postfachs, ohne sie zu kopieren", async () => {
+    await expect(
+      service.saveSmtpSettings({ source: "mailbox", host: "127.0.0.1", port: smtp.port }),
+    ).rejects.toThrow("Postfach");
+    await service.saveMailSettings({
+      host: "imap.example",
+      port: 993,
+      user: "ich@example.org",
+      password: "alt",
+    });
+    expect(
+      await service.saveSmtpSettings({ source: "mailbox", host: "127.0.0.1", port: smtp.port }),
+    ).toMatchObject({ source: "mailbox", user: "ich@example.org", hasPassword: true });
+
+    expect(await service.testSmtp()).toEqual({ to: "ich@example.org" });
+    // Ein neues Passwort nur am Postfach gilt auch für den Versand
+    await service.saveMailSettings({
+      host: "imap.example",
+      port: 993,
+      user: "ich@example.org",
+      password: "neu",
+    });
+    await service.testSmtp();
+    expect(smtp.logins.map((l) => l.password)).toEqual(["alt", "neu"]);
+    expect(smtp.mails.map((m) => [m.from, m.to])).toEqual([
+      ["ich@example.org", ["ich@example.org"]],
+      ["ich@example.org", ["ich@example.org"]],
+    ]);
+
+    service.deleteMailSettings();
+    await expect(service.testSmtp()).rejects.toThrow("Postfach");
+  });
+
+  it("schickt mit dem abweichenden Absender des Ziels", async () => {
+    await saveOwnSmtp();
+    await service.createWebhook({
+      kind: "email",
+      name: "M",
+      to: "a@b.example",
+      subject: "x",
+      from: "rechnungen@example.org",
+    });
+    await fetchInvoices();
+    expect(smtp.mails.map((m) => m.from)).toEqual([
+      "rechnungen@example.org",
+      "rechnungen@example.org",
+    ]);
+  });
+
+  it("prüft je Art, welche Felder Pflicht sind und welche nicht passen", async () => {
+    const email = (fields: Record<string, unknown>) =>
+      service.createWebhook({ kind: "email", name: "M", ...fields } as never);
+    await expect(email({ to: "kein-adresse", subject: "x" })).rejects.toThrow("Empfänger");
+    await expect(email({ to: "a@b.example", subject: " " })).rejects.toThrow("Betreff");
+    await expect(email({ to: "a@b.example", subject: "{{doc_id}}" })).rejects.toThrow("{{doc_id}}");
+    await expect(email({ to: "a@b.example", subject: "x", from: "x y" })).rejects.toThrow(
+      "Absender",
+    );
+    await expect(email({ to: "a@b.example", subject: "x", url: "https://a" })).rejects.toThrow(
+      "url",
+    );
+    const target = await email({ to: "a@b.example", subject: "x" });
+    await expect(service.updateWebhook(target.id, { fileField: "datei" })).rejects.toThrow(
+      "fileField",
+    );
+    const hook = await service.createWebhook({ name: "H", url: "https://a.example" });
+    await expect(service.updateWebhook(hook.id, { subject: "x" })).rejects.toThrow("subject");
+    expect(await service.updateWebhook(target.id, { to: "c@d.example", from: "" })).toMatchObject({
+      kind: "email",
+      to: "c@d.example",
+      from: "",
+    });
+  });
+
+  it("zählt vor „Vorhandene senden“, wie viele Mails es würden", async () => {
+    await fetchInvoices();
+    const target = await service.createWebhook({
+      kind: "email",
+      name: "M",
+      to: "a@b.example",
+      subject: "x",
+    });
+    expect(service.countExisting(target.id)).toEqual({ count: 2 });
+    expect(service.sendExisting(target.id)).toEqual({ queued: 2 });
+    expect(service.countExisting(target.id)).toEqual({ count: 0 });
+  });
+});

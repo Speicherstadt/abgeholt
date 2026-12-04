@@ -1,6 +1,6 @@
 /** Dialoge der Weitergabe: „Haben anbinden“ und „Belegt anbinden“ mit zwei Feldern und das allgemeine Ziel für jeden Datei-Webhook. */
 import { createSignal, For, Show } from "solid-js";
-import { api, type Webhook } from "../api.ts";
+import { api, type WebhookTarget } from "../api.ts";
 import { Button } from "../components/button.tsx";
 import { Dialog } from "../components/dialog.tsx";
 import { Input } from "../components/input.tsx";
@@ -157,7 +157,7 @@ export const emptyDraft = (): Draft => ({
 });
 
 /** Ein vorhandenes Ziel als Entwurf; Header-Werte gibt die API nicht heraus, leer heißt unverändert */
-export const draftFrom = (webhook: Webhook): Draft => ({
+export const draftFrom = (webhook: WebhookTarget): Draft => ({
   name: webhook.name,
   url: webhook.url,
   headers: webhook.headerNames.map((n) => `${n}: `).join("\n"),
@@ -167,7 +167,7 @@ export const draftFrom = (webhook: Webhook): Draft => ({
     .join("\n"),
 });
 
-const PlaceholderList = (props: { placeholders: Record<string, string> }) => (
+export const PlaceholderList = (props: { placeholders: Record<string, string> }) => (
   <details class="rounded-lg border border-border px-4 py-3">
     <summary class="cursor-pointer font-medium">{m.placeholders()}</summary>
     <dl class="mt-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-muted-foreground">
@@ -184,7 +184,7 @@ const PlaceholderList = (props: { placeholders: Record<string, string> }) => (
 );
 
 export const WebhookForm = (props: {
-  webhook: Webhook | null;
+  webhook: WebhookTarget | null;
   draft: Draft;
   placeholders: Record<string, string>;
   onDone: () => void;

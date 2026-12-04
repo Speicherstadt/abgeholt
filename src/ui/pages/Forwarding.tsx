@@ -1,13 +1,23 @@
-import { Archive, Pencil, Plus, RefreshCw, Send } from "lucide";
+import { Archive, Mail, Pencil, Plus, RefreshCw, Send } from "lucide";
 import { createMemo, createSignal, For, Loading, refresh, Show } from "solid-js";
-import { api, type Delivery, formatDate, formatDateTime, type Webhook } from "../api.ts";
+import {
+  api,
+  type Delivery,
+  type EmailTarget,
+  formatDate,
+  formatDateTime,
+  type Webhook,
+  type WebhookTarget,
+} from "../api.ts";
 import { Badge } from "../components/badge.tsx";
 import { Button } from "../components/button.tsx";
 import { Icon } from "../components/icon.tsx";
 import { Table, Tbody, Td, Th, Thead, Tr } from "../components/table.tsx";
 import { refreshOverview } from "../overview.ts";
 import { m } from "../paraglide/messages.js";
+import { EmailTargetForm } from "./EmailDialogs.tsx";
 import {
+  ConfirmDialog,
   createAction,
   DeliveryBadge,
   Empty,
@@ -36,13 +46,23 @@ const sorted = (list: Delivery[]) =>
 
 type FormState =
   | { kind: "template"; template: Template }
-  | { kind: "target"; webhook: Webhook | null; draft: Draft };
+  | { kind: "target"; webhook: WebhookTarget | null; draft: Draft }
+  | { kind: "email"; target: EmailTarget | null };
+
+const editForm = (target: Webhook): FormState =>
+  target.kind === "email"
+    ? { kind: "email", target }
+    : { kind: "target", webhook: target, draft: draftFrom(target) };
 
 export const Forwarding = () => {
   const webhooks = createMemo(() => api.webhooks());
   const deliveries = createMemo(() => api.deliveries());
   const [form, setForm] = createSignal<FormState | null>(null);
   const [notice, setNotice] = createSignal<string | null>(null);
+  /** Rückfrage vor „Vorhandene senden“ an ein E-Mail-Ziel: jede Rechnung wird eine Mail */
+  const [confirmSend, setConfirmSend] = createSignal<{ target: Webhook; count: number } | null>(
+    null,
+  );
   const action = createAction();
 
   const reload = () => {
@@ -58,34 +78,24 @@ export const Forwarding = () => {
     setForm(null);
     reload();
   };
+  const sendExisting = (target: Webhook) => async () => {
+    const { queued } = await api.sendExisting(target.id);
+    setNotice(m.existing_queued({ count: queued, target: target.name }));
+  };
+  const askSend = (target: Webhook) =>
+    runAction(async () => {
+      if (target.kind !== "email") return sendExisting(target)();
+      const { count } = await api.countExisting(target.id);
+      if (count === 0) return sendExisting(target)();
+      setConfirmSend({ target, count });
+    });
 
   return (
     <>
       <PageHeader
         title={m.forwarding_title()}
         description={m.forwarding_intro()}
-        actions={
-          <>
-            <Button
-              variant="outline"
-              onClick={() => setForm({ kind: "target", webhook: null, draft: emptyDraft() })}
-            >
-              <Icon icon={Plus} />
-              {m.other_target()}
-            </Button>
-            <Button
-              variant="outline"
-              onClick={() => setForm({ kind: "template", template: "belegt" })}
-            >
-              <Icon icon={Archive} />
-              {m.belegt_connect()}
-            </Button>
-            <Button onClick={() => setForm({ kind: "template", template: "haben" })}>
-              <Icon icon={Send} />
-              {m.haben_connect()}
-            </Button>
-          </>
-        }
+        actions={<HeaderActions onForm={setForm} />}
       />
       <ErrorMessage text={action.error()} />
       <StatusMessage text={notice()} />
@@ -99,13 +109,8 @@ export const Forwarding = () => {
                     <Target
                       webhook={webhook}
                       locked={action.running()}
-                      onSend={() =>
-                        runAction(async () => {
-                          const { queued } = await api.sendExisting(webhook.id);
-                          setNotice(m.existing_queued({ count: queued, target: webhook.name }));
-                        })
-                      }
-                      onEdit={() => setForm({ kind: "target", webhook, draft: draftFrom(webhook) })}
+                      onSend={() => askSend(webhook)}
+                      onEdit={() => setForm(editForm(webhook))}
                     />
                   )}
                 </For>
@@ -153,23 +158,69 @@ export const Forwarding = () => {
             </div>
           </Show>
         </Section>
-        <Show when={form()}>
-          {(f) => {
-            const current = f();
-            return current.kind === "template" ? (
-              <TemplateDialog template={current.template} onDone={done} />
-            ) : (
-              <WebhookForm
-                webhook={current.webhook}
-                draft={current.draft}
-                placeholders={webhooks().placeholders}
-                onDone={done}
-              />
-            );
-          }}
+        <Show when={form()}>{(f) => formDialog(f(), webhooks().placeholders, done)}</Show>
+        <Show when={confirmSend()}>
+          {(c) => (
+            <ConfirmDialog
+              title={m.existing_send()}
+              text={m.existing_email_question({ count: c().count, target: c().target.name })}
+              confirmLabel={m.existing_email_confirm({ count: c().count })}
+              confirmVariant="primary"
+              onCancel={() => setConfirmSend(null)}
+              onConfirm={async () => {
+                await sendExisting(c().target)();
+                setConfirmSend(null);
+                reload();
+              }}
+            />
+          )}
         </Show>
       </Loading>
     </>
+  );
+};
+
+/** Neue Ziele: anderes Ziel, per E-Mail, Belegt und als Hauptaktion Haben */
+const HeaderActions = (props: { onForm: (form: FormState) => void }) => (
+  <>
+    <Button
+      variant="outline"
+      onClick={() => props.onForm({ kind: "target", webhook: null, draft: emptyDraft() })}
+    >
+      <Icon icon={Plus} />
+      {m.other_target()}
+    </Button>
+    <Button variant="outline" onClick={() => props.onForm({ kind: "email", target: null })}>
+      <Icon icon={Mail} />
+      {m.email_target_add()}
+    </Button>
+    <Button
+      variant="outline"
+      onClick={() => props.onForm({ kind: "template", template: "belegt" })}
+    >
+      <Icon icon={Archive} />
+      {m.belegt_connect()}
+    </Button>
+    <Button onClick={() => props.onForm({ kind: "template", template: "haben" })}>
+      <Icon icon={Send} />
+      {m.haben_connect()}
+    </Button>
+  </>
+);
+
+/** Der Dialog zum offenen Formular: Vorlage, Webhook oder E-Mail */
+const formDialog = (form: FormState, placeholders: Record<string, string>, onDone: () => void) => {
+  if (form.kind === "email") {
+    return <EmailTargetForm target={form.target} placeholders={placeholders} onDone={onDone} />;
+  }
+  if (form.kind === "template") return <TemplateDialog template={form.template} onDone={onDone} />;
+  return (
+    <WebhookForm
+      webhook={form.webhook}
+      draft={form.draft}
+      placeholders={placeholders}
+      onDone={onDone}
+    />
   );
 };
 
@@ -183,17 +234,14 @@ const Target = (props: {
     <div class="flex min-w-0 flex-col gap-0.5">
       <span class="flex flex-wrap items-center gap-2">
         <span class="font-medium">{props.webhook.name}</span>
+        <Show when={props.webhook.kind === "email"}>
+          <Badge>{m.target_kind_email()}</Badge>
+        </Show>
         <Show when={!props.webhook.enabled}>
           <Badge>{m.target_off()}</Badge>
         </Show>
       </span>
-      <span
-        class="truncate font-mono text-meta text-muted-foreground"
-        title={props.webhook.url}
-        translate="no"
-      >
-        {props.webhook.url}
-      </span>
+      <TargetAddress target={props.webhook} />
       <span class="text-meta text-muted-foreground">
         {m.deliveries_counts({
           delivered: props.webhook.deliveries.sent ?? 0,
@@ -218,6 +266,20 @@ const Target = (props: {
     </div>
   </li>
 );
+
+/** Wohin das Ziel schickt: URL des Webhooks oder Adresse der Mail */
+const TargetAddress = (props: { target: Webhook }) => {
+  const address = () => (props.target.kind === "email" ? props.target.to : props.target.url);
+  return (
+    <span
+      class="truncate font-mono text-meta text-muted-foreground"
+      title={address()}
+      translate="no"
+    >
+      {address()}
+    </span>
+  );
+};
 
 const DeliveryRow = (props: {
   delivery: Delivery;
