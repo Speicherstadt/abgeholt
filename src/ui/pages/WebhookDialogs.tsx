@@ -212,7 +212,7 @@ export const WebhookForm = (props: {
   return (
     <Dialog
       open
-      title={props.webhook ? m.target_edit() : m.target_add()}
+      title={props.webhook ? m.target_edit() : m.other_target()}
       onClose={props.onDone}
       actions={
         <>

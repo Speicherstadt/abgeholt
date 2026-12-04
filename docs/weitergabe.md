@@ -7,14 +7,14 @@ description: Forward invoices via file webhook or e-mail – to the document arc
 For every new invoice, Abgeholt sends the file to every enabled destination: a `multipart/form-data` POST, or an
 [e-mail](#per-e-mail) with the file attached. For the two Speicherstadt apps there are ready-made templates,
 [Belegt](#an-belegt) as a document archive and [Haben](#an-haben) for bookkeeping; any other app with an upload
-interface, such as Paperless-ngx, can be supplied the same way via **Other destination**.
+interface, such as Paperless-ngx, can be supplied the same way via **Add webhook**.
 
 ![Forwarding in Abgeholt: destination Haben and the deliveries with state and last response](assets/screenshots/weitergabe-hell.png#only-light)
 ![Forwarding in Abgeholt, dark theme](assets/screenshots/weitergabe-dunkel.png#only-dark)
 
 ## Adding a destination { #ein-ziel-anlegen }
 
-Under **Forwarding › Other destination**:
+Under **Forwarding › Add webhook**:
 
 | Field | Meaning |
 |---|---|
@@ -28,7 +28,7 @@ with the number of e-mails.
 
 ## By e-mail { #per-e-mail }
 
-Under **Forwarding › By e-mail** Abgeholt sends every invoice as its own e-mail to one address, the file attached:
+Under **Forwarding › Add e-mail target** Abgeholt sends every invoice as its own e-mail to one address, the file attached:
 
 | Field | Meaning |
 |---|---|
