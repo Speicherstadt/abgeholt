@@ -308,7 +308,7 @@
   "smtp_testing": "Sending …",
   "smtp_test_sent": "Test e-mail sent to {to}.",
   "smtp_remove": "Remove account",
-  "smtp_remove_question": "Abgeholt forgets the server, user and password for sending. E-mail destinations then wait until there is an account again.",
+  "smtp_remove_question": "Abgeholt forgets the server, user and password for sending. Deliveries to e-mail destinations are then retried for up to a day and fail after that.",
   "email_target_add": "By e-mail",
   "email_target_intro": "Abgeholt sends each invoice as its own e-mail with the file attached to this address, for example to your accounting app's receipt address or to your tax advisor.",
   "email_smtp_missing": "The account for sending is still missing.",
@@ -321,6 +321,24 @@
   "email_from": "Different sender (optional)",
   "email_from_hint": "Empty: the account's address. Some receipt addresses only accept a certain sender; a different sender only works if your provider allows it.",
   "target_kind_email": "E-mail",
-  "existing_email_question": "“{target}” will then get {count} e-mails, one per invoice. Send?",
-  "existing_email_confirm": "Send {count} e-mails"
+  "existing_email_question": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "“{target}” will then get one e-mail. Send?",
+        "countPlural=other": "“{target}” will then get {count} e-mails, one per invoice. Send?"
+      }
+    }
+  ],
+  "existing_email_confirm": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Send e-mail",
+        "countPlural=other": "Send {count} e-mails"
+      }
+    }
+  ]
 }

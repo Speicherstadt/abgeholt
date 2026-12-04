@@ -306,3 +306,24 @@ describe("Ziel E-Mail", () => {
     expect(service.countExisting(target.id)).toEqual({ count: 0 });
   });
 });
+
+describe("Versand ohne Verschlüsselung", () => {
+  it("meldet verständlich, wenn der Server kein STARTTLS anbietet, ohne Zugangsdaten", async () => {
+    // Der Testserver kündigt kein STARTTLS an; außer an Port 465 verlangt der Versand STARTTLS
+    const server = await startSmtpServer();
+    try {
+      const result = await sendMail(
+        { host: "127.0.0.1", port: server.port, user: "abgeholt@example.org", password: PASSWORD },
+        { from: "abgeholt@example.org", to: "a@b.example", subject: "x", text: "y" },
+      );
+      expect(result).toMatchObject({ ok: false, code: 502 });
+      const error = result.ok ? "" : result.error;
+      expect(error).toContain("keine verschlüsselte Verbindung");
+      expect(error).toContain("465");
+      expect(error).not.toContain(PASSWORD);
+      expect(server.logins).toEqual([]);
+    } finally {
+      await server.close();
+    }
+  });
+});

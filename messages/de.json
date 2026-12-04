@@ -308,7 +308,7 @@
   "smtp_testing": "Sende …",
   "smtp_test_sent": "Testmail an {to} gesendet.",
   "smtp_remove": "Zugang entfernen",
-  "smtp_remove_question": "Abgeholt vergisst Server, Benutzer und Passwort zum Senden. E-Mail-Ziele warten dann, bis wieder ein Zugang da ist.",
+  "smtp_remove_question": "Abgeholt vergisst Server, Benutzer und Passwort zum Senden. Zustellungen an E-Mail-Ziele versucht Abgeholt dann noch bis zu einen Tag lang erneut, danach gelten sie als gescheitert.",
   "email_target_add": "Per E-Mail",
   "email_target_intro": "Abgeholt schickt jede Rechnung als eigene Mail mit der Datei im Anhang an diese Adresse, etwa an die Belegadresse deiner Buchhaltung oder an deine Steuerberatung.",
   "email_smtp_missing": "Zum Senden fehlt noch der Zugang.",
@@ -321,6 +321,24 @@
   "email_from": "Abweichender Absender (optional)",
   "email_from_hint": "Leer: die Adresse des Zugangs. Manche Belegadressen nehmen nur einen bestimmten Absender an; ein anderer Absender geht nur, wenn dein Anbieter ihn erlaubt.",
   "target_kind_email": "E-Mail",
-  "existing_email_question": "An „{target}“ gehen dann {count} Mails, eine je Rechnung. Senden?",
-  "existing_email_confirm": "{count} Mails senden"
+  "existing_email_question": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "An „{target}“ geht dann eine Mail. Senden?",
+        "countPlural=other": "An „{target}“ gehen dann {count} Mails, eine je Rechnung. Senden?"
+      }
+    }
+  ],
+  "existing_email_confirm": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Mail senden",
+        "countPlural=other": "{count} Mails senden"
+      }
+    }
+  ]
 }

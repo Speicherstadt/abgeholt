@@ -31,9 +31,23 @@ interface TransportOptions {
 /** Fehler von nodemailer auf Code und Antwort des Servers zurückführen; nodemailer nimmt keine Zugangsdaten in die Meldung auf */
 function failure(error: unknown): SendResult {
   const e = error as { responseCode?: number; response?: string; code?: string; message?: string };
-  if (typeof e.responseCode === "number" && e.responseCode > 0) {
-    const response = (e.response ?? "").replace(/\s+/g, " ").trim().slice(0, 500);
-    return { ok: false, code: e.responseCode, error: `SMTP ${response || e.responseCode}` };
+  const hasCode = typeof e.responseCode === "number" && e.responseCode > 0;
+  const response = (e.response ?? "").replace(/\s+/g, " ").trim().slice(0, 300);
+  // ETLS: STARTTLS abgelehnt oder TLS-Aufbau gescheitert; die Meldung von nodemailer sagt der Person nichts
+  if (e.code === "ETLS") {
+    const answer = hasCode ? ` (Antwort des Servers: ${response || e.responseCode})` : "";
+    return {
+      ok: false,
+      code: hasCode ? (e.responseCode as number) : null,
+      error: `Der Server bietet keine verschlüsselte Verbindung an. Prüf Server und Port: 465 verschlüsselt von Anfang an, andere Ports (meist 587) brauchen STARTTLS${answer}`,
+    };
+  }
+  if (hasCode) {
+    return {
+      ok: false,
+      code: e.responseCode as number,
+      error: `SMTP ${response || e.responseCode}`,
+    };
   }
   const kind = e.code ? `${e.code}: ` : "";
   return { ok: false, code: null, error: `${kind}${e.message ?? String(error)}`.slice(0, 500) };
@@ -48,6 +62,9 @@ export async function sendMail(
   const transport = createTransport({
     host: settings.host,
     port: settings.port,
+    // Gruß (EHLO) ohne Rechnernamen: der Anbieter schreibt ihn in den Received-Header, die Empfängerin sähe ihn.
+    // Wie Thunderbird (mail.smtpserver.default.hello_argument) mit der Adressangabe nach RFC 5321, Abschnitt 4.1.3
+    name: "[127.0.0.1]",
     // 465: TLS von Anfang an; sonst STARTTLS, und ohne STARTTLS keine Verbindung (wie beim Postfach)
     secure: !options.plain && settings.port === 465,
     requireTLS: !options.plain && settings.port !== 465,
