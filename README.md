@@ -1,8 +1,8 @@
 <div align="center">
 
-<h1>Your invoices? Abgeholt.</h1>
+<h1>Abgeholt</h1>
 
-**No more portal marathon at the end of the month.**
+**Your invoices, picked up.** No more portal marathon at the end of the month.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/rechnungen-dunkel.png">
@@ -42,7 +42,7 @@ without your credentials sitting with a third-party service.
 
 ## Why Abgeholt?
 
-*Abgeholt* is German for “picked up”. **Because you don't want to make the rounds of twenty customer portals every month.** 🧾
+*Abgeholt* is German for “picked up”. **Because you don't want to log in to twenty portals every month.** 🧾
 
 Phone, hosting, Amazon, eBay, cloud services: every invoice sits in a different portal, behind a different
 login, in the menu “Account › Billing › Receipts › Download”.
@@ -53,7 +53,7 @@ login, in the menu “Account › Billing › Receipts › Download”.
   data folder. No account with us, no cloud in between.
 - **No AI at runtime**: a recipe plays back a fixed path, step by step. That is fast,
   traceable and costs no tokens. The AI only helps with writing and repairing the recipes.
-- **Open on all sides**: REST API with OpenAPI, MCP server and a file webhook to any app with an upload
+- **Open by design**: REST API with OpenAPI, MCP server and a file webhook to any app with an upload
   interface, such as Paperless-ngx.
 
 ## Features
@@ -61,7 +61,7 @@ login, in the menu “Account › Billing › Receipts › Download”.
 | Area | What Abgeholt can do |
 |---|---|
 | 🔌 **Recipes** | One folder per portal. **API recipes** use the portal's interface with a token, **browser recipes** click through the portal with Playwright, headless in the background |
-| 🔐 **Sign-in** | Login window with the portal's real page (2FA, captcha, passkey – everything you would do anyway); Abgeholt remembers the session, not your password. Optional automatic login with stored credentials and TOTP; Abgeholt reads codes sent by email from your mailbox, codes sent by SMS the app asks for in a dialog |
+| 🔐 **Sign-in** | Login window with the portal's real page (2FA, captcha, passkey – everything you would do anyway); Abgeholt remembers the session, not your password. Optional automatic login with stored credentials and TOTP; Abgeholt reads codes sent by email from your mailbox and asks for codes sent by SMS in a dialog |
 | 👥 **Accounts** | Several accounts with the same portal (personal and business), each with its own session |
 | 📥 **Fetch** | One click fetches everything new; the first time one year back, after that from the last successful fetch with one month of overlap. Anything already fetched is never downloaded twice. If you like, daily on its own, with a desktop notification when an account needs you |
 | 💻 **App** | One file for Linux, Windows and macOS: run `install` once, then Abgeholt starts when you log in; the interface opens as its own window or in the browser |
@@ -70,7 +70,7 @@ login, in the menu “Account › Billing › Receipts › Download”.
 | 🩺 **Error report** | If a recipe breaks, the fetch names recipe, version and step – exactly what the agent needs for the repair |
 | 🤖 **AI assistants** | MCP server at `/api/mcp`: “Fetch all new invoices” from Claude Code or Claude Desktop, with API tokens and permissions ([docs](https://speicherstadt.org/abgeholt/ki-assistenten.html)) |
 | 🧪 **Your own recipes** | If a portal is missing, your agent builds the recipe with you from the app: open a window, you sign in, it writes and tests ([docs](https://speicherstadt.org/abgeholt/rezepte-entwickeln.html#aus-der-app)) |
-| 🧩 **API** | REST at `/api/v1`, description as OpenAPI at `/api/v1/openapi.json`; with an API token also from other programs |
+| 🧩 **API** | REST at `/api/v1`, OpenAPI spec at `/api/v1/openapi.json`; with an API token also from other programs |
 
 ## Recipes
 
@@ -209,7 +209,7 @@ credentials and the TOTP secret – encrypted, and the API never hands them out 
 <details>
 <summary><b>What happens when a portal redesigns its site?</b></summary>
 
-Then the fetch breaks in a named step, for example “amazon-de 1.0.0, Schritt ‚Bestellungen lesen‘”. With
+Then the fetch breaks in a named step, for example `amazon-de 1.0.0, step “Bestellungen lesen”`. With
 this error report an agent repairs the recipe via the skill `recipe-author`. API recipes break
 much less often; that is why they are always the first choice.
 </details>
