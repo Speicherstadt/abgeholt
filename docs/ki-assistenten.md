@@ -1,66 +1,66 @@
 ---
-description: Abgeholt mit Claude Code, Claude Desktop und anderen KI-Assistenten über MCP steuern – „Hol alle neuen Rechnungen“ – und mit API-Tokens aus eigenen Programmen über die REST-API.
+description: Control Abgeholt with Claude Code, Claude Desktop and other AI assistants via MCP – “fetch all new invoices” – and with API tokens from your own programs via the REST API.
 ---
 
-# KI-Assistenten und API-Tokens
+# AI assistants and API tokens
 
-Abgeholt hat einen MCP-Server, wie [Haben](https://haben.app/). Ein KI-Assistent wie Claude Code fragt damit nach
-deinen Rechnungen oder startet Abrufe: „Hol alle neuen Rechnungen“, „Was hat Google dieses Jahr abgebucht?“,
-„Warum ist der Abruf bei Amazon gescheitert?“.
+Abgeholt has an MCP server, like [Haben](https://haben.app/). With it, an AI assistant like Claude Code asks about
+your invoices or starts fetches: “Fetch all new invoices”, “What did Google charge this year?”,
+“Why did the Amazon fetch fail?”.
 
-## Einrichten
+## Setting up { #einrichten }
 
-1. In Abgeholt unter **Einstellungen › KI und API** den Zugang einschalten.
-2. **Token anlegen**, einen Namen geben (etwa „Claude Code“) und die Rechte wählen:
-    - **Lesen:** Konten, Rechnungen und Zustellungen ansehen, Rechnungen herunterladen.
-    - **Abrufen:** Abrufe starten, einen genannten Code eingeben, Zustellungen erneut senden.
-    - **Rezepte entwickeln:** eigene Rezepte schreiben und testen, Portale im Fenster öffnen (siehe
-      [Rezepte entwickeln](rezepte-entwickeln.md#aus-der-app)). Nie vorausgewählt: Ein Rezept ist Code, der mit den
-      Rechten von Abgeholt läuft. Gib dieses Recht nur deinem eigenen Agenten.
-3. Das Token erscheint **nur einmal**. Der Dialog zeigt dazu den Befehl für Claude Code:
+1. In Abgeholt, switch on access under **Settings › AI and API**.
+2. **Create token**, give it a name (for example “Claude Code”) and choose the permissions:
+    - **Read:** view accounts, invoices and deliveries, download invoices.
+    - **Fetch:** start fetches, enter a code you were given, resend deliveries.
+    - **Develop recipes:** write and test your own recipes, open portals in a window (see
+      [Developing recipes](rezepte-entwickeln.md#aus-der-app)). Never preselected: a recipe is code that runs with
+      Abgeholt's permissions. Only give this permission to your own agent.
+3. The token appears **only once**. The dialog also shows the command for Claude Code:
 
 ```sh
 claude mcp add --transport http abgeholt http://localhost:4317/api/mcp --header "Authorization: Bearer abg_…"
 ```
 
-Andere Clients verbinden sich per Streamable HTTP mit `http://localhost:4317/api/mcp` und schicken den Header
+Other clients connect via Streamable HTTP to `http://localhost:4317/api/mcp` and send the header
 `Authorization: Bearer <Token>`.
 
-## Werkzeuge
+## Tools { #werkzeuge }
 
-| Werkzeug | Recht | Was es tut |
+| Tool | Permission | What it does |
 |---|---|---|
-| `uebersicht` | Lesen | Konten mit letztem Abruf und was Handeln braucht, Rechnungen gesamt und die neuesten, gescheiterte Zustellungen |
-| `konten` | Lesen | Alle Konten mit Anmeldung und letztem Abruf, Fehler mit dem Schritt des Rezepts |
-| `rechnungen` | Lesen | Rechnungen mit Filter nach Konto, Zeitraum und Suchtext, Summe in Euro, Link auf die Datei |
-| `zustellungen` | Lesen | Weitergabe an die Ziele, Gescheiterte und Wartende zuerst |
-| `abrufen` | Abrufen | Alle Konten oder ein Konto abrufen, im Hintergrund |
-| `code_eingeben` | Abrufen | Code für einen wartenden Abruf eingeben, nur einen, den du gerade genannt hast |
-| `erneut_senden` | Abrufen | Eine Zustellung sofort erneut senden |
-| `rezept_anleitung` | Entwickeln | Ablauf, Regeln und Vertrag (`contract.ts`) für ein Rezept, dazu die vorhandenen Rezepte |
-| `rezept_lesen` | Entwickeln | Quelltext und README eines eigenen oder eingebauten Rezepts |
-| `rezept_speichern` | Entwickeln | Eigenes Rezept im Datenordner speichern und sofort laden |
-| `rezept_testen` | Entwickeln | Testlauf: Rechnungen auflisten, bis zu zwei zur Probe laden, nichts speichern |
-| `portal_oeffnen` | Entwickeln | Portal in einem sichtbaren Fenster öffnen; anmelden tust du dich selbst |
-| `portal_seite`, `portal_netzwerk`, `portal_antwort` | Entwickeln | Seite, Anfragen und Antworten im Fenster lesen |
-| `portal_schliessen` | Entwickeln | Sitzung sichern, Fenster schließen |
+| `uebersicht` | Read | Accounts with last fetch and what needs action, invoice total and the newest ones, failed deliveries |
+| `konten` | Read | All accounts with sign-in and last fetch, errors with the recipe's step |
+| `rechnungen` | Read | Invoices filtered by account, period and search text, sum in euros, link to the file |
+| `zustellungen` | Read | Forwarding to the destinations, failed and waiting ones first |
+| `abrufen` | Fetch | Fetch all accounts or one account, in the background |
+| `code_eingeben` | Fetch | Enter a code for a waiting fetch, only one you have just given |
+| `erneut_senden` | Fetch | Resend a delivery right away |
+| `rezept_anleitung` | Develop | Procedure, rules and contract (`contract.ts`) for a recipe, plus the existing recipes |
+| `rezept_lesen` | Develop | Source and README of your own or a built-in recipe |
+| `rezept_speichern` | Develop | Save your own recipe in the data folder and load it right away |
+| `rezept_testen` | Develop | Test run: list invoices, download up to two as samples, save nothing |
+| `portal_oeffnen` | Develop | Open a portal in a visible window; you sign in yourself |
+| `portal_seite`, `portal_netzwerk`, `portal_antwort` | Develop | Read the page, requests and responses in the window |
+| `portal_schliessen` | Develop | Save the session, close the window |
 
-Anmelden im Portal, Captchas und Passkeys bleiben bei dir: Dafür verweist der Assistent auf Abgeholt.
+Signing in to the portal, captchas and passkeys stay with you: for those, the assistant refers you to Abgeholt.
 
-## REST mit Token
+## REST with a token { #rest-mit-token }
 
-Dieselben Tokens gelten für die [REST-API](api.md), auch von einem anderen Rechner, wenn Abgeholt dort erreichbar
-ist (`ABGEHOLT_HOST`): `Authorization: Bearer <Token>`. Mit **Lesen** jede `GET`-Anfrage außer den Einstellungen, mit
-**Abrufen** `POST /accounts/{id}/runs`, `POST /runs/all`, `POST /runs/{id}/answer` und
-`POST /deliveries/{id}/retry`. Konten, Ziele und den Zugang selbst ändert ein Token nie; Rezepte entwickeln gibt es nur über MCP.
+The same tokens work for the [REST API](api.md), also from another computer if Abgeholt is reachable there
+(`ABGEHOLT_HOST`): `Authorization: Bearer <Token>`. With **Read**, every `GET` request except the settings; with
+**Fetch**, `POST /accounts/{id}/runs`, `POST /runs/all`, `POST /runs/{id}/answer` and
+`POST /deliveries/{id}/retry`. A token never changes accounts, destinations or the access itself; developing recipes is only available via MCP.
 
-## Sicherheit
+## Security { #sicherheit }
 
-- **Aus ist aus:** Solange der Zugang ausgeschaltet ist, gilt kein Token.
-- **Nur der Fingerabdruck:** Abgeholt speichert ein Token nur als SHA-256, verschlüsselt im Datenordner.
-- **Widerrufen** wirkt sofort.
-- **Protokoll:** Die letzten 50 Aufrufe stehen unter Einstellungen, mit Token, Werkzeug bzw. Pfad und Ergebnis.
-- **Grenze:** höchstens 120 MCP-Nachrichten je Token und Minute.
-- **Rezepte entwickeln heißt Code ausführen:** Ein eigenes Rezept läuft mit den Rechten von Abgeholt, eine Sandbox
-  gibt es nicht. Darum ist das Recht nie vorausgewählt, und jedes eigene Rezept steht im Katalog unter „Eigene“ mit
-  Quelltext und Löschen. Löschen und Einreichen als Pull Request gehen nur in der Oberfläche, nie mit einem Token.
+- **Off means off:** As long as access is switched off, no token works.
+- **Only the fingerprint:** Abgeholt stores a token only as SHA-256, encrypted in the data folder.
+- **Revoking** takes effect immediately.
+- **Log:** The last 50 calls are listed under Settings, with token, tool or path, and result.
+- **Limit:** at most 120 MCP messages per token per minute.
+- **Developing recipes means running code:** your own recipe runs with Abgeholt's permissions, there is no sandbox.
+  That's why the permission is never preselected, and every own recipe is listed in the catalog under “Own” with
+  source and delete. Deleting and submitting as a pull request only work in the interface, never with a token.

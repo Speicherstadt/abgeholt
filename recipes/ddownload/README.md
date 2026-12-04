@@ -1,7 +1,7 @@
 # ddownload
 
-Holt aus **Konto › Transaktionen** die Rechnungen der Premium-Käufe als PDF (Link „PDF“ in jeder Zeile).
+Fetches the invoices of premium purchases as PDF from **Account › Transactions** (link “PDF” in every row).
 
-- **Anmelden:** im Login-Fenster. Ein automatischer Login ist nicht eingebaut.
+- **Sign-in:** in the login window. Automatic login is not built in.
 
 Zuletzt geprüft: 2026-12-01

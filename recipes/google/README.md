@@ -1,14 +1,14 @@
 # Google
 
-Holt aus dem **Google-Zahlungscenter** (pay.google.com › Aktivitäten) jede Transaktion, zu der Google eine
-**Rechnung mit ausgewiesener Umsatzsteuer** anbietet, als PDF: etwa Google One mit Gemini (Google AI Pro, Ultra),
-Speicherplatz, Google Play und den Google Store.
+Fetches from the **Google payments center** (pay.google.com › Activity) every transaction for which Google offers
+an **invoice showing VAT**, as PDF: for example Google One with Gemini (Google AI Pro, Ultra),
+storage, Google Play and the Google Store.
 
-- **Anmelden:** im Login-Fenster mit deinem Google-Konto (mit zweitem Faktor). Ein automatischer Login ist nicht
-  eingebaut: Google blockt automatisierte Anmeldungen.
-- **Ohne Rechnung:** Transaktionen, zu denen Google keine Rechnung anbietet (etwa manche Käufe bei Drittanbietern),
-  überspringt das Rezept; das Protokoll nennt ihre Anzahl.
-- **Erstattet:** Erstattete Käufe kommen mit, der Titel endet auf „(erstattet)“.
-- Jede Transaktion wird zum Prüfen kurz geöffnet; ein erster Abruf über ein Jahr dauert deshalb einige Minuten.
+- **Sign-in:** in the login window with your Google account (with second factor). Automatic login is not
+  built in: Google blocks automated sign-ins.
+- **Without invoice:** transactions for which Google offers no invoice (for example some purchases from third-party
+  providers) are skipped by the recipe; the log states how many.
+- **Refunded:** refunded purchases come along, the title ends in “(erstattet)” (refunded).
+- Every transaction is opened briefly to check it; a first fetch covering one year therefore takes a few minutes.
 
 Zuletzt geprüft: 2026-12-01

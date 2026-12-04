@@ -1,46 +1,45 @@
 ---
-description: Die Rezepte von Abgeholt – Cloudflare und Bitwarden per API, GitHub, Amazon.de, eBay.de, smartmobil.de, Google, Claude, AliExpress, Temu, Bambu Lab, Tesla, CHECK24 und ddownload im Browser – mit Voraussetzungen.
+description: The recipes of Abgeholt – Cloudflare and Bitwarden via API, GitHub, Amazon.de, eBay.de, smartmobil.de, Google, Claude, AliExpress, Temu, Bambu Lab, Tesla, CHECK24 and ddownload in the browser – with requirements.
 ---
 
-# Rezepte
+# Recipes
 
-Ein Rezept holt die Rechnungen eines Portals. Jedes liegt in einem eigenen Ordner unter
-[`recipes/`](https://github.com/Speicherstadt/abgeholt/tree/main/recipes) mit einer README zu den Voraussetzungen.
+A recipe fetches the invoices of one portal. Each one lives in its own folder under
+[`recipes/`](https://github.com/Speicherstadt/abgeholt/tree/main/recipes) with a README on the requirements.
 
 ```mermaid
 flowchart LR
-  Portal["🌐 Portal"] -->|"API oder Browser"| Rezept["📜 Rezept"]
-  Rezept --> App["📥 Abgeholt<br/>Rechnungen im Datenordner"]
-  App -->|"Datei-Webhook"| Ziele["🗄️ Belegt, 📒 Haben …"]
-  Du(["👤 du"]) -.->|"einmal anmelden"| Portal
+  Portal["🌐 Portal"] -->|"API or browser"| Rezept["📜 Recipe"]
+  Rezept --> App["📥 Abgeholt<br/>Invoices in the data folder"]
+  App -->|"File webhook"| Ziele["🗄️ Belegt, 📒 Haben …"]
+  Du(["👤 you"]) -.->|"sign in once"| Portal
 ```
 
-In der App steht unter **Rezepte** ein Katalog: Suche, Filter (Alle, In Benutzung, Eigene, Browser, API), je Portal
-eine Karte, im Detail die README und „Konto anlegen“. Dazu kommen eigene Rezepte aus deinem Datenordner
-([Rezepte entwickeln › Aus der App](rezepte-entwickeln.md#aus-der-app)); gleiche Kennung überdeckt ein eingebautes.
+In the app, **Recipes** shows a catalog: search, filters (All, In use, Own, Browser, API), one card per portal,
+and in the details the README and “Add account”. On top come your own recipes from your data folder
+([Developing recipes › From the app](rezepte-entwickeln.md#aus-der-app)); the same ID overrides a built-in one.
 
-![Rezepte in Abgeholt als Katalog: Suche, Filter und eine Karte je Portal](assets/screenshots/rezepte-hell.png#only-light)
-![Rezepte in Abgeholt als Katalog: Suche, Filter und eine Karte je Portal](assets/screenshots/rezepte-dunkel.png#only-dark)
+![Recipes in Abgeholt as a catalog: search, filters and one card per portal](assets/screenshots/rezepte-hell.png#only-light)
+![Recipes in Abgeholt as a catalog: search, filters and one card per portal](assets/screenshots/rezepte-dunkel.png#only-dark)
 
-| Portal | Art | Was abgeholt wird | Anmelden |
+| Portal | Type | What is fetched | Sign-in |
 |---|---|---|---|
-| [Cloudflare](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/cloudflare) | API | Rechnungen aller Konten, die das Token sieht | API-Token mit „Rechnungsstellungsinformationen lesen“ (Account › Billing › Read) |
-| [GitHub](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/github) | Browser | Rechnungen aus der Zahlungshistorie, bei Erstattungen die Quittung | Login-Fenster oder automatisch mit Passwort und TOTP |
-| [Amazon.de](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/amazon-de) | Browser | Rechnungen und Gutschriften je Bestellung | Login-Fenster |
-| [eBay.de](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/ebay-de) | Browser | Rechnungen gewerblicher Verkäufer, als PDF gedruckt | Login-Fenster |
-| [smartmobil.de](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/smartmobil) | Browser | Monatsrechnungen aus der Servicewelt | Login-Fenster (Servicewelt-Zugang) |
-| [Google](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/google) | Browser | Rechnungen aus dem Zahlungscenter (pay.google.com): Google One mit Gemini, Play, Store | Login-Fenster |
-| [Claude](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/claude) | Browser | Rechnungen des Claude-Abos (Pro, Max), PDF von Stripe | Login-Fenster |
-| [AliExpress](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/aliexpress) | Browser | Beleg jeder bezahlten Bestellung (Zahlung, Steuern, Zoll), als PDF gedruckt | Login-Fenster |
-| [Temu](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/temu) | Browser | Quittung jeder bezahlten Bestellung, als PDF gedruckt | Login-Fenster |
-| [Bambu Lab](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/bambulab) | Browser | Rechnungen und Gutschriften aus dem EU Store | Login-Fenster |
-| [Tesla](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/tesla) | Browser | Anzahlungs- und Abschlussrechnung, Gutschrift, Abo-Rechnungen je Fahrzeug | Login-Fenster |
-| [CHECK24](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/check24) | Browser | Versicherungsschein und Beitragsrechnung (Kfz), Rechnungen und Abschläge (Strom, Gas) | Login-Fenster |
-| [ddownload](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/ddownload) | Browser | Rechnungen der Premium-Käufe | Login-Fenster |
-| [Bitwarden](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/bitwarden) | API | Rechnungen des Abos | Persönlicher API-Schlüssel (client_id, client_secret), kein Master-Passwort |
+| [Cloudflare](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/cloudflare) | API | Invoices of all accounts the token can see | API token with “Read billing info” (Account › Billing › Read) |
+| [GitHub](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/github) | Browser | Invoices from the payment history, the receipt for refunds | Login window or automatically with password and TOTP |
+| [Amazon.de](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/amazon-de) | Browser | Invoices and credit notes per order | Login window |
+| [eBay.de](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/ebay-de) | Browser | Invoices from business sellers, printed as PDF | Login window |
+| [smartmobil.de](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/smartmobil) | Browser | Monthly invoices from the Servicewelt | Login window (Servicewelt login) |
+| [Google](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/google) | Browser | Invoices from the payments center (pay.google.com): Google One with Gemini, Play, Store | Login window |
+| [Claude](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/claude) | Browser | Invoices of the Claude subscription (Pro, Max), PDF from Stripe | Login window |
+| [AliExpress](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/aliexpress) | Browser | Receipt for every paid order (payment, taxes, customs), printed as PDF | Login window |
+| [Temu](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/temu) | Browser | Receipt for every paid order, printed as PDF | Login window |
+| [Bambu Lab](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/bambulab) | Browser | Invoices and credit notes from the EU Store | Login window |
+| [Tesla](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/tesla) | Browser | Deposit and final invoice, credit note, subscription invoices per vehicle | Login window |
+| [CHECK24](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/check24) | Browser | Insurance policy and premium invoice (car), invoices and installments (electricity, gas) | Login window |
+| [ddownload](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/ddownload) | Browser | Invoices for premium purchases | Login window |
+| [Bitwarden](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/bitwarden) | API | Invoices of the subscription | Personal API key (client_id, client_secret), no master password |
 
-**API-Rezepte** nutzen eine Schnittstelle des Portals und brechen selten. **Browser-Rezepte** gehen dorthin, wo
-du selbst klicken würdest; ändert das Portal seine Seite, muss das Rezept nachziehen – der Abruf sagt dann, in
-welchem Schritt.
+**API recipes** use an interface of the portal and rarely break. **Browser recipes** go where you would click
+yourself; if the portal changes its page, the recipe has to follow – the fetch then tells you in which step.
 
-Dein Portal fehlt? Unter **Rezepte › Rezept erstellen** baut es dein Agent mit dir ([Rezepte entwickeln](rezepte-entwickeln.md#aus-der-app)).
+Your portal is missing? Under **Recipes › Create recipe**, your agent builds it with you ([Developing recipes](rezepte-entwickeln.md#aus-der-app)).

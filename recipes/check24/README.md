@@ -1,14 +1,14 @@
 # CHECK24
 
-Holt aus dem **CHECK24 Kundenbereich** die Belege der Verträge, die über CHECK24 laufen:
+Fetches from the **CHECK24 Kundenbereich** (customer area) the documents for contracts that run through CHECK24:
 
-- **Kfz-Versicherung:** Versicherungsschein (mit der Beitragsrechnung) und Beitragsrechnungen aus den
-  Vertragsdokumenten. Grüne Karte, Bedingungen und Beratungsprotokoll sind keine Belege und bleiben weg.
-- **Strom und Gas:** PDF-Anhänge der Nachrichten des Anbieters zu Rechnung, Abschlag oder Gutschrift.
+- **Car insurance:** insurance policy (with the premium invoice) and premium invoices from the
+  contract documents. Green card, terms and consultation record are not receipts and are left out.
+- **Electricity and gas:** PDF attachments of the provider's messages about an invoice, installment or credit note.
 
-- **Anmelden:** im Login-Fenster mit dem CHECK24-Konto. Ein automatischer Login ist nicht eingebaut.
-- **Was fehlt:** Rechnungen, die der Versicherer nur in seinem eigenen Portal ablegt (etwa die Postbox von
-  neodigital), und Verträge anderer Bereiche (Handy, Internet, Kredit, Reise).
-- Strom- und Gas-Anbieter schicken dieselben PDFs meist auch per Mail; Haben kann sie dann per E-Mail-Import holen.
+- **Sign-in:** in the login window with the CHECK24 account. Automatic login is not built in.
+- **What is missing:** invoices the insurer only files in its own portal (for example the Postbox of
+  neodigital), and contracts from other areas (mobile, internet, loans, travel).
+- Electricity and gas providers usually send the same PDFs by email too; Haben can then pick them up via email import.
 
 Zuletzt geprüft: 2026-12-01

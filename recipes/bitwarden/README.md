@@ -1,17 +1,17 @@
 # Bitwarden
 
-API-Rezept: holt die Rechnungen des Abos aus dem **Rechnungsverlauf** (Einstellungen › Abonnement) als PDF, über die
-Bitwarden-API mit deinem **persönlichen API-Schlüssel**.
+API recipe: fetches the subscription invoices from the **Billing history** (Settings › Subscription) as PDF, via
+the Bitwarden API with your **personal API key**.
 
-**API-Schlüssel:** im Web-Tresor unter **Einstellungen › Sicherheit › Schlüssel › API-Schlüssel anzeigen**
-(Master-Passwort zur Bestätigung). `client_id` (beginnt mit `user.`) und `client_secret` beim Konto in Abgeholt
-eintragen. Der Schlüssel meldet nur an der API an: Das **Master-Passwort braucht Abgeholt nicht**, und der Tresor
-bleibt verschlüsselt; Rechnungen sind es nicht.
+**API key:** in the web vault under **Settings › Security › Keys › View API key**
+(master password to confirm). Enter `client_id` (starts with `user.`) and `client_secret` on the account in
+Abgeholt. The key only signs in to the API: **Abgeholt does not need the master password**, and the vault
+stays encrypted; invoices are not.
 
-- **Warum nicht über den Browser:** Der Web-Tresor hält die Anmeldung nur im offenen Tab; jeder Abruf bräuchte das
-  Master-Passwort.
-- **Nur bitwarden.com** (US-Server); für bitwarden.eu und eigene Server ist es nicht eingerichtet.
-- **Ungeprüft:** Liste und PDF-Links sind am echten Konto im Browser geprüft. Ob die API mit dem API-Schlüssel den
-  Rechnungsverlauf herausgibt, zeigt erst der erste Abruf mit einem echten Schlüssel.
+- **Why not via the browser:** the web vault only keeps the sign-in in the open tab; every fetch would need the
+  master password.
+- **Only bitwarden.com** (US server); it is not set up for bitwarden.eu and self-hosted servers.
+- **Unverified:** list and PDF links have been checked on a real account in the browser. Whether the API hands
+  out the billing history with the API key will only show with the first fetch using a real key.
 
 Zuletzt geprüft: 2026-12-01

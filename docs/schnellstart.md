@@ -1,91 +1,92 @@
 ---
-description: Abgeholt installieren und starten, das erste Konto anlegen und Rechnungen abrufen. Mit allen Einstellungen.
+description: Install and start Abgeholt, add the first account and fetch invoices. With all settings.
 ---
 
-# Schnellstart
+# Quick start
 
-## Als App
+## As an app { #als-app }
 
-Unter [Releases](https://github.com/Speicherstadt/abgeholt/releases/latest) die Datei für dein System laden
-(`abgeholt-linux-x64`, `abgeholt-windows-x64.exe`, `abgeholt-darwin-arm64` …) und einmal installieren:
+Under [Releases](https://github.com/Speicherstadt/abgeholt/releases/latest), download the file for your system
+(`abgeholt-linux-x64`, `abgeholt-windows-x64.exe`, `abgeholt-darwin-arm64` …) and install it once:
 
 ```sh
-chmod +x abgeholt-linux-x64          # unter Linux und macOS
+chmod +x abgeholt-linux-x64          # on Linux and macOS
 ./abgeholt-linux-x64 install         # Windows: abgeholt-windows-x64.exe install
 ```
 
-Das kopiert Abgeholt an einen festen Ort (`~/.local/bin/abgeholt`, unter Windows
-`%LOCALAPPDATA%\Programs\Abgeholt\abgeholt.exe`), startet es ab jetzt beim Anmelden, legt unter Linux und Windows
-einen Eintrag im Startmenü an und öffnet die Oberfläche als eigenes Fenster, ohne Adressleiste und mit eigenem
-Symbol in der Taskleiste. Dafür reicht ein Chrome, Edge, Brave oder Chromium (unter Windows Chrome, Edge oder Brave),
-sonst das Chromium, das Abgeholt für die Portale mitbringt, unter Linux zuletzt ein Browser als Flatpak (dann zeigt
-die Taskleiste unter Wayland dessen Symbol); ohne einen davon öffnet sich ein Tab im Browser. Unter **Einstellungen › Über
-Abgeholt › Öffnen als** stellst du das um. Die Oberfläche liegt immer unter <http://localhost:4317>; `abgeholt oeffnen` öffnet
-sie und startet Abgeholt, falls es nicht läuft. `abgeholt uninstall` nimmt das zurück; deine Daten bleiben.
+This copies Abgeholt to a fixed location (`~/.local/bin/abgeholt`, on Windows
+`%LOCALAPPDATA%\Programs\Abgeholt\abgeholt.exe`), starts it from now on when you log in, adds an entry to the start
+menu on Linux and Windows, and opens the interface in its own window, without an address bar and with its own icon
+in the taskbar. All it takes is Chrome, Edge, Brave or Chromium (on Windows Chrome, Edge or Brave), otherwise the
+Chromium that Abgeholt brings along for the portals, and on Linux, as a last resort, a browser as a Flatpak (the
+taskbar under Wayland then shows that browser's icon); without one of them, a browser tab opens. You can change
+this under **Settings › About › Open as**. The interface is always at <http://localhost:4317>;
+`abgeholt oeffnen` opens it and starts Abgeholt if it isn't running. `abgeholt uninstall` undoes all this; your
+data stays.
 
-**Update:** die neue Datei laden und wieder `install` aufrufen. Sie ersetzt die laufende Version und startet sie
-neu; Konten, Rechnungen und Einstellungen bleiben.
+**Update:** download the new file and run `install` again. It replaces the running version and restarts it;
+accounts, invoices and settings stay.
 
-Für die Portale braucht Abgeholt ein installiertes **Google Chrome, Microsoft Edge, Brave oder Chromium** (nicht
-als Flatpak oder Snap). Die Datei ist für Windows und macOS noch nicht signiert: Beim ersten Start warnt das System.
+For the portals, Abgeholt needs an installed **Google Chrome, Microsoft Edge, Brave or Chromium** (not as a Flatpak
+or Snap). The file isn't signed yet for Windows and macOS: the system warns you on the first start.
 
-## Aus dem Quellcode
+## From source { #aus-dem-quellcode }
 
-Voraussetzung: [Bun](https://bun.sh/) 1.4 und Git.
+Requirements: [Bun](https://bun.sh/) 1.4 and Git.
 
 ```sh
 git clone https://github.com/Speicherstadt/abgeholt && cd abgeholt
 bun install
-bunx playwright install chromium   # Browser für Browser-Rezepte, falls kein Chrome installiert ist
+bunx playwright install chromium   # browser for browser recipes, if no Chrome is installed
 bun run build
 bun run start                      # http://localhost:4317
 ```
 
-`bun run app` baut die App als eine Datei nach `out/`.
+`bun run app` builds the app as a single file into `out/`.
 
-## Das erste Konto
+## The first account { #das-erste-konto }
 
-1. **Konten › Konto anlegen**, ein [Rezept](rezepte.md) wählen und einen Namen vergeben. Fehlt dein Portal, baut dein
-   Agent das Rezept mit dir: **Rezepte › Rezept erstellen** ([Rezepte entwickeln](rezepte-entwickeln.md#aus-der-app)).
-2. Bei einem **API-Rezept** das Token eintragen; wie du es anlegst, steht beim Rezept unter „Voraussetzungen“.
-   Bei einem **Browser-Rezept** speichern und dann **Anmelden** klicken: Es öffnet sich die Login-Seite des
-   Portals ([Anmelden](anmelden.md)).
-3. **Abrufen.** Der erste Abruf geht ein Jahr zurück, jeder weitere ab dem letzten erfolgreichen Abruf (mit 31
-   Tagen Überlappung, für verspätete Rechnungen). Unter **Protokoll** siehst du jeden Schritt.
-4. Unter **Rechnungen** liegen sie dann zum Ansehen und Herunterladen; unter **Weitergabe** schickst du sie
-   [an Haben oder eine andere App](weitergabe.md).
-5. Unter **Einstellungen › Abrufen › Automatisch abrufen** holt Abgeholt täglich zur gewählten Uhrzeit alle Konten
-   ab, solange es läuft, und holt einen verpassten Abruf beim nächsten Start nach. Braucht ein Konto dich
-   (Anmeldung, Code, Fehler), meldet es sich am Desktop.
+1. **Accounts › Add account**, choose a [recipe](rezepte.md) and give it a name. If your portal is missing, your
+   agent builds the recipe with you: **Recipes › Create recipe** ([Developing recipes](rezepte-entwickeln.md#aus-der-app)).
+2. For an **API recipe**, enter the token; how to create it is described in the recipe under “Requirements”.
+   For a **browser recipe**, save and then click **Sign in**: the portal's login page opens
+   ([Signing in](anmelden.md)).
+3. **Fetch.** The first fetch goes back one year, every later one starts from the last successful fetch (with 31
+   days of overlap, for late invoices). Under **Log** you see every step.
+4. Under **Invoices** you can then view and download them; under **Forwarding** you send them
+   [to Haben or another app](weitergabe.md).
+5. Under **Settings › Fetching › Fetch automatically**, Abgeholt fetches all accounts daily at the time you choose,
+   as long as it is running, and catches up on a missed fetch at the next start. If an account needs you
+   (sign-in, code, error), it notifies you on the desktop.
 
-![Konten in Abgeholt: Amazon, Cloudflare, GitHub, Handyvertrag und eBay mit Anmeldung, letztem Abruf und Ergebnis](assets/screenshots/konten-hell.png#only-light)
-![Konten in Abgeholt, dunkles Design](assets/screenshots/konten-dunkel.png#only-dark)
+![Accounts in Abgeholt: Amazon, Cloudflare, GitHub, mobile contract and eBay with sign-in, last fetch and result](assets/screenshots/konten-hell.png#only-light)
+![Accounts in Abgeholt, dark theme](assets/screenshots/konten-dunkel.png#only-dark)
 
-## Daten und Sicherheit
+## Data and security { #daten-und-sicherheit }
 
-Abgeholt hört nur auf 127.0.0.1 und hat keine eigene Anmeldung; Anfragen von fremden Webseiten (anderer Host oder
-Origin) lehnt es ab. Alle Daten liegen im Datenordner: aus dem Quellcode `data/`, als App
-`~/.local/share/abgeholt` (Linux), `%LOCALAPPDATA%\Abgeholt` (Windows) bzw.
-`~/Library/Application Support/Abgeholt` (macOS). Die Tabelle nennt die Pfade darin:
+Abgeholt only listens on 127.0.0.1 and has no login of its own; it rejects requests from other websites (different
+host or origin). All data is in the data folder: from source `data/`, as an app
+`~/.local/share/abgeholt` (Linux), `%LOCALAPPDATA%\Abgeholt` (Windows) or
+`~/Library/Application Support/Abgeholt` (macOS). The table lists the paths inside it:
 
-| Datei | Inhalt |
+| File | Contents |
 |---|---|
-| `abgeholt.db` | SQLite: Konten, Abrufe, Rechnungen, Webhook-Ziele, Zustellungen, Einstellungen |
-| `invoices/<rezept>/` | Die Rechnungen als PDF oder XML |
-| `secret.key` | Schlüssel, mit dem Sitzungen, Tokens, Zugangsdaten und Webhook-Header (AES-256-GCM) in der Datenbank verschlüsselt sind |
-| `recipes/<id>/` | Eigene Rezepte, von dir oder deinem Agenten ([Rezepte entwickeln](rezepte-entwickeln.md#aus-der-app)); daneben `src/recipe/contract.ts`, den Vertrag, den sie importieren |
-| `fenster/` | Browserprofil des App-Fensters (Größe, Position) |
+| `abgeholt.db` | SQLite: accounts, fetches, invoices, webhook destinations, deliveries, settings |
+| `invoices/<rezept>/` | The invoices as PDF or XML |
+| `secret.key` | Key that encrypts sessions, tokens, credentials and webhook headers (AES-256-GCM) in the database |
+| `recipes/<id>/` | Your own recipes, by you or your agent ([Developing recipes](rezepte-entwickeln.md#aus-der-app)); next to them `src/recipe/contract.ts`, the contract they import |
+| `fenster/` | Browser profile of the app window (size, position) |
 
-Sichere den Datenordner als Ganzes; ohne `secret.key` sind die gespeicherten Zugänge verloren, die Rechnungen nicht.
+Back up the data folder as a whole; without `secret.key` the stored logins are lost, the invoices are not.
 
-## Einstellungen
+## Settings { #einstellungen }
 
-| Umgebungsvariable | Vorgabe | Wofür |
+| Environment variable | Default | Purpose |
 |---|---|---|
-| `ABGEHOLT_DATA` | `./data`, als App der Ordner des Systems | Datenordner |
-| `ABGEHOLT_RECIPES` | `./recipes` | Nur aus dem Quellcode: Ordner mit den eingebauten Rezepten (eigene liegen im Datenordner) |
+| `ABGEHOLT_DATA` | `./data`, as an app the system's folder | Data folder |
+| `ABGEHOLT_RECIPES` | `./recipes` | From source only: folder with the built-in recipes (your own are in the data folder) |
 | `ABGEHOLT_PORT` | `4317` | Port |
-| `ABGEHOLT_HOST` | `127.0.0.1` | Adresse; von außen nur mit [API-Token](ki-assistenten.md#rest-mit-token), ohne Token nur von localhost |
-| `ABGEHOLT_BROWSER` | – | Pfad zu Chrome oder Brave statt des Chromiums von Playwright |
-| `ABGEHOLT_HEADFUL` | – | `1`: Abrufe sichtbar laufen lassen, zur Fehlersuche |
-| `ABGEHOLT_CDP` | – | Nur zum Entwickeln: einen laufenden Browser mit Remote-Debugging nutzen |
+| `ABGEHOLT_HOST` | `127.0.0.1` | Address; from outside only with an [API token](ki-assistenten.md#rest-mit-token), without a token only from localhost |
+| `ABGEHOLT_BROWSER` | – | Path to Chrome or Brave instead of Playwright's Chromium |
+| `ABGEHOLT_HEADFUL` | – | `1`: run fetches visibly, for debugging |
+| `ABGEHOLT_CDP` | – | For development only: use a running browser with remote debugging |

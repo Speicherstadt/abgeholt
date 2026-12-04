@@ -6,8 +6,8 @@
 Abgeholt holt Rechnungen aus Online-Portalen (Rezepte unter `recipes/`, per API oder headless im Browser) und gibt
 sie per Datei-Webhook weiter, etwa an Haben. Bun, Hono, SQLite mit Drizzle, Playwright, Oberfläche in Solid 2.
 
-Die Regeln stehen einmal, in [`docs/mitwirken.md`](docs/mitwirken.md) (Beitragen) und in dieser Datei (Bauen, unten),
-auf Deutsch, für Menschen und Agenten. Der Plan steht in [`docs/plan.md`](docs/plan.md). Vor dem Start die
+Die Regeln stehen einmal, in [`docs/mitwirken.md`](docs/mitwirken.md) (Beitragen, englisch) und in dieser Datei (Bauen,
+unten), für Menschen und Agenten. Der Plan steht in [`docs/plan.md`](docs/plan.md). Vor dem Start die
 Abschnitte lesen, die die Änderung berühren.
 
 | Bereich | Wo |
@@ -62,7 +62,8 @@ Aus diesem Projekt: `checks` (alle Prüfungen), `recipe-author` (Rezept schreibe
 
 ## Arbeitsweise
 
-- Deutsch für Kommentare, Doku, Commits, Pull Requests und alles, was Nutzer sehen; Bezeichner englisch.
+- Sprache: nach dem Punkt „Language“ in [`docs/mitwirken.md`](docs/mitwirken.md) (Doku und README englisch, Zusammenarbeit
+  deutsch); Bezeichner englisch.
 - Funktional, keine Klassen; eine Datei über ~400 Zeilen und eine Funktion über ~80 werden geteilt.
 - Fremde, nicht committete Änderungen gehören jemand anderem (oft einem anderen Agenten): beim eigenen Umfang bleiben.
 - Quellen nennen, wo sie ein Detail entscheiden; GitHub-Quellen flach in ein temporäres Verzeichnis klonen.
