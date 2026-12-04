@@ -1,13 +1,14 @@
 /**
  * Öffnen als eigenes Fenster (App-Modus) oder Tab: welcher Browser das Fenster bekommt und die Einstellung dazu.
  */
+import { createServer } from "node:net";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../src/server/app.ts";
 import { fensterBefehl, fensterKlasse } from "../src/server/fenster.ts";
 import { desktopEintrag } from "../src/server/installieren.ts";
-import { oeffnenBefehl } from "../src/server/oeffnen.ts";
+import { dienstLaeuft, oeffnenBefehl } from "../src/server/oeffnen.ts";
 import { testDir } from "./helpers.ts";
 
 const URL = "http://localhost:4317";
@@ -192,4 +193,41 @@ describe("Start ohne Befehl", () => {
       await daten.cleanup();
     }
   }, 20_000);
+});
+
+describe("dienstLaeuft", () => {
+  it("hält nur eine Antwort von Abgeholt für einen laufenden Dienst, kein fremdes 404", async () => {
+    const abgeholt = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      fetch: () => Response.json({ oeffnen: "app" }),
+    });
+    const fremd = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      fetch: () => new Response("", { status: 404 }),
+    });
+    try {
+      expect(await dienstLaeuft(String(abgeholt.port))).toBe(true);
+      expect(await dienstLaeuft(String(fremd.port))).toBe(false);
+    } finally {
+      abgeholt.stop(true);
+      fremd.stop(true);
+    }
+  });
+
+  it("wartet nicht ewig auf einen Port, der annimmt, aber nie antwortet", async () => {
+    const stumm = createServer(() => {});
+    await new Promise<void>((r) => stumm.listen(0, "127.0.0.1", r));
+    const port = (stumm.address() as { port: number }).port;
+    try {
+      const ergebnis = await Promise.race([
+        dienstLaeuft(String(port)),
+        Bun.sleep(5000).then(() => "hängt"),
+      ]);
+      expect(ergebnis).toBe(false);
+    } finally {
+      stumm.close();
+    }
+  }, 10_000);
 });
