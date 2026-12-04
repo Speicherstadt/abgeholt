@@ -54,7 +54,7 @@ const isoDay = (ts: number) => new Date(ts < 1e12 ? ts * 1000 : ts).toISOString(
 export default defineBrowserRecipe({
   id: "claude",
   name: "Claude",
-  version: "1.0.0",
+  version: "1.0.1",
   loginUrl: "https://claude.ai/login",
 
   async isLoggedIn({ page }) {

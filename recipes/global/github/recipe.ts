@@ -17,7 +17,7 @@ interface GithubInvoiceData {
 export default defineBrowserRecipe({
   id: "github",
   name: "GitHub",
-  version: "1.1.0",
+  version: "1.1.1",
   loginUrl: "https://github.com/login",
 
   async isLoggedIn({ page }) {

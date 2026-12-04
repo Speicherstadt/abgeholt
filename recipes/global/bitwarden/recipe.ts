@@ -58,7 +58,7 @@ async function logIn(fetch: typeof globalThis.fetch, clientId: string, clientSec
 export default defineApiRecipe({
   id: "bitwarden",
   name: "Bitwarden",
-  version: "1.0.0",
+  version: "1.0.1",
   secrets: [
     { name: "client_id", label: "client_id of the API key (starts with user.)" },
     { name: "client_secret", label: "client_secret of the API key" },
@@ -82,7 +82,7 @@ export default defineApiRecipe({
         date: i.date.slice(0, 10),
         total: Math.round(i.amount * 100),
         currency: "USD",
-        title: "Bitwarden Abo",
+        title: "Bitwarden subscription",
         data: { pdf: i.pdfUrl },
       }));
   },

@@ -43,7 +43,7 @@ interface CloudflareInvoiceData {
 export default defineApiRecipe({
   id: "cloudflare",
   name: "Cloudflare",
-  version: "1.0.0",
+  version: "1.0.1",
   secrets: [{ name: "token", label: "API token (permission Account › Billing › Read)" }],
 
   async listInvoices({ fetch, secrets, step }, { since }) {
