@@ -146,7 +146,7 @@ on your behalf.
 <div markdown>
 **💶 No subscription**
 
-Open source under AGPL-3.0. Fetching services like GetMyInvoices cost money every month; Abgeholt runs on your computer.
+Open source under AGPL-3.0. Fetching services like GetMyInvoices cost money every month; Abgeholt is free and needs no account.
 </div>
 <div markdown>
 **🎯 Every invoice exactly once**
