@@ -3,7 +3,7 @@
  * recipes/<land>/<name>/): Sie importieren den Vertrag über ../../src/recipe/contract.ts, den Abgeholt dafür in den
  * Datenordner legt; der Quelltext eines eingebauten Rezepts kommt darum mit diesem Pfad heraus. Sie überdecken ein
  * eingebautes Rezept gleicher Kennung (Reparatur) und werden ohne Neustart neu geladen. Ein eigenes Rezept läuft mit den
- * Rechten der App; darum dürfen nur die Oberfläche und Tokens mit dem Recht „entwickeln“ sie anlegen.
+ * Rechten der App; darum dürfen nur die Oberfläche und Tokens mit dem Recht `develop` sie anlegen.
  * Teil von createService (../service.ts).
  */
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";

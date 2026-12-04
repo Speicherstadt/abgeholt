@@ -74,7 +74,9 @@ function newKey(key: string) {
 
 /**
  * Schlüssel in settings: alten lesen und entschlüsseln, unter dem neuen Namen mit neuen Feldern schreiben, alten
- * löschen. Gibt es den neuen schon, gilt er, und der alte fällt weg.
+ * löschen. Gibt es den neuen schon, gilt er, und der alte fällt weg. Lässt sich ein alter nicht entschlüsseln (etwa
+ * eine Sicherung ohne secret.key), bleibt er liegen und der Start geht weiter: verloren sind dann nur diese
+ * Einstellungen, wie bei jedem Chiffrat ohne Schlüssel.
  */
 export async function upgradeSettings(db: Db, cipher: Cipher) {
   const rows = db.select().from(settings).all();
@@ -82,9 +84,17 @@ export async function upgradeSettings(db: Db, cipher: Cipher) {
   for (const row of rows) {
     const target = newKey(row.key);
     if (!target) continue;
-    const valueCiphertext = keys.has(target.key)
-      ? null
-      : await cipher.encrypt(target.rule.convert(await cipher.decrypt(row.valueCiphertext)));
+    let valueCiphertext: string | null = null;
+    if (!keys.has(target.key)) {
+      try {
+        valueCiphertext = await cipher.encrypt(
+          target.rule.convert(await cipher.decrypt(row.valueCiphertext)),
+        );
+      } catch (error) {
+        console.warn(`Einstellung ${row.key} nicht umgestellt (nicht entschlüsselbar): ${error}`);
+        continue;
+      }
+    }
     db.transaction((tx) => {
       if (valueCiphertext)
         tx.insert(settings)
@@ -112,7 +122,10 @@ async function move(from: string, to: string, obsolete = false) {
     if (obsolete) await rm(from, { recursive: true, force: true });
     return;
   }
-  await rename(from, to);
+  // Etwa unter Windows, solange das alte App-Fenster das Profil offen hält: dann beim nächsten Start
+  await rename(from, to).catch((error) =>
+    console.warn(`${from} nicht nach ${to} umbenannt: ${error}`),
+  );
 }
 
 /**
