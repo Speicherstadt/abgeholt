@@ -5,84 +5,86 @@
  *
  *   bun scripts/app.ts linux-x64 linux-arm64 windows-x64 darwin-arm64 darwin-x64
  *
- * Ergebnis in out/: abgeholt-<ziel>[.exe].
+ * Ergebnis in out/: abgeholt-<target>[.exe].
  */
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join, relative } from "node:path";
 
 const root = join(import.meta.dirname, "..");
 const app = join(root, ".app");
-const ZIELE = ["linux-x64", "linux-arm64", "windows-x64", "darwin-arm64", "darwin-x64"] as const;
+const TARGETS = ["linux-x64", "linux-arm64", "windows-x64", "darwin-arm64", "darwin-x64"] as const;
 
-async function dateien(ordner: string): Promise<string[]> {
-  const eintraege = await readdir(ordner, { withFileTypes: true });
-  const alle = await Promise.all(
-    eintraege.map((e) =>
-      e.isDirectory() ? dateien(join(ordner, e.name)) : [join(ordner, e.name)],
+async function listFiles(folder: string): Promise<string[]> {
+  const entries = await readdir(folder, { withFileTypes: true });
+  const all = await Promise.all(
+    entries.map((e) =>
+      e.isDirectory() ? listFiles(join(folder, e.name)) : [join(folder, e.name)],
     ),
   );
-  return alle.flat().sort();
+  return all.flat().sort();
 }
 
 /** Import-Pfad aus .app/ heraus, immer mit / */
-const pfad = (datei: string) => relative(app, datei).split("\\").join("/");
+const importPath = (file: string) => relative(app, file).split("\\").join("/");
 
-async function einstiegSchreiben(version: string) {
-  const zeilen = ['import { setEmbedded } from "../src/server/embedded.ts";'];
-  const rezepte: string[] = [];
+async function writeEntry(version: string) {
+  const lines = ['import { setEmbedded } from "../src/server/embedded.ts";'];
+  const recipes: string[] = [];
   for (const id of (await readdir(join(root, "recipes"))).sort()) {
-    const ordner = join(root, "recipes", id);
+    const folder = join(root, "recipes", id);
     if (
       id.startsWith(".") ||
       id.startsWith("_") ||
-      !(await Bun.file(join(ordner, "recipe.ts")).exists())
+      !(await Bun.file(join(folder, "recipe.ts")).exists())
     )
       continue;
-    const n = rezepte.length;
-    zeilen.push(`import r${n} from "${pfad(join(ordner, "recipe.ts"))}";`);
-    const readme = await Bun.file(join(ordner, "README.md")).exists();
+    const n = recipes.length;
+    lines.push(`import r${n} from "${importPath(join(folder, "recipe.ts"))}";`);
+    const readme = await Bun.file(join(folder, "README.md")).exists();
     if (readme)
-      zeilen.push(`import t${n} from "${pfad(join(ordner, "README.md"))}" with { type: "text" };`);
-    rezepte.push(
-      `{ id: ${JSON.stringify(id)}, mod: { default: r${n} }, readme: ${readme ? `t${n}` : "null"}, source: ${JSON.stringify(await readFile(join(ordner, "recipe.ts"), "utf8"))} }`,
+      lines.push(
+        `import t${n} from "${importPath(join(folder, "README.md"))}" with { type: "text" };`,
+      );
+    recipes.push(
+      `{ id: ${JSON.stringify(id)}, mod: { default: r${n} }, readme: ${readme ? `t${n}` : "null"}, source: ${JSON.stringify(await readFile(join(folder, "recipe.ts"), "utf8"))} }`,
     );
   }
   const ui: string[] = [];
-  for (const [n, datei] of (await dateien(join(root, "dist"))).entries()) {
-    zeilen.push(`import u${n} from "${pfad(datei)}" with { type: "file" };`);
+  for (const [n, file] of (await listFiles(join(root, "dist"))).entries()) {
+    lines.push(`import u${n} from "${importPath(file)}" with { type: "file" };`);
     ui.push(
-      `${JSON.stringify(`/${relative(join(root, "dist"), datei).split("\\").join("/")}`)}: u${n}`,
+      `${JSON.stringify(`/${relative(join(root, "dist"), file).split("\\").join("/")}`)}: u${n}`,
     );
   }
-  const migrationen: string[] = [];
-  for (const [n, datei] of (await dateien(join(root, "drizzle"))).entries()) {
-    if (!/\.(sql|json)$/.test(datei) || datei.endsWith("_snapshot.json")) continue;
-    zeilen.push(`import m${n} from "${pfad(datei)}" with { type: "text" };`);
-    migrationen.push(
-      `${JSON.stringify(relative(join(root, "drizzle"), datei).split("\\").join("/"))}: m${n}`,
+  const migrations: string[] = [];
+  for (const [n, file] of (await listFiles(join(root, "drizzle"))).entries()) {
+    if (!/\.(sql|json)$/.test(file) || file.endsWith("_snapshot.json")) continue;
+    lines.push(`import m${n} from "${importPath(file)}" with { type: "text" };`);
+    migrations.push(
+      `${JSON.stringify(relative(join(root, "drizzle"), file).split("\\").join("/"))}: m${n}`,
     );
   }
   // playwright-core als Dateien, nicht als Code: Es liest zur Laufzeit Dateien relativ zu seinem Ordner
-  const pwOrdner = join(root, "node_modules", "playwright-core");
+  const pwFolder = join(root, "node_modules", "playwright-core");
   const pwVersion = (
-    JSON.parse(await readFile(join(pwOrdner, "package.json"), "utf8")) as { version: string }
+    JSON.parse(await readFile(join(pwFolder, "package.json"), "utf8")) as { version: string }
   ).version;
   const pw: string[] = [];
-  for (const [n, datei] of (await dateien(pwOrdner)).entries()) {
-    const rel = relative(pwOrdner, datei).split("\\").join("/");
+  for (const [n, file] of (await listFiles(pwFolder)).entries()) {
+    const rel = relative(pwFolder, file).split("\\").join("/");
     if (rel.startsWith("types/") || rel.endsWith(".d.ts")) continue;
-    zeilen.push(`import p${n} from "${pfad(datei)}" with { type: "file" };`);
+    lines.push(`import p${n} from "${importPath(file)}" with { type: "file" };`);
     pw.push(`${JSON.stringify(rel)}: p${n}`);
   }
-  zeilen.push(
+  lines.push(
     "",
     "setEmbedded({",
     `  version: ${JSON.stringify(version)},`,
     // Als Text eingesetzt, nicht importiert: Bun bündelt sonst denselben Pfad als Code und als Text
     `  contract: ${JSON.stringify(await readFile(join(root, "src", "recipe", "contract.ts"), "utf8"))},`,
-    `  recipes: [${rezepte.join(", ")}],`,
+    `  recipes: [${recipes.join(", ")}],`,
     `  ui: { ${ui.join(", ")} },`,
-    `  migrations: { ${migrationen.join(", ")} },`,
+    `  migrations: { ${migrations.join(", ")} },`,
     `  playwright: { version: ${JSON.stringify(pwVersion)}, files: { ${pw.join(", ")} } },`,
     "});",
     'await import("../src/server/main.ts");',
@@ -90,14 +92,15 @@ async function einstiegSchreiben(version: string) {
   );
   await rm(app, { recursive: true, force: true });
   await mkdir(app, { recursive: true });
-  await writeFile(join(app, "start.ts"), zeilen.join("\n"));
+  await writeFile(join(app, "start.ts"), lines.join("\n"));
 }
 
-async function bauen(ziel: string | null) {
-  const exe = ziel?.startsWith("windows") || (!ziel && process.platform === "win32") ? ".exe" : "";
-  const outfile = join(root, "out", `abgeholt${ziel ? `-${ziel}` : ""}${exe}`);
+async function build(target: string | null) {
+  const exe =
+    target?.startsWith("windows") || (!target && process.platform === "win32") ? ".exe" : "";
+  const outfile = join(root, "out", `abgeholt${target ? `-${target}` : ""}${exe}`);
   // Playwright nicht mitbündeln: die App lädt es aus den eingebetteten Dateien (src/recipe/playwright.ts)
-  const argumente = [
+  const args = [
     "build",
     "--compile",
     "--minify",
@@ -109,25 +112,25 @@ async function bauen(ziel: string | null) {
     "--outfile",
     outfile,
   ];
-  if (ziel) argumente.push(`--target=bun-${ziel}`);
+  if (target) args.push(`--target=bun-${target}`);
   // Unter Windows kein Konsolenfenster: Abgeholt läuft im Hintergrund, die Oberfläche im Browser
-  if (exe) argumente.push("--windows-hide-console");
-  const proc = Bun.spawn(["bun", ...argumente], {
+  if (exe) args.push("--windows-hide-console");
+  const proc = Bun.spawn(["bun", ...args], {
     cwd: root,
     stdout: "inherit",
     stderr: "inherit",
   });
   if ((await proc.exited) !== 0)
-    throw new Error(`Bauen für ${ziel ?? "dieses System"} gescheitert`);
+    throw new Error(`Bauen für ${target ?? "dieses System"} gescheitert`);
   console.log(
     `${relative(root, outfile)}: ${((await Bun.file(outfile).size) / 1e6).toFixed(0)} MB`,
   );
 }
 
-const ziele = process.argv.slice(2);
-for (const z of ziele) {
-  if (!(ZIELE as readonly string[]).includes(z))
-    throw new Error(`Unbekanntes Ziel ${z}; möglich: ${ZIELE.join(", ")}`);
+const targets = process.argv.slice(2);
+for (const t of targets) {
+  if (!(TARGETS as readonly string[]).includes(t))
+    throw new Error(`Unbekanntes Ziel ${t}; möglich: ${TARGETS.join(", ")}`);
 }
 if (!(await Bun.file(join(root, "dist", "index.html")).exists())) {
   throw new Error("Erst die Oberfläche bauen: bun run build");
@@ -135,5 +138,5 @@ if (!(await Bun.file(join(root, "dist", "index.html")).exists())) {
 const { version } = JSON.parse(await readFile(join(root, "package.json"), "utf8")) as {
   version: string;
 };
-await einstiegSchreiben(version);
-for (const ziel of ziele.length ? ziele : [null]) await bauen(ziel);
+await writeEntry(version);
+for (const ziel of targets.length ? targets : [null]) await build(ziel);
