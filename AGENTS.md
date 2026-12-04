@@ -64,9 +64,10 @@ Aus diesem Projekt: `checks` (alle Prüfungen), `recipe-author` (Rezept schreibe
 
 - Sprache: nach dem Punkt „Language“ in [`docs/mitwirken.md`](docs/mitwirken.md) (Doku und README englisch, deutsche Rezepte mit
   `-de` und deutscher README, Zusammenarbeit deutsch).
-- Bezeichner im Code englisch: Funktionen, Variablen, Typen, Komponenten, Dateinamen, Message-Schlüssel, JSON-Felder
-  der API und MCP-Werkzeuge. Kommentare deutsch. Schrittnamen der Rezepte (`ctx.step`) sind Text für Nutzer, in der
-  Sprache des Rezepts. Ein deutscher Name, den eine Änderung berührt, wird mit umbenannt.
+- Bezeichner englisch, Kommentare deutsch; was dazugehört, steht unter „Language“ in docs/mitwirken.md. Interne
+  deutsche Namen in Zeilen, die eine Änderung ohnehin ändert, werden mit umbenannt. Öffentliche Namen (MCP-Werkzeuge
+  und ihre Parameter, API-Pfade und -Felder, Umgebungsvariablen, gespeicherte Schlüssel, Tabellen und Spalten) nur in
+  einem eigenen Pull Request, mit Doku und Abschnitt „Für das Release“.
 - Funktional, keine Klassen; eine Datei über ~400 Zeilen und eine Funktion über ~80 werden geteilt.
 - Fremde, nicht committete Änderungen gehören jemand anderem (oft einem anderen Agenten): beim eigenen Umfang bleiben.
 - Quellen nennen, wo sie ein Detail entscheiden; GitHub-Quellen flach in ein temporäres Verzeichnis klonen.
@@ -75,7 +76,7 @@ Aus diesem Projekt: `checks` (alle Prüfungen), `recipe-author` (Rezept schreibe
   Komponentenbibliothek: eigene Komponenten auf nativen Elementen (`<dialog>`, Popover-API), `cn()` und
   `variants()`, Icons aus `lucide` über `Icon`.
 - Projekt: **Texte** auf Deutsch (Grundsprache) und Englisch mit Paraglide JS: in `messages/de.json` und
-  `messages/en.json`, im Code `m.schluessel()` aus `src/ui/paraglide/messages.js` (erzeugt, nicht einchecken).
+  `messages/en.json`, im Code `m.key()` aus `src/ui/paraglide/messages.js` (erzeugt, nicht einchecken).
   Keine festen Texte in Komponenten; Produktnamen mit `i18n-ignore`. Datum und Beträge über `datum`, `zeit`,
   `euro` in `src/ui/api.ts`.
 - Projekt: **Rezepte** deterministisch, Selektoren über Rolle und Text, benannte Schritte (Skill `recipe-author`).
