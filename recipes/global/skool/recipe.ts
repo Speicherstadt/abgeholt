@@ -5,7 +5,7 @@
  * abrufen (AWS WAF). Jede Rechnung liegt unter `/<Community>/--/inv/<Stripe-Rechnungs-ID>` als Webseite ohne
  * PDF-Knopf; das Rezept druckt sie als PDF. Mehrere Communities sind möglich.
  *
- * Nur lesen: Außer dem Knopf, der weitere Rechnungen nachlädt, klickt das Rezept nichts an.
+ * Nur lesen: Außer dem Knopf „Mehr laden“, der die Liste nachlädt, klickt das Rezept nichts an.
  */
 import type { Page } from "playwright";
 import type { InvoiceRef } from "../../../src/recipe/contract.ts";
@@ -69,12 +69,44 @@ async function waitUntil(page: Page, ready: () => boolean, ms: number): Promise<
   return ready();
 }
 
+/** Höchstzahl der Klicks auf „Mehr laden“ (je 20 Rechnungen) */
+const MAX_LOAD_MORE = 50;
+
 /**
- * Öffnet den Zahlungsverlauf und sammelt die Antworten von `/self/invoices`. Solange Skool weitere meldet und die
- * älteste noch nicht vor `since` liegt, lädt der Knopf unter der Liste (der einzige nach dem letzten
- * Rechnungslink, ohne Text gesucht, weil Skool in der Sprache des Kontos erscheint) die nächsten nach.
+ * Der Knopf „Mehr laden“: Er steht unter der Liste und ist der einzige sichtbare, beschriftete Knopf (Rolle
+ * `button`, nicht `submit`) nach dem letzten Rechnungslink. Gesucht über Rolle und Lage, nicht über den Text, weil
+ * Skool in der Sprache des Kontos erscheint, nicht in der des Browsers. Gibt es dort nicht genau einen solchen
+ * Knopf, null: Dann klickt das Rezept nichts.
  */
-async function loadInvoices(page: Page, since: string): Promise<SkoolInvoice[]> {
+async function loadMoreButton(page: Page) {
+  const after = await page
+    .locator(INVOICE_LINKS)
+    .last()
+    .locator("xpath=following::*[self::button or @role='button']")
+    .all();
+  const candidates = [];
+  for (const element of after) {
+    // Unsichtbare oder leere Knöpfe (Skool hat dort einen versteckten) zählen nicht
+    if (!(await element.isVisible())) continue;
+    if (!(await element.textContent())?.trim()) continue;
+    if ((await element.getAttribute("type")) === "submit") continue;
+    candidates.push(element);
+  }
+  return candidates.length === 1 ? candidates[0]! : null;
+}
+
+/**
+ * Öffnet den Zahlungsverlauf und sammelt die Antworten von `/self/invoices`. Weitere Rechnungen lädt nur der Knopf
+ * „Mehr laden“ (Paul, 2026-12-04: zählt als Lesen); sonst klickt das Rezept nichts an. Die Schleife hört auf, wenn
+ * Skool keine weiteren meldet, die älteste vor `since` liegt (nach einem erfolgreichen Abruf gibt die App das
+ * Datum des letzten Abrufs minus 31 Tage vor, meist reicht dann die erste Seite), der Knopf fehlt, keine neuen
+ * Rechnungen dazukommen oder nach `MAX_LOAD_MORE` Klicks.
+ */
+async function loadInvoices(
+  page: Page,
+  since: string,
+  log: (message: string) => void,
+): Promise<SkoolInvoice[]> {
   const invoices: SkoolInvoice[] = [];
   let responses = 0;
   let hasMore = false;
@@ -93,14 +125,27 @@ async function loadInvoices(page: Page, since: string): Promise<SkoolInvoice[]> 
   if (!(await waitUntil(page, () => responses > 0, 30_000))) {
     throw new Error("Payment history did not load");
   }
-  for (let round = 0; round < 100 && hasMore; round++) {
+  const uniqueCount = () => new Set(invoices.map((i) => i.invoice_id)).size;
+  for (let clicks = 0; hasMore; clicks++) {
     const oldest = invoices.at(-1);
     if (oldest && isoDay(oldest.invoice_created_at) < since) break;
-    const before = responses;
-    await page.locator(INVOICE_LINKS).last().locator("xpath=following::button[1]").click();
-    if (!(await waitUntil(page, () => responses > before, 30_000))) {
+    if (clicks >= MAX_LOAD_MORE) {
+      log(`Stopped after ${MAX_LOAD_MORE} clicks on "Load more"; older invoices were not read`);
+      break;
+    }
+    const button = await loadMoreButton(page);
+    if (!button) {
+      log(
+        'Skool reports more invoices, but there is no "Load more" button; older invoices were not read',
+      );
+      break;
+    }
+    const before = { responses, unique: uniqueCount() };
+    await button.click();
+    if (!(await waitUntil(page, () => responses > before.responses, 30_000))) {
       throw new Error("Payment history: more invoices did not load");
     }
+    if (uniqueCount() === before.unique) break;
   }
   // Gegenprobe: Jede Rechnung, die die Seite verlinkt, muss auch gelesen sein
   const ids = new Set(invoices.map((i) => i.invoice_id));
@@ -137,7 +182,7 @@ export default defineBrowserRecipe({
   },
 
   async listInvoices({ page, step, log }, { since }) {
-    const raw = await step("Read payment history", () => loadInvoices(page, since));
+    const raw = await step("Read payment history", () => loadInvoices(page, since, log));
     const invoices: InvoiceRef[] = [];
     const seen = new Set<string>();
     for (const entry of raw) {
