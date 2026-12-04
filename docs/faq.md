@@ -57,6 +57,8 @@ destination with an upload interface. With [Haben](https://haben.app/) it's just
 
 ## And GetMyInvoices? { #und-getmyinvoices }
 
-Services like that fetch invoices as a cloud service with a subscription; your portal logins are stored with the
-provider for this. Abgeholt does the same on your side, free of charge, and the recipes are open: you see exactly
-what a recipe does.
+GetMyInvoices is a cloud service with a subscription that also fetches on your computer with a desktop app – portals
+often block fetching from a data center –; the invoices then end up in its cloud. Abgeholt fetches on your
+computer as well, but it is open source and free, needs no account with us, keeps the invoices in your data folder and hands
+them on via file webhook to where you want them. The recipes are open – you see exactly what one does – and a missing
+portal is built by your own AI agent.
