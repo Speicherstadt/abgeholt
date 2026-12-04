@@ -139,4 +139,4 @@ const { version } = JSON.parse(await readFile(join(root, "package.json"), "utf8"
   version: string;
 };
 await writeEntry(version);
-for (const ziel of targets.length ? targets : [null]) await build(ziel);
+for (const target of targets.length ? targets : [null]) await build(target);
