@@ -253,8 +253,6 @@ for your own recipes, [Developing recipes](https://speicherstadt.org/abgeholt/re
 [![Playwright](https://img.shields.io/badge/Playwright-2ead33?logo=playwright&logoColor=white)](https://playwright.dev)
 [![SQLite](https://img.shields.io/badge/SQLite-Drizzle-003b57?logo=sqlite&logoColor=white)](https://orm.drizzle.team)
 
-Requirements: Bun 1.4 and Git; Playwright brings Chromium along (`bunx playwright install chromium`).
-
 ```sh
 bun install
 bun run dev                # server with --watch and Vite on http://localhost:5173
@@ -287,8 +285,6 @@ Abgeholt is a German project: issues and pull requests are in German; issues in 
 <div align="center">
 
 ⭐ **Like Abgeholt?** A [star on GitHub](https://github.com/Speicherstadt/abgeholt) helps others find it.
-
-[Report a bug](https://github.com/Speicherstadt/abgeholt/issues/new?template=fehler.yml) &nbsp;·&nbsp; [Suggest an idea](https://github.com/Speicherstadt/abgeholt/issues/new?template=funktionswunsch.yml) &nbsp;·&nbsp; [Try the demo](https://speicherstadt.org/abgeholt/demo/)
 
 More open source apps for your own server, such as the bookkeeping app [Haben](https://haben.app/): **[speicherstadt.org](https://speicherstadt.org)**
 
