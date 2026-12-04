@@ -25,7 +25,8 @@ Regeln:
 - Keine persönlichen Daten ins Rezept oder die README: keine Namen, Kundennummern, Rechnungsnummern, Adressen,
   Mitschnitte. Was du in Seite und Netzwerk siehst, ist privat.
 - Nur lesen: nichts bestellen, kündigen, bestätigen oder Einstellungen ändern; im Fenster nur navigieren.
-- Jeder Schritt mit Namen: await ctx.step("Rechnungsliste öffnen", () => …).
+- Jeder Schritt mit Namen in der Sprache des Rezepts: await ctx.step("Rechnungsliste öffnen", () => …); Bezeichner
+  im Code englisch.
 - Imports nur: import { defineBrowserRecipe } from "../../src/recipe/contract.ts" (bzw. defineApiRecipe) und
   import type … from "playwright". Alles andere gibt die App über ctx.
 - Format wie im Repo (Biome: 2 Leerzeichen, doppelte Anführungszeichen, Semikolons, höchstens 100 Zeichen je Zeile),

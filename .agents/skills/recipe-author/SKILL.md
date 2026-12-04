@@ -29,7 +29,8 @@ den Weg einmal, das Rezept spielt ihn danach immer gleich ab. Vertrag: `src/reci
   des Portals (im Netzwerk-Tab sichtbar, mit der Sitzung über `ctx.context.request` abrufbar). Keine
   generierten Klassen oder tiefen CSS-Pfade.
 - **Jeder Schritt hat einen Namen:** `await ctx.step("Rechnungsliste öffnen", () => …)`. Bricht er, steht der
-  Name im Fehlerbericht. Kleine Schritte, sprechende Namen, deutsch.
+  Name im Fehlerbericht. Kleine Schritte, sprechende Namen in der Sprache des Rezepts (deutsch bei `-de`, sonst
+  englisch); Bezeichner im Code englisch.
 - **Stabile IDs:** `id` ist die Rechnungsnummer oder eine andere Kennung, die sich nie ändert; Abgeholt lädt
   jede ID je Rezept nur einmal und gibt sie als `externalId` `<rezept>:<id>` an Haben (höchstens 100 Zeichen).
 - **Datum** als `JJJJ-MM-TT`, **Betrag** in ganzen Cent (`total`), Währung nur, wenn nicht EUR.
