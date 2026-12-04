@@ -52,7 +52,7 @@ export default defineBrowserRecipe({
       );
     }
     if (path() === "/sessions/two-factor/app") {
-      const code = hasTotp ? totp() : await ask.code("2FA-Code für GitHub (Authenticator-App)");
+      const code = hasTotp ? totp() : await ask.code("2FA code for GitHub (authenticator app)");
       await step("Enter 2FA code", async () => {
         await page.getByRole("textbox", { name: /authentication code/i }).fill(code);
         // Bei sechs Ziffern sendet GitHub das Formular meist selbst ab
@@ -69,7 +69,7 @@ export default defineBrowserRecipe({
       const code = await mail.code({
         from: "github.com",
         subject: /verify|device|gerät/i,
-        label: "Bestätigungscode aus der E-Mail von GitHub",
+        label: "Verification code from GitHub's email",
       });
       await step("Verify device", async () => {
         await page.getByRole("textbox", { name: /verification code/i }).fill(code);
@@ -118,7 +118,7 @@ export default defineBrowserRecipe({
           date: row.date,
           total: cents,
           currency: "USD",
-          title: row.refund ? "GitHub Erstattung" : "GitHub Zahlung",
+          title: row.refund ? "GitHub refund" : "GitHub payment",
           data: {
             receiptPath: row.receiptPath,
             invoicePath: row.refund ? null : row.invoicePath,
@@ -140,12 +140,12 @@ export default defineBrowserRecipe({
     if (data.invoicePath) {
       const file = await step("Download invoice", () => fetchFile(data.invoicePath!));
       if (file.status === 200 && file.contentType.includes("pdf")) {
-        return { bytes: file.bytes, filename: `github-rechnung-${invoice.date}.pdf` };
+        return { bytes: file.bytes, filename: `github-invoice-${invoice.date}.pdf` };
       }
     }
     // Erstattungen (und Zahlungen ohne Rechnung): die Quittung
     const receipt = await step("Download receipt", () => fetchFile(`${data.receiptPath}.pdf`));
     if (receipt.status !== 200) throw new Error(`Receipt: HTTP ${receipt.status}`);
-    return { bytes: receipt.bytes, filename: `github-quittung-${invoice.date}.pdf` };
+    return { bytes: receipt.bytes, filename: `github-receipt-${invoice.date}.pdf` };
   },
 });

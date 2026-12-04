@@ -60,8 +60,8 @@ export default defineApiRecipe({
   name: "Bitwarden",
   version: "1.0.0",
   secrets: [
-    { name: "client_id", label: "client_id des API-Schlüssels (beginnt mit user.)" },
-    { name: "client_secret", label: "client_secret des API-Schlüssels" },
+    { name: "client_id", label: "client_id of the API key (starts with user.)" },
+    { name: "client_secret", label: "client_secret of the API key" },
   ],
 
   async listInvoices({ fetch, secrets, step }, { since }) {

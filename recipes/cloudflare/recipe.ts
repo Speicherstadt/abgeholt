@@ -44,7 +44,7 @@ export default defineApiRecipe({
   id: "cloudflare",
   name: "Cloudflare",
   version: "1.0.0",
-  secrets: [{ name: "token", label: "API-Token (Berechtigung Account › Billing › Read)" }],
+  secrets: [{ name: "token", label: "API token (permission Account › Billing › Read)" }],
 
   async listInvoices({ fetch, secrets, step }, { since }) {
     const get = async <T>(path: string, query: Record<string, string | number> = {}) => {
@@ -83,7 +83,7 @@ export default defineApiRecipe({
             date,
             total: typeof item.amount === "number" ? Math.round(item.amount * 100) : undefined,
             currency: item.currency?.toUpperCase(),
-            title: doctype === "invoice" ? "Cloudflare Rechnung" : `Cloudflare ${doctype}`,
+            title: doctype === "invoice" ? "Cloudflare invoice" : `Cloudflare ${doctype}`,
             data: {
               accountId: account.id,
               invoiceId: item.invoice_id,

@@ -142,10 +142,10 @@ export default defineBrowserRecipe({
         date,
         total: parseAmount(row.text),
         currency: "EUR",
-        title: row.shop ? `AliExpress: ${row.shop}` : "AliExpress Bestellung",
+        title: row.shop ? `AliExpress: ${row.shop}` : "AliExpress order",
       });
     }
-    log(`${invoices.length} Bestellungen mit Beleg, ${withoutReceipt} unbezahlt oder abgebrochen`);
+    log(`${invoices.length} orders with receipt, ${withoutReceipt} unpaid or cancelled`);
     return invoices;
   },
 

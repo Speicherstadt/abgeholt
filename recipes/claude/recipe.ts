@@ -101,7 +101,7 @@ export default defineBrowserRecipe({
         token = next_page;
       }
     }
-    log(`${invoices.length} Rechnungen in ${orgs.length} Organisationen`);
+    log(`${invoices.length} invoices in ${orgs.length} organizations`);
     return invoices;
   },
 

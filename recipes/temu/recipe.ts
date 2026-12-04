@@ -90,10 +90,10 @@ export default defineBrowserRecipe({
         date,
         total: parseAmount(b.price_desc?.display_amount),
         currency: b.price_desc?.currency || "EUR",
-        title: "Temu Bestellung",
+        title: "Temu order",
       });
     }
-    log(`${invoices.length} Bestellungen mit Quittung, ${withoutReceipt} unbezahlt oder storniert`);
+    log(`${invoices.length} orders with receipt, ${withoutReceipt} unpaid or cancelled`);
     return invoices;
   },
 

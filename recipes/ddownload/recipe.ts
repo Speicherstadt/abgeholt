@@ -98,7 +98,7 @@ export default defineBrowserRecipe({
         data: { url: row.url },
       });
     }
-    log(`${invoices.length} Rechnungen`);
+    log(`${invoices.length} invoices`);
     return invoices;
   },
 
