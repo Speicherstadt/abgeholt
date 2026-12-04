@@ -7,15 +7,15 @@ import { m } from "./paraglide/messages.js";
 import { chooseTheme, THEMES, type Theme, theme } from "./theme.ts";
 
 const NAMES: Record<Theme, () => string> = {
-  system: m.thema_system,
-  hell: m.thema_hell,
-  dunkel: m.thema_dunkel,
+  system: m.theme_system,
+  hell: m.theme_light,
+  dunkel: m.theme_dark,
 };
 const ICONS = { system: Monitor, hell: Sun, dunkel: Moon } as const;
 
 export const ThemePicker = (props: { class?: string }) => (
   <fieldset
-    aria-label={m.thema_label()}
+    aria-label={m.theme_label()}
     class={cn(
       "grid grid-cols-3 gap-0.5 rounded-md border border-border bg-background p-0.5",
       props.class,

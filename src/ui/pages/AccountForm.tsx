@@ -14,29 +14,29 @@ const RAW_INPUT = { spellcheck: false, autocapitalize: "off" } as const;
 
 const AutoLogin = (props: { savedHint: (name: string) => string | undefined }) => (
   <fieldset class="flex flex-col gap-3 rounded-lg border border-border p-4">
-    <legend class="px-1 font-medium">{m.auto_login_titel()}</legend>
-    <p class="text-muted-foreground">{m.auto_login_hinweis()}</p>
+    <legend class="px-1 font-medium">{m.auto_login_title()}</legend>
+    <p class="text-muted-foreground">{m.auto_login_hint()}</p>
     <Input
-      label={m.feld_benutzer()}
+      label={m.field_user()}
       name="secret:login.username"
       autocomplete="off"
       {...RAW_INPUT}
       hint={props.savedHint("login.username")}
     />
     <Input
-      label={m.feld_passwort()}
+      label={m.field_password()}
       name="secret:login.password"
       type="password"
       autocomplete="new-password"
       hint={props.savedHint("login.password")}
     />
     <Input
-      label={m.feld_totp()}
+      label={m.field_totp()}
       name="secret:login.totp"
       type="password"
       autocomplete="off"
       {...RAW_INPUT}
-      hint={props.savedHint("login.totp") ?? m.totp_hinweis()}
+      hint={props.savedHint("login.totp") ?? m.totp_hint()}
     />
   </fieldset>
 );
@@ -55,7 +55,7 @@ export const AccountForm = (props: {
   const [confirmDelete, setConfirmDelete] = createSignal(false);
   const save = createAction();
   const savedHint = (name: string) =>
-    props.account?.secretNames.includes(name) ? m.gespeichert_loeschbar() : undefined;
+    props.account?.secretNames.includes(name) ? m.saved_deletable() : undefined;
 
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
@@ -77,7 +77,7 @@ export const AccountForm = (props: {
   return (
     <Dialog
       open
-      title={props.account ? m.konto_bearbeiten() : m.konto_anlegen()}
+      title={props.account ? m.account_edit() : m.account_add()}
       onClose={props.onDone}
       actions={
         <>
@@ -87,14 +87,14 @@ export const AccountForm = (props: {
               class="me-auto text-danger"
               onClick={() => setConfirmDelete(true)}
             >
-              {m.loeschen()}
+              {m.delete()}
             </Button>
           </Show>
           <Button variant="outline" onClick={props.onDone}>
-            {m.abbrechen()}
+            {m.cancel()}
           </Button>
           <Button type="submit" form="konto-formular" disabled={save.running()}>
-            {m.speichern()}
+            {m.save()}
           </Button>
         </>
       }
@@ -102,7 +102,7 @@ export const AccountForm = (props: {
       <form id="konto-formular" class="flex flex-col gap-4" onSubmit={submit}>
         <ErrorMessage text={save.error()} />
         <Select
-          label={m.feld_rezept()}
+          label={m.field_recipe()}
           name="recipeId"
           disabled={Boolean(props.account)}
           onChange={(e) => setRecipeId(e.currentTarget.value)}
@@ -110,20 +110,20 @@ export const AccountForm = (props: {
           <For each={props.recipes}>
             {(r) => (
               <option value={r.id} selected={r.id === recipeId()}>
-                {r.name} ({r.kind === "api" ? m.art_api() : m.art_browser()})
+                {r.name} ({r.kind === "api" ? m.kind_api() : m.kind_browser()})
               </option>
             )}
           </For>
         </Select>
         <Input
-          label={m.feld_name()}
+          label={m.field_name()}
           name="name"
           required
           {...RAW_INPUT}
           value={props.account?.name ?? recipe()?.name ?? ""}
         />
         <Show when={recipe()?.kind === "browser"}>
-          <p class="text-muted-foreground">{m.browser_hinweis()}</p>
+          <p class="text-muted-foreground">{m.browser_hint()}</p>
         </Show>
         <Show when={recipe()?.autoLogin}>
           <AutoLogin savedHint={savedHint} />
@@ -137,14 +137,14 @@ export const AccountForm = (props: {
               autocomplete="off"
               {...RAW_INPUT}
               required={!props.account}
-              hint={props.account?.secretNames.includes(s.name) ? m.gespeichert() : undefined}
+              hint={props.account?.secretNames.includes(s.name) ? m.saved() : undefined}
             />
           )}
         </For>
         <Show when={recipe()?.readme}>
           {(readme) => (
             <details class="rounded-lg border border-border px-4 py-3">
-              <summary class="cursor-pointer font-medium">{m.voraussetzungen()}</summary>
+              <summary class="cursor-pointer font-medium">{m.requirements()}</summary>
               <Markdown text={readme()} class="mt-3 text-muted-foreground" />
             </details>
           )}
@@ -153,9 +153,9 @@ export const AccountForm = (props: {
       <Show when={confirmDelete() && props.account}>
         {(account) => (
           <ConfirmDialog
-            title={m.konto_loeschen_titel()}
-            text={m.konto_loeschen_frage({ name: account().name })}
-            confirmLabel={m.loeschen()}
+            title={m.account_delete_title()}
+            text={m.account_delete_question({ name: account().name })}
+            confirmLabel={m.delete()}
             onCancel={() => setConfirmDelete(false)}
             onConfirm={async () => {
               await api.deleteAccount(account().id);

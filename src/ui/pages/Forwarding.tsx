@@ -62,8 +62,8 @@ export const Forwarding = () => {
   return (
     <>
       <PageHeader
-        title={m.weitergabe_titel()}
-        description={m.weitergabe_intro()}
+        title={m.forwarding_title()}
+        description={m.forwarding_intro()}
         actions={
           <>
             <Button
@@ -71,18 +71,18 @@ export const Forwarding = () => {
               onClick={() => setForm({ kind: "target", webhook: null, draft: emptyDraft() })}
             >
               <Icon icon={Plus} />
-              {m.anderes_ziel()}
+              {m.other_target()}
             </Button>
             <Button
               variant="outline"
               onClick={() => setForm({ kind: "template", template: "belegt" })}
             >
               <Icon icon={Archive} />
-              {m.belegt_anbinden()}
+              {m.belegt_connect()}
             </Button>
             <Button onClick={() => setForm({ kind: "template", template: "haben" })}>
               <Icon icon={Send} />
-              {m.haben_anbinden()}
+              {m.haben_connect()}
             </Button>
           </>
         }
@@ -90,10 +90,10 @@ export const Forwarding = () => {
       <ErrorMessage text={action.error()} />
       <StatusMessage text={notice()} />
       <Loading fallback={<LoadingText />}>
-        <Section title={m.ziele_titel()}>
-          <Show when={webhooks().data.length > 0} fallback={<Empty>{m.webhooks_leer()}</Empty>}>
+        <Section title={m.targets_title()}>
+          <Show when={webhooks().data.length > 0} fallback={<Empty>{m.webhooks_empty()}</Empty>}>
             <Panel>
-              <ul class="divide-y divide-border" aria-label={m.ziele_titel()}>
+              <ul class="divide-y divide-border" aria-label={m.targets_title()}>
                 <For each={webhooks().data}>
                   {(webhook) => (
                     <Target
@@ -102,9 +102,7 @@ export const Forwarding = () => {
                       onSend={() =>
                         runAction(async () => {
                           const { queued } = await api.sendExisting(webhook.id);
-                          setNotice(
-                            m.vorhandene_eingereiht({ anzahl: queued, ziel: webhook.name }),
-                          );
+                          setNotice(m.existing_queued({ count: queued, target: webhook.name }));
                         })
                       }
                       onEdit={() => setForm({ kind: "target", webhook, draft: draftFrom(webhook) })}
@@ -116,26 +114,26 @@ export const Forwarding = () => {
           </Show>
         </Section>
         <Section
-          title={m.zustellungen_titel()}
+          title={m.deliveries_title()}
           action={
             <Button size="sm" variant="outline" onClick={reload}>
               <Icon icon={RefreshCw} />
-              {m.aktualisieren()}
+              {m.refresh()}
             </Button>
           }
         >
-          <Show when={deliveries().length > 0} fallback={<Empty>{m.zustellungen_leer()}</Empty>}>
+          <Show when={deliveries().length > 0} fallback={<Empty>{m.deliveries_empty()}</Empty>}>
             <div class="rounded-lg border border-border">
-              <Table caption={m.zustellungen_titel()}>
+              <Table caption={m.deliveries_title()}>
                 <Thead>
                   <Tr>
-                    <Th class="ps-4">{m.spalte_rechnung()}</Th>
-                    <Th>{m.spalte_ziel()}</Th>
-                    <Th>{m.spalte_stand()}</Th>
-                    <Th class="text-end">{m.spalte_versuche()}</Th>
-                    <Th>{m.spalte_antwort()}</Th>
+                    <Th class="ps-4">{m.column_invoice()}</Th>
+                    <Th>{m.column_target()}</Th>
+                    <Th>{m.column_state()}</Th>
+                    <Th class="text-end">{m.column_attempts()}</Th>
+                    <Th>{m.column_response()}</Th>
                     <Th class="pe-4 text-end">
-                      <span class="sr-only">{m.spalte_aktion()}</span>
+                      <span class="sr-only">{m.column_action()}</span>
                     </Th>
                   </Tr>
                 </Thead>
@@ -186,7 +184,7 @@ const Target = (props: {
       <span class="flex flex-wrap items-center gap-2">
         <span class="font-medium">{props.webhook.name}</span>
         <Show when={!props.webhook.enabled}>
-          <Badge>{m.ziel_aus()}</Badge>
+          <Badge>{m.target_off()}</Badge>
         </Show>
       </span>
       <span
@@ -197,22 +195,22 @@ const Target = (props: {
         {props.webhook.url}
       </span>
       <span class="text-meta text-muted-foreground">
-        {m.zustellungen_zahlen({
-          zugestellt: props.webhook.deliveries.sent ?? 0,
-          wartend: props.webhook.deliveries.pending ?? 0,
-          gescheitert: props.webhook.deliveries.failed ?? 0,
+        {m.deliveries_counts({
+          delivered: props.webhook.deliveries.sent ?? 0,
+          pending: props.webhook.deliveries.pending ?? 0,
+          failed: props.webhook.deliveries.failed ?? 0,
         })}
       </span>
     </div>
     <div class="flex flex-wrap items-center gap-1">
       <Button size="sm" variant="outline" disabled={props.locked} onClick={props.onSend}>
-        {m.vorhandene_senden()}
+        {m.existing_send()}
       </Button>
       <Button
         size="sm"
         variant="icon"
-        aria-label={m.bearbeiten_fuer({ name: props.webhook.name })}
-        title={m.bearbeiten()}
+        aria-label={m.edit_for({ name: props.webhook.name })}
+        title={m.edit()}
         onClick={props.onEdit}
       >
         <Icon icon={Pencil} />
@@ -250,7 +248,7 @@ const DeliveryRow = (props: {
     <Td class="pe-4 text-end">
       <Show when={props.delivery.status !== "sent"}>
         <Button size="sm" variant="outline" disabled={props.locked} onClick={props.onSend}>
-          {m.jetzt_senden()}
+          {m.send_now()}
         </Button>
       </Show>
     </Td>
@@ -259,11 +257,11 @@ const DeliveryRow = (props: {
 
 const DeliveryResponse = (props: { delivery: Delivery }) => {
   const d = () => props.delivery;
-  const nextAttempt = () => m.naechster_versuch({ zeit: formatDateTime(d().nextAttemptAt) });
+  const nextAttempt = () => m.next_attempt({ time: formatDateTime(d().nextAttemptAt) });
   return (
     <span class="line-clamp-2 break-words" title={d().lastError ?? undefined}>
       {d().status === "sent"
-        ? m.angenommen_am({ zeit: formatDateTime(d().deliveredAt) })
+        ? m.accepted_at({ time: formatDateTime(d().deliveredAt) })
         : [d().lastError, d().status === "pending" ? nextAttempt() : null]
             .filter(Boolean)
             .join(" · ")}

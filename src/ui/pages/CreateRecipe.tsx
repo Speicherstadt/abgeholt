@@ -10,21 +10,21 @@ import { CopyField } from "./Shared.tsx";
 export const CreateRecipe = (props: { portal: string; onClose: () => void }) => {
   const [portal, setPortal] = createSignal(props.portal);
   const [copied, setCopied] = createSignal(false);
-  const task = () => m.erstellen_auftrag({ portal: portal().trim() || m.erstellen_portal_leer() });
+  const task = () => m.create_task({ portal: portal().trim() || m.create_portal_empty() });
   return (
     <Dialog
       open
-      title={m.erstellen_titel()}
+      title={m.create_title()}
       onClose={props.onClose}
       actions={
         <Button variant="outline" onClick={props.onClose}>
-          {m.schliessen()}
+          {m.close()}
         </Button>
       }
     >
       <ol class="flex flex-col gap-5">
         <Step number={1}>
-          <span>{m.erstellen_schritt_1()}</span>
+          <span>{m.create_step_1()}</span>
           <Button
             size="sm"
             variant="outline"
@@ -33,14 +33,14 @@ export const CreateRecipe = (props: { portal: string; onClose: () => void }) => 
               goTo("einstellungen", "ki");
             }}
           >
-            {m.erstellen_zugang()}
+            {m.create_access()}
           </Button>
         </Step>
         <Step number={2}>
           <Input
             class="w-full"
-            label={m.erstellen_portal()}
-            hint={m.erstellen_portal_hinweis()}
+            label={m.create_portal()}
+            hint={m.create_portal_hint()}
             value={portal()}
             spellcheck={false}
             autocapitalize="off"
@@ -50,15 +50,15 @@ export const CreateRecipe = (props: { portal: string; onClose: () => void }) => 
             }}
           />
           <CopyField
-            label={m.erstellen_schritt_2()}
+            label={m.create_step_2()}
             text={task()}
             prose
             copied={copied()}
             onCopy={() => void navigator.clipboard.writeText(task()).then(() => setCopied(true))}
           />
         </Step>
-        <Step number={3}>{m.erstellen_schritt_3()}</Step>
-        <Step number={4}>{m.erstellen_schritt_4()}</Step>
+        <Step number={3}>{m.create_step_3()}</Step>
+        <Step number={4}>{m.create_step_4()}</Step>
       </ol>
     </Dialog>
   );

@@ -10,13 +10,13 @@ import { ConfirmDialog, createAction, ErrorMessage } from "./Shared.tsx";
 
 /** Beschreibung je Platzhalter in der Sprache der Oberfläche; unbekannte zeigen den Text vom Server */
 const PLACEHOLDER_TEXT: Record<string, () => string> = {
-  recipe: m.platzhalter_recipe,
-  recipe_name: m.platzhalter_recipe_name,
-  account: m.platzhalter_account,
-  invoice_id: m.platzhalter_invoice_id,
-  date: m.platzhalter_date,
-  title: m.platzhalter_title,
-  filename: m.platzhalter_filename,
+  recipe: m.placeholder_recipe,
+  recipe_name: m.placeholder_recipe_name,
+  account: m.placeholder_account,
+  invoice_id: m.placeholder_invoice_id,
+  date: m.placeholder_date,
+  title: m.placeholder_title,
+  filename: m.placeholder_filename,
 };
 
 /** „Name: Wert“ bzw. „name=wert“ je Zeile in ein Objekt */
@@ -55,11 +55,11 @@ const TEMPLATES = {
       externalId: "{{recipe}}:{{invoice_id}}",
       dateiname: "{{recipe}} {{date}} {{invoice_id}}",
     },
-    title: m.haben_anbinden,
+    title: m.haben_connect,
     intro: m.haben_intro,
-    address: m.haben_adresse,
-    addressHint: m.haben_adresse_hinweis,
-    tokenHint: m.haben_token_hinweis,
+    address: m.haben_address,
+    addressHint: m.haben_address_hint,
+    tokenHint: m.haben_token_hint,
   },
   belegt: {
     name: "Belegt",
@@ -67,11 +67,11 @@ const TEMPLATES = {
     example: "https://belegt.example.de",
     path: "/api/dokumente",
     params: {},
-    title: m.belegt_anbinden,
+    title: m.belegt_connect,
     intro: m.belegt_intro,
-    address: m.belegt_adresse,
-    addressHint: m.belegt_adresse_hinweis,
-    tokenHint: m.belegt_token_hinweis,
+    address: m.belegt_address,
+    addressHint: m.belegt_address_hint,
+    tokenHint: m.belegt_token_hint,
   },
 } satisfies Record<Template, unknown>;
 
@@ -84,7 +84,7 @@ export const TemplateDialog = (props: { template: Template; onDone: () => void }
     const address = String(form.get("adresse")).trim().replace(/\/+$/, "");
     const token = String(form.get("token")).trim();
     const ok = await save.run(async () => {
-      if (isUnfilled(address) || isUnfilled(token)) throw new Error(m.haben_platzhalter_fehler());
+      if (isUnfilled(address) || isUnfilled(token)) throw new Error(m.haben_placeholder_error());
       await api.createWebhook({
         name: v().name,
         url: `${address}${v().path}`,
@@ -104,10 +104,10 @@ export const TemplateDialog = (props: { template: Template; onDone: () => void }
       actions={
         <>
           <Button variant="outline" onClick={props.onDone}>
-            {m.abbrechen()}
+            {m.cancel()}
           </Button>
           <Button type="submit" form="vorlage-formular" disabled={save.running()}>
-            {m.anbinden()}
+            {m.connect()}
           </Button>
         </>
       }
@@ -169,7 +169,7 @@ export const draftFrom = (webhook: Webhook): Draft => ({
 
 const PlaceholderList = (props: { placeholders: Record<string, string> }) => (
   <details class="rounded-lg border border-border px-4 py-3">
-    <summary class="cursor-pointer font-medium">{m.platzhalter()}</summary>
+    <summary class="cursor-pointer font-medium">{m.placeholders()}</summary>
     <dl class="mt-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-muted-foreground">
       <For each={Object.entries(props.placeholders)}>
         {(entry) => (
@@ -212,7 +212,7 @@ export const WebhookForm = (props: {
   return (
     <Dialog
       open
-      title={props.webhook ? m.ziel_bearbeiten() : m.ziel_anlegen()}
+      title={props.webhook ? m.target_edit() : m.target_add()}
       onClose={props.onDone}
       actions={
         <>
@@ -222,26 +222,26 @@ export const WebhookForm = (props: {
               class="me-auto text-danger"
               onClick={() => setConfirmDelete(true)}
             >
-              {m.loeschen()}
+              {m.delete()}
             </Button>
           </Show>
           <Button variant="outline" onClick={props.onDone}>
-            {m.abbrechen()}
+            {m.cancel()}
           </Button>
           <Button type="submit" form="webhook-formular" disabled={save.running()}>
-            {m.speichern()}
+            {m.save()}
           </Button>
         </>
       }
     >
       <form id="webhook-formular" class="flex flex-col gap-4" onSubmit={submit}>
         <Show when={!props.webhook}>
-          <p class="text-muted-foreground">{m.ziel_intro()}</p>
+          <p class="text-muted-foreground">{m.target_intro()}</p>
         </Show>
         <ErrorMessage text={save.error()} />
-        <Input label={m.feld_name()} name="name" required value={props.draft.name} />
+        <Input label={m.field_name()} name="name" required value={props.draft.name} />
         <Input
-          label={m.feld_url()}
+          label={m.field_url()}
           name="url"
           type="url"
           required
@@ -250,14 +250,14 @@ export const WebhookForm = (props: {
           value={props.draft.url}
         />
         <Textarea
-          label={m.feld_header()}
+          label={m.field_headers()}
           name="headers"
           rows={2}
           value={props.draft.headers}
-          hint={props.webhook ? m.header_hinweis_bearbeiten() : m.header_hinweis_neu()}
+          hint={props.webhook ? m.headers_hint_edit() : m.headers_hint_new()}
         />
         <Input
-          label={m.feld_datei_feld()}
+          label={m.field_file_field()}
           name="fileField"
           required
           spellcheck={false}
@@ -265,11 +265,11 @@ export const WebhookForm = (props: {
           value={props.draft.fileField}
         />
         <Textarea
-          label={m.feld_parameter()}
+          label={m.field_parameters()}
           name="params"
           rows={4}
           value={props.draft.params}
-          hint={m.parameter_hinweis()}
+          hint={m.parameters_hint()}
         />
         <label class="flex min-h-9 items-center gap-2">
           <input
@@ -278,16 +278,16 @@ export const WebhookForm = (props: {
             class="size-4 accent-primary"
             checked={props.webhook?.enabled ?? true}
           />
-          {m.eingeschaltet()}
+          {m.enabled()}
         </label>
         <PlaceholderList placeholders={props.placeholders} />
       </form>
       <Show when={confirmDelete() && props.webhook}>
         {(webhook) => (
           <ConfirmDialog
-            title={m.ziel_loeschen_titel()}
-            text={m.ziel_loeschen_frage({ name: webhook().name })}
-            confirmLabel={m.loeschen()}
+            title={m.target_delete_title()}
+            text={m.target_delete_question({ name: webhook().name })}
+            confirmLabel={m.delete()}
             onCancel={() => setConfirmDelete(false)}
             onConfirm={async () => {
               await api.deleteWebhook(webhook().id);

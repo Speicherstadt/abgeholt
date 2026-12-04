@@ -50,10 +50,10 @@ const nextStep = (a: Account, browser: boolean): Step => {
 };
 
 const STEP_TEXT: Record<Step, () => string> = {
-  code: m.code_eingeben,
-  login: m.anmelden,
-  retry: m.erneut_abrufen,
-  fetch: m.abrufen,
+  code: m.enter_code,
+  login: m.sign_in,
+  retry: m.fetch_again,
+  fetch: m.fetch,
 };
 
 const STEP_ICON = { code: KeyRound, login: LogIn, retry: RefreshCw, fetch: RefreshCw };
@@ -94,7 +94,7 @@ export const Accounts = () => {
   const fetchAll = () =>
     allAction.run(async () => {
       const { queued } = await api.startAll();
-      setNotice(m.alle_eingereiht({ anzahl: queued }));
+      setNotice(m.fetch_all_queued({ count: queued }));
       await refreshOverview();
       afterAction();
     });
@@ -102,8 +102,8 @@ export const Accounts = () => {
   return (
     <>
       <PageHeader
-        title={m.konten_titel()}
-        description={m.konten_intro()}
+        title={m.accounts_title()}
+        description={m.accounts_intro()}
         actions={
           <>
             <Button
@@ -112,11 +112,11 @@ export const Accounts = () => {
               onClick={fetchAll}
             >
               <Icon icon={RefreshCw} class={overview().fetchingAll ? "animate-spin" : undefined} />
-              {overview().fetchingAll ? m.alle_laufen() : m.alle_abrufen()}
+              {overview().fetchingAll ? m.fetch_all_running() : m.fetch_all()}
             </Button>
             <Button onClick={() => setForm({ account: null })}>
               <Icon icon={Plus} />
-              {m.konto_anlegen()}
+              {m.account_add()}
             </Button>
           </>
         }
@@ -124,7 +124,7 @@ export const Accounts = () => {
       <ErrorMessage text={stepAction.error() ?? allAction.error()} />
       <StatusMessage text={notice()} />
       <Loading fallback={<LoadingText />}>
-        <Show when={accounts().length > 0} fallback={<Empty>{m.konten_leer()}</Empty>}>
+        <Show when={accounts().length > 0} fallback={<Empty>{m.accounts_empty()}</Empty>}>
           <AccountList
             accounts={accounts}
             recipes={recipes().data}
@@ -180,7 +180,7 @@ const AccountRow = (props: {
         <span class="truncate font-medium">{a().name}</span>
         <span class="truncate text-meta text-muted-foreground">
           {props.recipe?.name ?? a().recipeId} ·{" "}
-          {props.recipe?.kind === "api" ? m.art_api() : m.art_browser()}
+          {props.recipe?.kind === "api" ? m.kind_api() : m.kind_browser()}
         </span>
       </div>
       <div class="min-w-0">
@@ -189,7 +189,7 @@ const AccountRow = (props: {
       <div class="flex min-w-0 flex-col gap-0.5">
         <Show
           when={a().lastRun}
-          fallback={<span class="text-muted-foreground">{m.noch_nie()}</span>}
+          fallback={<span class="text-muted-foreground">{m.never_fetched()}</span>}
         >
           {(run) => (
             <>
@@ -211,7 +211,7 @@ const AccountRow = (props: {
         <Button
           size="sm"
           variant="icon"
-          aria-label={m.schritt_fuer({ schritt: STEP_TEXT[step()](), name: a().name })}
+          aria-label={m.step_for({ step: STEP_TEXT[step()](), name: a().name })}
           title={STEP_TEXT[step()]()}
           class={
             step() === "fetch"
@@ -233,8 +233,8 @@ const AccountRow = (props: {
           <Button
             size="sm"
             variant="icon"
-            aria-label={m.neu_anmelden_fuer({ name: a().name })}
-            title={m.neu_anmelden()}
+            aria-label={m.sign_in_again_for({ name: a().name })}
+            title={m.sign_in_again()}
             disabled={props.locked || isBusy(a())}
             onClick={props.onLogin}
           >
@@ -244,8 +244,8 @@ const AccountRow = (props: {
         <Button
           size="sm"
           variant="icon"
-          aria-label={m.protokoll_fuer({ name: a().name })}
-          title={m.protokoll()}
+          aria-label={m.log_for({ name: a().name })}
+          title={m.log()}
           onClick={props.onShowLog}
         >
           <Icon icon={History} />
@@ -253,8 +253,8 @@ const AccountRow = (props: {
         <Button
           size="sm"
           variant="icon"
-          aria-label={m.bearbeiten_fuer({ name: a().name })}
-          title={m.bearbeiten()}
+          aria-label={m.edit_for({ name: a().name })}
+          title={m.edit()}
           onClick={props.onEdit}
         >
           <Icon icon={Pencil} />
@@ -341,14 +341,14 @@ const AccountList = (props: {
       aria-hidden="true"
       class="hidden gap-x-6 border-b border-border px-4 py-2 text-meta text-muted-foreground md:col-span-4 md:grid md:grid-cols-subgrid"
     >
-      <span>{m.spalte_name()}</span>
-      <span>{m.spalte_anmeldung()}</span>
-      <span>{m.spalte_letzter_abruf()}</span>
-      <span class="text-end">{m.spalte_aktionen()}</span>
+      <span>{m.column_name()}</span>
+      <span>{m.column_sign_in()}</span>
+      <span>{m.column_last_fetch()}</span>
+      <span class="text-end">{m.column_actions()}</span>
     </div>
     <ul
       class="divide-y divide-border md:col-span-4 md:grid md:grid-cols-subgrid"
-      aria-label={m.konten_titel()}
+      aria-label={m.accounts_title()}
     >
       <For each={props.accounts()} keyed={(a) => a.id}>
         {(account) => (

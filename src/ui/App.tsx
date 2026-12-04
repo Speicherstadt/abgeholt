@@ -31,7 +31,7 @@ const AttentionDot = (props: { id: SectionId; class?: string }) => (
       class={`size-2 shrink-0 rounded-full bg-warning ${props.class ?? ""}`}
       aria-hidden="true"
     />
-    <span class="sr-only">{m.nav_achtung()}</span>
+    <span class="sr-only">{m.nav_attention()}</span>
   </Show>
 );
 
@@ -47,7 +47,7 @@ const Brand = () => (
       <span class="font-semibold text-titel" translate="no">
         {PRODUCT}
       </span>
-      <span class="text-meta text-muted-foreground">{m.app_untertitel()}</span>
+      <span class="text-meta text-muted-foreground">{m.app_subtitle()}</span>
     </span>
   </span>
 );
@@ -67,7 +67,7 @@ const NavItem = (props: { id: SectionId; name: string; icon: IconNode }) => (
 
 const Sidebar = () => (
   <nav
-    aria-label={m.nav_bereiche()}
+    aria-label={m.nav_sections()}
     class="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col gap-1 border-e border-border bg-muted px-3 py-5 md:flex"
   >
     <div class="px-2 pb-5">
@@ -77,7 +77,7 @@ const Sidebar = () => (
       {(b) => <NavItem id={b.id} name={b.name()} icon={b.icon} />}
     </For>
     <div class="mt-auto flex flex-col gap-3 border-t border-border pt-3">
-      <NavItem id="einstellungen" name={m.tab_einstellungen()} icon={sections[4].icon} />
+      <NavItem id="einstellungen" name={m.tab_settings()} icon={sections[4].icon} />
       <ThemePicker />
       <LanguagePicker />
       <p class="px-1 text-mini text-muted-foreground tabular-nums" translate="no">
@@ -89,7 +89,7 @@ const Sidebar = () => (
 
 const TabBar = () => (
   <nav
-    aria-label={m.nav_bereiche()}
+    aria-label={m.nav_sections()}
     class="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-border bg-background pb-[env(safe-area-inset-bottom)] md:hidden"
   >
     <For each={sections}>
@@ -128,13 +128,13 @@ export const App = () => {
         // Kein Link: der Anker der Adresse gehört der Navigation; der Sprung setzt nur den Fokus
         onClick={() => content?.focus()}
       >
-        {m.zum_inhalt()}
+        {m.skip_to_content()}
       </button>
       <Sidebar />
       <div class="flex min-w-0 flex-1 flex-col">
         <Show when={isDemo()}>
           <p class="border-b border-border bg-warning-surface px-4 py-2 text-center text-foreground md:px-8">
-            {m.demo_hinweis()}
+            {m.demo_hint()}
           </p>
         </Show>
         <header class="flex h-14 shrink-0 items-center border-b border-border px-4 md:hidden">

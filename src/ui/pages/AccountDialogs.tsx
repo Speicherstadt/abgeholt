@@ -15,19 +15,17 @@ export const RunSummary = (props: { run: Run }) => (
     fallback={
       <span class="text-muted-foreground">
         {props.run.status === "login_required"
-          ? m.ergebnis_anmelden()
+          ? m.result_sign_in()
           : props.run.status === "running"
-            ? m.ergebnis_laeuft()
+            ? m.result_running()
             : props.run.status === "waiting"
-              ? m.ergebnis_wartet()
-              : m.ergebnis_zahlen({ neu: props.run.downloaded, uebersprungen: props.run.skipped })}
+              ? m.result_waiting()
+              : m.result_counts({ downloaded: props.run.downloaded, skipped: props.run.skipped })}
       </span>
     }
   >
     {(e) => (
-      <span class="text-danger">
-        {m.fehler_schritt({ schritt: e().step, meldung: e().message })}
-      </span>
+      <span class="text-danger">{m.error_step({ step: e().step, message: e().message })}</span>
     )}
   </Show>
 );
@@ -39,7 +37,7 @@ const RunEntry = (props: { run: Run }) => (
       <span class="font-medium tabular-nums">{formatDateTime(props.run.startedAt)}</span>
       <span class="text-meta text-muted-foreground">
         <span translate="no">v{props.run.recipeVersion}</span> ·{" "}
-        {m.abruf_ab({ datum: formatDate(props.run.since) })}
+        {m.fetch_from({ date: formatDate(props.run.since) })}
       </span>
     </div>
     <RunSummary run={props.run} />
@@ -52,14 +50,14 @@ const RunEntry = (props: { run: Run }) => (
             </span>
             {": "}
           </Show>
-          {m.fehler_schritt({ schritt: e.step, meldung: e.message })}
+          {m.error_step({ step: e.step, message: e.message })}
         </p>
       )}
     </For>
     <Show when={props.run.log.length > 0}>
       <details>
         <summary class="cursor-pointer text-meta text-muted-foreground hover:text-foreground">
-          {m.protokoll_zeilen({ anzahl: props.run.log.length })}
+          {m.log_lines({ count: props.run.log.length })}
         </summary>
         <pre class="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-md bg-muted p-3 font-mono text-meta">
           {props.run.log.join("\n")}
@@ -75,16 +73,16 @@ export const RunLog = (props: { account: Account; onClose: () => void }) => {
     <Dialog
       open
       width="wide"
-      title={m.protokoll_titel({ name: props.account.name })}
+      title={m.log_title({ name: props.account.name })}
       onClose={props.onClose}
       actions={
         <Button variant="outline" onClick={props.onClose}>
-          {m.schliessen()}
+          {m.close()}
         </Button>
       }
     >
       <Loading fallback={<LoadingText />}>
-        <Show when={runs().length > 0} fallback={<Empty>{m.abrufe_leer()}</Empty>}>
+        <Show when={runs().length > 0} fallback={<Empty>{m.fetches_empty()}</Empty>}>
           <ol class="flex flex-col divide-y divide-border">
             <For each={runs()}>{(run) => <RunEntry run={run} />}</For>
           </ol>
@@ -98,18 +96,18 @@ export const RunLog = (props: { account: Account; onClose: () => void }) => {
 export const LoginState = (props: { account: Account; browser: boolean }) => (
   <Show
     when={props.browser}
-    fallback={<span class="text-muted-foreground">{m.anmeldung_api()}</span>}
+    fallback={<span class="text-muted-foreground">{m.sign_in_api()}</span>}
   >
     <Show
       when={props.account.login?.status !== "open"}
-      fallback={<Badge tone="warning">{m.fenster_offen()}</Badge>}
+      fallback={<Badge tone="warning">{m.window_open()}</Badge>}
     >
       <span class="flex min-w-0 flex-col">
         <Show
           when={props.account.sessionSavedAt}
-          fallback={<span class="text-muted-foreground">{m.nicht_angemeldet()}</span>}
+          fallback={<span class="text-muted-foreground">{m.not_signed_in()}</span>}
         >
-          {(since) => <span>{m.sitzung_vom({ zeit: formatDateTime(since()) })}</span>}
+          {(since) => <span>{m.session_from({ time: formatDateTime(since()) })}</span>}
         </Show>
         <Show when={props.account.login?.message}>
           {(text) => <span class="text-meta text-danger">{text()}</span>}
@@ -141,15 +139,15 @@ export const CodeDialog = (props: {
   return (
     <Dialog
       open
-      title={m.eingabe_noetig({ name: props.name })}
+      title={m.input_needed({ name: props.name })}
       onClose={props.onLater}
       actions={
         <>
           <Button variant="outline" onClick={props.onLater}>
-            {m.spaeter()}
+            {m.later()}
           </Button>
           <Button type="submit" form="code-formular" disabled={send.running()}>
-            {m.senden()}
+            {m.send()}
           </Button>
         </>
       }
@@ -157,7 +155,7 @@ export const CodeDialog = (props: {
       <form id="code-formular" class="flex flex-col gap-3" onSubmit={submit}>
         <ErrorMessage text={send.error()} />
         <Input
-          label={props.label ?? m.feld_code()}
+          label={props.label ?? m.field_code()}
           name="code"
           required
           autocomplete="one-time-code"
@@ -165,7 +163,7 @@ export const CodeDialog = (props: {
           spellcheck={false}
           autocapitalize="off"
         />
-        <p class="text-muted-foreground">{m.eingabe_wartet()}</p>
+        <p class="text-muted-foreground">{m.input_waiting()}</p>
       </form>
     </Dialog>
   );

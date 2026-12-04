@@ -200,16 +200,16 @@ for (const [schema, name] of [
   // Rezept erstellen: der Weg mit dem eigenen Agenten
   await page.goto(`http://127.0.0.1:${server.port}/#rezepte`);
   await page.getByRole("main").getByRole("list").first().waitFor();
-  await page.getByRole("button", { name: en.rezept_erstellen }).first().click();
-  await page.getByLabel(en.erstellen_portal).fill("stadtwerke-musterstadt.de");
+  await page.getByRole("button", { name: en.recipe_create }).first().click();
+  await page.getByLabel(en.create_portal).fill("stadtwerke-musterstadt.de");
   await page.waitForTimeout(300);
   await page.screenshot({ path: join(outDir, `rezept-erstellen-${name}.png`) });
   // KI-Assistenten: Token anlegen mit den Rechten, dahinter der Abschnitt unter Einstellungen
   await page.goto(`http://127.0.0.1:${server.port}/#einstellungen/ki`);
-  const ki = page.getByRole("heading", { name: en.zugang_titel });
+  const ki = page.getByRole("heading", { name: en.access_title });
   await ki.waitFor();
   await page.getByText("Claude Code").first().waitFor();
-  await page.getByRole("button", { name: en.token_anlegen }).click();
+  await page.getByRole("button", { name: en.token_create }).click();
   await page.getByRole("dialog").getByLabel(en.token_name).fill("Claude Desktop");
   await page.waitForTimeout(300);
   await page.screenshot({ path: join(outDir, `ki-${name}.png`) });

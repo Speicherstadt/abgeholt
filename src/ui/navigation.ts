@@ -9,11 +9,11 @@ import type { IconNode } from "./components/icon.tsx";
 import { m } from "./paraglide/messages.js";
 
 export const sections = [
-  { id: "konten", name: m.tab_konten, icon: KeyRound },
-  { id: "rechnungen", name: m.tab_rechnungen, icon: Receipt },
-  { id: "weitergabe", name: m.tab_weitergabe, icon: Send },
-  { id: "rezepte", name: m.tab_rezepte, icon: BookOpen },
-  { id: "einstellungen", name: m.tab_einstellungen, icon: Settings },
+  { id: "konten", name: m.tab_accounts, icon: KeyRound },
+  { id: "rechnungen", name: m.tab_invoices, icon: Receipt },
+  { id: "weitergabe", name: m.tab_forwarding, icon: Send },
+  { id: "rezepte", name: m.tab_recipes, icon: BookOpen },
+  { id: "einstellungen", name: m.tab_settings, icon: Settings },
 ] as const satisfies readonly { id: string; name: () => string; icon: IconNode }[];
 
 export type SectionId = (typeof sections)[number]["id"];
