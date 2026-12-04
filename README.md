@@ -45,8 +45,7 @@ without your credentials sitting with a third-party service.
 *Abgeholt* is German for “picked up”. **Because you don't want to make the rounds of twenty customer portals every month.** 🧾
 
 Phone, hosting, Amazon, eBay, cloud services: every invoice sits in a different portal, behind a different
-login, in the menu “Account › Billing › Receipts › Download”. Services that do this for you cost money every
-month and keep your invoices in their cloud. Abgeholt is free and open, and keeps everything in your data folder.
+login, in the menu “Account › Billing › Receipts › Download”.
 
 - **Set it up once, then it runs**: add an account, sign in once, “Fetch”. Every invoice arrives exactly
   once, even on the hundredth fetch.
@@ -54,9 +53,8 @@ month and keep your invoices in their cloud. Abgeholt is free and open, and keep
   data folder. No account with us, no cloud in between.
 - **No AI at runtime**: a recipe plays back a fixed path, step by step. That is fast,
   traceable and costs no tokens. The AI only helps with writing and repairing the recipes.
-- **Open on all sides**: REST API with OpenAPI and file webhooks. Ready-made templates for the document archive
-  [Belegt](https://belegt.store/) and the bookkeeping app [Haben](https://haben.app/); any other app with an
-  upload interface, such as Paperless-ngx, can be supplied the same way.
+- **Open on all sides**: REST API with OpenAPI, MCP server and a file webhook to any app with an upload
+  interface, such as Paperless-ngx.
 
 ## Features
 
@@ -68,9 +66,9 @@ month and keep your invoices in their cloud. Abgeholt is free and open, and keep
 | 📥 **Fetch** | One click fetches everything new; the first time one year back, after that from the last successful fetch with one month of overlap. Anything already fetched is never downloaded twice. If you like, daily on its own, with a desktop notification when an account needs you |
 | 💻 **App** | One file for Linux, Windows and macOS: run `install` once, then Abgeholt starts when you log in; the interface opens as its own window or in the browser |
 | 🧾 **Invoices** | List with date, amount and portal, preview of PDF and e-invoice XML, download |
-| 📤 **Forwarding** | File webhook for every new invoice (`multipart/form-data`) with ready-made templates for Belegt and Haben, with placeholders, several targets and retries from 1 minute to 24 hours. Template for [Haben](#forwarding-to-belegt-and-haben) |
+| 📤 **Forwarding** | File webhook for every new invoice (`multipart/form-data`) with ready-made templates for Belegt and Haben, with placeholders, several targets and retries from 1 minute to 24 hours ([docs](https://speicherstadt.org/abgeholt/weitergabe.html)) |
 | 🩺 **Error report** | If a recipe breaks, the fetch names recipe, version and step – exactly what the agent needs for the repair |
-| 🤖 **AI assistants** | MCP server at `/api/mcp` as in Haben: “Fetch all new invoices” from Claude Code or Claude Desktop, with API tokens and permissions ([docs](https://speicherstadt.org/abgeholt/ki-assistenten.html)) |
+| 🤖 **AI assistants** | MCP server at `/api/mcp`: “Fetch all new invoices” from Claude Code or Claude Desktop, with API tokens and permissions ([docs](https://speicherstadt.org/abgeholt/ki-assistenten.html)) |
 | 🧪 **Your own recipes** | If a portal is missing, your agent builds the recipe with you from the app: open a window, you sign in, it writes and tests ([docs](https://speicherstadt.org/abgeholt/rezepte-entwickeln.html#aus-der-app)) |
 | 🧩 **API** | REST at `/api/v1`, description as OpenAPI at `/api/v1/openapi.json`; with an API token also from other programs |
 
@@ -91,11 +89,11 @@ Your portal is missing? Under **Recipes › Create recipe** your agent builds it
 <table>
   <tr>
     <td width="50%"><a href="docs/assets/screenshots/konten-hell.png?raw=true"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/konten-dunkel.png"><img src="docs/assets/screenshots/konten-hell.png" alt="Accounts in Abgeholt: Amazon, Cloudflare, GitHub, mobile contract and eBay with sign-in, last fetch and result, with icons for the next step on each row"></picture></a><br><sub><b>Accounts</b>: sign-in, last fetch and the next step per portal</sub></td>
-    <td width="50%"><a href="docs/assets/screenshots/rechnungen-hell.png?raw=true"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/rechnungen-dunkel.png"><img src="docs/assets/screenshots/rechnungen-hell.png" alt="Invoices in Abgeholt with search, filter by account and month, totals and status of forwarding to Haben"></picture></a><br><sub><b>Invoices</b>: search, filter, view, download</sub></td>
+    <td width="50%"><a href="docs/assets/screenshots/rezept-erstellen-hell.png?raw=true"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/rezept-erstellen-dunkel.png"><img src="docs/assets/screenshots/rezept-erstellen-hell.png" alt="Create recipe in Abgeholt: enter the portal and hand the task to your own agent"></picture></a><br><sub><b>Create recipe</b>: your agent builds the recipe for a missing portal</sub></td>
   </tr>
   <tr>
     <td width="50%"><a href="docs/assets/screenshots/weitergabe-hell.png?raw=true"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/weitergabe-dunkel.png"><img src="docs/assets/screenshots/weitergabe-hell.png" alt="Forwarding in Abgeholt: target Haben and the deliveries with status and last response"></picture></a><br><sub><b>Forwarding</b>: connect Haben, keep an eye on deliveries</sub></td>
-    <td width="50%"><a href="docs/assets/screenshots/rezepte-hell.png?raw=true"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/rezepte-dunkel.png"><img src="docs/assets/screenshots/rezepte-hell.png" alt="Recipes in Abgeholt as a catalog: search, filter and one card per portal"></picture></a><br><sub><b>Recipes</b>: catalog with search; if a portal is missing, your agent builds it</sub></td>
+    <td width="50%"><a href="docs/assets/screenshots/rezepte-hell.png?raw=true"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/rezepte-dunkel.png"><img src="docs/assets/screenshots/rezepte-hell.png" alt="Recipes in Abgeholt as a catalog: search, filter and one card per portal"></picture></a><br><sub><b>Recipes</b>: catalog with search and filter</sub></td>
   </tr>
 </table>
 
@@ -130,9 +128,6 @@ flowchart LR
 
 ## Quick start
 
-Just want to look first? The [live demo](https://speicherstadt.org/abgeholt/demo/) runs entirely in the browser, with made-up
-accounts and invoices: fetch, enter a code, view invoices, forward them to Belegt and Haben. Nothing is saved.
-
 **As an app:** download the file for your system under [Releases](https://github.com/Speicherstadt/abgeholt/releases/latest)
 and install it once. Abgeholt then starts when you log in and opens the interface as its own window
 or as a browser tab (Settings › About › Open as); it is always at <http://localhost:4317>.
@@ -161,47 +156,13 @@ Abgeholt only listens on 127.0.0.1 and has no sign-in of its own. The data is in
 recipes and, encrypted with the key `secret.key`, sessions, tokens and credentials. All settings
 (port, data folder, browser …) are in the [Quick start](https://speicherstadt.org/abgeholt/schnellstart.html#einstellungen).
 
-## Forwarding to Belegt and Haben
-
-**Belegt**, the document archive of Speicherstadt: under **Forwarding › Connect Belegt** enter address and token.
-In [Belegt](https://belegt.store/) you create an API token with the “schreiben” (write) permission under
-**Quellen › Schnittstelle**.
-Every invoice arrives there as a tamper-proof original, with text recognition and retention period;
-Belegt stores the same file only once ([docs](https://speicherstadt.org/abgeholt/weitergabe.html#an-belegt)).
-
-**Haben**, the bookkeeping app: under **Forwarding › Connect Haben** enter address and token. In Haben you create a token under **Einstellungen ›
-KI-Assistenten und API** with only the “Belege anlegen” permission (`belege:anlegen`).
-
-| Setting | Value |
-| --- | --- |
-| URL | `https://<haben>/api/v1/belege` |
-| Header | `Authorization: Bearer <Token>` |
-| File field | `datei` |
-| `externalSource` | `abgeholt` |
-| `externalId` | `{{recipe}}:{{invoice_id}}` |
-| `dateiname` | `{{recipe}} {{date}} {{invoice_id}}` |
-
-The invoices land in Haben under **Belege** as “Zu prüfen” (to review); Haben reads e-invoices directly, PDFs with AI
-if you like. Haben stores every file and every reference only once – sending again is safe.
-
-Other targets work the same way: URL, header, file field and parameters are free, with the placeholders `{{recipe}}`,
-`{{recipe_name}}`, `{{account}}`, `{{invoice_id}}`, `{{date}}`, `{{title}}` and `{{filename}}`.
-
 ## Developing recipes
 
 **What makes Abgeholt special: an AI agent writes the recipes, but a program runs them.** The agent
 explores the portal once, writes the path down as code and tests it in the app. After that the recipe runs
 without AI, the same every month.
 
-| Type | When | How |
-| --- | --- | --- |
-| **API recipe** (`defineApiRecipe`) | The portal has an API with invoices as PDF | `ctx.fetch` with a token the user stores on the account. Always preferred. Example: [`recipes/global/cloudflare/`](recipes/global/cloudflare/) |
-| **Browser recipe** (`defineBrowserRecipe`) | No API | Playwright in the portal: `isLoggedIn`, `loginUrl`, optionally `login`. Example: [`recipes/global/github/`](recipes/global/github/) |
-
-### From the app, without the repo
-
-With the app from the release, your own agent builds the recipe via MCP
-([docs](https://speicherstadt.org/abgeholt/rezepte-entwickeln.html#aus-der-app)):
+**From the app**, without the repo ([docs](https://speicherstadt.org/abgeholt/rezepte-entwickeln.html#aus-der-app)):
 
 1. **Settings › AI and API:** turn on access, create a token with the permission “Develop recipes” and run the
    displayed command `claude mcp add …` (or connect your agent via MCP).
@@ -230,52 +191,12 @@ sequenceDiagram
   App-->>Du: recipe under “Own”, add account
 ```
 
-### In the repo, with an agent
-
-The repo contains two skills for Claude Code and other agents that read skills (`.agents/skills/`):
-
-| Skill | What for |
-|---|---|
-| [`browser-profile`](.agents/skills/browser-profile/SKILL.md) | Starts a **developer browser profile** (Brave, Chrome, Chromium, Edge, Vivaldi; native, Flatpak or macOS) with debug port 9223 and attaches the Playwright MCP to it. There you sign in to the portal yourself |
-| [`recipe-author`](.agents/skills/recipe-author/SKILL.md) | Writes a new recipe or repairs a broken one: check the API, explore the portal, write the recipe, test it in the app, pull request |
-
-This is what it looks like:
-
-1. `bun run browser` starts the developer profile. Sign in to the portal there.
-2. Tell your agent: **“Write a recipe for netcup.”**
-3. The agent checks whether there is an API. If not, it explores the path to the invoices in the profile, looks
-   at the login page in an empty browser (it never sees your credentials), writes
-   `recipes/global/netcup/recipe.ts` and a README with the requirements.
-4. It adds an account in Abgeholt, takes over your session from the profile
-   (`bun scripts/session-from-profile.ts <Konto-ID> netcup.de`), fetches and checks the PDFs.
-5. Pull request “Rezept: netcup” – done.
-
-**Repairing** works the same way: “The Amazon recipe breaks in the step ‘Bestellungen lesen’.” The agent replays the
-path, adjusts the recipe, bumps the version and tests.
-
-### By hand
-
-1. Create `recipes/global/<name>/recipe.ts` following one of the examples, with `README.md` next to it
-   (requirements, a line `Last checked: YYYY-MM-DD`). A recipe that needs the German page goes to
-   `recipes/de/<name>/`, its id is `<name>-de` and its README German. The id comes from the folder
-   ([`recipes/README.md`](recipes/README.md)), the contract is in [`src/recipe/contract.ts`](src/recipe/contract.ts).
-2. `listInvoices` returns `{ id, date, total?, currency?, title?, data? }`, `download` the PDF or XML. Every step gets
-   a name with `ctx.step("…")`, so that an error says where it breaks.
-3. `bun run start`, add an account, fetch, look at every step in the log. Then `bun run check` and a pull
-   request.
-
-**Rules:** no AI at runtime · selectors by role and text or internal JSON endpoints · no
-personal data in the repo · read only, never order or cancel · the recipe does not solve captchas, that is what
-the login window is for.
+**In the repo**, the skills [`recipe-author`](.agents/skills/recipe-author/SKILL.md) and
+[`browser-profile`](.agents/skills/browser-profile/SKILL.md) do the same for Claude Code and other agents: tell
+yours “Write a recipe for netcup.” or “The Amazon recipe breaks in the step ‘Bestellungen lesen’.”
+([docs](https://speicherstadt.org/abgeholt/rezepte-entwickeln.html#mit-einem-agenten)).
 
 ## FAQ
-
-<details>
-<summary><b>What does Abgeholt cost?</b></summary>
-
-Nothing (AGPL). It runs on your computer or server; AI costs only arise when writing recipes,
-not when fetching.
-</details>
 
 <details>
 <summary><b>Do I have to give Abgeholt my password?</b></summary>
@@ -333,12 +254,7 @@ Yes, with coding agents, but not unchecked: every change comes with tests, the
 portal. There is no AI at runtime.
 </details>
 
-<details>
-<summary><b>Do I need Haben?</b></summary>
-
-No. Abgeholt doesn't depend on any other app: the invoices are in your data folder and in the app, and the
-file webhook delivers to any target with an upload interface. With Haben it is just particularly easy.
-</details>
+More questions, such as the cost or whether you need Haben: [FAQ](https://speicherstadt.org/abgeholt/faq.html).
 
 ## Documentation
 
@@ -355,8 +271,6 @@ for your own recipes, [Developing recipes](https://speicherstadt.org/abgeholt/re
 [![Solid](https://img.shields.io/badge/Solid-2-2c4f7c?logo=solid&logoColor=white)](https://www.solidjs.com)
 [![Playwright](https://img.shields.io/badge/Playwright-2ead33?logo=playwright&logoColor=white)](https://playwright.dev)
 [![SQLite](https://img.shields.io/badge/SQLite-Drizzle-003b57?logo=sqlite&logoColor=white)](https://orm.drizzle.team)
-
-Requirements: Bun 1.4 and Git; Playwright brings Chromium along (`bunx playwright install chromium`).
 
 ```sh
 bun install
@@ -381,7 +295,7 @@ Rules for agents in [`AGENTS.md`](AGENTS.md), design in [`DESIGN.md`](DESIGN.md)
 Bugs and ideas are welcome as issues, with the [bug report form](https://github.com/Speicherstadt/abgeholt/issues/new?template=fehler.yml)
 or the one for [feature requests and new portals](https://github.com/Speicherstadt/abgeholt/issues/new?template=funktionswunsch.yml).
 Please report security vulnerabilities privately, see [SECURITY.md](SECURITY.md). What helps most is a **new recipe** for a
-portal you use: skill `recipe-author` or [by hand](#by-hand). How to proceed is described in
+portal you use, built [with your agent](#developing-recipes). How to proceed is described in
 [CONTRIBUTING.md](CONTRIBUTING.md) and under [Contributing](https://speicherstadt.org/abgeholt/mitwirken.html).
 Abgeholt is a German project: issues and pull requests are in German; issues in English are welcome too.
 
@@ -391,14 +305,11 @@ Abgeholt is a German project: issues and pull requests are in German; issues in 
 
 ⭐ **Like Abgeholt?** A [star on GitHub](https://github.com/Speicherstadt/abgeholt) helps others find it.
 
-[Report a bug](https://github.com/Speicherstadt/abgeholt/issues/new?template=fehler.yml) &nbsp;·&nbsp; [Suggest an idea](https://github.com/Speicherstadt/abgeholt/issues/new?template=funktionswunsch.yml) &nbsp;·&nbsp; [Try the demo](https://speicherstadt.org/abgeholt/demo/)
-
 More open source apps for your own server, such as the bookkeeping app [Haben](https://haben.app/): **[speicherstadt.org](https://speicherstadt.org)**
 
 <sub>License: <a href="LICENSE">AGPL-3.0</a> · © Tristan Teufel and contributors · Mirror: <a href="https://git.speicherstadt.org/speicherstadt/abgeholt">git.speicherstadt.org</a><br>
 Anyone who runs a modified version of Abgeholt for others over a network must offer them the source code (§ 13 AGPL).<br>
 For IT service providers and hosters: <a href="https://speicherstadt.org/partner/">partner program</a>.<br>
-The portals' terms of use also apply to automated fetching of your own invoices.<br>
 Amazon, eBay, GitHub, Cloudflare, smartmobil.de, Google, Claude, Anthropic, AliExpress, Temu, Bambu Lab, Tesla, CHECK24, ddownload, Bitwarden, GetMyInvoices, Tailride, Dext, Hubdoc and Xero are trademarks of their respective owners; Abgeholt is not affiliated with these companies.</sub>
 
 </div>
