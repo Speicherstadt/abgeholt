@@ -8,10 +8,10 @@ import { chooseTheme, THEMES, type Theme, theme } from "./theme.ts";
 
 const NAMES: Record<Theme, () => string> = {
   system: m.theme_system,
-  hell: m.theme_light,
-  dunkel: m.theme_dark,
+  light: m.theme_light,
+  dark: m.theme_dark,
 };
-const ICONS = { system: Monitor, hell: Sun, dunkel: Moon } as const;
+const ICONS = { system: Monitor, light: Sun, dark: Moon } as const;
 
 export const ThemePicker = (props: { class?: string }) => (
   <fieldset

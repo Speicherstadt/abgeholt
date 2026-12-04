@@ -81,7 +81,7 @@ export const TemplateDialog = (props: { template: Template; onDone: () => void }
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget as HTMLFormElement);
-    const address = String(form.get("adresse")).trim().replace(/\/+$/, "");
+    const address = String(form.get("address")).trim().replace(/\/+$/, "");
     const token = String(form.get("token")).trim();
     const ok = await save.run(async () => {
       if (isUnfilled(address) || isUnfilled(token)) throw new Error(m.haben_placeholder_error());
@@ -106,18 +106,18 @@ export const TemplateDialog = (props: { template: Template; onDone: () => void }
           <Button variant="outline" onClick={props.onDone}>
             {m.cancel()}
           </Button>
-          <Button type="submit" form="vorlage-formular" disabled={save.running()}>
+          <Button type="submit" form="template-form" disabled={save.running()}>
             {m.connect()}
           </Button>
         </>
       }
     >
-      <form id="vorlage-formular" class="flex flex-col gap-4" onSubmit={submit}>
+      <form id="template-form" class="flex flex-col gap-4" onSubmit={submit}>
         <p class="text-muted-foreground">{v().intro()}</p>
         <ErrorMessage text={save.error()} />
         <Input
           label={v().address()}
-          name="adresse"
+          name="address"
           type="url"
           required
           placeholder={v().example}
@@ -228,13 +228,13 @@ export const WebhookForm = (props: {
           <Button variant="outline" onClick={props.onDone}>
             {m.cancel()}
           </Button>
-          <Button type="submit" form="webhook-formular" disabled={save.running()}>
+          <Button type="submit" form="webhook-form" disabled={save.running()}>
             {m.save()}
           </Button>
         </>
       }
     >
-      <form id="webhook-formular" class="flex flex-col gap-4" onSubmit={submit}>
+      <form id="webhook-form" class="flex flex-col gap-4" onSubmit={submit}>
         <Show when={!props.webhook}>
           <p class="text-muted-foreground">{m.target_intro()}</p>
         </Show>

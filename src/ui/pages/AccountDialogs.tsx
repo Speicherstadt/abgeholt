@@ -146,13 +146,13 @@ export const CodeDialog = (props: {
           <Button variant="outline" onClick={props.onLater}>
             {m.later()}
           </Button>
-          <Button type="submit" form="code-formular" disabled={send.running()}>
+          <Button type="submit" form="code-form" disabled={send.running()}>
             {m.send()}
           </Button>
         </>
       }
     >
-      <form id="code-formular" class="flex flex-col gap-3" onSubmit={submit}>
+      <form id="code-form" class="flex flex-col gap-3" onSubmit={submit}>
         <ErrorMessage text={send.error()} />
         <Input
           label={props.label ?? m.field_code()}

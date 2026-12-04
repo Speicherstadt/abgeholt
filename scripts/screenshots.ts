@@ -174,7 +174,7 @@ for (const [i, konto] of beispiel.entries()) {
 
 // Zugang für KI-Assistenten: eingeschaltet, ein Token für Claude Code
 await service.setAccessEnabled(true);
-await service.createAccessToken({ name: "Claude Code", scopes: ["lesen", "abrufen"] });
+await service.createAccessToken({ name: "Claude Code", scopes: ["read", "fetch"] });
 
 const browser = await chromium.launch();
 for (const [schema, name] of [
@@ -186,26 +186,27 @@ for (const [schema, name] of [
     colorScheme: schema,
     locale: "en-GB",
   });
-  for (const [bereich, fertig] of [
-    ["konten", "list"],
-    ["rechnungen", "table"],
-    ["weitergabe", "table"],
-    ["rezepte", "list"],
+  // Die Dateinamen der Bilder bleiben, wie Doku und README sie nennen
+  for (const [section, ready, file] of [
+    ["accounts", "list", "konten"],
+    ["invoices", "table", "rechnungen"],
+    ["forwarding", "table", "weitergabe"],
+    ["recipes", "list", "rezepte"],
   ] as const) {
-    await page.goto(`http://127.0.0.1:${server.port}/#${bereich}`);
-    await page.getByRole("main").getByRole(fertig).first().waitFor();
+    await page.goto(`http://127.0.0.1:${server.port}/#${section}`);
+    await page.getByRole("main").getByRole(ready).first().waitFor();
     await page.waitForTimeout(300);
-    await page.screenshot({ path: join(outDir, `${bereich}-${name}.png`) });
+    await page.screenshot({ path: join(outDir, `${file}-${name}.png`) });
   }
   // Rezept erstellen: der Weg mit dem eigenen Agenten
-  await page.goto(`http://127.0.0.1:${server.port}/#rezepte`);
+  await page.goto(`http://127.0.0.1:${server.port}/#recipes`);
   await page.getByRole("main").getByRole("list").first().waitFor();
   await page.getByRole("button", { name: en.recipe_create }).first().click();
   await page.getByLabel(en.create_portal).fill("stadtwerke-musterstadt.de");
   await page.waitForTimeout(300);
   await page.screenshot({ path: join(outDir, `rezept-erstellen-${name}.png`) });
   // KI-Assistenten: Token anlegen mit den Rechten, dahinter der Abschnitt unter Einstellungen
-  await page.goto(`http://127.0.0.1:${server.port}/#einstellungen/ki`);
+  await page.goto(`http://127.0.0.1:${server.port}/#settings/ai`);
   const ki = page.getByRole("heading", { name: en.access_title });
   await ki.waitFor();
   await page.getByText("Claude Code").first().waitFor();

@@ -14,7 +14,7 @@ export const Input = (props: InputProps) => {
   const id = createUniqueId();
   const rest = omit(props, "label", "hint", "error", "class");
   const describedBy = () =>
-    [props.hint && `${id}-hinweis`, props.error && `${id}-fehler`].filter(Boolean).join(" ") ||
+    [props.hint && `${id}-hint`, props.error && `${id}-error`].filter(Boolean).join(" ") ||
     undefined;
   return (
     <div class={cn("flex flex-col gap-1.5", props.class)}>
@@ -32,12 +32,12 @@ export const Input = (props: InputProps) => {
         {...rest}
       />
       <Show when={props.hint}>
-        <p id={`${id}-hinweis`} class="text-meta text-muted-foreground">
+        <p id={`${id}-hint`} class="text-meta text-muted-foreground">
           {props.hint}
         </p>
       </Show>
       <Show when={props.error}>
-        <p id={`${id}-fehler`} class="text-meta text-danger">
+        <p id={`${id}-error`} class="text-meta text-danger">
           {props.error}
         </p>
       </Show>

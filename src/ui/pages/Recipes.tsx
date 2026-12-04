@@ -158,8 +158,8 @@ const Tile = (props: { recipe: Recipe; large?: boolean }) => (
   <span
     aria-hidden="true"
     style={{
-      "background-color": `oklch(var(--kachel-grund) ${hue(props.recipe.id)})`,
-      color: `oklch(var(--kachel-schrift) ${hue(props.recipe.id)})`,
+      "background-color": `oklch(var(--tile-background) ${hue(props.recipe.id)})`,
+      color: `oklch(var(--tile-foreground) ${hue(props.recipe.id)})`,
     }}
     class={cn(
       "flex shrink-0 items-center justify-center rounded-lg font-semibold",

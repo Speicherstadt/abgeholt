@@ -30,7 +30,7 @@ export const CreateRecipe = (props: { portal: string; onClose: () => void }) => 
             variant="outline"
             onClick={() => {
               props.onClose();
-              goTo("einstellungen", "ki");
+              goTo("settings", "ai");
             }}
           >
             {m.create_access()}

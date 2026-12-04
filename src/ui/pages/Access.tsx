@@ -197,7 +197,7 @@ const TokenDialog = (props: { onDone: () => void }) => {
               <Button variant="outline" onClick={props.onDone}>
                 {m.cancel()}
               </Button>
-              <Button type="submit" form="token-formular" disabled={save.running()}>
+              <Button type="submit" form="token-form" disabled={save.running()}>
                 <Icon icon={KeyRound} />
                 {m.token_create_confirm()}
               </Button>
@@ -216,7 +216,7 @@ const TokenDialog = (props: { onDone: () => void }) => {
 };
 
 const TokenForm = (props: { error: string | null; onSubmit: (e: SubmitEvent) => void }) => (
-  <form id="token-formular" class="flex flex-col gap-4" onSubmit={props.onSubmit}>
+  <form id="token-form" class="flex flex-col gap-4" onSubmit={props.onSubmit}>
     <ErrorMessage text={props.error} />
     <Input
       label={m.token_name()}
