@@ -27,9 +27,9 @@ import {
 } from "./Shared.tsx";
 
 const SCOPE_TEXT: Record<TokenScope, () => string> = {
-  lesen: m.recht_lesen,
-  abrufen: m.recht_abrufen,
-  entwickeln: m.recht_entwickeln,
+  lesen: m.scope_read,
+  abrufen: m.scope_fetch,
+  entwickeln: m.scope_develop,
 };
 
 /** Adresse des MCP-Endpunkts dieser App */
@@ -72,20 +72,20 @@ const AccessContent = (props: { access: AccessSettings; onChanged: () => void })
           }}
         />
         <span class="flex flex-col">
-          <span class="font-medium">{m.zugang_an()}</span>
-          <span class="text-meta text-muted-foreground">{m.zugang_an_hinweis()}</span>
+          <span class="font-medium">{m.access_on()}</span>
+          <span class="text-meta text-muted-foreground">{m.access_on_hint()}</span>
         </span>
       </label>
 
       <div class="flex flex-col gap-2">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <h3 class="font-medium">{m.tokens_titel()}</h3>
+          <h3 class="font-medium">{m.tokens_title()}</h3>
           <Button size="sm" variant="outline" onClick={() => setCreating(true)}>
             <Icon icon={Plus} />
-            {m.token_anlegen()}
+            {m.token_create()}
           </Button>
         </div>
-        <Show when={activeTokens().length > 0} fallback={<Empty>{m.tokens_leer()}</Empty>}>
+        <Show when={activeTokens().length > 0} fallback={<Empty>{m.tokens_empty()}</Empty>}>
           <ul class="divide-y divide-border rounded-lg border border-border">
             <For each={activeTokens()}>
               {(t) => <TokenRow token={t} onRevoke={() => setRevoking(t)} />}
@@ -107,9 +107,9 @@ const AccessContent = (props: { access: AccessSettings; onChanged: () => void })
       <Show when={revoking()}>
         {(t) => (
           <ConfirmDialog
-            title={m.token_widerrufen()}
-            text={m.token_widerrufen_frage({ name: t().name })}
-            confirmLabel={m.token_widerrufen()}
+            title={m.token_revoke()}
+            text={m.token_revoke_question({ name: t().name })}
+            confirmLabel={m.token_revoke()}
             onCancel={() => setRevoking(null)}
             onConfirm={async () => {
               await api.revokeToken(t().id);
@@ -136,12 +136,12 @@ const TokenRow = (props: { token: AccessToken; onRevoke: () => void }) => (
         </span>{" "}
         ·{" "}
         {props.token.lastUsedAt
-          ? m.token_genutzt({ zeit: formatDateTime(props.token.lastUsedAt) })
-          : m.token_nie_genutzt()}
+          ? m.token_used({ time: formatDateTime(props.token.lastUsedAt) })
+          : m.token_never_used()}
       </span>
     </div>
     <Button size="sm" variant="ghost" class="text-danger" onClick={props.onRevoke}>
-      {m.token_widerrufen()}
+      {m.token_revoke()}
     </Button>
   </li>
 );
@@ -150,7 +150,7 @@ const CallLog = (props: { calls: AccessSettings["calls"] }) => (
   <Show when={props.calls.length > 0}>
     <details class="rounded-lg border border-border px-4 py-3">
       <summary class="cursor-pointer font-medium">
-        {m.aufrufe_titel({ anzahl: props.calls.length })}
+        {m.calls_title({ count: props.calls.length })}
       </summary>
       <ol class="mt-3 flex flex-col gap-1.5">
         <For each={props.calls}>
@@ -162,7 +162,7 @@ const CallLog = (props: { calls: AccessSettings["calls"] }) => (
               </span>
               <span class="text-muted-foreground">{call.tokenName ?? "–"}</span>
               <Show when={!call.ok}>
-                <Badge tone="danger">{m.aufruf_fehler()}</Badge>
+                <Badge tone="danger">{m.call_error()}</Badge>
               </Show>
             </li>
           )}
@@ -187,7 +187,7 @@ const TokenDialog = (props: { onDone: () => void }) => {
   return (
     <Dialog
       open
-      title={m.token_anlegen()}
+      title={m.token_create()}
       onClose={props.onDone}
       actions={
         <Show
@@ -195,16 +195,16 @@ const TokenDialog = (props: { onDone: () => void }) => {
           fallback={
             <>
               <Button variant="outline" onClick={props.onDone}>
-                {m.abbrechen()}
+                {m.cancel()}
               </Button>
               <Button type="submit" form="token-formular" disabled={save.running()}>
                 <Icon icon={KeyRound} />
-                {m.token_erstellen()}
+                {m.token_create_confirm()}
               </Button>
             </>
           }
         >
-          <Button onClick={props.onDone}>{m.fertig()}</Button>
+          <Button onClick={props.onDone}>{m.done()}</Button>
         </Show>
       }
     >
@@ -222,12 +222,12 @@ const TokenForm = (props: { error: string | null; onSubmit: (e: SubmitEvent) => 
       label={m.token_name()}
       name="name"
       required
-      placeholder={m.token_name_platzhalter()}
+      placeholder={m.token_name_placeholder()}
       spellcheck={false}
       autocapitalize="off"
     />
     <fieldset class="flex flex-col gap-2">
-      <legend class="mb-1 font-medium">{m.token_rechte()}</legend>
+      <legend class="mb-1 font-medium">{m.token_scopes()}</legend>
       <label class="flex items-start gap-2">
         <input
           type="checkbox"
@@ -237,8 +237,8 @@ const TokenForm = (props: { error: string | null; onSubmit: (e: SubmitEvent) => 
           class="mt-0.5 size-4 accent-primary"
         />
         <span class="flex flex-col">
-          {m.recht_lesen()}
-          <span class="text-meta text-muted-foreground">{m.recht_lesen_hinweis()}</span>
+          {m.scope_read()}
+          <span class="text-meta text-muted-foreground">{m.scope_read_hint()}</span>
         </span>
       </label>
       <label class="flex items-start gap-2">
@@ -250,8 +250,8 @@ const TokenForm = (props: { error: string | null; onSubmit: (e: SubmitEvent) => 
           class="mt-0.5 size-4 accent-primary"
         />
         <span class="flex flex-col">
-          {m.recht_abrufen()}
-          <span class="text-meta text-muted-foreground">{m.recht_abrufen_hinweis()}</span>
+          {m.scope_fetch()}
+          <span class="text-meta text-muted-foreground">{m.scope_fetch_hint()}</span>
         </span>
       </label>
       <label class="flex items-start gap-2">
@@ -262,8 +262,8 @@ const TokenForm = (props: { error: string | null; onSubmit: (e: SubmitEvent) => 
           class="mt-0.5 size-4 accent-primary"
         />
         <span class="flex flex-col">
-          {m.recht_entwickeln()}
-          <span class="text-meta text-muted-foreground">{m.recht_entwickeln_hinweis()}</span>
+          {m.scope_develop()}
+          <span class="text-meta text-muted-foreground">{m.scope_develop_hint()}</span>
         </span>
       </label>
     </fieldset>
@@ -280,10 +280,10 @@ const NewToken = (props: { token: string }) => {
   return (
     <div class="flex flex-col gap-4">
       <p role="status" class="text-success">
-        {m.token_einmal()}
+        {m.token_once()}
       </p>
       <CopyField
-        label={m.token_name_feld()}
+        label={m.token_value()}
         text={props.token}
         onCopy={() => copy(props.token, "token")}
         copied={copied() === "token"}
@@ -294,7 +294,7 @@ const NewToken = (props: { token: string }) => {
         onCopy={() => copy(command(), "command")}
         copied={copied() === "command"}
       />
-      <p class="text-meta text-muted-foreground">{m.token_andere_clients({ adresse: mcpUrl() })}</p>
+      <p class="text-meta text-muted-foreground">{m.token_other_clients({ address: mcpUrl() })}</p>
     </div>
   );
 };

@@ -67,19 +67,19 @@ export const Invoices = () => {
 
   return (
     <>
-      <PageHeader title={m.rechnungen_titel()} description={m.rechnungen_intro()} />
+      <PageHeader title={m.invoices_title()} description={m.invoices_intro()} />
       <Loading fallback={<LoadingText />}>
         <Show
           when={invoices().data.length > 0}
           fallback={
             <Empty>
-              {m.rechnungen_leer()}{" "}
+              {m.invoices_empty()}{" "}
               <button
                 type="button"
                 class="font-medium text-foreground underline underline-offset-2"
                 onClick={() => goTo("konten")}
               >
-                {m.zu_den_konten()}
+                {m.go_to_accounts()}
               </button>
             </Empty>
           }
@@ -88,9 +88,9 @@ export const Invoices = () => {
             <div class="grid gap-3 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
               <div class="relative">
                 <Input
-                  label={m.suchen()}
+                  label={m.search()}
                   type="search"
-                  placeholder={m.suchen_platzhalter()}
+                  placeholder={m.search_placeholder()}
                   spellcheck={false}
                   autocapitalize="off"
                   class="[&_input]:ps-9"
@@ -103,40 +103,40 @@ export const Invoices = () => {
                 />
               </div>
               <Select
-                label={m.spalte_konto()}
+                label={m.column_account()}
                 onChange={(e) => applyFilter(() => setAccount(e.currentTarget.value))}
               >
-                <option value="">{m.alle_konten()}</option>
+                <option value="">{m.all_accounts()}</option>
                 <For each={accounts()}>{(a) => <option value={a.id}>{a.name}</option>}</For>
               </Select>
               <Select
-                label={m.monat()}
+                label={m.month()}
                 onChange={(e) => applyFilter(() => setMonth(e.currentTarget.value))}
               >
-                <option value="">{m.alle_monate()}</option>
+                <option value="">{m.all_months()}</option>
                 <For each={months()}>{(mo) => <option value={mo}>{formatMonth(mo)}</option>}</For>
               </Select>
             </div>
             <p class="text-muted-foreground tabular-nums" aria-live="polite">
-              {m.rechnungen_anzahl({ anzahl: matches().length })}
+              {m.invoices_count({ count: matches().length })}
               <Show when={totals(matches())}>{(s) => ` · ${s()}`}</Show>
               <Show when={invoices().total > INVOICE_LIMIT}>
-                {` · ${m.rechnungen_neueste({ anzahl: INVOICE_LIMIT })}`}
+                {` · ${m.invoices_newest({ count: INVOICE_LIMIT })}`}
               </Show>
             </p>
-            <Show when={matches().length > 0} fallback={<Empty>{m.keine_treffer()}</Empty>}>
+            <Show when={matches().length > 0} fallback={<Empty>{m.no_matches()}</Empty>}>
               <div class="rounded-lg border border-border">
-                <Table caption={m.rechnungen_beschriftung()}>
+                <Table caption={m.invoices_label()}>
                   <Thead>
                     <Tr>
-                      <Th class="ps-4">{m.spalte_datum()}</Th>
-                      <Th>{m.spalte_konto()}</Th>
-                      <Th>{m.spalte_nummer()}</Th>
-                      <Th>{m.spalte_titel()}</Th>
-                      <Th class="text-end">{m.spalte_betrag()}</Th>
-                      <Th>{m.spalte_weitergabe()}</Th>
+                      <Th class="ps-4">{m.column_date()}</Th>
+                      <Th>{m.column_account()}</Th>
+                      <Th>{m.column_number()}</Th>
+                      <Th>{m.column_title()}</Th>
+                      <Th class="text-end">{m.column_amount()}</Th>
+                      <Th>{m.column_forwarding()}</Th>
                       <Th class="pe-4 text-end">
-                        <span class="sr-only">{m.herunterladen()}</span>
+                        <span class="sr-only">{m.download()}</span>
                       </Th>
                     </Tr>
                   </Thead>
@@ -160,7 +160,7 @@ export const Invoices = () => {
                   class="self-center"
                   onClick={() => setShown((n) => n + PAGE_SIZE)}
                 >
-                  {m.mehr_anzeigen({ anzahl: Math.min(PAGE_SIZE, matches().length - shown()) })}
+                  {m.show_more({ count: Math.min(PAGE_SIZE, matches().length - shown()) })}
                 </Button>
               </Show>
             </Show>
@@ -211,8 +211,8 @@ const InvoiceRow = (props: {
     <Td class="pe-4 text-end">
       <button
         type="button"
-        aria-label={m.herunterladen_nummer({ nummer: props.invoice.invoiceId })}
-        title={m.herunterladen()}
+        aria-label={m.download_number({ number: props.invoice.invoiceId })}
+        title={m.download()}
         class={cn(buttonClasses({ variant: "icon", size: "sm" }), "size-8 px-0! max-md:size-11")}
         onClick={(e) => {
           e.stopPropagation();
@@ -229,16 +229,16 @@ const Preview = (props: { invoice: Invoice; onClose: () => void }) => (
   <Dialog
     open
     width="wide"
-    title={m.rechnung_titel({ nummer: props.invoice.invoiceId })}
+    title={m.invoice_title({ number: props.invoice.invoiceId })}
     onClose={props.onClose}
     actions={
       <>
         <Button variant="outline" onClick={props.onClose}>
-          {m.schliessen()}
+          {m.close()}
         </Button>
         <Button onClick={() => downloadInvoice(props.invoice.id)}>
           <Icon icon={Download} />
-          {m.herunterladen()}
+          {m.download()}
         </Button>
       </>
     }
@@ -250,10 +250,10 @@ const Preview = (props: { invoice: Invoice; onClose: () => void }) => (
         <Show when={props.invoice.total !== null}>
           <span>· {formatMoney(props.invoice.total, props.invoice.currency)}</span>
         </Show>
-        <span>· {m.abgeholt_am({ zeit: formatDateTime(props.invoice.fetchedAt) })}</span>
+        <span>· {m.fetched_at({ time: formatDateTime(props.invoice.fetchedAt) })}</span>
       </p>
       <iframe
-        title={m.rechnung_titel({ nummer: props.invoice.invoiceId })}
+        title={m.invoice_title({ number: props.invoice.invoiceId })}
         src={fileUrl(props.invoice.id)}
         class="h-[70dvh] w-full rounded-md border border-border bg-white"
       />
@@ -271,13 +271,13 @@ const DeliveryState = (props: { invoice: Invoice }) => {
     >
       <span class="flex gap-1">
         <Show when={count("sent")}>
-          <Badge tone="success">{m.anzahl_zugestellt({ anzahl: count("sent") })}</Badge>
+          <Badge tone="success">{m.count_delivered({ count: count("sent") })}</Badge>
         </Show>
         <Show when={count("pending")}>
-          <Badge tone="warning">{m.anzahl_wartet({ anzahl: count("pending") })}</Badge>
+          <Badge tone="warning">{m.count_pending({ count: count("pending") })}</Badge>
         </Show>
         <Show when={count("failed")}>
-          <Badge tone="danger">{m.anzahl_gescheitert({ anzahl: count("failed") })}</Badge>
+          <Badge tone="danger">{m.count_failed({ count: count("failed") })}</Badge>
         </Show>
       </span>
     </Show>

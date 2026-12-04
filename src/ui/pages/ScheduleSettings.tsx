@@ -24,7 +24,7 @@ const ScheduleForm = (props: { plan: Schedule; onSaved: () => void }) => {
     event.preventDefault();
     setNotice(null);
     if (await save.run(() => api.saveSchedule(enabled(), time()))) {
-      setNotice(m.postfach_gespeichert());
+      setNotice(m.mailbox_saved());
       props.onSaved();
     }
   };
@@ -39,10 +39,10 @@ const ScheduleForm = (props: { plan: Schedule; onSaved: () => void }) => {
           checked={enabled()}
           onChange={(e) => setEnabled(e.currentTarget.checked)}
         />
-        <span class="font-medium">{m.zeitplan_an()}</span>
+        <span class="font-medium">{m.schedule_on()}</span>
       </label>
       <Input
-        label={m.zeitplan_uhrzeit()}
+        label={m.schedule_time()}
         type="time"
         required
         class="max-w-40"
@@ -53,13 +53,13 @@ const ScheduleForm = (props: { plan: Schedule; onSaved: () => void }) => {
       <Show when={props.plan.zuletzt}>
         {(last) => (
           <p class="text-meta text-muted-foreground">
-            {m.zeitplan_zuletzt({ zeit: formatDateTime(last()) })}
+            {m.schedule_last({ time: formatDateTime(last()) })}
           </p>
         )}
       </Show>
       <div>
         <Button type="submit" disabled={save.running()}>
-          {m.speichern()}
+          {m.save()}
         </Button>
       </div>
     </form>

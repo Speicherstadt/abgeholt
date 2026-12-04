@@ -66,7 +66,7 @@ export const Panel = (props: { children: JSX.Element; class?: string }) => (
   </div>
 );
 
-export const LoadingText = () => <p class="text-muted-foreground">{m.laedt()}</p>;
+export const LoadingText = () => <p class="text-muted-foreground">{m.loading()}</p>;
 
 const runStatus = {
   running: { tone: "warning", text: m.status_running },
@@ -81,9 +81,9 @@ export const RunBadge = (props: { status: keyof typeof runStatus }) => (
 );
 
 const deliveryStatus = {
-  pending: { tone: "warning", text: m.zustellung_pending },
-  sent: { tone: "success", text: m.zustellung_sent },
-  failed: { tone: "danger", text: m.zustellung_failed },
+  pending: { tone: "warning", text: m.delivery_pending },
+  sent: { tone: "success", text: m.delivery_sent },
+  failed: { tone: "danger", text: m.delivery_failed },
 } as const;
 
 export const DeliveryBadge = (props: { status: keyof typeof deliveryStatus }) => (
@@ -134,7 +134,7 @@ export const ConfirmDialog = (props: {
       actions={
         <>
           <Button variant="outline" onClick={props.onCancel}>
-            {m.abbrechen()}
+            {m.cancel()}
           </Button>
           <Button
             variant="danger"
@@ -182,8 +182,8 @@ export const CopyField = (props: {
       <Button
         size="sm"
         variant="icon"
-        aria-label={props.copied ? m.kopiert() : m.kopieren()}
-        title={props.copied ? m.kopiert() : m.kopieren()}
+        aria-label={props.copied ? m.copied() : m.copy()}
+        title={props.copied ? m.copied() : m.copy()}
         onClick={props.onCopy}
       >
         <Icon icon={Copy} />

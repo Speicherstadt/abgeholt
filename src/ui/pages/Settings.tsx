@@ -42,16 +42,16 @@ const SettingsSection = (props: { title: string; text: string; children: JSX.Ele
 type Tab = "abrufen" | "ki" | "ueber";
 
 const TABS: { id: Tab; name: () => string }[] = [
-  { id: "abrufen", name: m.einstellungen_abrufen },
-  { id: "ki", name: m.einstellungen_ki },
-  { id: "ueber", name: m.einstellungen_ueber },
+  { id: "abrufen", name: m.settings_fetch },
+  { id: "ki", name: m.settings_ai },
+  { id: "ueber", name: m.settings_about },
 ];
 
 // i18n-ignore: Adressen
 const LINKS = [
-  { name: m.ueber_doku, url: "https://speicherstadt.org/abgeholt/" },
-  { name: m.ueber_quelltext, url: "https://github.com/Speicherstadt/abgeholt" },
-  { name: m.ueber_lizenz, url: "https://github.com/Speicherstadt/abgeholt/blob/main/LICENSE" },
+  { name: m.about_docs, url: "https://speicherstadt.org/abgeholt/" },
+  { name: m.about_source, url: "https://github.com/Speicherstadt/abgeholt" },
+  { name: m.about_license, url: "https://github.com/Speicherstadt/abgeholt/blob/main/LICENSE" },
 ];
 
 /** Einstellungen in Tabs; der Tab steht im Anker (#einstellungen/ki), damit Links und Zurück dorthin führen */
@@ -66,10 +66,10 @@ export const Settings = () => {
   };
   return (
     <>
-      <PageHeader title={m.tab_einstellungen()} />
+      <PageHeader title={m.tab_settings()} />
       <div
         role="tablist"
-        aria-label={m.tab_einstellungen()}
+        aria-label={m.tab_settings()}
         class="flex gap-1 overflow-x-auto border-b border-border"
       >
         <For each={TABS}>
@@ -105,10 +105,10 @@ export const Settings = () => {
         class="flex flex-col gap-6"
       >
         <Show when={activeTab() === "abrufen"}>
-          <SettingsSection title={m.zeitplan_titel()} text={m.zeitplan_intro()}>
+          <SettingsSection title={m.schedule_title()} text={m.schedule_intro()}>
             <ScheduleSettings />
           </SettingsSection>
-          <SettingsSection title={m.postfach_titel()} text={m.postfach_intro()}>
+          <SettingsSection title={m.mailbox_title()} text={m.mailbox_intro()}>
             <Loading fallback={<LoadingText />}>
               <MailboxForm
                 saved={mail().data}
@@ -119,12 +119,12 @@ export const Settings = () => {
           </SettingsSection>
         </Show>
         <Show when={activeTab() === "ki"}>
-          <SettingsSection title={m.zugang_titel()} text={m.zugang_intro()}>
+          <SettingsSection title={m.access_title()} text={m.access_intro()}>
             <Access />
           </SettingsSection>
         </Show>
         <Show when={activeTab() === "ueber"}>
-          <SettingsSection title={m.ueber_titel()} text={m.ueber_intro()}>
+          <SettingsSection title={m.about_title()} text={m.about_intro()}>
             <div class="flex max-w-xs flex-col gap-4">
               <WindowPicker />
               <p class="tabular-nums" translate="no">
@@ -151,7 +151,7 @@ export const Settings = () => {
         </Show>
         {/* Am Handy fehlt die Seitenleiste mit Farben und Sprache: dort stehen sie hier, unter jedem Tab */}
         <div class="md:hidden">
-          <SettingsSection title={m.darstellung_titel()} text={m.darstellung_intro()}>
+          <SettingsSection title={m.appearance_title()} text={m.appearance_intro()}>
             <div class="flex max-w-xs flex-col gap-3">
               <ThemePicker />
               <LanguagePicker />
@@ -189,7 +189,7 @@ const MailboxForm = (props: {
       }),
     );
     if (ok) {
-      setNotice(m.postfach_gespeichert());
+      setNotice(m.mailbox_saved());
       props.onChanged();
     }
   };
@@ -198,7 +198,7 @@ const MailboxForm = (props: {
     setNotice(null);
     await test.run(async () => {
       const { messages } = await api.testMail();
-      setNotice(m.postfach_ok({ anzahl: messages }));
+      setNotice(m.mailbox_ok({ count: messages }));
     });
   };
 
@@ -207,7 +207,7 @@ const MailboxForm = (props: {
       <ErrorMessage text={save.error() ?? test.error()} />
       <StatusMessage text={notice()} />
       <Show when={!props.saved}>
-        <p class="text-muted-foreground">{m.postfach_keins()}</p>
+        <p class="text-muted-foreground">{m.mailbox_none()}</p>
       </Show>
       <ServerFields
         presets={props.presets}
@@ -217,7 +217,7 @@ const MailboxForm = (props: {
         onPort={setPort}
       />
       <Input
-        label={m.postfach_benutzer()}
+        label={m.mailbox_user()}
         name="user"
         required
         autocomplete="off"
@@ -226,15 +226,15 @@ const MailboxForm = (props: {
         value={props.saved?.user ?? ""}
       />
       <Input
-        label={m.postfach_passwort()}
+        label={m.mailbox_password()}
         name="password"
         type="password"
         autocomplete="new-password"
         required={!props.saved?.hasPassword}
-        hint={props.saved?.hasPassword ? m.gespeichert() : m.postfach_passwort_hinweis()}
+        hint={props.saved?.hasPassword ? m.saved() : m.mailbox_password_hint()}
       />
       <Input
-        label={m.postfach_ordner()}
+        label={m.mailbox_folder()}
         name="folder"
         spellcheck={false}
         autocapitalize="off"
@@ -242,26 +242,26 @@ const MailboxForm = (props: {
       />
       <div class="flex flex-wrap gap-2 pt-1">
         <Button type="submit" disabled={save.running()}>
-          {m.speichern()}
+          {m.save()}
         </Button>
         <Show when={props.saved}>
           <Button variant="outline" disabled={test.running()} onClick={testConnection}>
-            {test.running() ? m.postfach_testet() : m.postfach_testen()}
+            {test.running() ? m.mailbox_testing() : m.mailbox_test()}
           </Button>
           <Button
             variant="ghost"
             class="text-danger sm:ms-auto"
             onClick={() => setConfirmRemove(true)}
           >
-            {m.postfach_entfernen()}
+            {m.mailbox_remove()}
           </Button>
         </Show>
       </div>
       <Show when={confirmRemove()}>
         <ConfirmDialog
-          title={m.postfach_entfernen()}
-          text={m.postfach_entfernen_frage()}
-          confirmLabel={m.entfernen()}
+          title={m.mailbox_remove()}
+          text={m.mailbox_remove_question()}
+          confirmLabel={m.remove()}
           onCancel={() => setConfirmRemove(false)}
           onConfirm={async () => {
             await api.deleteMailSettings();
@@ -288,7 +288,7 @@ const ServerFields = (props: {
   return (
     <>
       <Select
-        label={m.postfach_anbieter()}
+        label={m.mailbox_provider()}
         onChange={(e) => {
           const preset = props.presets[e.currentTarget.value];
           if (preset) {
@@ -298,7 +298,7 @@ const ServerFields = (props: {
         }}
       >
         <option value="" selected={provider() === ""}>
-          {m.postfach_eigener()}
+          {m.mailbox_custom()}
         </option>
         <For each={Object.keys(props.presets)}>
           {(key) => (
@@ -310,7 +310,7 @@ const ServerFields = (props: {
       </Select>
       <div class="grid grid-cols-[minmax(0,1fr)_7rem] gap-3">
         <Input
-          label={m.postfach_server()}
+          label={m.mailbox_server()}
           required
           spellcheck={false}
           autocapitalize="off"
@@ -318,14 +318,14 @@ const ServerFields = (props: {
           onInput={(e) => props.onHost(e.currentTarget.value)}
         />
         <Input
-          label={m.postfach_port()}
+          label={m.mailbox_port()}
           required
           inputmode="numeric"
           value={props.port}
           onInput={(e) => props.onPort(e.currentTarget.value)}
         />
       </div>
-      <p class="-mt-2 text-meta text-muted-foreground">{m.postfach_port_hinweis()}</p>
+      <p class="-mt-2 text-meta text-muted-foreground">{m.mailbox_port_hint()}</p>
     </>
   );
 };

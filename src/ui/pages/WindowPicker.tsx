@@ -8,8 +8,8 @@ import { m } from "../paraglide/messages.js";
 import { createAction, ErrorMessage } from "./Shared.tsx";
 
 const OPTIONS: { value: WindowSettings["oeffnen"]; name: () => string }[] = [
-  { value: "app", name: m.oeffnen_app },
-  { value: "browser", name: m.oeffnen_browser },
+  { value: "app", name: m.open_app },
+  { value: "browser", name: m.open_browser },
 ];
 
 export const WindowPicker = () => {
@@ -21,7 +21,7 @@ export const WindowPicker = () => {
         <div class="flex flex-col gap-1.5">
           <ErrorMessage text={save.error()} />
           <label class="flex flex-col gap-1.5">
-            <span class="font-medium">{m.oeffnen_label()}</span>
+            <span class="font-medium">{m.open_label()}</span>
             <select
               class="h-9 w-full min-w-0 rounded-md border border-control-border bg-background px-3 max-md:h-11"
               disabled={save.running()}
@@ -37,7 +37,7 @@ export const WindowPicker = () => {
               ))}
             </select>
           </label>
-          <p class="text-meta text-muted-foreground">{m.oeffnen_hinweis()}</p>
+          <p class="text-meta text-muted-foreground">{m.open_hint()}</p>
         </div>
       </Show>
     </Loading>

@@ -18,11 +18,11 @@ import { Submission } from "./Submission.tsx";
 type Filter = "all" | "used" | "own" | "browser" | "api";
 
 const FILTERS: { value: Filter; name: () => string }[] = [
-  { value: "all", name: m.filter_alle },
-  { value: "used", name: m.filter_genutzt },
-  { value: "own", name: m.filter_eigene },
-  { value: "browser", name: m.art_browser },
-  { value: "api", name: m.art_api },
+  { value: "all", name: m.filter_all },
+  { value: "used", name: m.filter_used },
+  { value: "own", name: m.filter_own },
+  { value: "browser", name: m.kind_browser },
+  { value: "api", name: m.kind_api },
 ];
 
 // i18n-ignore: Adresse des Repos
@@ -54,18 +54,18 @@ export const Recipes = () => {
   return (
     <>
       <PageHeader
-        title={m.rezepte_titel()}
-        description={m.rezepte_intro()}
+        title={m.recipes_title()}
+        description={m.recipes_intro()}
         actions={
           <Button onClick={() => setCreateFor(query())}>
             <Icon icon={Plus} />
-            {m.rezept_erstellen()}
+            {m.recipe_create()}
           </Button>
         }
       />
       <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
         <label class="relative flex-1">
-          <span class="sr-only">{m.katalog_suche()}</span>
+          <span class="sr-only">{m.catalog_search()}</span>
           <Icon
             icon={Search}
             class="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-muted-foreground"
@@ -73,13 +73,13 @@ export const Recipes = () => {
           <input
             type="search"
             value={query()}
-            placeholder={m.katalog_suche_platzhalter()}
+            placeholder={m.catalog_search_placeholder()}
             onInput={(e) => setQuery(e.currentTarget.value)}
             class="h-9 w-full min-w-0 rounded-md border border-control-border bg-background ps-9 pe-3 outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-foreground max-md:h-11"
           />
         </label>
         <fieldset
-          aria-label={m.katalog_filter()}
+          aria-label={m.catalog_filter()}
           class="grid grid-cols-5 gap-0.5 rounded-md border border-border bg-background p-0.5"
         >
           <For each={FILTERS}>
@@ -103,11 +103,11 @@ export const Recipes = () => {
       </div>
       <Loading fallback={<LoadingText />}>
         <For each={recipes().errors}>
-          {(e) => <ErrorMessage text={m.rezept_nicht_geladen({ id: e.id, meldung: e.message })} />}
+          {(e) => <ErrorMessage text={m.recipe_not_loaded({ id: e.id, message: e.message })} />}
         </For>
         <Show when={filtered().length === 0 && query().trim()}>
           <p class="text-muted-foreground" role="status">
-            {m.katalog_keine_treffer({ suche: query().trim() })}
+            {m.catalog_no_matches({ query: query().trim() })}
           </p>
         </Show>
         <ul class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -130,9 +130,9 @@ export const Recipes = () => {
             >
               <span class="flex items-center gap-2 font-semibold">
                 <Icon icon={Sparkles} />
-                {m.katalog_fehlt_titel()}
+                {m.catalog_missing_title()}
               </span>
-              <span class="text-muted-foreground">{m.katalog_fehlt_text()}</span>
+              <span class="text-muted-foreground">{m.catalog_missing_text()}</span>
             </button>
           </li>
         </ul>
@@ -174,19 +174,19 @@ const RecipeBadges = (props: { recipe: Recipe; accountCount: number; full?: bool
   <span class="flex flex-wrap items-center gap-1.5">
     <Badge>
       <Icon icon={props.recipe.kind === "api" ? Plug : Globe} size={12} />
-      {props.recipe.kind === "api" ? m.art_api() : m.art_browser()}
+      {props.recipe.kind === "api" ? m.kind_api() : m.kind_browser()}
     </Badge>
     <Show when={props.recipe.herkunft === "eigen"}>
       <Badge tone="warning">
         <Icon icon={Wrench} size={12} />
-        {m.katalog_eigen()}
+        {m.catalog_own()}
       </Badge>
     </Show>
     <Show when={props.accountCount > 0}>
-      <Badge tone="success">{m.filter_genutzt()}</Badge>
+      <Badge tone="success">{m.filter_used()}</Badge>
     </Show>
     <Show when={props.full && props.recipe.autoLogin}>
-      <Badge>{m.katalog_auto_login()}</Badge>
+      <Badge>{m.catalog_auto_login()}</Badge>
     </Show>
   </span>
 );
@@ -230,7 +230,7 @@ const Details = (props: { recipe: Recipe; accountCount: number; onClose: () => v
                 target="_blank"
                 rel="noopener"
               >
-                {m.katalog_quelltext()}
+                {m.catalog_source()}
               </a>
             }
           >
@@ -245,20 +245,20 @@ const Details = (props: { recipe: Recipe; accountCount: number; onClose: () => v
                 }
               >
                 <Icon icon={Code} />
-                {source() ? m.katalog_quelltext_aus() : m.katalog_quelltext()}
+                {source() ? m.catalog_source_hide() : m.catalog_source()}
               </Button>
               <Button variant="outline" onClick={() => setConfirmDelete(true)}>
                 <Icon icon={Trash2} />
-                {m.loeschen()}
+                {m.delete()}
               </Button>
             </div>
           </Show>
           <Button variant="outline" onClick={props.onClose}>
-            {m.schliessen()}
+            {m.close()}
           </Button>
           <Button onClick={() => createAccountFor(props.recipe.id)}>
             <Icon icon={Plus} />
-            {m.konto_anlegen()}
+            {m.account_add()}
           </Button>
         </>
       }
@@ -274,9 +274,7 @@ const Details = (props: { recipe: Recipe; accountCount: number; onClose: () => v
           </div>
         </div>
         <Show when={isOwn()}>
-          <p class="rounded-md bg-warning-surface px-3 py-2 text-warning">
-            {m.katalog_eigen_hinweis()}
-          </p>
+          <p class="rounded-md bg-warning-surface px-3 py-2 text-warning">{m.catalog_own_hint()}</p>
         </Show>
         <ErrorMessage text={sourceAction.error()} />
         <Show when={isOwn()}>
@@ -284,7 +282,7 @@ const Details = (props: { recipe: Recipe; accountCount: number; onClose: () => v
         </Show>
         <Show when={props.recipe.hosts.length > 0}>
           <p class="text-meta text-muted-foreground">
-            {m.katalog_hosts()}{" "}
+            {m.catalog_hosts()}{" "}
             <span class="font-mono" translate="no">
               {props.recipe.hosts.join(", ")}
             </span>
@@ -308,9 +306,9 @@ const Details = (props: { recipe: Recipe; accountCount: number; onClose: () => v
       </div>
       <Show when={confirmDelete()}>
         <ConfirmDialog
-          title={m.katalog_loeschen_titel({ name: props.recipe.name })}
-          text={m.katalog_loeschen_text()}
-          confirmLabel={m.loeschen()}
+          title={m.catalog_delete_title({ name: props.recipe.name })}
+          text={m.catalog_delete_text()}
+          confirmLabel={m.delete()}
           onCancel={() => setConfirmDelete(false)}
           onConfirm={async () => {
             await api.deleteRecipe(props.recipe.id);

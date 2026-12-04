@@ -40,29 +40,29 @@ export const Submission = (props: { id: string }) => {
 
   return (
     <section class="flex flex-col gap-4 rounded-lg border border-border p-4">
-      <h3 class="font-semibold">{m.einreichen_titel()}</h3>
+      <h3 class="font-semibold">{m.submit_title()}</h3>
       <TestRun id={props.id} onTested={() => refresh(state)} />
       <Loading>
         <ul class="flex flex-col gap-1.5">
           <CheckItem
             ok={state().readme}
-            text={state().readme ? m.einreichen_readme_da() : m.einreichen_readme_fehlt()}
+            text={state().readme ? m.submit_readme_present() : m.submit_readme_missing()}
           />
           <CheckItem
             ok={state().testlauf !== null}
             text={
               state().testlauf
-                ? m.einreichen_test_da({
-                    datum: formatDate(state().testlauf!.am),
-                    gefunden: state().testlauf!.gefunden,
-                    proben: state().testlauf!.proben,
+                ? m.submit_test_passed({
+                    date: formatDate(state().testlauf!.am),
+                    found: state().testlauf!.gefunden,
+                    samples: state().testlauf!.proben,
                   })
-                : m.einreichen_test_fehlt()
+                : m.submit_test_missing()
             }
           />
           <CheckItem
             ok={state().funde.length === 0}
-            text={state().funde.length === 0 ? m.einreichen_keine_funde() : m.einreichen_funde()}
+            text={state().funde.length === 0 ? m.submit_no_findings() : m.submit_findings()}
           />
         </ul>
         <Show when={state().funde.length > 0}>
@@ -82,7 +82,7 @@ export const Submission = (props: { id: string }) => {
               checked={reviewed()}
               onChange={(e) => setReviewed(e.currentTarget.checked)}
             />
-            <span>{m.einreichen_funde_geprueft()}</span>
+            <span>{m.submit_findings_reviewed()}</span>
           </label>
         </Show>
         <ErrorMessage text={start.error()} />
@@ -91,7 +91,7 @@ export const Submission = (props: { id: string }) => {
           fallback={
             <div class="flex flex-col items-start gap-2">
               <p class="text-meta text-muted-foreground">
-                {m.einreichen_hinweis({ titel: state().titel })}
+                {m.submit_hint({ title: state().titel })}
               </p>
               <Button
                 disabled={
@@ -103,7 +103,7 @@ export const Submission = (props: { id: string }) => {
                 onClick={retry}
               >
                 <Icon icon={GitPullRequest} />
-                {m.einreichen_starten()}
+                {m.submit_start()}
               </Button>
             </div>
           }
@@ -128,7 +128,7 @@ type FlatSubmission = {
 const SubmissionStatus = (props: { e: FlatSubmission; onRetry: () => void }) => (
   <div class="flex flex-col items-start gap-2" role="status">
     <Show when={props.e.status === "code"}>
-      <p>{m.einreichen_code()}</p>
+      <p>{m.submit_code()}</p>
       <code
         class="rounded-md bg-muted px-3 py-2 font-mono text-titel tracking-widest"
         translate="no"
@@ -146,10 +146,10 @@ const SubmissionStatus = (props: { e: FlatSubmission; onRetry: () => void }) => 
       </a>
     </Show>
     <Show when={props.e.status === "laeuft"}>
-      <p>{m.einreichen_laeuft({ schritt: props.e.schritt ?? "" })}</p>
+      <p>{m.submit_running({ step: props.e.schritt ?? "" })}</p>
     </Show>
     <Show when={props.e.status === "fertig"}>
-      <p class="text-success">{m.einreichen_fertig()}</p>
+      <p class="text-success">{m.submit_done()}</p>
       <a href={props.e.pr} target="_blank" rel="noopener" class="underline underline-offset-4">
         {props.e.pr}
       </a>
@@ -157,7 +157,7 @@ const SubmissionStatus = (props: { e: FlatSubmission; onRetry: () => void }) => 
     <Show when={props.e.status === "fehler"}>
       <p class="text-danger">{props.e.meldung}</p>
       <Button variant="outline" onClick={props.onRetry}>
-        {m.einreichen_nochmal()}
+        {m.submit_retry()}
       </Button>
     </Show>
   </div>
@@ -179,7 +179,7 @@ const TestRun = (props: { id: string; onTested: () => void }) => {
         }
       >
         <Icon icon={FlaskConical} />
-        {testAction.running() ? m.einreichen_testet() : m.einreichen_testen()}
+        {testAction.running() ? m.submit_testing() : m.submit_test()}
       </Button>
       <ErrorMessage text={testAction.error()} />
       <Show when={test()}>
