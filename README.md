@@ -235,6 +235,8 @@ Yes, with coding agents, but not unchecked: every change comes with tests, the
 portal. There is no AI at runtime.
 </details>
 
+More questions, such as the cost or whether you need Haben: [FAQ](https://speicherstadt.org/abgeholt/faq.html).
+
 ## Documentation
 
 Everything in detail: **https://speicherstadt.org/abgeholt/**. To get started, [Quick start](https://speicherstadt.org/abgeholt/schnellstart.html)
