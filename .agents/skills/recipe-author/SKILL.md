@@ -87,7 +87,7 @@ den Weg einmal, das Rezept spielt ihn danach immer gleich ab. Vertrag: `src/reci
    (`{ status, contentType, bytes }`). Vorbilder: `recipes/github/` (Browser), `recipes/cloudflare/` (API).
 5. **README.md** daneben: Voraussetzungen (Konto-Art, 2FA, wo die Rechnungen im Portal liegen), was das Rezept
    liest, am Ende „Last checked: YYYY-MM-DD“ (deutsch „Zuletzt geprüft: JJJJ-MM-TT“). In der Sprache des Portals:
-   deutsch für ein deutsches Portal wie amazon.de, sonst englisch (docs/mitwirken.md, „Language“); Beschriftungen
+   deutsch für ein Portal für Deutschland (amazon.de, eine andere .de-Domain), sonst englisch (docs/mitwirken.md, „Language“); Beschriftungen
    des Portals so, wie sie dort stehen. Keine persönlichen Daten.
 6. **Testen in der App:** `bun run build && bun run start`, unter <http://localhost:4317> ein Konto mit dem
    Rezept anlegen. Browser-Rezept: Sitzung aus dem Entwickler-Profil übernehmen
