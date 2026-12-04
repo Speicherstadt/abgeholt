@@ -172,6 +172,25 @@ without AI, the same every month.
 3. **Test and submit for everyone** in the recipe's details: checks for personal data and a passed test run,
    signs you in to GitHub with a code and opens the pull request.
 
+```mermaid
+sequenceDiagram
+  actor Du as You
+  participant Agent as Your agent
+  participant App as Abgeholt
+  participant Portal
+  Du->>Agent: “Build a recipe for stadtwerke-xy.de”
+  Agent->>App: portal_open
+  App->>Portal: visible window on your computer
+  Du->>Portal: sign in, captcha, second factor
+  Agent->>App: portal_page, portal_network
+  Agent->>App: recipe_save
+  loop until an invoice arrives as PDF
+    Agent->>App: recipe_test
+    App-->>Agent: invoices, samples, errors with step
+  end
+  App-->>Du: recipe under “Own”, add account
+```
+
 **In the repo**, the skills [`recipe-author`](.agents/skills/recipe-author/SKILL.md) and
 [`browser-profile`](.agents/skills/browser-profile/SKILL.md) do the same for Claude Code and other agents: tell
 yours “Write a recipe for netcup.” or “The Amazon recipe breaks in the step ‘Bestellungen lesen’.”
