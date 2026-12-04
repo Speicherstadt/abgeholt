@@ -126,7 +126,7 @@ describe("Zugang mit API-Token", () => {
 
     const overview = await mcpCall(readToken, "tools/call", { name: "overview", arguments: {} });
     const data = JSON.parse(overview.json.result.content[0].text);
-    expect(data.accounts[0]).toMatchObject({ name: "Cloudflare", lastRun: "noch nie" });
+    expect(data.accounts[0]).toMatchObject({ name: "Cloudflare", lastRun: "never" });
 
     const missing = await mcpCall(bothToken, "tools/call", {
       name: "enter_code",

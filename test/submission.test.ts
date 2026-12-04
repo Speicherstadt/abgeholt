@@ -166,7 +166,7 @@ describe("Einreichen", () => {
       body: string;
     };
     expect(pr.title).toBe("Rezept: Probe");
-    expect(pr.head).toMatch(/^nutzer:rezept-probe-/);
+    expect(pr.head).toMatch(/^nutzer:recipe-probe-/);
     expect(pr.body).toContain("2 Rechnungen gefunden");
     // Das Token geht nur an GitHub und steht nirgends im Stand
     expect(

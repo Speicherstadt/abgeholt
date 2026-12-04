@@ -276,7 +276,7 @@ async function submit(c: Ctx, id: string, token: string) {
     "GET",
     `/repos/${TARGET_REPO}/git/commits/${base.object.sha}`,
   );
-  const branch = `rezept-${id}-${c.now().getTime().toString(36)}`;
+  const branch = `recipe-${id}-${c.now().getTime().toString(36)}`;
   await gh("POST", `/repos/${fork}/git/refs`, {
     ref: `refs/heads/${branch}`,
     sha: base.object.sha,

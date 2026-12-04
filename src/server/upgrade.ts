@@ -23,7 +23,7 @@ interface StoredAccess {
 }
 
 /** Zugang: Rechte der Tokens englisch, im Protokoll `action` statt `was` */
-export function upgradeAccessState(state: StoredAccess) {
+function upgradeAccessState(state: StoredAccess) {
   return {
     ...state,
     tokens: (state.tokens ?? []).map((t) => ({

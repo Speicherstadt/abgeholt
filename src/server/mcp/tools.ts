@@ -70,7 +70,7 @@ export const MCP_TOOLS: McpTool[] = [
         accounts: accounts.map((a) => ({
           name: a.name,
           recipe: a.recipeId,
-          lastRun: a.lastRun?.status ?? "noch nie",
+          lastRun: a.lastRun?.status ?? "never",
           startedAt: a.lastRun?.startedAt ?? null,
           nextStep: nextStep(a),
         })),
