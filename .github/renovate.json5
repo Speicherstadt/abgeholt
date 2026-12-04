@@ -16,6 +16,13 @@
   ],
   packageRules: [
     {
+      // Der Release baut absichtlich auf dem ältesten Ubuntu LTS mit Standard-Support: Dort prüft der AppImage-Katalog
+      // das AppImage (wie in firsttris/pd200x-control nach AppImage/appimage.github.io#11956).
+      matchFileNames: [".github/workflows/release.yml"],
+      matchDepTypes: ["github-runner"],
+      enabled: false,
+    },
+    {
       matchPackageNames: ["bun", "oven/bun", "docker.io/oven/bun"],
       groupName: "Bun",
       schedule: ["at any time"],

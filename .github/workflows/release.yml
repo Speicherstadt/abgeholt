@@ -1,7 +1,8 @@
 name: Release
 
-# Abgeholt als eine Datei für Linux, Windows und macOS (scripts/app.ts, `bun build --compile` mit Zielen), bei einem
-# Tag vX.Y.Z (Knopf in bump.yml) als GitHub-Release mit Notizen (github-release.yml aus firsttris/workflows).
+# Abgeholt als eine Datei für Linux, Windows und macOS (scripts/app.ts, `bun build --compile` mit Zielen), dazu als
+# AppImage für Linux (packaging/appimage/, Grundlage des Eintrags im AppImage-Katalog), bei einem Tag vX.Y.Z
+# (Knopf in bump.yml) als GitHub-Release mit Notizen (github-release.yml aus firsttris/workflows).
 # Von Hand auf einem Zweig gestartet nur bauen, die Dateien liegen dann als Artefakt am Lauf. Die Version im Tag muss zu package.json passen.
 on:
   push:
@@ -13,7 +14,10 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    # Das älteste Ubuntu LTS mit Standard-Support: Auf diesem Stand prüft der AppImage-Katalog, ob das AppImage startet
+    # (wie in firsttris/pd200x-control, AppImage/appimage.github.io#11956). Renovate lässt den Runner in Ruhe
+    # (.github/renovate.json5); erst umstellen, wenn dieses LTS endet (Standard-Support bis April 2027).
+    runs-on: ubuntu-22.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
@@ -29,6 +33,44 @@ jobs:
       - run: bun run build
       # Alle Ziele von hier aus: Bun lädt die Laufzeit je Ziel und packt sie mit dem Code zusammen
       - run: bun scripts/app.ts linux-x64 linux-arm64 windows-x64 darwin-arm64 darwin-x64
+      # appimagetool prüft die AppStream-Metadaten mit appstreamcli; zsyncmake schreibt die .zsync für Updates
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq appstream zsync
+      - name: AppImage
+        env:
+          APPIMAGETOOL: https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage
+          # Prüfsummen der festen Versionen: Eine ausgetauschte Datei bricht den Bau ab, statt in den Release zu
+          # gelangen. Die Laufzeit steckt am Anfang jedes AppImages; ohne --runtime-file holte appimagetool sie aus dem
+          # wechselnden Release „continuous“. Renovate kennt diese Pins nicht: von Hand erneuern.
+          APPIMAGETOOL_SHA256: ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0
+          RUNTIME: https://github.com/AppImage/type2-runtime/releases/download/20251108
+          RUNTIME_X86_64_SHA256: 2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d
+          RUNTIME_AARCH64_SHA256: 00cbdfcf917cc6c0ff6d3347d59e0ca1f7f45a6df1a428a0d6d8a78664d87444
+          # Ohne FUSE auf dem Runner: entpacken statt einhängen
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+        run: |
+          set -euo pipefail
+          curl -fsSL -o appimagetool "$APPIMAGETOOL"
+          echo "$APPIMAGETOOL_SHA256  appimagetool" | sha256sum --check --strict
+          chmod +x appimagetool
+          for paar in x64:x86_64 arm64:aarch64; do
+            ziel="${paar%%:*}" arch="${paar##*:}" dir="AppDir-$arch"
+            install -Dm755 "out/abgeholt-linux-$ziel" "$dir/usr/bin/abgeholt"
+            install -Dm644 packaging/appimage/org.speicherstadt.abgeholt.desktop -t "$dir/usr/share/applications"
+            install -Dm644 packaging/appimage/org.speicherstadt.abgeholt.appdata.xml -t "$dir/usr/share/metainfo"
+            install -Dm644 public/icon-512.png "$dir/usr/share/icons/hicolor/512x512/apps/abgeholt.png"
+            install -Dm644 public/icon.svg "$dir/usr/share/icons/hicolor/scalable/apps/abgeholt.svg"
+            cp packaging/appimage/org.speicherstadt.abgeholt.desktop public/icon-512.png "$dir/"
+            mv "$dir/icon-512.png" "$dir/abgeholt.png"
+            ln -s usr/bin/abgeholt "$dir/AppRun"
+            curl -fsSL -o "runtime-$arch" "$RUNTIME/runtime-$arch"
+            pruef="RUNTIME_${arch^^}_SHA256"
+            echo "${!pruef}  runtime-$arch" | sha256sum --check --strict
+            (cd out && ARCH="$arch" ../appimagetool --runtime-file "../runtime-$arch" \
+              -u "gh-releases-zsync|Speicherstadt|abgeholt|latest|abgeholt-$arch.AppImage.zsync" \
+              "../$dir" "abgeholt-$arch.AppImage")
+          done
+          # Startet das AppImage auf diesem Ubuntu? Der Katalog startet es dort mit Fenster, hier reicht --version
+          test "$(out/abgeholt-x86_64.AppImage --version)" = "$(jq -r .version package.json)"
       - name: Prüfsummen
         working-directory: out
         run: sha256sum abgeholt-* > SHA256SUMS.txt && cat SHA256SUMS.txt
@@ -49,4 +91,6 @@ jobs:
       notes: |
         Abgeholt als eine Datei: herunterladen, ausführbar machen (Linux, macOS: `chmod +x`) und `abgeholt install`
         ausführen. Das richtet den Start beim Anmelden ein und öffnet die Oberfläche unter http://localhost:4317.
+        Unter Linux geht auch das AppImage (`abgeholt-x86_64.AppImage`, `abgeholt-aarch64.AppImage`): starten oder
+        ebenso mit `install` einrichten.
         Anleitung: https://speicherstadt.org/abgeholt/schnellstart.html

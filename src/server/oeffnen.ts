@@ -24,17 +24,27 @@ export interface OeffnenOptionen {
   oeffnen?: typeof oeffnenAls;
 }
 
+/** null: Dienst antwortet nicht; eine ältere Version ohne die Einstellung antwortet mit 404, dann gilt die Vorgabe */
+const einstellungLesen = (port: string) => (): Promise<Partial<Einstellung> | null> =>
+  fensterEinstellung(port)
+    .then(async (r) => (r.ok ? ((await r.json()) as Einstellung) : ({} as Partial<Einstellung>)))
+    .catch(() => null);
+
+/** Mit Zeitgrenze: Ein Prozess, der den Port hält, aber nie antwortet, soll den Start nicht aufhalten */
+const fensterEinstellung = (port: string) =>
+  fetch(`http://127.0.0.1:${port}/api/v1/settings/window`, { signal: AbortSignal.timeout(2000) });
+
+/** Läuft auf dem Port schon Abgeholt? Ein fremdes Programm (etwa mit 404) zählt nicht */
+export const dienstLaeuft = (port: string) =>
+  fensterEinstellung(port)
+    .then(
+      async (r) => r.ok && typeof ((await r.json()) as Partial<Einstellung>).oeffnen === "string",
+    )
+    .catch(() => false);
+
 export async function oeffnenBefehl(datenordner: string, optionen: OeffnenOptionen = {}) {
   const port = optionen.port ?? process.env.ABGEHOLT_PORT ?? "4317";
-  // null: Dienst antwortet nicht; eine ältere Version ohne die Einstellung antwortet mit 404, dann gilt die Vorgabe
-  const lesen =
-    optionen.lesen ??
-    (() =>
-      fetch(`http://127.0.0.1:${port}/api/v1/settings/window`)
-        .then(async (r) =>
-          r.ok ? ((await r.json()) as Einstellung) : ({} as Partial<Einstellung>),
-        )
-        .catch(() => null));
+  const lesen = optionen.lesen ?? einstellungLesen(port);
   const starten =
     optionen.starten ??
     (() => {

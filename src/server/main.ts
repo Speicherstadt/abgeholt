@@ -19,7 +19,7 @@ import { holeEingebettet, migrationenEntpacken, playwrightEntpacken } from "./ei
 import { oeffnenAls } from "./fenster.ts";
 import { deinstallieren, installieren } from "./installieren.ts";
 import { melden } from "./melden.ts";
-import { oeffnenBefehl } from "./oeffnen.ts";
+import { dienstLaeuft, oeffnenBefehl } from "./oeffnen.ts";
 import { appDatenordner } from "./pfade.ts";
 
 const eingebettet = holeEingebettet();
@@ -39,6 +39,16 @@ if (befehl === "install" || befehl === "uninstall") {
     process.exit(2);
   }
   await (befehl === "install" ? installieren() : deinstallieren());
+  process.exit(0);
+}
+
+// Ohne Befehl gestartet, während schon ein Dienst läuft (zweiter Klick auf den Startmenü-Eintrag des AppImages, nach
+// install der Autostart): dessen Oberfläche öffnen, statt am belegten Port abzubrechen
+const port = process.env.ABGEHOLT_PORT ?? "4317";
+if (befehl === undefined && (await dienstLaeuft(port))) {
+  console.log(`Abgeholt läuft schon auf http://localhost:${port}`);
+  if (eingebettet)
+    await oeffnenBefehl(process.env.ABGEHOLT_DATA ?? appDatenordner(), { selbstStarten: false });
   process.exit(0);
 }
 
@@ -80,7 +90,7 @@ const { app, service, close } = await createApp(config);
 const hostname = process.env.ABGEHOLT_HOST ?? "127.0.0.1";
 const server = Bun.serve({
   hostname,
-  port: Number(process.env.ABGEHOLT_PORT ?? 4317),
+  port: Number(port),
   fetch: app.fetch,
   // Ein Abruf über den Browser kann dauern; die UI fragt den Stand ohnehin nach
   idleTimeout: 60,

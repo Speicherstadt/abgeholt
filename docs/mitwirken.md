@@ -41,8 +41,8 @@ Merged with `Umgesetzt`, an issue is fully built; it is closed with the release 
 
 A release is made with the button **Actions › Bump version › Run workflow** on `main`: it bumps the version in
 `package.json` (patch, minor, major or a release candidate), commits, tags `vX.Y.Z` and starts
-`release.yml`. That builds Abgeholt as a single file for Linux, Windows and macOS and creates the GitHub release with
-checksums.
+`release.yml`. That builds Abgeholt as a single file for Linux, Windows and macOS, plus an AppImage for Linux, and
+creates the GitHub release with checksums.
 
 ## With AI tools { #ki-werkzeuge }
 

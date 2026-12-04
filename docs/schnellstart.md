@@ -24,6 +24,12 @@ this under **Settings › About › Open as**. The interface is always at <http:
 `abgeholt oeffnen` opens it and starts Abgeholt if it isn't running. `abgeholt uninstall` undoes all this; your
 data stays.
 
+**AppImage (Linux):** `abgeholt-x86_64.AppImage` (or `abgeholt-aarch64.AppImage`) runs without installing:
+`chmod +x` and start it, it opens the interface right away; started again, it opens the window of the running
+Abgeholt. AppImageLauncher or Gear Lever add it to the start menu and update it from the releases. Abgeholt then
+runs while you use it, not from login. For that, run `./abgeholt-x86_64.AppImage install` instead: it sets
+Abgeholt up like the plain file above, you no longer need the AppImage, and updates work as described below.
+
 **Update:** download the new file and run `install` again. It replaces the running version and restarts it;
 accounts, invoices and settings stay.
 
