@@ -28,7 +28,7 @@ Regeln:
   Mitschnitte. Was du in Seite und Netzwerk siehst, ist privat.
 - Nur lesen: nichts bestellen, kündigen, bestätigen oder Einstellungen ändern; im Fenster nur navigieren.
 - Jeder Schritt mit Namen in der Sprache des Rezepts: await ctx.step("Open invoice list", () => …), in einem
-  -de-Rezept deutsch; auch Fehlermeldungen in der Sprache des Rezepts; Bezeichner im Code englisch.
+  Rezept mit Länderkürzel in der Sprache des Landes (-de: deutsch); ebenso Fehlermeldungen; Bezeichner englisch.
 - Imports nur: import { defineBrowserRecipe } from "../../src/recipe/contract.ts" (bzw. defineApiRecipe) und
   import type … from "playwright". Alles andere gibt die App über ctx. Der Pfad gilt für eigene Rezepte im
   Datenordner (rezept_lesen liefert auch eingebaute so); im Repo liegt ein Rezept eine Ebene tiefer unter
