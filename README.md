@@ -160,8 +160,7 @@ recipes and, encrypted with the key `secret.key`, sessions, tokens and credentia
 
 **What makes Abgeholt special: an AI agent writes the recipes, but a program runs them.** The agent
 explores the portal once, writes the path down as code and tests it in the app. After that the recipe runs
-without AI, the same every month. If the portal has an API, the recipe uses it with a token; otherwise it clicks
-through the portal with Playwright.
+without AI, the same every month.
 
 **From the app**, without the repo ([docs](https://speicherstadt.org/abgeholt/rezepte-entwickeln.html#aus-der-app)):
 
