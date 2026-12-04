@@ -10,11 +10,11 @@ import type { Page } from "playwright";
 import type { InvoiceRef } from "../../src/recipe/contract.ts";
 import { defineBrowserRecipe } from "../../src/recipe/contract.ts";
 
-const AKTIVITAETEN = "https://kundenbereich.check24.de/user/account/activities.html";
-const VERSICHERUNGEN = "https://kundenbereich.check24.de/insurance-center.html";
+const ACTIVITIES = "https://kundenbereich.check24.de/user/account/activities.html";
+const INSURANCES = "https://kundenbereich.check24.de/insurance-center.html";
 
 /** Dokumente, die Belege sind: Versicherungsschein (mit Beitragsrechnung), Rechnung, Beitrag, Abschlag, Gutschrift */
-export const BELEG = /versicherungsschein|rechnung|beitrag|abschlag|gutschrift/i;
+export const RECEIPT = /versicherungsschein|rechnung|beitrag|abschlag|gutschrift/i;
 
 /** „03.11.2026“ → 2026-11-03 */
 const iso = (text: string) => {
@@ -22,7 +22,7 @@ const iso = (text: string) => {
   return m ? `${m[3]}-${m[2]}-${m[1]}` : null;
 };
 
-interface Nachricht {
+interface Message {
   id: string;
   headline: string;
   direction: string;
@@ -31,34 +31,34 @@ interface Nachricht {
 }
 
 /** Vertragsseiten aus den Übersichten: Kfz-Verträge und Energieverträge */
-async function vertraege(page: Page): Promise<string[]> {
+async function findContracts(page: Page): Promise<string[]> {
   const links = new Set<string>();
-  for (const seite of [AKTIVITAETEN, VERSICHERUNGEN]) {
-    await page.goto(seite);
+  for (const overview of [ACTIVITIES, INSURANCES]) {
+    await page.goto(overview);
     await page.waitForLoadState("networkidle").catch(() => {});
     const hrefs = await page
       .locator("a[href]")
       .evaluateAll((as) => as.map((a) => (a as HTMLAnchorElement).href));
     for (const h of hrefs) {
       // Weiterleitungen des Kundenbereichs (kb/clickout?url=…) auspacken
-      const ziel = h.includes("/kb/clickout?url=")
+      const target = h.includes("/kb/clickout?url=")
         ? decodeURIComponent(h.split("url=")[1] ?? "")
         : h;
-      if (/kfz\.check24\.de\/kundenbereich\/vertrag\/details\/\?.*vertragsId=/.test(ziel)) {
-        const u = new URL(ziel);
+      if (/kfz\.check24\.de\/kundenbereich\/vertrag\/details\/\?.*vertragsId=/.test(target)) {
+        const u = new URL(target);
         links.add(
           `${u.origin}${u.pathname}?produktTyp=${u.searchParams.get("produktTyp")}&vertragsId=${u.searchParams.get("vertragsId")}`,
         );
       }
-      if (/kundenbereich\.energie\.check24\.de\/(gas|strom)\/\d+\/details/.test(ziel))
-        links.add(ziel.replace(/[?#].*$/, ""));
+      if (/kundenbereich\.energie\.check24\.de\/(gas|strom)\/\d+\/details/.test(target))
+        links.add(target.replace(/[?#].*$/, ""));
     }
   }
   return [...links];
 }
 
-async function kfzDokumente(page: Page, vertrag: string): Promise<InvoiceRef[]> {
-  await page.goto(vertrag);
+async function carDocuments(page: Page, contract: string): Promise<InvoiceRef[]> {
+  await page.goto(contract);
   await page
     .locator('a[href*="/vertragsStand/dokumente/"]')
     .first()
@@ -66,39 +66,39 @@ async function kfzDokumente(page: Page, vertrag: string): Promise<InvoiceRef[]> 
     .catch(() => {});
   const docs = await page.locator('a[href*="/vertragsStand/dokumente/"]').evaluateAll((as) =>
     as.map((a) => {
-      let umfeld: Element | null = a;
-      for (let i = 0; i < 4 && umfeld; i++) umfeld = umfeld.parentElement;
+      let surrounding: Element | null = a;
+      for (let i = 0; i < 4 && surrounding; i++) surrounding = surrounding.parentElement;
       return {
         url: (a as HTMLAnchorElement).href,
         name: (a.textContent ?? "").trim().replace(/\s+/g, " "),
         // biome-ignore lint/performance/useDomNodeTextContent: Name, Größe und Datum stehen erst gerendert getrennt
-        umfeld: (umfeld as HTMLElement | null)?.innerText ?? "",
+        surrounding: (surrounding as HTMLElement | null)?.innerText ?? "",
       };
     }),
   );
-  const vertragsId = new URL(vertrag).searchParams.get("vertragsId") ?? "";
+  const contractId = new URL(contract).searchParams.get("vertragsId") ?? "";
   return docs
-    .filter((d) => BELEG.test(d.name))
+    .filter((d) => RECEIPT.test(d.name))
     .map((d) => ({
-      id: `kfz-${vertragsId.slice(0, 8)}-${d.url.split("/dokumente/")[1]?.slice(0, 36)}`,
-      date: iso(d.umfeld) ?? new Date().toISOString().slice(0, 10),
+      id: `kfz-${contractId.slice(0, 8)}-${d.url.split("/dokumente/")[1]?.slice(0, 36)}`,
+      date: iso(d.surrounding) ?? new Date().toISOString().slice(0, 10),
       title: `CHECK24 Kfz: ${d.name}`,
       data: { url: d.url },
     }));
 }
 
-async function energieDokumente(page: Page, vertrag: string): Promise<InvoiceRef[]> {
-  const geladen = page
+async function energyDocuments(page: Page, contract: string): Promise<InvoiceRef[]> {
+  const loaded = page
     .waitForResponse((r) => /\/pb\/mailbox\/providers\/\d+\/messages/.test(r.url()), {
       timeout: 30_000,
     })
     .catch(() => null);
-  await page.goto(vertrag);
-  const antwort = await geladen;
-  const nachrichten = ((await antwort?.json().catch(() => null)) ?? []) as Nachricht[];
+  await page.goto(contract);
+  const response = await loaded;
+  const messages = ((await response?.json().catch(() => null)) ?? []) as Message[];
   const refs: InvoiceRef[] = [];
-  for (const n of nachrichten) {
-    if (n.direction !== "incoming" || !BELEG.test(n.headline)) continue;
+  for (const n of messages) {
+    if (n.direction !== "incoming" || !RECEIPT.test(n.headline)) continue;
     for (const a of n.attachments ?? []) {
       if (a.mimetype !== "application/pdf") continue;
       refs.push({
@@ -119,28 +119,30 @@ export default defineBrowserRecipe({
   loginUrl: "https://kundenbereich.check24.de/user/account.html",
 
   async isLoggedIn({ page }) {
-    const geprueft = page
+    const validated = page
       .waitForResponse((r) => r.url().includes("/kb/api/user/validate"), { timeout: 30_000 })
       .catch(() => null);
-    await page.goto(AKTIVITAETEN);
+    await page.goto(ACTIVITIES);
     // Ohne Sitzung leitet CHECK24 zur Anmeldung auf accounts.check24.de
     if (!new URL(page.url()).host.startsWith("kundenbereich.")) return false;
-    const r = await geprueft;
+    const r = await validated;
     return r?.ok() ?? false;
   },
 
   async listInvoices({ page, step, log }, { since }) {
-    const alle = await step("Verträge suchen", () => vertraege(page));
+    const contracts = await step("Verträge suchen", () => findContracts(page));
     const invoices: InvoiceRef[] = [];
-    for (const vertrag of alle) {
+    for (const contract of contracts) {
       const refs = await step(
-        vertrag.includes("kfz.") ? "Kfz-Vertrag lesen" : "Energievertrag lesen",
+        contract.includes("kfz.") ? "Kfz-Vertrag lesen" : "Energievertrag lesen",
         () =>
-          vertrag.includes("kfz.") ? kfzDokumente(page, vertrag) : energieDokumente(page, vertrag),
+          contract.includes("kfz.")
+            ? carDocuments(page, contract)
+            : energyDocuments(page, contract),
       );
       invoices.push(...refs.filter((r) => r.date >= since));
     }
-    log(`${alle.length} Verträge, ${invoices.length} Belege`);
+    log(`${contracts.length} Verträge, ${invoices.length} Belege`);
     return invoices;
   },
 

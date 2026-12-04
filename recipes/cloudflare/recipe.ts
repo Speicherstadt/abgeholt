@@ -60,13 +60,13 @@ export default defineApiRecipe({
     };
 
     const accounts = await step(
-      "Konten abfragen",
+      "Query accounts",
       async () => (await get<{ id: string; name: string }[]>("/accounts", { per_page: 50 })).result,
     );
     const invoices = [];
     for (const account of accounts) {
       for (let page = 1; page <= 100; page++) {
-        const body = await step("Abrechnungshistorie abfragen", () =>
+        const body = await step("Query billing history", () =>
           get<HistoryItem[] | null>(`/accounts/${account.id}/billing/history`, {
             page,
             per_page: 50,
@@ -101,7 +101,7 @@ export default defineApiRecipe({
 
   async download({ fetch, secrets, step }, invoice) {
     const { accountId, invoiceId, doctype } = invoice.data as CloudflareInvoiceData;
-    return step("Rechnung herunterladen", async () => {
+    return step("Download invoice", async () => {
       const url = `${API}/accounts/${accountId}/billing/receipts/${encodeURIComponent(invoiceId)}/pdf?doctype=${encodeURIComponent(doctype)}`;
       const response = await fetch(url, {
         headers: { Authorization: `Bearer ${secrets.token}`, Accept: "application/pdf" },

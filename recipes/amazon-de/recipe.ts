@@ -11,7 +11,7 @@ import { defineBrowserRecipe } from "../../src/recipe/contract.ts";
 const BASE = "https://www.amazon.de";
 const ORDERS = `${BASE}/your-orders/orders`;
 
-const monate = [
+const months = [
   "januar",
   "februar",
   "märz",
@@ -29,7 +29,7 @@ const monate = [
 /** „1. November 2026“ → 2026-11-01 */
 function isoDate(text: string): string {
   const m = text.match(/(\d{1,2})\.\s*([A-Za-zäÄ]+)\s+(\d{4})/);
-  const month = m ? monate.indexOf(m[2]!.toLowerCase()) + 1 : 0;
+  const month = m ? months.indexOf(m[2]!.toLowerCase()) + 1 : 0;
   if (!m || month === 0) return text;
   return `${m[3]}-${String(month).padStart(2, "0")}-${m[1]!.padStart(2, "0")}`;
 }

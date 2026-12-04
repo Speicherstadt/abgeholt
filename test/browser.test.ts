@@ -42,7 +42,7 @@ const recipe = defineBrowserRecipe({
   },
 });
 
-async function abrufen(options: {
+async function runRecipe(options: {
   session?: Session | null;
   credentials?: { username: string; password: string; totpSecret?: string };
 }) {
@@ -63,13 +63,13 @@ async function abrufen(options: {
 
 describe("Browser-Rezepte", () => {
   it("ohne Sitzung und ohne Zugangsdaten: Anmeldung nötig", async () => {
-    const { result, saved } = await abrufen({});
+    const { result, saved } = await runRecipe({});
     expect(result.status).toBe("login_required");
     expect(saved).toBeNull();
   });
 
   it("meldet sich mit Zugangsdaten an, speichert die Sitzung und nutzt sie beim nächsten Mal", async () => {
-    const first = await abrufen({
+    const first = await runRecipe({
       credentials: {
         username: "kunde",
         password: "richtig",
@@ -81,13 +81,13 @@ describe("Browser-Rezepte", () => {
     expect(totps[0]).toMatch(/^\d{6}$/);
     expect(first.saved?.cookies.map((c) => c.name)).toEqual(["sitzung"]);
 
-    const second = await abrufen({ session: first.saved });
+    const second = await runRecipe({ session: first.saved });
     expect(second.result).toMatchObject({ status: "ok", downloaded: 1 });
     expect(totps).toHaveLength(1);
   });
 
   it("falsches Passwort: Anmeldung nötig, mit dem Grund", async () => {
-    const { result } = await abrufen({ credentials: { username: "kunde", password: "falsch" } });
+    const { result } = await runRecipe({ credentials: { username: "kunde", password: "falsch" } });
     expect(result).toMatchObject({
       status: "login_required",
       errors: [{ step: "Anmelden", message: "Falsches Passwort" }],

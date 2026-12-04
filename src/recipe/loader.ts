@@ -35,13 +35,13 @@ export interface RecipeLoadError {
 }
 
 /**
- * `frisch`: eigene Rezepte im Datenordner, die sich zur Laufzeit ändern. Sie werden jedes Mal neu geladen (Bun hält
+ * `fresh`: eigene Rezepte im Datenordner, die sich zur Laufzeit ändern. Sie werden jedes Mal neu geladen (Bun hält
  * Module sonst im Speicher) und dürfen nur importieren, was ein Rezept im Repo darf: den Vertrag und Typen aus
  * playwright. Das ist keine Sandbox (ein Rezept läuft mit den Rechten der App), sondern hält sie einreichbar.
  */
 export async function loadRecipes(
   dir: string,
-  options: { frisch?: boolean } = {},
+  options: { fresh?: boolean } = {},
 ): Promise<{ recipes: Map<string, LoadedRecipe>; errors: RecipeLoadError[] }> {
   const recipes = new Map<string, LoadedRecipe>();
   const errors: RecipeLoadError[] = [];
@@ -56,7 +56,7 @@ export async function loadRecipes(
     const folder = resolve(dir, id);
     if (!(await stat(folder)).isDirectory()) continue;
     try {
-      const recipe = await loadRecipe(folder, id, options.frisch === true);
+      const recipe = await loadRecipe(folder, id, options.fresh === true);
       const readme = await readFile(join(folder, "README.md"), "utf8").catch(() => null);
       recipes.set(id, { recipe, readme });
     } catch (error) {
@@ -66,58 +66,58 @@ export async function loadRecipes(
   return { recipes, errors };
 }
 
-let stand = 0;
+let loadCount = 0;
 
-async function loadRecipe(folder: string, id: string, frisch: boolean): Promise<Recipe> {
-  const datei = join(folder, "recipe.ts");
-  if (!frisch) return checkRecipe((await import(datei)) as { default?: unknown }, id);
-  const quelle = await readFile(datei, "utf8");
-  syntaxPruefen(quelle);
-  const verboten = verboteneImporte(quelle);
-  if (verboten.length > 0)
+async function loadRecipe(folder: string, id: string, fresh: boolean): Promise<Recipe> {
+  const file = join(folder, "recipe.ts");
+  if (!fresh) return checkRecipe((await import(file)) as { default?: unknown }, id);
+  const source = await readFile(file, "utf8");
+  checkSyntax(source);
+  const forbidden = forbiddenImports(source);
+  if (forbidden.length > 0)
     throw new Error(
-      `recipe.ts importiert ${verboten.map((v) => `„${v}“`).join(", ")}; erlaubt sind nur der Vertrag (../../src/recipe/contract.ts) und Typen aus playwright`,
+      `recipe.ts importiert ${forbidden.map((v) => `„${v}“`).join(", ")}; erlaubt sind nur der Vertrag (../../src/recipe/contract.ts) und Typen aus playwright`,
     );
   // Jede Fassung unter eigener Adresse, auch zwei Speichern in derselben Millisekunde
-  stand++;
+  loadCount++;
   return checkRecipe(
-    (await import(`${datei}?t=${Date.now()}-${stand}`)) as { default?: unknown },
+    (await import(`${file}?t=${Date.now()}-${loadCount}`)) as { default?: unknown },
     id,
   );
 }
 
 /** Syntaxfehler mit Zeile und Spalte, damit ein Agent die Stelle findet (der Import nennt nur die Meldung) */
-function syntaxPruefen(quelle: string) {
+function checkSyntax(source: string) {
   try {
-    new Bun.Transpiler({ loader: "ts" }).transformSync(quelle);
+    new Bun.Transpiler({ loader: "ts" }).transformSync(source);
   } catch (error) {
-    const fehler = error as {
+    const failure = error as {
       message?: string;
       position?: { line: number; column: number } | null;
     };
-    const stelle = fehler.position
-      ? ` (recipe.ts, Zeile ${fehler.position.line}, Spalte ${fehler.position.column})`
+    const location = failure.position
+      ? ` (recipe.ts, Zeile ${failure.position.line}, Spalte ${failure.position.column})`
       : "";
-    throw new Error(`${fehler.message ?? String(error)}${stelle}`);
+    throw new Error(`${failure.message ?? String(error)}${location}`);
   }
 }
 
 /** Imports, die ein Rezept nicht haben darf (wie scripts/modulgrenzen.ts für recipes/) */
-function verboteneImporte(quelle: string): string[] {
-  const muster =
+function forbiddenImports(source: string): string[] {
+  const pattern =
     /(?:^|\n)\s*(?:import|export)\s+(type\s+)?(?:[^"';]*?\s+from\s+)?["']([^"']+)["']|import\(\s*([^)]*)\)|\brequire\(\s*([^)]*)\)/g;
-  const funde: string[] = [];
-  for (const m of quelle.matchAll(muster)) {
+  const found: string[] = [];
+  for (const m of source.matchAll(pattern)) {
     if (m[3] !== undefined || m[4] !== undefined) {
-      funde.push((m[3] ?? m[4] ?? "").trim() || "import()");
+      found.push((m[3] ?? m[4] ?? "").trim() || "import()");
       continue;
     }
-    const ziel = m[2] ?? "";
-    if (ziel === "../../src/recipe/contract.ts") continue;
-    if (ziel === "playwright" && m[1]) continue;
-    funde.push(ziel);
+    const target = m[2] ?? "";
+    if (target === "../../src/recipe/contract.ts") continue;
+    if (target === "playwright" && m[1]) continue;
+    found.push(target);
   }
-  return funde;
+  return found;
 }
 
 /**

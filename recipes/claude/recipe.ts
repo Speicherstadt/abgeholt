@@ -21,27 +21,27 @@ interface ClaudeInvoice {
  * Öffnet die Abrechnung und wartet, bis die Seite wirklich da ist. Davor schiebt Cloudflare
  * manchmal „Just a moment…“ oder /api/challenge_redirect; die Prüfung läuft im Browser von selbst durch.
  */
-async function abrechnung(page: Page) {
+async function openBilling(page: Page) {
   await page.goto(BILLING);
   for (let i = 0; i < 60; i++) {
-    const pfad = new URL(page.url()).pathname;
-    const titel = await page.title().catch(() => "");
-    if (titel && !/just a moment|einen moment/i.test(titel) && !pfad.startsWith("/api/")) return;
+    const path = new URL(page.url()).pathname;
+    const title = await page.title().catch(() => "");
+    if (title && !/just a moment|einen moment/i.test(title) && !path.startsWith("/api/")) return;
     await page.waitForTimeout(1000);
   }
-  throw new Error("claude.ai lädt nicht (Prüfung von Cloudflare hängt): bitte erneut anmelden");
+  throw new Error("claude.ai does not load (Cloudflare check is stuck): please log in again");
 }
 
 /** JSON von claude.ai aus der Seite heraus; die Seite leitet anfangs noch um (/settings → /new#settings) */
-async function holen<T>(page: Page, pfad: string): Promise<{ status: number; json: T | null }> {
-  for (let versuch = 1; ; versuch++) {
+async function fetchJson<T>(page: Page, path: string): Promise<{ status: number; json: T | null }> {
+  for (let attempt = 1; ; attempt++) {
     try {
       return await page.evaluate(async (url) => {
         const response = await fetch(url);
         return { status: response.status, json: response.ok ? await response.json() : null };
-      }, pfad);
+      }, path);
     } catch (error) {
-      if (versuch >= 5 || !/context was destroyed|navigation/i.test(String(error))) throw error;
+      if (attempt >= 5 || !/context was destroyed|navigation/i.test(String(error))) throw error;
       await page.waitForLoadState("load");
       await page.waitForTimeout(1500);
     }
@@ -49,7 +49,7 @@ async function holen<T>(page: Page, pfad: string): Promise<{ status: number; jso
 }
 
 /** Sekunden oder Millisekunden seit 1970 als JJJJ-MM-TT */
-const tag = (ts: number) => new Date(ts < 1e12 ? ts * 1000 : ts).toISOString().slice(0, 10);
+const isoDay = (ts: number) => new Date(ts < 1e12 ? ts * 1000 : ts).toISOString().slice(0, 10);
 
 export default defineBrowserRecipe({
   id: "claude",
@@ -65,39 +65,39 @@ export default defineBrowserRecipe({
   },
 
   async listInvoices({ page, step, log }, { since }) {
-    await step("Abrechnung öffnen", () => abrechnung(page));
-    const orgs = await step("Organisationen lesen", async () => {
-      const antwort = await holen<{ uuid: string }[]>(page, "/api/organizations");
-      if (!antwort.json) throw new Error(`Organisationen: HTTP ${antwort.status}`);
-      return antwort.json.map((o) => o.uuid);
+    await step("Open billing", () => openBilling(page));
+    const orgs = await step("Read organizations", async () => {
+      const response = await fetchJson<{ uuid: string }[]>(page, "/api/organizations");
+      if (!response.json) throw new Error(`Organizations: HTTP ${response.status}`);
+      return response.json.map((o) => o.uuid);
     });
     const invoices = [];
     for (const org of orgs) {
       let token = "";
-      for (let seite = 1; seite <= 50; seite++) {
-        const antwort = await step("Rechnungen lesen", () =>
-          holen<{ invoices: ClaudeInvoice[]; has_more: boolean; next_page: string | null }>(
+      for (let pageNo = 1; pageNo <= 50; pageNo++) {
+        const response = await step("Read invoices", () =>
+          fetchJson<{ invoices: ClaudeInvoice[]; has_more: boolean; next_page: string | null }>(
             page,
             `/api/stripe/${org}/invoices?limit=24&page=${encodeURIComponent(token)}`,
           ),
         );
         // 403: in dieser Organisation (etwa einem Team) darf das Konto die Abrechnung nicht sehen
-        if (antwort.status === 403) break;
-        if (!antwort.json) throw new Error(`Rechnungen: HTTP ${antwort.status}`);
-        const { invoices: liste, has_more, next_page } = antwort.json;
-        for (const i of liste) {
+        if (response.status === 403) break;
+        if (!response.json) throw new Error(`Invoices: HTTP ${response.status}`);
+        const { invoices: list, has_more, next_page } = response.json;
+        for (const i of list) {
           // Entwürfe und stornierte Rechnungen haben kein gültiges PDF
           if (i.status === "draft" || i.status === "void") continue;
           invoices.push({
             id: i.invoice_number,
-            date: tag(i.created_ts),
+            date: isoDay(i.created_ts),
             total: i.total,
             currency: i.currency.toUpperCase(),
             title: "Claude Abo",
             data: { pdf: i.invoice_pdf_url },
           });
         }
-        if (!has_more || !next_page || liste.every((i) => tag(i.created_ts) < since)) break;
+        if (!has_more || !next_page || list.every((i) => isoDay(i.created_ts) < since)) break;
         token = next_page;
       }
     }
@@ -107,12 +107,12 @@ export default defineBrowserRecipe({
 
   async download({ step, fetchFile }, invoice) {
     const { pdf } = invoice.data as { pdf: string };
-    const file = await step("Rechnung von Stripe laden", () => fetchFile(pdf));
+    const file = await step("Load invoice from Stripe", () => fetchFile(pdf));
     if (
       file.status !== 200 ||
       !new TextDecoder().decode(file.bytes.subarray(0, 5)).startsWith("%PDF")
     ) {
-      throw new Error(`Rechnung: HTTP ${file.status}, kein PDF`);
+      throw new Error(`Invoice: HTTP ${file.status}, not a PDF`);
     }
     return { bytes: file.bytes, filename: `claude-${invoice.id}.pdf` };
   },

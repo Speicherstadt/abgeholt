@@ -5,7 +5,7 @@
 import { chmod, copyFile, mkdir, readFile, symlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { browserKandidaten } from "../src/recipe/browser-finden.ts";
+import { browserCandidates } from "../src/recipe/find-browser.ts";
 import { recipesFromModules } from "../src/recipe/loader.ts";
 import { createApp } from "../src/server/app.ts";
 import { openDb } from "../src/server/db/index.ts";
@@ -127,11 +127,11 @@ describe("Installieren und Datenordner", () => {
   });
 
   it("sucht installierte Browser auf jedem System", () => {
-    expect(browserKandidaten("linux")).toContain("/usr/bin/google-chrome-stable");
+    expect(browserCandidates("linux")).toContain("/usr/bin/google-chrome-stable");
     expect(
-      browserKandidaten("win32", { PROGRAMFILES: "C:\\P" }).some((p) => p.endsWith("msedge.exe")),
+      browserCandidates("win32", { PROGRAMFILES: "C:\\P" }).some((p) => p.endsWith("msedge.exe")),
     ).toBe(true);
-    expect(browserKandidaten("darwin")[0]).toContain("Google Chrome.app");
+    expect(browserCandidates("darwin")[0]).toContain("Google Chrome.app");
   });
 });
 

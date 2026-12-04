@@ -7,15 +7,15 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "./playwright.ts";
 
-export function browserKandidaten(platform = process.platform, env = process.env): string[] {
+export function browserCandidates(platform = process.platform, env = process.env): string[] {
   if (platform === "win32") {
-    const orte = [env.PROGRAMFILES, env["PROGRAMFILES(X86)"], env.LOCALAPPDATA].filter(
+    const locations = [env.PROGRAMFILES, env["PROGRAMFILES(X86)"], env.LOCALAPPDATA].filter(
       Boolean,
     ) as string[];
-    return orte.flatMap((ort) => [
-      join(ort, "Google", "Chrome", "Application", "chrome.exe"),
-      join(ort, "Microsoft", "Edge", "Application", "msedge.exe"),
-      join(ort, "BraveSoftware", "Brave-Browser", "Application", "brave.exe"),
+    return locations.flatMap((location) => [
+      join(location, "Google", "Chrome", "Application", "chrome.exe"),
+      join(location, "Microsoft", "Edge", "Application", "msedge.exe"),
+      join(location, "BraveSoftware", "Brave-Browser", "Application", "brave.exe"),
     ]);
   }
   if (platform === "darwin") {
@@ -37,11 +37,11 @@ export function browserKandidaten(platform = process.platform, env = process.env
   ];
 }
 
-/** Pfad des Browsers oder null; `vorgabe` (ABGEHOLT_BROWSER) gewinnt immer */
-export function findeBrowser(vorgabe?: string): string | null {
-  if (vorgabe) return vorgabe;
-  const installiert = browserKandidaten().find((pfad) => existsSync(pfad));
-  if (installiert) return installiert;
-  const playwright = chromium().executablePath();
-  return existsSync(playwright) ? playwright : null;
+/** Pfad des Browsers oder null; `override` (ABGEHOLT_BROWSER) gewinnt immer */
+export function findBrowser(override?: string): string | null {
+  if (override) return override;
+  const installed = browserCandidates().find((candidate) => existsSync(candidate));
+  if (installed) return installed;
+  const bundled = chromium().executablePath();
+  return existsSync(bundled) ? bundled : null;
 }

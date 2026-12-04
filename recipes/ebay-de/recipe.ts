@@ -9,12 +9,12 @@ import { defineBrowserRecipe } from "../../src/recipe/contract.ts";
 
 const PURCHASES = "https://www.ebay.de/mye/myebay/purchase";
 
-const monate = ["jan", "feb", "mär", "apr", "mai", "jun", "jul", "aug", "sep", "okt", "nov", "dez"];
+const months = ["jan", "feb", "mär", "apr", "mai", "jun", "jul", "aug", "sep", "okt", "nov", "dez"];
 
 /** „19. Okt. 2026“ oder „1. März 2026“ → 2026-10-19 */
 function isoDate(text: string): string {
   const m = text.match(/(\d{1,2})\.\s*([A-Za-zä]+)\.?\s+(\d{4})/);
-  const month = m ? monate.indexOf(m[2]!.slice(0, 3).toLowerCase()) + 1 : 0;
+  const month = m ? months.indexOf(m[2]!.slice(0, 3).toLowerCase()) + 1 : 0;
   if (!m || month === 0) return text;
   return `${m[3]}-${String(month).padStart(2, "0")}-${m[1]!.padStart(2, "0")}`;
 }

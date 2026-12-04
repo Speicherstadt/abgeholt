@@ -27,8 +27,8 @@ export default defineBrowserRecipe({
   },
 
   async login({ page, step, hasTotp, totp, ask, mail }, { username, password }) {
-    await step("Login-Seite öffnen", () => page.goto("https://github.com/login"));
-    await step("Zugangsdaten eingeben", async () => {
+    await step("Open login page", () => page.goto("https://github.com/login"));
+    await step("Enter credentials", async () => {
       await page.getByRole("textbox", { name: "Username or email address" }).fill(username);
       await page.getByRole("textbox", { name: "Password" }).fill(password);
       await page.getByRole("button", { name: "Sign in", exact: true }).click();
@@ -41,19 +41,19 @@ export default defineBrowserRecipe({
         .first()
         .textContent()
         .catch(() => null);
-      throw new Error(flash?.trim() || "Anmeldung abgelehnt");
+      throw new Error(flash?.trim() || "Login rejected");
     }
 
     // Zweiter Faktor: Passkey oder GitHub Mobile lassen sich nicht automatisieren, die
     // Authenticator-App schon; GitHub bietet sie als Alternative unter /sessions/two-factor/app an
     if (path().startsWith("/sessions/two-factor") && path() !== "/sessions/two-factor/app") {
-      await step("Authenticator-App wählen", () =>
+      await step("Choose authenticator app", () =>
         page.goto("https://github.com/sessions/two-factor/app"),
       );
     }
     if (path() === "/sessions/two-factor/app") {
       const code = hasTotp ? totp() : await ask.code("2FA-Code für GitHub (Authenticator-App)");
-      await step("2FA-Code eingeben", async () => {
+      await step("Enter 2FA code", async () => {
         await page.getByRole("textbox", { name: /authentication code/i }).fill(code);
         // Bei sechs Ziffern sendet GitHub das Formular meist selbst ab
         await page
@@ -71,7 +71,7 @@ export default defineBrowserRecipe({
         subject: /verify|device|gerät/i,
         label: "Bestätigungscode aus der E-Mail von GitHub",
       });
-      await step("Gerät bestätigen", async () => {
+      await step("Verify device", async () => {
         await page.getByRole("textbox", { name: /verification code/i }).fill(code);
         await page.getByRole("button", { name: "Verify" }).click();
         await page.waitForLoadState("load");
@@ -79,16 +79,16 @@ export default defineBrowserRecipe({
     }
     if (path().startsWith("/sessions/")) {
       throw new Error(
-        `Login hängt auf ${path()} (Captcha oder anderer zweiter Faktor): bitte im Login-Fenster anmelden`,
+        `Login stuck on ${path()} (captcha or another second factor): please log in in the login window`,
       );
     }
   },
 
   async listInvoices({ page, step }) {
-    await step("Zahlungshistorie öffnen", () => page.goto(HISTORY));
+    await step("Open payment history", () => page.goto(HISTORY));
     const invoices = [];
-    for (let seite = 1; seite <= 50; seite++) {
-      const rows = await step("Zahlungen lesen", async () => {
+    for (let pageNo = 1; pageNo <= 50; pageNo++) {
+      const rows = await step("Read payments", async () => {
         await page.getByRole("heading", { name: "Payment history" }).waitFor({ timeout: 15_000 });
         return page
           .getByRole("listitem")
@@ -127,7 +127,7 @@ export default defineBrowserRecipe({
       }
       const next = page.getByRole("link", { name: /^Next/ });
       if (!(await next.isVisible().catch(() => false))) break;
-      await step("Nächste Seite", async () => {
+      await step("Next page", async () => {
         await next.click();
         await page.waitForLoadState("load");
       });
@@ -138,16 +138,14 @@ export default defineBrowserRecipe({
   async download({ step, fetchFile }, invoice) {
     const data = invoice.data as GithubInvoiceData;
     if (data.invoicePath) {
-      const file = await step("Rechnung herunterladen", () => fetchFile(data.invoicePath!));
+      const file = await step("Download invoice", () => fetchFile(data.invoicePath!));
       if (file.status === 200 && file.contentType.includes("pdf")) {
         return { bytes: file.bytes, filename: `github-rechnung-${invoice.date}.pdf` };
       }
     }
     // Erstattungen (und Zahlungen ohne Rechnung): die Quittung
-    const receipt = await step("Quittung herunterladen", () =>
-      fetchFile(`${data.receiptPath}.pdf`),
-    );
-    if (receipt.status !== 200) throw new Error(`Quittung: HTTP ${receipt.status}`);
+    const receipt = await step("Download receipt", () => fetchFile(`${data.receiptPath}.pdf`));
+    if (receipt.status !== 200) throw new Error(`Receipt: HTTP ${receipt.status}`);
     return { bytes: receipt.bytes, filename: `github-quittung-${invoice.date}.pdf` };
   },
 });
