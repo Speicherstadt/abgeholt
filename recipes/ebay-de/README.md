@@ -8,4 +8,4 @@ uploaded a PDF themselves, it takes that one. Purchases from private sellers hav
 - **Printing as PDF** only works headless (the way Abgeholt fetches), not in the developer profile via CDP.
 - **Not covered:** sales (eBay fee invoices in the Seller Hub).
 
-Zuletzt geprüft: 2026-12-01
+Last checked: 2026-12-01

@@ -6,4 +6,4 @@ API recipe: fetches the receipts (PDF) from the billing history of all accounts 
 **“Read billing info”** (German “Rechnungsstellungsinformationen lesen”, permission *Account › Billing ›
 Read*), accounts of your choice, TTL “no expiration”. The token can only read billing data.
 
-Zuletzt geprüft: 2026-12-01
+Last checked: 2026-12-01

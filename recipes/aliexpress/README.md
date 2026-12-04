@@ -10,4 +10,4 @@ offers it as an image; the recipe prints the page.
 - **Seller's invoice:** the items are sold by third-party sellers. An invoice showing VAT is only available
   on request from the seller, not in the portal.
 
-Zuletzt geprüft: 2026-12-01
+Last checked: 2026-12-01

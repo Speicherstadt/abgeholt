@@ -8,4 +8,4 @@ the order): items, seller, shipping, import charges and included VAT. The recipe
 - **No receipt:** for unpaid and cancelled orders; the log states how many.
 - **Seller's invoice:** the items are sold by third-party sellers; an invoice from the seller is only available on request.
 
-Zuletzt geprüft: 2026-12-01
+Last checked: 2026-12-01

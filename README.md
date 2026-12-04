@@ -263,7 +263,7 @@ path, adjusts the recipe, bumps the version and tests.
 ### By hand
 
 1. Create `recipes/<id>/recipe.ts` following one of the examples, with `README.md` next to it (requirements, a
-   line `Zuletzt geprüft: YYYY-MM-DD`). The contract is in [`src/recipe/contract.ts`](src/recipe/contract.ts).
+   line `Last checked: YYYY-MM-DD`). The contract is in [`src/recipe/contract.ts`](src/recipe/contract.ts).
 2. `listInvoices` returns `{ id, date, total?, currency?, title?, data? }`, `download` the PDF or XML. Every step gets
    a name with `ctx.step("…")`, so that an error says where it breaks.
 3. `bun run start`, add an account, fetch, look at every step in the log. Then `bun run check` and a pull

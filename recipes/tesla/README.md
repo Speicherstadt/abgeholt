@@ -9,4 +9,4 @@ FSD, roadside assistance and upgrades as soon as there are any.
 - **Not covered:** charging invoices (Supercharger), which Tesla only shows in the app, not in the account in the browser;
   purchases in the Tesla Shop (unverified, as the test account has none).
 
-Zuletzt geprüft: 2026-12-01
+Last checked: 2026-12-01

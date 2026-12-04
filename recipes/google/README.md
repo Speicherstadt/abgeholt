@@ -11,4 +11,4 @@ storage, Google Play and the Google Store.
 - **Refunded:** refunded purchases come along, the title ends in “(erstattet)” (refunded).
 - Every transaction is opened briefly to check it; a first fetch covering one year therefore takes a few minutes.
 
-Zuletzt geprüft: 2026-12-01
+Last checked: 2026-12-01

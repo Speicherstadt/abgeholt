@@ -11,4 +11,4 @@ Fetches from the **CHECK24 Kundenbereich** (customer area) the documents for con
   neodigital), and contracts from other areas (mobile, internet, loans, travel).
 - Electricity and gas providers usually send the same PDFs by email too; Haben can then pick them up via email import.
 
-Zuletzt geprüft: 2026-12-01
+Last checked: 2026-12-01

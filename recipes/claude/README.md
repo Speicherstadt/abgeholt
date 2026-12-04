@@ -10,4 +10,4 @@ provider.
 Checked: list and PDFs on a real account. A fetch in the app with a session from the login window is still pending;
 claude.ai (Cloudflare) rejects a session taken over from another browser.
 
-Zuletzt geprüft: 2026-12-01
+Last checked: 2026-12-01

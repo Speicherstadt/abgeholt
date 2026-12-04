@@ -32,7 +32,7 @@ Regeln:
   sonst scheitert der Pull Request am Lint. Mit einer Shell vor rezept_speichern, dann korrigieren, was es meldet:
   npx @biomejs/biome@2 check --write --error-on-warnings --indent-style=space --line-width=100 recipe.ts
 - hosts: die Domains, die das Rezept aufruft (Angabe fürs Review).
-- README: was das Rezept holt, wo die Rechnungen im Portal liegen, Anmeldung, „Zuletzt geprüft: JJJJ-MM-TT“.
+- README auf Englisch: was das Rezept holt, wo die Rechnungen im Portal liegen, Anmeldung, „Last checked: YYYY-MM-DD“.
 - Eingebautes Rezept reparieren: gleiche Kennung speichern (überdeckt das eingebaute), Version erhöhen.`;
 
 export const ENTWICKELN_TOOLS: McpTool[] = [

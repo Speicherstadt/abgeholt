@@ -272,7 +272,7 @@
   "einreichen_testen": "Testen",
   "einreichen_testet": "Testet …",
   "einreichen_readme_da": "README.md ist da",
-  "einreichen_readme_fehlt": "README.md fehlt: was das Rezept holt, wo die Rechnungen liegen, „Zuletzt geprüft“",
+  "einreichen_readme_fehlt": "README.md fehlt: was das Rezept holt, wo die Rechnungen liegen, „Last checked“",
   "einreichen_test_da": "Testlauf bestanden am {datum}: {gefunden} Rechnungen, {proben} zur Probe geladen",
   "einreichen_test_fehlt": "Kein bestandener Testlauf für diesen Stand: erst testen",
   "einreichen_keine_funde": "Keine persönlichen Daten gefunden",

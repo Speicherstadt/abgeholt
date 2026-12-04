@@ -86,7 +86,8 @@ den Weg einmal, das Rezept spielt ihn danach immer gleich ab. Vertrag: `src/reci
    PDF hinter einer URL ohne Download-Dialog: `ctx.fetchFile(url)` lädt sie mit der Sitzung des Kontos
    (`{ status, contentType, bytes }`). Vorbilder: `recipes/github/` (Browser), `recipes/cloudflare/` (API).
 5. **README.md** daneben: Voraussetzungen (Konto-Art, 2FA, wo die Rechnungen im Portal liegen), was das Rezept
-   liest, „Zuletzt geprüft: JJJJ-MM-TT“. Keine persönlichen Daten.
+   liest, „Last checked: YYYY-MM-DD“. Auf Englisch wie die Doku (docs/mitwirken.md, „Language“); Beschriftungen
+   des Portals so, wie sie dort stehen. Keine persönlichen Daten.
 6. **Testen in der App:** `bun run build && bun run start`, unter <http://localhost:4317> ein Konto mit dem
    Rezept anlegen. Browser-Rezept: Sitzung aus dem Entwickler-Profil übernehmen
    (`bun scripts/session-from-profile.ts <Konto-ID> <Domain>`) oder den Nutzer „Anmelden“ klicken lassen.
@@ -111,6 +112,6 @@ Schritt, Meldung.
    Ablauf, Endpunkt). `login_required` ist kein Rezeptfehler: Nutzer bitten, sich anzumelden – außer
    `isLoggedIn` erkennt eine Anmeldung nicht mehr.
 3. Rezept korrigieren, **Version erhöhen** (Patch bei angepasstem Selektor, Minor bei neuem Weg), README
-   „Zuletzt geprüft“ aktualisieren.
+   „Last checked“ aktualisieren.
 4. Testen wie oben (Schritt 6 und 7), Pull Request „Rezept <Name>: <was sich geändert hat>“ mit dem
    Fehlerbericht (ohne persönliche Daten).

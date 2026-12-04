@@ -10,4 +10,4 @@ Fetches the invoices and credit notes for every order from **Meine Bestellungen*
 - **Not covered:** digital orders (Kindle, Prime Video, apps), Amazon Business (there would be
   an API for that).
 
-Zuletzt geprüft: 2026-12-01
+Last checked: 2026-12-01
