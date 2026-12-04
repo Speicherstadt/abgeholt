@@ -1,63 +1,62 @@
 ---
-description: Häufige Fragen zu Abgeholt – Kosten, Passwörter, umgebaute Portale, Betrieb auf einem Server, Nutzungsbedingungen, Sicherheit, KI in der Entwicklung und ob man Haben braucht.
+description: Frequently asked questions about Abgeholt – cost, passwords, redesigned portals, running on a server, terms of use, security, AI in development and whether you need Haben.
 ---
 
 # FAQ
 
-## Was kostet Abgeholt?
+## What does Abgeholt cost? { #was-kostet-abgeholt }
 
-Nichts (AGPL-3.0). Es läuft auf deinem Rechner oder Server; Kosten für KI fallen nur beim Schreiben von Rezepten
-an, nicht beim Abrufen.
+Nothing (AGPL-3.0). It runs on your computer or server; AI costs only arise when writing recipes, not when
+fetching.
 
-## Muss ich Abgeholt mein Passwort geben?
+## Do I have to give Abgeholt my password? { #muss-ich-abgeholt-mein-passwort-geben }
 
-Nein. Standard ist das [Login-Fenster](anmelden.md): Du meldest dich auf der echten Seite des Portals an,
-Abgeholt speichert nur die Sitzung. Erst wenn es sich nach Ablauf der Sitzung selbst neu anmelden soll,
-hinterlegst du Zugangsdaten und das TOTP-Geheimnis – verschlüsselt, und die API gibt sie nie wieder heraus.
+No. The default is the [login window](anmelden.md): you sign in on the portal's real page, and Abgeholt only
+stores the session. Only if you want it to sign in again by itself after the session expires do you store
+credentials and the TOTP secret – encrypted, and the API never hands them out again.
 
-## Was passiert, wenn ein Portal seine Seite umbaut?
+## What happens when a portal redesigns its page? { #was-passiert-wenn-ein-portal-seine-seite-umbaut }
 
-Dann bricht der Abruf in einem benannten Schritt, etwa „amazon-de 1.0.0, Schritt ‚Bestellungen lesen‘“. Mit
-diesem Fehlerbericht repariert ein Agent das Rezept ([Rezepte entwickeln](rezepte-entwickeln.md)). API-Rezepte
-brechen deutlich seltener; deshalb sind sie erste Wahl.
+Then the fetch breaks in a named step, for example “amazon-de 1.0.0, Schritt ‚Bestellungen lesen‘”. With this
+error report, an agent repairs the recipe ([Developing recipes](rezepte-entwickeln.md)). API recipes break much
+less often; that's why they are the first choice.
 
-## Läuft das auch auf einem Server ohne Bildschirm?
+## Does it also run on a server without a screen? { #lauft-das-auch-auf-einem-server-ohne-bildschirm }
 
-Die Abrufe ja, sie laufen headless. Nur das Login-Fenster braucht einen Bildschirm: Melde dich auf deinem Rechner
-an und übertrag die Sitzung (`PUT /api/v1/accounts/{id}/session`), oder hinterleg Zugangsdaten für den
-automatischen Login.
+The fetches do, they run headless. Only the login window needs a screen: sign in on your own computer and transfer
+the session (`PUT /api/v1/accounts/{id}/session`), or store credentials for automatic login.
 
-## Ist das erlaubt?
+## Is this allowed? { #ist-das-erlaubt }
 
-Du holst deine eigenen Rechnungen aus deinen eigenen Konten, so wie du es von Hand tun würdest. Die
-Nutzungsbedingungen der Portale gelten trotzdem; manche schließen automatisierte Zugriffe aus. Lies sie für die
-Portale, die du nutzt.
+You fetch your own invoices from your own accounts, just as you would by hand. The portals' terms of use still
+apply; some exclude automated access. Read them for the portals you use.
 
-## Ist das sicher?
+## Is it secure? { #ist-das-sicher }
 
-Der Code ist offen; ein unabhängiges Audit gibt es bisher nicht.
+The code is open; there has been no independent audit so far.
 
-- **Abgesichert:** Sitzungen, Tokens, Zugangsdaten und Webhook-Header liegen nur verschlüsselt (AES-256-GCM) in
-  deinem Datenordner, die API gibt sie nie heraus. Abgeholt hört nur auf 127.0.0.1 und lehnt Anfragen fremder
-  Webseiten (anderer Host oder Origin) ab.
-- **Eigene Rezepte sind Code:** Sie laufen ohne Sandbox mit den Rechten von Abgeholt. Darum ist das Recht „Rezepte
-  entwickeln“ für Tokens nie vorausgewählt, und Löschen geht nur in der Oberfläche
-  ([KI-Assistenten](ki-assistenten.md#sicherheit)).
-- **Lücken** bitte vertraulich melden, wie in
-  [SECURITY.md](https://github.com/Speicherstadt/abgeholt/blob/main/SECURITY.md) beschrieben.
+- **Protected:** sessions, tokens, credentials and webhook headers are stored only encrypted (AES-256-GCM) in your
+  data folder, and the API never hands them out. Abgeholt only listens on 127.0.0.1 and rejects requests from other
+  websites (different host or origin).
+- **Your own recipes are code:** they run without a sandbox with Abgeholt's permissions. That's why the “Develop
+  recipes” permission is never preselected for tokens, and deleting only works in the interface
+  ([AI assistants](ki-assistenten.md#sicherheit)).
+- **Vulnerabilities:** please report them confidentially, as described in
+  [SECURITY.md](https://github.com/Speicherstadt/abgeholt/blob/main/SECURITY.md).
 
-## Wird Abgeholt mit KI entwickelt?
+## Is Abgeholt developed with AI? { #wird-abgeholt-mit-ki-entwickelt }
 
-Ja, mit Coding-Agenten, aber nicht ungeprüft: Jede Änderung bringt Tests mit, die Regeln am Pull Request prüft die
-[Werkbank](https://github.com/Speicherstadt/werkbank), und gemergt wird von einem Menschen. Jedes Rezept ist am
-echten Portal getestet. Zur Laufzeit gibt es keine KI.
+Yes, with coding agents, but not unchecked: every change comes with tests, the
+[Werkbank](https://github.com/Speicherstadt/werkbank) checks the rules on the pull request, and a human merges.
+Every recipe is tested on the real portal. There is no AI at runtime.
 
-## Brauche ich Haben?
+## Do I need Haben? { #brauche-ich-haben }
 
-Nein. Die Rechnungen liegen in deinem Datenordner und in der App, und der [Datei-Webhook](weitergabe.md) liefert an
-jedes Ziel mit Upload-Schnittstelle. Mit [Haben](https://haben.app/) ist es nur besonders einfach.
+No. The invoices are in your data folder and in the app, and the [file webhook](weitergabe.md) delivers to any
+destination with an upload interface. With [Haben](https://haben.app/) it's just especially easy.
 
-## Und GetMyInvoices?
+## And GetMyInvoices? { #und-getmyinvoices }
 
-Solche Dienste holen Rechnungen als Cloud-Dienst im Abo; deine Portal-Zugänge liegen dafür beim Anbieter.
-Abgeholt macht dasselbe bei dir, kostenlos, und die Rezepte sind offen: Du siehst genau, was ein Rezept tut.
+Services like that fetch invoices as a cloud service with a subscription; your portal logins are stored with the
+provider for this. Abgeholt does the same on your side, free of charge, and the recipes are open: you see exactly
+what a recipe does.

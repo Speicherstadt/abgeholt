@@ -1,11 +1,11 @@
 # Temu
 
-Holt aus **Deine Bestellungen** zu jeder bezahlten Bestellung die **Quittung** als PDF (hinter „Quittung ansehen“ an
-der Bestellung): Artikel, Händler, Versand, Einfuhrabgaben und enthaltene Umsatzsteuer. Das Rezept druckt die Seite.
+For every paid order in **Your orders**, fetches the **receipt** as PDF (behind “View receipt” on
+the order): items, seller, shipping, import charges and included VAT. The recipe prints the page.
 
-- **Anmelden:** im Login-Fenster. Ein automatischer Login ist nicht eingebaut: Temu fragt bei automatisierten
-  Anmeldungen oft ein Captcha oder einen Code ab.
-- **Keine Quittung:** für unbezahlte und stornierte Bestellungen; das Protokoll nennt ihre Anzahl.
-- **Rechnung des Händlers:** Die Artikel verkaufen Dritthändler; eine Rechnung des Händlers gibt es nur auf Anfrage.
+- **Sign-in:** in the login window. Automatic login is not built in: Temu often asks for a captcha or a code on
+  automated sign-ins.
+- **No receipt:** for unpaid and cancelled orders; the log states how many.
+- **Seller's invoice:** the items are sold by third-party sellers; an invoice from the seller is only available on request.
 
 Zuletzt geprüft: 2026-12-01

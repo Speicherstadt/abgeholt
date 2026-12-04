@@ -1,68 +1,68 @@
 ---
-description: Die REST-API von Abgeholt unter /api/v1 – Rezepte (auch eigene), Konten, Anmelden, Abrufe, Rechnungen, Webhooks, Zustellungen, Einstellungen und API-Tokens, mit OpenAPI-Beschreibung.
+description: The REST API of Abgeholt under /api/v1 – recipes (including your own), accounts, sign-in, fetches, invoices, webhooks, deliveries, settings and API tokens, with an OpenAPI description.
 ---
 
-# REST-API
+# REST API
 
-Alles, was die Oberfläche kann, geht über die REST-API unter `http://localhost:4317/api/v1`. Die vollständige
-Beschreibung liefert Abgeholt als OpenAPI 3.1 unter `/api/v1/openapi.json`.
+Everything the interface can do works through the REST API under `http://localhost:4317/api/v1`. Abgeholt provides
+the complete description as OpenAPI 3.1 under `/api/v1/openapi.json`.
 
-- **Lokal ohne Anmeldung:** Abgeholt hört auf 127.0.0.1 und lehnt Anfragen mit fremdem `Host` oder `Origin`
-  ab, damit keine Webseite im Browser die API aufrufen kann.
-- **Mit API-Token:** Programme und KI-Assistenten melden sich mit `Authorization: Bearer <Token>` an, auch von
-  einem anderen Rechner; was ein Token darf, steht unter [KI-Assistenten und API-Tokens](ki-assistenten.md).
-- **Geheimnisse gibt die API nie heraus:** Tokens, Zugangsdaten und Webhook-Header nur als Namen
+- **Local without sign-in:** Abgeholt listens on 127.0.0.1 and rejects requests with a foreign `Host` or `Origin`,
+  so that no website in the browser can call the API.
+- **With an API token:** programs and AI assistants sign in with `Authorization: Bearer <Token>`, also from
+  another computer; what a token may do is described under [AI assistants and API tokens](ki-assistenten.md).
+- **The API never hands out secrets:** tokens, credentials and webhook headers only as names
   (`secretNames`, `headerNames`).
-- **Mit Token** gelten nur die Rechte des Tokens ([REST mit Token](ki-assistenten.md#rest-mit-token)); `/settings/*`
-  und alles, was Konten, Ziele oder Rezepte ändert, nur ohne Token aus der Oberfläche.
-- **Fehler** haben immer die Form `{ "error": { "code": "…", "message": "…" } }`, mit deutscher Meldung.
+- **With a token**, only the token's permissions apply ([REST with a token](ki-assistenten.md#rest-mit-token));
+  `/settings/*` and everything that changes accounts, destinations or recipes only without a token from the interface.
+- **Errors** always have the form `{ "error": { "code": "…", "message": "…" } }`, with a German message.
 
-| Endpunkt | |
+| Endpoint | |
 |---|---|
-| `GET /recipes` | Rezepte auflisten (mit Ladefehlern), mit Herkunft eingebaut oder eigen |
-| `GET /recipes/{id}/source` | Quelltext (`recipe.ts`) und README eines Rezepts |
-| `DELETE /recipes/{id}` | Eigenes Rezept löschen; ein überdecktes eingebautes gilt dann wieder |
-| `POST /recipes/{id}/test` | Testlauf: listen und bis zu zwei zur Probe laden, nichts speichern |
-| `GET /recipes/{id}/submission` | Einreichen als Pull Request: README, Testlauf, Funde persönlicher Daten, Stand |
-| `POST /recipes/{id}/submission` | Einreichen starten (`fundeGeprueft`); antwortet mit dem Code für github.com/login/device |
-| `GET /accounts` | Konten auflisten |
-| `POST /accounts` | Konto anlegen |
-| `GET /accounts/{id}` | Konto lesen |
-| `PATCH /accounts/{id}` | Konto ändern (leere Geheimnisse bleiben unverändert) |
-| `DELETE /accounts/{id}` | Konto löschen (abgeholte Rechnungen bleiben) |
-| `POST /accounts/{id}/login` | Login-Fenster öffnen; der Nutzer meldet sich dort selbst an |
-| `PUT /accounts/{id}/session` | Sitzung übernehmen (Playwright `storageState`: `cookies`, `origins`) |
-| `DELETE /accounts/{id}/session` | Gespeicherte Sitzung vergessen |
-| `POST /accounts/{id}/runs` | Abruf starten, optional `{ "since": "JJJJ-MM-TT" }`; läuft im Hintergrund |
-| `POST /runs/all` | Alle Konten nacheinander abrufen |
-| `GET /overview` | Was Handeln braucht: Konten mit Anmeldung, Code oder Fehler, gescheiterte Zustellungen |
-| `GET /runs` | Abrufe auflisten, neueste zuerst |
-| `GET /runs/{id}` | Abruf lesen, mit Fehlerbericht (Rezept, Version, Schritt) |
-| `POST /runs/{id}/answer` | Offene Frage eines Abrufs beantworten (Code per SMS oder E-Mail) |
-| `GET /invoices` | Rechnungen auflisten, neueste zuerst |
-| `GET /invoices/{id}` | Rechnung lesen, mit dem Stand ihrer Zustellungen |
-| `GET /invoices/{id}/file` | Datei der Rechnung (PDF oder XML); `?download=1` als Anhang |
-| `GET /webhooks` | Webhook-Ziele auflisten, mit Platzhaltern |
-| `POST /webhooks` | Webhook-Ziel anlegen |
-| `PATCH /webhooks/{id}` | Webhook-Ziel ändern (leere Header-Werte bleiben unverändert) |
-| `DELETE /webhooks/{id}` | Webhook-Ziel löschen |
-| `POST /webhooks/{id}/send-existing` | Alle schon abgeholten Rechnungen an dieses Ziel schicken |
-| `GET /deliveries` | Zustellungen auflisten |
-| `POST /deliveries/{id}/retry` | Zustellung sofort erneut versuchen |
-| `GET /settings/access` | Zugang für MCP und REST: Schalter, Tokens (ohne Klartext), letzte Aufrufe |
-| `PUT /settings/access` | Zugang ein- oder ausschalten |
-| `POST /settings/access/tokens` | Token mit Rechten anlegen; der Klartext steht nur in dieser Antwort |
-| `DELETE /settings/access/tokens/{id}` | Token widerrufen |
-| `GET /settings/mail` | Postfach für Einmalcodes (ohne Passwort) und Vorlagen bekannter Anbieter |
-| `PUT /settings/mail` | Postfach speichern (leeres Passwort behält das gespeicherte) |
-| `DELETE /settings/mail` | Postfach entfernen |
-| `POST /settings/mail/test` | Am Postfach anmelden und den Ordner öffnen |
-| `GET /settings/schedule` | Automatisch abrufen: an oder aus, Uhrzeit, letzter Lauf |
-| `PUT /settings/schedule` | Automatisch abrufen einstellen |
-| `GET /settings/window` | Öffnen als Fenster oder Tab (`oeffnen`), gefundener Browser, ob Abgeholt als App läuft |
-| `PUT /settings/window` | Öffnen als Fenster (`app`) oder Tab (`browser`) einstellen |
+| `GET /recipes` | List recipes (with load errors), with origin built-in or own |
+| `GET /recipes/{id}/source` | Source (`recipe.ts`) and README of a recipe |
+| `DELETE /recipes/{id}` | Delete your own recipe; an overridden built-in one then applies again |
+| `POST /recipes/{id}/test` | Test run: list and download up to two as samples, save nothing |
+| `GET /recipes/{id}/submission` | Submitting as a pull request: README, test run, personal data findings, state |
+| `POST /recipes/{id}/submission` | Start submitting (`fundeGeprueft`); responds with the code for github.com/login/device |
+| `GET /accounts` | List accounts |
+| `POST /accounts` | Add an account |
+| `GET /accounts/{id}` | Read an account |
+| `PATCH /accounts/{id}` | Change an account (empty secrets stay unchanged) |
+| `DELETE /accounts/{id}` | Delete an account (fetched invoices stay) |
+| `POST /accounts/{id}/login` | Open the login window; the user signs in there themselves |
+| `PUT /accounts/{id}/session` | Take over a session (Playwright `storageState`: `cookies`, `origins`) |
+| `DELETE /accounts/{id}/session` | Forget the stored session |
+| `POST /accounts/{id}/runs` | Start a fetch, optionally `{ "since": "YYYY-MM-DD" }`; runs in the background |
+| `POST /runs/all` | Fetch all accounts one after another |
+| `GET /overview` | What needs action: accounts needing sign-in, a code or with errors, failed deliveries |
+| `GET /runs` | List fetches, newest first |
+| `GET /runs/{id}` | Read a fetch, with error report (recipe, version, step) |
+| `POST /runs/{id}/answer` | Answer an open question of a fetch (code by SMS or e-mail) |
+| `GET /invoices` | List invoices, newest first |
+| `GET /invoices/{id}` | Read an invoice, with the state of its deliveries |
+| `GET /invoices/{id}/file` | The invoice's file (PDF or XML); `?download=1` as an attachment |
+| `GET /webhooks` | List webhook destinations, with placeholders |
+| `POST /webhooks` | Add a webhook destination |
+| `PATCH /webhooks/{id}` | Change a webhook destination (empty header values stay unchanged) |
+| `DELETE /webhooks/{id}` | Delete a webhook destination |
+| `POST /webhooks/{id}/send-existing` | Send all invoices fetched so far to this destination |
+| `GET /deliveries` | List deliveries |
+| `POST /deliveries/{id}/retry` | Retry a delivery right away |
+| `GET /settings/access` | Access for MCP and REST: switch, tokens (without plain text), recent calls |
+| `PUT /settings/access` | Switch access on or off |
+| `POST /settings/access/tokens` | Create a token with permissions; the plain text is only in this response |
+| `DELETE /settings/access/tokens/{id}` | Revoke a token |
+| `GET /settings/mail` | Mailbox for one-time codes (without password) and templates for known providers |
+| `PUT /settings/mail` | Save the mailbox (an empty password keeps the stored one) |
+| `DELETE /settings/mail` | Remove the mailbox |
+| `POST /settings/mail/test` | Sign in to the mailbox and open the folder |
+| `GET /settings/schedule` | Fetch automatically: on or off, time, last run |
+| `PUT /settings/schedule` | Set up automatic fetching |
+| `GET /settings/window` | Open as window or tab (`oeffnen`), browser found, whether Abgeholt runs as an app |
+| `PUT /settings/window` | Set open as window (`app`) or tab (`browser`) |
 
-Beispiel: alle Rechnungen eines Kontos seit Anfang 2024 abholen und den Stand abfragen.
+Example: fetch all invoices of an account since the start of 2024 and query the state.
 
 ```sh
 curl -s -X POST localhost:4317/api/v1/accounts/<id>/runs \

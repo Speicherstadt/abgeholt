@@ -1,50 +1,48 @@
 ---
-description: Wie sich Abgeholt bei Portalen anmeldet – Login-Fenster, gespeicherte Sitzung pro Konto, automatischer Login mit Zugangsdaten und TOTP, Codes per SMS oder E-Mail.
+description: How Abgeholt signs in to portals – login window, stored session per account, automatic login with credentials and TOTP, codes by SMS or e-mail.
 ---
 
-# Anmelden
+# Signing in
 
-API-Rezepte brauchen nur ein Token. Bei Browser-Rezepten meldet sich Abgeholt im Portal an wie du – und merkt
-sich danach die **Sitzung**, nicht dein Passwort.
+API recipes only need a token. With browser recipes, Abgeholt signs in to the portal the way you do – and then
+keeps the **session**, not your password.
 
-## In dieser Reihenfolge
+## In this order { #in-dieser-reihenfolge }
 
-1. **Sitzung gültig?** Vor jedem Abruf prüft das Rezept, ob die gespeicherte Sitzung noch angemeldet ist. Meist
-   hält sie Wochen.
-2. **Automatisch anmelden**, wenn am Konto Zugangsdaten hinterlegt sind und das Rezept einen Login kann. Den
-   TOTP-Code erzeugt Abgeholt selbst aus dem hinterlegten Geheimnis.
-3. **Sonst „Anmeldung nötig“.** Ein Klick auf **Anmelden** öffnet ein Fenster mit der echten Login-Seite des
-   Portals. Du meldest dich an – mit 2FA, Captcha, Passkey, was das Portal eben will. Abgeholt erkennt, wann es
-   geklappt hat, speichert die Sitzung und schließt das Fenster.
+1. **Session valid?** Before every fetch, the recipe checks whether the stored session is still signed in. It
+   usually lasts for weeks.
+2. **Sign in automatically**, if credentials are stored on the account and the recipe supports login. Abgeholt
+   generates the TOTP code itself from the stored secret.
+3. **Otherwise “sign-in required”.** A click on **Sign in** opens a window with the portal's real login page. You
+   sign in – with 2FA, captcha, passkey, whatever the portal wants. Abgeholt notices when it has worked, stores the
+   session and closes the window.
 
-Jedes Konto hat seine eigene Sitzung, verschlüsselt im Datenordner. So gehen auch zwei Konten beim selben
-Portal, etwa privat und Firma.
+Each account has its own session, encrypted in the data folder. That way two accounts at the same portal work too,
+say a private and a business one.
 
-## Zugangsdaten hinterlegen (optional)
+## Storing credentials (optional) { #zugangsdaten-hinterlegen-optional }
 
-Unter **Konten › Bearbeiten › Automatisch anmelden**, bei Rezepten, die das können:
+Under **Accounts › Edit › Sign in automatically**, for recipes that support it:
 
-- **Benutzername oder E-Mail** und **Passwort**
-- **TOTP-Geheimnis**: aus der Einrichtung der Authenticator-App, also der Text hinter dem QR-Code (Base32) oder
-  der `otpauth://`-Link.
+- **User name or e-mail** and **Password**
+- **TOTP secret**: from setting up the authenticator app, that is the text behind the QR code (Base32) or the
+  `otpauth://` link.
 
-Alles liegt verschlüsselt; die API gibt nur zurück, *dass* etwas gespeichert ist. Leer lassen behält den
-gespeicherten Wert, `-` löscht ihn.
+Everything is stored encrypted; the API only returns *that* something is stored. Leaving a field empty keeps the
+stored value, `-` deletes it.
 
-## Codes während eines Abrufs
+## Codes during a fetch { #codes-wahrend-eines-abrufs }
 
-**Per E-Mail, automatisch:** Unter **Einstellungen › Postfach für Einmalcodes** hinterlegst du ein Postfach per
-IMAP (Vorlagen für Gmail, GMX, web.de, Posteo und mailbox.org; Gmail, GMX und web.de brauchen ein App-Passwort).
-Schickt ein Portal beim Anmelden einen Code per Mail, wartet Abgeholt bis zu zwei Minuten auf die neue Mail des
-Absenders und liest den Code heraus. Es öffnet den Ordner nur lesend, liest nur die neuesten Mails und ändert
-nichts. Das Passwort liegt verschlüsselt wie die übrigen Zugänge. Am besten nimmst du ein Postfach oder einen
-Ordner, in dem nur solche Mails landen.
+**By e-mail, automatically:** Under **Settings › Mailbox for one-time codes** you add a mailbox via IMAP
+(templates for Gmail, GMX, web.de, Posteo and mailbox.org; Gmail, GMX and web.de need an app password). If a
+portal sends a code by e-mail when signing in, Abgeholt waits up to two minutes for the sender's new mail and reads
+the code from it. It opens the folder read-only, reads only the newest mails and changes nothing. The password is
+stored encrypted like the other logins. Ideally, use a mailbox or a folder that only receives such mails.
 
-**Per SMS, oder ohne Postfach:** Der Abruf steht auf **„wartet auf dich“** und die App zeigt einen Dialog. Er
-wartet bis zu 10 Minuten, dann endet der Abruf mit „Eingabe nötig“.
+**By SMS, or without a mailbox:** The fetch shows **“waiting for you”** and the app opens a dialog. It waits up
+to 10 minutes, then the fetch ends with “input needed”.
 
-## Auf einem Server
+## On a server { #auf-einem-server }
 
-Die Abrufe laufen headless und brauchen keinen Bildschirm. Für das Login-Fenster meldest du dich auf deinem
-Rechner an und überträgst die Sitzung mit `PUT /api/v1/accounts/{id}/session` (Playwright-`storageState`), oder
-du hinterlegst Zugangsdaten.
+Fetches run headless and don't need a screen. For the login window, you sign in on your own computer and transfer
+the session with `PUT /api/v1/accounts/{id}/session` (Playwright `storageState`), or you store credentials.

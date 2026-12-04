@@ -1,13 +1,13 @@
 # Claude
 
-Holt aus **claude.ai › Einstellungen › Abrechnung** die Rechnungen des Abos (Pro, Max) als PDF, aus allen
-Organisationen des Kontos, deren Abrechnung du sehen darfst. Die PDFs kommen von Stripe, dem Zahlungsdienst von
-Anthropic.
+Fetches the subscription invoices (Pro, Max) as PDF from **claude.ai › Settings › Billing**, from all
+organizations of the account whose billing you may see. The PDFs come from Stripe, Anthropic's payment
+provider.
 
-- **Anmelden:** im Login-Fenster, per E-Mail-Link oder mit Google. Ein automatischer Login ist nicht eingebaut.
-- **Nicht abgedeckt:** Rechnungen der Claude-API (Console), die laufen über ein eigenes Konto.
+- **Sign-in:** in the login window, via email link or with Google. Automatic login is not built in.
+- **Not covered:** invoices for the Claude API (Console), which run through a separate account.
 
-Geprüft: Liste und PDFs am echten Konto. Ein Abruf in der App mit einer Sitzung aus dem Login-Fenster steht noch aus;
-eine aus einem anderen Browser übernommene Sitzung lehnt claude.ai (Cloudflare) ab.
+Checked: list and PDFs on a real account. A fetch in the app with a session from the login window is still pending;
+claude.ai (Cloudflare) rejects a session taken over from another browser.
 
 Zuletzt geprüft: 2026-12-01

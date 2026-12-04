@@ -1,9 +1,9 @@
 # Cloudflare
 
-API-Rezept: holt die Belege (PDF) aus der Abrechnungshistorie aller Konten, auf die das Token Zugriff hat.
+API recipe: fetches the receipts (PDF) from the billing history of all accounts the token has access to.
 
-**Token anlegen:** <https://dash.cloudflare.com/profile/api-tokens> › *Token erstellen* › Vorlage
-**„Rechnungsstellungsinformationen lesen“** (englisch „Read billing info“, Berechtigung *Account › Billing ›
-Read*), Konten nach Wahl, Ablauf „Kein Ablauf“. Das Token kann nur Abrechnungsdaten lesen.
+**Create a token:** <https://dash.cloudflare.com/profile/api-tokens> › *Create Token* › template
+**“Read billing info”** (German “Rechnungsstellungsinformationen lesen”, permission *Account › Billing ›
+Read*), accounts of your choice, TTL “no expiration”. The token can only read billing data.
 
 Zuletzt geprüft: 2026-12-01

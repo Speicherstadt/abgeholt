@@ -1,117 +1,115 @@
 ---
-description: Rezepte für Abgeholt entwickeln – aus der App mit deinem Agenten (MCP), im Repo mit den Skills browser-profile und recipe-author oder von Hand. API- und Browser-Rezepte, Vertrag und Regeln.
+description: Developing recipes for Abgeholt – from the app with your agent (MCP), in the repo with the skills browser-profile and recipe-author, or by hand. API and browser recipes, contract and rules.
 ---
 
-# Rezepte entwickeln
+# Developing recipes
 
-**Rezepte schreibt ein KI-Agent, ausführen tut sie ein Programm.** Der Agent erkundet das Portal einmal, schreibt
-den Weg als Code auf und testet ihn in der App. Danach läuft das Rezept ohne KI, jeden Monat gleich.
+**An AI agent writes recipes, a program runs them.** The agent explores the portal once, writes down the path as
+code and tests it in the app. After that the recipe runs without AI, the same every month.
 
-## Zwei Arten
+## Two types { #zwei-arten }
 
-| Art | Wann | Wie | Vorbild |
+| Type | When | How | Example |
 | --- | --- | --- | --- |
-| **API-Rezept** (`defineApiRecipe`) | Das Portal hat eine API, die Rechnungen als PDF liefert | `ctx.fetch` mit einem Token, das der Nutzer am Konto hinterlegt. Immer bevorzugt | [`recipes/cloudflare/`](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/cloudflare) |
-| **Browser-Rezept** (`defineBrowserRecipe`) | Keine API | Playwright im Portal: `isLoggedIn`, `loginUrl`, optional `login` | [`recipes/github/`](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/github) |
+| **API recipe** (`defineApiRecipe`) | The portal has an API that delivers invoices as PDF | `ctx.fetch` with a token the user stores on the account. Always preferred | [`recipes/cloudflare/`](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/cloudflare) |
+| **Browser recipe** (`defineBrowserRecipe`) | No API | Playwright in the portal: `isLoggedIn`, `loginUrl`, optionally `login` | [`recipes/github/`](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/github) |
 
-## Aus der App
+## From the app { #aus-der-app }
 
-Ohne Repo und ohne Entwicklungsumgebung, mit der App aus dem Release ([Schnellstart](schnellstart.md)): unter
-**Rezepte › Rezept erstellen**. Für Browser-Rezepte braucht das Fenster ein installiertes Chrome, Edge, Brave oder
-Chromium (nicht als Flatpak oder Snap), wie die Abrufe auch.
+Without the repo and without a development setup, with the app from the release ([Quick start](schnellstart.md)):
+under **Recipes › Create recipe**. For browser recipes, the window needs an installed Chrome, Edge, Brave or
+Chromium (not as a Flatpak or Snap), just like the fetches.
 
-1. **Agent verbinden:** **Einstellungen › KI und API**, **Zugang mit API-Tokens erlauben** einschalten und ein Token
-   mit dem Recht **Rezepte entwickeln** anlegen (die anderen Rechte braucht es dafür nicht). Der Dialog zeigt das
-   Token einmal und den fertigen Befehl für Claude Code:
+1. **Connect the agent:** in **Settings › AI and API**, switch on **Allow access with API tokens** and create a
+   token with the **Develop recipes** permission (it doesn't need the other permissions for this). The dialog shows
+   the token once and the ready-made command for Claude Code:
 
     ```sh
     claude mcp add --transport http abgeholt http://localhost:4317/api/mcp --header "Authorization: Bearer abg_…"
     ```
 
-    Danach Claude Code neu starten; `/mcp` zeigt die Werkzeuge von Abgeholt. Andere Agenten verbinden sich per
-    Streamable HTTP mit derselben Adresse und demselben Header ([KI-Assistenten](ki-assistenten.md#einrichten)).
-2. Den Auftrag aus dem Dialog kopieren und dem Agenten geben. Er liest mit `rezept_anleitung` den Vertrag und die
-   Regeln.
-3. Der Agent öffnet das Portal mit `portal_oeffnen` in einem Fenster auf deinem Rechner. **Anmelden, Captchas und
-   Bestätigungen machst du selbst**, er wartet so lange und liest dann Seite und Netzwerk.
-4. Er speichert das Rezept mit `rezept_speichern` und testet es mit `rezept_testen`, bis eine Rechnung als PDF ankommt.
-   API-Rezepte testet er mit einem Konto, an dem du das Token eingetragen hast. Lädt ein Rezept nicht, nennt
-   `rezept_speichern` den Fehler (bei Syntaxfehlern mit Zeile und Spalte) und behält den Stand davor (bei einem
-   neuen Rezept: keins). Hat er eine Shell, prüft und formatiert er es vor dem Speichern wie das Repo und korrigiert,
-   was Biome noch meldet, sonst scheitert der Pull Request am Lint:
+    Then restart Claude Code; `/mcp` shows the Abgeholt tools. Other agents connect via Streamable HTTP to the
+    same address with the same header ([AI assistants](ki-assistenten.md#einrichten)).
+2. Copy the task from the dialog and give it to the agent. It reads the contract and the rules with
+   `rezept_anleitung`.
+3. The agent opens the portal with `portal_oeffnen` in a window on your computer. **You sign in and handle
+   captchas and confirmations yourself**; it waits meanwhile and then reads the page and the network.
+4. It saves the recipe with `rezept_speichern` and tests it with `rezept_testen` until an invoice arrives as a PDF.
+   It tests API recipes with an account where you have entered the token. If a recipe doesn't load,
+   `rezept_speichern` names the error (for syntax errors with line and column) and keeps the previous version (for
+   a new recipe: none). If the agent has a shell, it checks and formats the recipe like the repo before saving and
+   fixes whatever Biome still reports, otherwise the pull request fails at lint:
    `npx @biomejs/biome@2 check --write --error-on-warnings --indent-style=space --line-width=100 recipe.ts`.
-5. Das Rezept steht im Katalog unter **Eigene**. Leg ein Konto damit an und melde dich dort einmal mit **Anmelden** an
-   (bei API-Rezepten: Token eintragen); dann holt es ab wie jedes andere.
-6. **Für alle einreichen:** In den Details des Rezepts unter **Testen und für alle einreichen**. Abgeholt prüft vorher:
-   eine README ist da, der aktuelle Stand hat einen bestandenen Testlauf, und im Rezept stehen keine persönlichen Daten
-   (deine Rechnungsnummern, IBAN, E-Mail-Adressen, lange Ziffernfolgen; Funde siehst du und bestätigst sie selbst).
-   Dann meldest du dich mit einem Code bei GitHub an; Abgeholt legt einen Fork an, schreibt `recipe.ts` und
-   `README.md` in einem Commit und öffnet den Pull Request „Rezept: Name“ (bei einer Reparatur „Rezept Name:
-   Reparatur“). Das Token ist danach verworfen. Einreichen geht nur in der Oberfläche, nie über MCP oder ein Token.
+5. The recipe shows up in the catalog under **Own**. Add an account with it and sign in there once with
+   **Sign in** (for API recipes: enter the token); then it fetches like any other.
+6. **Submit for everyone:** in the recipe's details under **Test and submit for everyone**. Abgeholt checks first:
+   a README is present, the current version has a passed test run, and the recipe contains no personal data (your
+   invoice numbers, IBAN, e-mail addresses, long digit sequences; you see any findings and confirm them yourself).
+   Then you sign in to GitHub with a code; Abgeholt creates a fork, writes `recipe.ts` and `README.md` in one commit
+   and opens the pull request “Rezept: Name” (for a repair “Rezept Name: Reparatur”). The token is discarded
+   afterwards. Submitting only works in the interface, never via MCP or a token.
 
 ```mermaid
 sequenceDiagram
-  actor Du
-  participant Agent as Dein Agent
+  actor Du as You
+  participant Agent as Your agent
   participant App as Abgeholt
   participant Portal
-  Du->>Agent: „Bau ein Rezept für stadtwerke-xy.de“
+  Du->>Agent: “Build a recipe for stadtwerke-xy.de”
   Agent->>App: portal_oeffnen
-  App->>Portal: sichtbares Fenster auf deinem Rechner
-  Du->>Portal: anmelden, Captcha, zweiter Faktor
+  App->>Portal: visible window on your computer
+  Du->>Portal: sign in, captcha, second factor
   Agent->>App: portal_seite, portal_netzwerk
   Agent->>App: rezept_speichern
-  loop bis eine Rechnung als PDF ankommt
+  loop until an invoice arrives as a PDF
     Agent->>App: rezept_testen
-    App-->>Agent: Rechnungen, Proben, Fehler mit Schritt
+    App-->>Agent: invoices, samples, errors with step
   end
-  App-->>Du: Rezept unter „Eigene“, Konto anlegen
+  App-->>Du: recipe under “Own”, add account
 ```
 
-Eigene Rezepte liegen im Datenordner unter `recipes/<id>/`, aufgebaut wie im Repo: `recipe.ts` importiert den Vertrag
-über `../../src/recipe/contract.ts`, den Abgeholt dafür in den Datenordner legt. Erlaubt sind nur dieser Import und
-Typen aus `playwright`; so lässt sich ein eigenes Rezept unverändert einreichen. Gleiche Kennung wie ein eingebautes
-Rezept überdeckt dieses, etwa für eine Reparatur; gelöscht (nur in der Oberfläche, unter **Eigene**) gilt wieder
-das eingebaute.
+Your own recipes are in the data folder under `recipes/<id>/`, structured like in the repo: `recipe.ts` imports
+the contract via `../../src/recipe/contract.ts`, which Abgeholt puts into the data folder for this. Only this
+import and types from `playwright` are allowed; that way you can submit your own recipe unchanged. The same ID as a
+built-in recipe overrides it, for example for a repair; once deleted (only in the interface, under **Own**), the
+built-in one applies again.
 
-!!! warning "Ein Rezept ist Code"
-    Ein eigenes Rezept läuft mit den Rechten von Abgeholt; eine Sandbox gibt es nicht. Nutze nur Rezepte, die du
-    oder dein eigener Agent geschrieben hat. Rezepte anderer kommen erst nach Review und Release als eingebautes Rezept
-    zu dir.
+!!! warning "A recipe is code"
+    Your own recipe runs with Abgeholt's permissions; there is no sandbox. Only use recipes that you or your own
+    agent wrote. Other people's recipes only reach you as a built-in recipe after review and a release.
 
-## Mit einem Agenten
+## With an agent { #mit-einem-agenten }
 
-Im Repo liegen zwei Skills unter `.agents/skills/` (für Claude Code auch unter `.claude/skills/`):
+The repo has two skills under `.agents/skills/` (for Claude Code also under `.claude/skills/`):
 
-| Skill | Wofür |
+| Skill | Purpose |
 |---|---|
-| [`browser-profile`](https://github.com/Speicherstadt/abgeholt/blob/main/.agents/skills/browser-profile/SKILL.md) | Startet ein **Entwickler-Browserprofil** (Brave, Chrome, Chromium, Edge, Vivaldi; nativ, Flatpak oder macOS) mit Debug-Port 9223; der Playwright MCP aus `.mcp.json` hängt sich daran. Dort meldest du dich selbst beim Portal an |
-| [`recipe-author`](https://github.com/Speicherstadt/abgeholt/blob/main/.agents/skills/recipe-author/SKILL.md) | Schreibt ein neues Rezept oder repariert ein kaputtes |
+| [`browser-profile`](https://github.com/Speicherstadt/abgeholt/blob/main/.agents/skills/browser-profile/SKILL.md) | Starts a **developer browser profile** (Brave, Chrome, Chromium, Edge, Vivaldi; native, Flatpak or macOS) with debug port 9223; the Playwright MCP from `.mcp.json` attaches to it. There you sign in to the portal yourself |
+| [`recipe-author`](https://github.com/Speicherstadt/abgeholt/blob/main/.agents/skills/recipe-author/SKILL.md) | Writes a new recipe or repairs a broken one |
 
-**Ein neues Rezept**, am Beispiel netcup:
+**A new recipe**, using netcup as an example:
 
-1. `bun run browser` startet das Entwickler-Profil. Melde dich dort bei netcup an.
-2. Sag deinem Agenten: „Schreib ein Rezept für netcup.“
-3. Der Agent prüft, ob es eine API mit Rechnungen gibt. Wenn nicht, erkundet er im Profil den Weg zu den
-   Rechnungen und sieht sich die Login-Seite in einem leeren Browser an. Deine Zugangsdaten sieht er nie.
-4. Er schreibt `recipes/netcup/recipe.ts` und eine README, legt in Abgeholt ein Konto an, übernimmt deine
-   Sitzung aus dem Profil (`bun scripts/session-from-profile.ts <Konto-ID> netcup.de`), ruft ab und prüft die
-   PDFs.
-5. Pull Request „Rezept: netcup“.
+1. `bun run browser` starts the developer profile. Sign in to netcup there.
+2. Tell your agent: “Write a recipe for netcup.”
+3. The agent checks whether there is an API with invoices. If not, it explores the way to the invoices in the
+   profile and looks at the login page in an empty browser. It never sees your credentials.
+4. It writes `recipes/netcup/recipe.ts` and a README, adds an account in Abgeholt, takes over your session from
+   the profile (`bun scripts/session-from-profile.ts <Konto-ID> netcup.de`), fetches and checks the PDFs.
+5. Pull request “Rezept: netcup”.
 
-**Ein kaputtes Rezept reparieren:** Gib dem Agenten den Fehlerbericht des Abrufs (Protokoll in der App oder
-`GET /api/v1/runs/{id}`), etwa „amazon-de 1.0.0, Schritt ‚Bestellungen lesen‘: …“. Er spielt den Weg nach,
-korrigiert das Rezept, erhöht die Version und testet.
+**Repairing a broken recipe:** Give the agent the fetch's error report (log in the app or
+`GET /api/v1/runs/{id}`), for example “amazon-de 1.0.0, Schritt ‚Bestellungen lesen‘: …”. It replays the path,
+fixes the recipe, bumps the version and tests.
 
-## Von Hand
+## By hand { #von-hand }
 
 ```ts
 import { defineBrowserRecipe } from "../../src/recipe/contract.ts";
 
 export default defineBrowserRecipe({
-  id: "beispiel-de", // gleich dem Ordnernamen
+  id: "beispiel-de", // same as the folder name
   name: "Beispiel.de",
-  version: "1.0.0", // bei jeder Reparatur erhöhen
+  version: "1.0.0", // bump with every repair
   loginUrl: "https://www.beispiel.de/login",
 
   async isLoggedIn({ page }) {
@@ -124,7 +122,7 @@ export default defineBrowserRecipe({
       page.goto("https://www.beispiel.de/konto/rechnungen"),
     );
     return step("Rechnungen lesen", async () => [
-      // { id, date: "JJJJ-MM-TT", total: Cent, title, data: { … für download } }
+      // { id, date: "YYYY-MM-DD", total: cents, title, data: { … for download } }
     ]);
   },
 
@@ -136,32 +134,32 @@ export default defineBrowserRecipe({
 });
 ```
 
-Der Kontext eines Rezepts (`ctx`) bietet:
+A recipe's context (`ctx`) offers:
 
 | | |
 |---|---|
-| `step(name, fn)` | Benannter Schritt; ein Fehler darin nennt Rezept, Version und Schritt |
-| `log(text)` | Zeile ins Protokoll des Abrufs (ohne persönliche Daten) |
-| `signal` | `AbortSignal`, wenn der Abruf abgebrochen wird |
-| `secrets` | Geheimnisse des Kontos (API-Rezepte, etwa `token`) |
-| `fetch` | Nur API-Rezepte |
-| `page`, `context` | Nur Browser-Rezepte: eigener Tab und Kontext mit der Sitzung des Kontos |
-| `fetchFile(url)` | Lädt eine URL mit der Sitzung: `{ status, contentType, bytes }` |
-| `download(trigger)` | Löst einen Download im Browser aus und liefert die Datei |
-| `totp()`, `hasTotp` | TOTP-Code aus dem hinterlegten Geheimnis (für `login`) |
-| `mail.code({ from, subject?, pattern?, label })` | Code aus einer E-Mail: liest ihn aus dem Postfach unter Einstellungen; ohne Postfach oder ohne Mail fragt es wie `ask.code`. Erst aufrufen, wenn das Portal die Mail ausgelöst hat |
-| `ask.code(label)` | Fragt den Nutzer in der App nach einem Code, etwa per SMS |
+| `step(name, fn)` | Named step; an error in it names recipe, version and step |
+| `log(text)` | Line in the fetch's log (without personal data) |
+| `signal` | `AbortSignal` when the fetch is canceled |
+| `secrets` | Secrets of the account (API recipes, for example `token`) |
+| `fetch` | API recipes only |
+| `page`, `context` | Browser recipes only: own tab and context with the account's session |
+| `fetchFile(url)` | Loads a URL with the session: `{ status, contentType, bytes }` |
+| `download(trigger)` | Triggers a download in the browser and returns the file |
+| `totp()`, `hasTotp` | TOTP code from the stored secret (for `login`) |
+| `mail.code({ from, subject?, pattern?, label })` | Code from an e-mail: reads it from the mailbox under Settings; without a mailbox or without a mail it asks like `ask.code`. Only call it once the portal has triggered the mail |
+| `ask.code(label)` | Asks the user in the app for a code, for example by SMS |
 
-Testen: `bun run start`, Konto anlegen, abrufen, im Protokoll jeden Schritt ansehen. Dann `bun run check` und ein
-Pull Request.
+Testing: `bun run start`, add an account, fetch, look at every step in the log. Then `bun run check` and a pull
+request.
 
-## Regeln
+## Rules { #regeln }
 
-- Keine KI zur Laufzeit.
-- Selektoren über Rolle und Text (`getByRole`, `getByLabel`) oder interne JSON-Endpunkte des Portals, keine
-  generierten CSS-Klassen.
-- Keine persönlichen Daten im Repo: keine Kundennummern, Rechnungsnummern, Namen oder Mitschnitte.
-- Nur lesen: nichts bestellen, kündigen oder bestätigen.
-- Captchas löst das Rezept nicht; dafür gibt es das Login-Fenster.
-- Endpunkte aus einer API-Doku erst glauben, wenn ein echter Abruf sie bestätigt. Bei Cloudflare etwa liefert
-  der dokumentierte PDF-Endpunkt 404, der des Dashboards funktioniert.
+- No AI at runtime.
+- Selectors by role and text (`getByRole`, `getByLabel`) or internal JSON endpoints of the portal, no generated CSS
+  classes.
+- No personal data in the repo: no customer numbers, invoice numbers, names or recordings.
+- Read only: never order, cancel or confirm anything.
+- The recipe doesn't solve captchas; that's what the login window is for.
+- Only trust endpoints from an API doc once a real fetch confirms them. At Cloudflare, for example, the documented
+  PDF endpoint returns 404, while the dashboard's one works.

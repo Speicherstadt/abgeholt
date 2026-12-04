@@ -4,16 +4,17 @@
 # Lokal: pip install -r requirements-docs.txt && zensical serve
 site_name: Abgeholt
 site_description: >-
-  Abgeholt holt deine Rechnungen aus Online-Portalen – per API oder im Browser mit deiner eigenen
-  Sitzung – und gibt sie per Datei-Webhook weiter, etwa ins Dokumentenarchiv Belegt oder in die Buchhaltung Haben. Open Source, selbst gehostet, ohne Abo.
+  Abgeholt fetches your invoices from online portals – via API or in the browser with your own
+  session – and hands them on via file webhook, for example to the document archive Belegt or the
+  bookkeeping app Haben. Open source, self-hosted, no subscription.
 site_author: Tristan Teufel
 site_url: https://speicherstadt.org/abgeholt/
 repo_url: https://github.com/Speicherstadt/abgeholt
 repo_name: Speicherstadt/abgeholt
 edit_uri: edit/main/docs/
 copyright: >-
-  Lizenz AGPL-3.0 · © Tristan Teufel und Mitwirkende · Amazon, eBay, GitHub, Cloudflare,
-  smartmobil.de und GetMyInvoices sind Marken ihrer Inhaber; Abgeholt steht mit ihnen nicht in Verbindung ·
+  License AGPL-3.0 · © Tristan Teufel and contributors · Amazon, eBay, GitHub, Cloudflare,
+  smartmobil.de and GetMyInvoices are trademarks of their owners; Abgeholt is not affiliated with them ·
   <a href="https://teufel-it.de/de/impressum/">Impressum</a> ·
   <a href="https://speicherstadt.org/datenschutz/">Datenschutz</a>
 use_directory_urls: false
@@ -24,7 +25,7 @@ validation:
   anchors: warn
 theme:
   name: material
-  language: de
+  language: en
   # Vorschaubild beim Teilen eines Links und strukturierte Daten der Startseite (overrides/main.html)
   custom_dir: overrides
   icon:
@@ -43,11 +44,11 @@ theme:
     - media: "(prefers-color-scheme: light)"
       scheme: default
       primary: black
-      toggle: { icon: material/weather-night, name: Dunkel }
+      toggle: { icon: material/weather-night, name: Dark theme }
     - media: "(prefers-color-scheme: dark)"
       scheme: slate
       primary: black
-      toggle: { icon: material/weather-sunny, name: Hell }
+      toggle: { icon: material/weather-sunny, name: Light theme }
 plugins:
   - search
 markdown_extensions:
@@ -71,14 +72,14 @@ extra_css:
   - assets/stylesheets/startseite.css
 nav:
   - Abgeholt: index.md
-  - Schnellstart: schnellstart.md
-  - Anmelden: anmelden.md
-  - Rezepte: rezepte.md
-  - Weitergabe an Belegt und Haben: weitergabe.md
-  - Rezepte entwickeln: rezepte-entwickeln.md
-  - REST-API: api.md
-  - KI-Assistenten: ki-assistenten.md
+  - Quick start: schnellstart.md
+  - Signing in: anmelden.md
+  - Recipes: rezepte.md
+  - Hand-off to Belegt and Haben: weitergabe.md
+  - Writing recipes: rezepte-entwickeln.md
+  - REST API: api.md
+  - AI assistants: ki-assistenten.md
   - FAQ: faq.md
-  - Entwicklung:
-      - Mitwirken: mitwirken.md
+  - Development:
+      - Contributing: mitwirken.md
       - Plan: plan.md

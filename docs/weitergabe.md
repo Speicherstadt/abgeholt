@@ -1,88 +1,88 @@
 ---
-description: Rechnungen per Datei-Webhook weitergeben – an das Dokumentenarchiv Belegt, die Buchhaltung Haben oder jede App mit Upload, mit Platzhaltern und Wiederholung.
+description: Forward invoices via file webhook – to the document archive Belegt, the bookkeeping app Haben or any app with an upload, with placeholders and retries.
 ---
 
-# Weitergabe an Belegt und Haben
+# Forwarding to Belegt and Haben
 
-Bei jeder neuen Rechnung schickt Abgeholt die Datei an jedes eingeschaltete Ziel: ein `multipart/form-data`-POST.
-Für die beiden Apps der Speicherstadt gibt es fertige Vorlagen, [Belegt](#an-belegt) als Dokumentenarchiv und
-[Haben](#an-haben) als Buchhaltung; jede andere App mit Upload-Schnittstelle, etwa Paperless-ngx, lässt sich über
-**Anderes Ziel** genauso beliefern.
+For every new invoice, Abgeholt sends the file to every enabled destination: a `multipart/form-data` POST.
+For the two Speicherstadt apps there are ready-made templates, [Belegt](#an-belegt) as a document archive and
+[Haben](#an-haben) for bookkeeping; any other app with an upload interface, such as Paperless-ngx, can be supplied
+the same way via **Other destination**.
 
-![Weitergabe in Abgeholt: Ziel Haben und die Zustellungen mit Stand und letzter Antwort](assets/screenshots/weitergabe-hell.png#only-light)
-![Weitergabe in Abgeholt, dunkles Design](assets/screenshots/weitergabe-dunkel.png#only-dark)
+![Forwarding in Abgeholt: destination Haben and the deliveries with state and last response](assets/screenshots/weitergabe-hell.png#only-light)
+![Forwarding in Abgeholt, dark theme](assets/screenshots/weitergabe-dunkel.png#only-dark)
 
-## Ein Ziel anlegen
+## Adding a destination { #ein-ziel-anlegen }
 
-Unter **Weitergabe › Anderes Ziel**:
+Under **Forwarding › Other destination**:
 
-| Feld | Bedeutung |
+| Field | Meaning |
 |---|---|
-| URL | Wohin der POST geht; Platzhalter erlaubt (werden URL-kodiert) |
-| Header | Eine Zeile je Header, `Name: Wert`, etwa das Token. Verschlüsselt gespeichert |
-| Datei-Feld | Name des Formularfelds mit der Datei, etwa `datei` oder `file` |
-| Parameter | Weitere Formularfelder, eine Zeile je Feld, `name=wert` |
+| URL | Where the POST goes; placeholders allowed (they are URL-encoded) |
+| Headers | One header per line, `Name: value`, for example the token. Stored encrypted |
+| File field | Name of the form field with the file, for example `datei` or `file` |
+| Parameters | More form fields, one field per line, `name=value` |
 
-**Vorhandene senden** schickt alle schon abgeholten Rechnungen an ein neues Ziel.
+**Send existing** sends all invoices fetched so far to a new destination.
 
-## Platzhalter
+## Placeholders { #platzhalter }
 
-| Platzhalter | Wert |
+| Placeholder | Value |
 |---|---|
-| `{{recipe}}` | Rezept-ID, z. B. `amazon-de` |
-| `{{recipe_name}}` | Name des Rezepts, z. B. `Amazon.de` |
-| `{{account}}` | Name des Kontos |
-| `{{invoice_id}}` | Kennung der Rechnung im Portal |
-| `{{date}}` | Rechnungsdatum, `JJJJ-MM-TT` |
-| `{{title}}` | Titel der Rechnung (leer, wenn das Portal keinen nennt) |
-| `{{filename}}` | Dateiname mit Endung |
+| `{{recipe}}` | Recipe ID, e.g. `amazon-de` |
+| `{{recipe_name}}` | Name of the recipe, e.g. `Amazon.de` |
+| `{{account}}` | Name of the account |
+| `{{invoice_id}}` | ID of the invoice at the portal |
+| `{{date}}` | Invoice date, `YYYY-MM-DD` |
+| `{{title}}` | Title of the invoice (empty if the portal gives none) |
+| `{{filename}}` | File name with extension |
 
-Unbekannte Platzhalter lehnt Abgeholt beim Speichern ab.
+Abgeholt rejects unknown placeholders when saving.
 
-## Wiederholung
+## Retries { #wiederholung }
 
-| Antwort des Ziels | Folge |
+| Response of the destination | Result |
 |---|---|
-| 2xx | zugestellt |
-| 409 | zugestellt: Das Ziel hat die Datei schon (Belegt und Haben melden so dieselbe Datei) |
-| 5xx, 408, 425, 429, keine Verbindung | neuer Versuch nach 1 min, 5 min, 30 min, 2 h, 6 h, 24 h; danach gescheitert |
-| andere 4xx (etwa 401: Token abgelaufen) | gescheitert, ohne weiteren Versuch |
+| 2xx | delivered |
+| 409 | delivered: the destination already has the file (this is how Belegt and Haben report the same file) |
+| 5xx, 408, 425, 429, no connection | new attempt after 1 min, 5 min, 30 min, 2 h, 6 h, 24 h; then failed |
+| other 4xx (for example 401: token expired) | failed, with no further attempt |
 
-Unter **Zustellungen** steht jede Zustellung mit der letzten Antwort; **Jetzt senden** versucht eine wartende
-oder gescheiterte sofort erneut.
+Under **Deliveries** every delivery is listed with the last response; **Send now** retries a waiting or failed one
+right away.
 
-## An Belegt
+## To Belegt { #an-belegt }
 
-**Weitergabe › Belegt anbinden** füllt alles vor; du trägst nur Adresse und Token ein. [Belegt](https://belegt.store/)
-ist das Dokumentenarchiv der Speicherstadt: revisionssicher mit Aufbewahrungsfrist nach GoBD, Texterkennung, Suche
-und Prüferzugang. In Belegt legst du dafür unter **Quellen › Schnittstelle** ein API-Token mit dem Recht
-„schreiben“ an.
+**Forwarding › Connect Belegt** fills everything in; you only enter the address and token. [Belegt](https://belegt.store/)
+is the Speicherstadt document archive: audit-proof with retention periods under GoBD (German bookkeeping rules), text
+recognition, search and auditor access. In Belegt, create an API token with the “schreiben” (write) permission under
+**Quellen › Schnittstelle** for this.
 
-| Einstellung | Wert |
+| Setting | Value |
 | --- | --- |
 | URL | `https://<belegt>/api/dokumente` |
 | Header | `Authorization: Bearer <Token>` |
-| Datei-Feld | `datei` |
+| File field | `datei` |
 
-Die Rechnungen kommen in Belegt im Eingang an, als Original und unveränderbar; Workflows ordnen sie nach Tags,
-Dokumenttyp und Korrespondent ein. Dieselbe Datei legt Belegt nur einmal an und antwortet mit `409`, das gilt hier
-als zugestellt; erneutes Senden ist gefahrlos (siehe [REST-API von Belegt](https://belegt.store/api.html)).
+The invoices arrive in Belegt's inbox, as originals and unchangeable; workflows sort them by tags, document type and
+correspondent. Belegt stores the same file only once and responds with `409`, which counts as delivered here;
+sending again is safe (see [Belegt's REST API](https://belegt.store/api.html)).
 
-## An Haben
+## To Haben { #an-haben }
 
-**Weitergabe › Haben anbinden** füllt alles vor; du trägst nur Adresse und Token ein. In Haben legst du dafür
-unter **Einstellungen › KI-Assistenten und API** ein Token nur mit dem Recht „Belege anlegen“
-(`belege:anlegen`) an.
+**Forwarding › Connect Haben** fills everything in; you only enter the address and token. In Haben, create a token
+under **Einstellungen › KI-Assistenten und API** with only the “Belege anlegen” permission (`belege:anlegen`) for
+this.
 
-| Einstellung | Wert |
+| Setting | Value |
 | --- | --- |
 | URL | `https://<haben>/api/v1/belege` |
 | Header | `Authorization: Bearer <Token>` |
-| Datei-Feld | `datei` |
+| File field | `datei` |
 | `externalSource` | `abgeholt` |
 | `externalId` | `{{recipe}}:{{invoice_id}}` |
 | `dateiname` | `{{recipe}} {{date}} {{invoice_id}}` |
 
-Die Rechnungen landen in Haben unter **Belege** als „Zu prüfen“; E-Rechnungen liest Haben direkt, PDFs auf Wunsch
-per KI. Haben legt jede Datei und jede Referenz nur einmal an – erneutes Senden ist gefahrlos. Haben nimmt nur
-diese Felder an; ein zusätzlicher Parameter führt zu `400` (siehe [REST-API von Haben](https://haben.app/api.html#belege)).
+The invoices land in Haben under **Belege** as “Zu prüfen” (to review); Haben reads e-invoices directly, PDFs with
+AI if you want. Haben creates every file and every reference only once – sending again is safe. Haben only accepts
+these fields; an extra parameter leads to `400` (see [Haben's REST API](https://haben.app/api.html#belege)).

@@ -1,11 +1,11 @@
-# Rezepte
+# Recipes
 
-Ein Ordner pro Portal, keine zentrale Liste. Abgeholt lädt beim Start jeden Ordner mit `recipe.ts`.
+One folder per portal, no central list. On startup Abgeholt loads every folder with a `recipe.ts`.
 
 ```
 recipes/<id>/
-  recipe.ts    Rezept nach dem Vertrag in src/recipe/contract.ts (Default-Export)
-  README.md    Voraussetzungen (2FA …), zuletzt geprüft
+  recipe.ts    recipe following the contract in src/recipe/contract.ts (default export)
+  README.md    requirements (2FA …), last checked
 ```
 
-Neue Rezepte und Reparaturen: Skill `recipe-author` (`.agents/skills/recipe-author/SKILL.md`).
+New recipes and repairs: skill `recipe-author` (`.agents/skills/recipe-author/SKILL.md`).

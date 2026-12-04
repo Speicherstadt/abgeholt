@@ -1,9 +1,9 @@
 # smartmobil.de
 
-Holt aus der **Servicewelt** (service.smartmobil.de) unter **Rechnungen** die Monatsrechnungen als PDF,
-alle Jahre, die das Portal zeigt. Den Einzelverbindungsnachweis lässt es weg.
+Fetches the monthly invoices as PDF from the **Servicewelt** (service.smartmobil.de) under **Rechnungen** (invoices),
+all years the portal shows. It leaves out the itemized call record.
 
-- **Anmelden:** im Login-Fenster mit den Servicewelt-Zugangsdaten (nicht die der Webseite).
-- Beträge stehen nur im PDF, nicht in der Liste.
+- **Sign-in:** in the login window with the Servicewelt credentials (not those of the website).
+- Amounts are only in the PDF, not in the list.
 
 Zuletzt geprüft: 2026-12-01
