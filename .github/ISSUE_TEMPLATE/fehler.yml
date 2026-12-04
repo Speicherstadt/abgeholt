@@ -1,6 +1,6 @@
 name: Fehler melden
 description: Etwas funktioniert nicht, ein Rezept bricht ab oder eine Rechnung fehlt.
-labels: ["bug"]
+labels: ["fehler"]
 body:
   - type: markdown
     attributes:
