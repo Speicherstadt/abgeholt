@@ -38,11 +38,15 @@ jobs:
       - name: AppImage
         env:
           APPIMAGETOOL: https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage
+          # Prüfsumme der Datei 1.9.1: ein ausgetauschtes Werkzeug bricht den Bau ab, statt in den Release zu gelangen
+          APPIMAGETOOL_SHA256: ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0
           # Ohne FUSE auf dem Runner: entpacken statt einhängen
           APPIMAGE_EXTRACT_AND_RUN: "1"
         run: |
           set -euo pipefail
-          curl -fsSL -o appimagetool "$APPIMAGETOOL" && chmod +x appimagetool
+          curl -fsSL -o appimagetool "$APPIMAGETOOL"
+          echo "$APPIMAGETOOL_SHA256  appimagetool" | sha256sum --check --strict
+          chmod +x appimagetool
           for paar in x64:x86_64 arm64:aarch64; do
             ziel="${paar%%:*}" arch="${paar##*:}" dir="AppDir-$arch"
             install -Dm755 "out/abgeholt-linux-$ziel" "$dir/usr/bin/abgeholt"
