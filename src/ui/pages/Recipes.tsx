@@ -107,7 +107,7 @@ export const Recipes = () => {
                 aria-pressed={filter() === f.value ? "true" : "false"}
                 onClick={() => setFilter(f.value)}
                 class={cn(
-                  "h-7 whitespace-nowrap rounded-sm px-3 text-meta transition-colors focus-visible:outline-2 focus-visible:outline-foreground max-md:h-10",
+                  "h-7 min-w-0 rounded-sm px-1 text-meta leading-tight transition-colors focus-visible:outline-2 focus-visible:outline-foreground max-md:h-10 md:whitespace-nowrap md:px-3",
                   filter() === f.value
                     ? "bg-accent text-foreground"
                     : "text-muted-foreground hover:text-foreground",
