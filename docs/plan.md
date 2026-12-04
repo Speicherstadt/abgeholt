@@ -41,7 +41,7 @@ One folder per portal, no central list:
 ```
 recipes/amazon-de/
   recipe.ts
-  README.md    requirements (2FA …), line “Last checked: YYYY-MM-DD”
+  README.md    requirements (2FA …), line “Last checked: YYYY-MM-DD”; in the portal's language
 ```
 
 | Type | When | Technique |
