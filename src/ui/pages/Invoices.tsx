@@ -77,7 +77,7 @@ export const Invoices = () => {
               <button
                 type="button"
                 class="font-medium text-foreground underline underline-offset-2"
-                onClick={() => goTo("konten")}
+                onClick={() => goTo("accounts")}
               >
                 {m.go_to_accounts()}
               </button>

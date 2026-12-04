@@ -50,8 +50,8 @@ Kein Rot/Grün als einziges Merkmal: dazu immer Text. Text auf `--warning-surfac
 - **Geist** für Text, **Geist Mono** für Kennungen, URLs und Protokolle; selbst ausgeliefert. Ziffern in Tabellen
   gleich breit (`tabular-nums`), Beträge rechtsbündig.
 - Größen als Tokens in `styles.css`, keine freien Pixelwerte: `text-mini` 11 px (Leiste am Handy), `text-meta` 12 px
-  (Nebentext), 13 px Text am Desktop und 15 px am Handy, `text-titel` 15 px (Abschnitte, Dialoge), `text-marke` 18 px,
-  `text-seite` 22 px (Titel der Seite).
+  (Nebentext), 13 px Text am Desktop und 15 px am Handy, `text-title` 15 px (Abschnitte, Dialoge), `text-brand` 18 px,
+  `text-page` 22 px (Titel der Seite).
 - Abstände im 4-px-Raster (Tailwind-Stufen), keine freien Pixelwerte; Radien 6 px Knöpfe, 8 px Felder, 12 px Karten
   und Dialoge.
 - Datum, Uhrzeit und Beträge über `formatDate`, `formatDateTime` und `formatMoney` (`src/ui/api.ts`), im Format der Sprache.
@@ -63,9 +63,9 @@ Kein Rot/Grün als einziges Merkmal: dazu immer Text. Text auf `--warning-surfac
 - **Navigation wie in den anderen Speicherstadt-Apps**: ab `md` eine Seitenleiste (`--muted`) mit Marke, den Bereichen
   Konten, Rechnungen, Weitergabe, Rezepte und unten Einstellungen, Farben (System, Hell, Dunkel als drei Knöpfe wie in Soll, je Browser gemerkt), Sprache und Version; darunter eine Leiste am unteren Rand mit
   allen fünf Bereichen (Icon und Wort, mindestens 56 px hoch). Der gewählte Bereich steht im Anker der Adresse
-  (`#rechnungen`), Zurück und Neuladen funktionieren. Ein Punkt (`--warning`) am Bereich zeigt, dass dort etwas auf
+  (`#invoices`), Zurück und Neuladen funktionieren. Ein Punkt (`--warning`) am Bereich zeigt, dass dort etwas auf
   dich wartet (Konto mit Fehler, Anmeldung oder Code; gescheiterte Zustellung).
-- **Kopf der Seite**: Titel (`text-seite`), ein Satz zur Einordnung, rechts die Aktionen; höchstens eine `primary`.
+- **Kopf der Seite**: Titel (`text-page`), ein Satz zur Einordnung, rechts die Aktionen; höchstens eine `primary`.
 - **Inhalt** höchstens 72 rem breit, mittig; Listen in einer umrandeten Fläche, Abschnitte mit Titel links und
   Aktion rechts. Ein Link „Zum Inhalt springen“ steht als erstes im Tab-Ablauf.
 - **Leer**: gestrichelter Kasten mit einem Satz, was hier erscheint und wie es dahin kommt.

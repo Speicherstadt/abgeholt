@@ -7,7 +7,7 @@ import { body, errors, idParam, json, Recipe } from "./schemas.ts";
 const getRecipes = createRoute({
   method: "get",
   path: "/recipes",
-  tags: ["Rezepte"],
+  tags: ["Recipes"],
   summary: "Rezepte auflisten (mit Ladefehlern)",
   responses: {
     200: json(
@@ -22,8 +22,8 @@ const getRecipes = createRoute({
 const RecipeSource = z
   .object({
     id: z.string(),
-    herkunft: z.enum(["eingebaut", "eigen"]),
-    quelle: z.string().describe("Inhalt von recipe.ts"),
+    origin: z.enum(["builtin", "own"]),
+    source: z.string().describe("Inhalt von recipe.ts"),
     readme: z.string().nullable(),
   })
   .openapi("RecipeSource");
@@ -31,7 +31,7 @@ const RecipeSource = z
 const getRecipeSource = createRoute({
   method: "get",
   path: "/recipes/{id}/source",
-  tags: ["Rezepte"],
+  tags: ["Recipes"],
   summary: "Quelltext und README eines Rezepts",
   request: { params: idParam },
   responses: { 200: json(RecipeSource), ...errors },
@@ -40,7 +40,7 @@ const getRecipeSource = createRoute({
 const deleteRecipe = createRoute({
   method: "delete",
   path: "/recipes/{id}",
-  tags: ["Rezepte"],
+  tags: ["Recipes"],
   summary: "Eigenes Rezept löschen (ein überdecktes eingebautes gilt dann wieder)",
   request: { params: idParam },
   responses: { 204: { description: "Gelöscht" }, ...errors },
@@ -49,34 +49,35 @@ const deleteRecipe = createRoute({
 const Submission = z
   .object({
     id: z.string(),
-    reparatur: z.boolean().describe("Überdeckt ein eingebautes Rezept"),
-    titel: z.string().describe("Titel des Pull Requests"),
-    funde: z.array(
-      z.object({ datei: z.string(), zeile: z.number().int(), art: z.string(), text: z.string() }),
+    repair: z.boolean().describe("Überdeckt ein eingebautes Rezept"),
+    title: z.string().describe("Titel des Pull Requests"),
+    findings: z.array(
+      z.object({ file: z.string(), line: z.number().int(), kind: z.string(), text: z.string() }),
     ),
     readme: z.boolean(),
-    testlauf: z
-      .object({ am: z.string(), gefunden: z.number().int(), proben: z.number().int() })
+    testRun: z
+      .object({ at: z.string(), found: z.number().int(), samples: z.number().int() })
       .nullable()
       .describe("Bestandener Testlauf des aktuellen Stands"),
-    einreichung: z
+    state: z
       .object({
-        status: z.enum(["code", "laeuft", "fertig", "fehler"]),
+        status: z.enum(["code", "running", "done", "error"]),
         code: z.string().optional(),
-        adresse: z.string().optional(),
-        bis: z.string().optional(),
-        schritt: z.string().optional(),
+        url: z.string().optional(),
+        expiresAt: z.string().optional(),
+        step: z.string().optional(),
         pr: z.string().optional(),
-        meldung: z.string().optional(),
+        message: z.string().optional(),
       })
-      .nullable(),
+      .nullable()
+      .describe("Laufende oder letzte Einreichung"),
   })
   .openapi("RecipeSubmission");
 
 const getSubmissionRoute = createRoute({
   method: "get",
   path: "/recipes/{id}/submission",
-  tags: ["Rezepte"],
+  tags: ["Recipes"],
   summary: "Einreichen als Pull Request: Prüfung, Testlauf und Stand",
   request: { params: idParam },
   responses: { 200: json(Submission), ...errors },
@@ -85,11 +86,11 @@ const getSubmissionRoute = createRoute({
 const postSubmissionRoute = createRoute({
   method: "post",
   path: "/recipes/{id}/submission",
-  tags: ["Rezepte"],
+  tags: ["Recipes"],
   summary: "Einreichen starten: Code für die Anmeldung bei GitHub (nur aus der Oberfläche)",
   request: {
     params: idParam,
-    ...body(z.object({ fundeGeprueft: z.boolean() }).strict().openapi("RecipeSubmissionInput")),
+    ...body(z.object({ findingsReviewed: z.boolean() }).strict().openapi("RecipeSubmissionInput")),
   },
   responses: { 200: json(Submission), ...errors },
 });
@@ -97,12 +98,12 @@ const postSubmissionRoute = createRoute({
 const postTestRoute = createRoute({
   method: "post",
   path: "/recipes/{id}/test",
-  tags: ["Rezepte"],
+  tags: ["Recipes"],
   summary: "Testlauf eines Rezepts: listen und bis zu zwei zur Probe laden, nichts speichern",
   request: {
     params: idParam,
     ...body(
-      z.object({ konto: z.string().nullable().optional() }).strict().openapi("RecipeTestInput"),
+      z.object({ accountId: z.string().nullable().optional() }).strict().openapi("RecipeTestInput"),
     ),
   },
   responses: {
@@ -110,13 +111,31 @@ const postTestRoute = createRoute({
       z
         .object({
           status: z.string(),
-          hinweis: z.string(),
-          gefunden: z.number().int(),
-          proben: z.array(
-            z.object({ id: z.string(), art: z.string(), bytes: z.number().int() }).passthrough(),
+          hint: z.string(),
+          found: z.number().int(),
+          invoices: z.array(
+            z
+              .object({
+                id: z.string(),
+                date: z.string(),
+                amount: z.number().nullable(),
+                currency: z.string(),
+                title: z.string().nullable(),
+              })
+              .passthrough(),
           ),
-          fehler: z.array(z.string()),
-          protokoll: z.array(z.string()),
+          samples: z.array(
+            z
+              .object({
+                id: z.string(),
+                kind: z.string(),
+                bytes: z.number().int(),
+                filename: z.string().nullable(),
+              })
+              .passthrough(),
+          ),
+          errors: z.array(z.string()),
+          log: z.array(z.string()),
         })
         .passthrough()
         .openapi("RecipeTest"),
@@ -137,7 +156,9 @@ export function registerRecipes(api: OpenAPIHono, service: Service) {
   );
   api.openapi(postTestRoute, async (c) =>
     c.json(
-      await service.testRecipe(c.req.valid("param").id, { accountId: c.req.valid("json").konto }),
+      await service.testRecipe(c.req.valid("param").id, {
+        accountId: c.req.valid("json").accountId,
+      }),
       200,
     ),
   );

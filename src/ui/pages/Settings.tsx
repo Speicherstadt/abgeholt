@@ -32,19 +32,19 @@ const PROVIDER_NAMES: Record<string, string> = {
 const SettingsSection = (props: { title: string; text: string; children: JSX.Element }) => (
   <section class="grid gap-x-10 gap-y-4 border-t border-border pt-6 first:border-0 first:pt-0 lg:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]">
     <div class="flex flex-col gap-1">
-      <h2 class="font-semibold text-titel">{props.title}</h2>
+      <h2 class="font-semibold text-title">{props.title}</h2>
       <p class="text-muted-foreground">{props.text}</p>
     </div>
     <div class="min-w-0 max-w-xl">{props.children}</div>
   </section>
 );
 
-type Tab = "abrufen" | "ki" | "ueber";
+type Tab = "fetching" | "ai" | "about";
 
 const TABS: { id: Tab; name: () => string }[] = [
-  { id: "abrufen", name: m.settings_fetch },
-  { id: "ki", name: m.settings_ai },
-  { id: "ueber", name: m.settings_about },
+  { id: "fetching", name: m.settings_fetch },
+  { id: "ai", name: m.settings_ai },
+  { id: "about", name: m.settings_about },
 ];
 
 // i18n-ignore: Adressen
@@ -54,14 +54,14 @@ const LINKS = [
   { name: m.about_license, url: "https://github.com/Speicherstadt/abgeholt/blob/main/LICENSE" },
 ];
 
-/** Einstellungen in Tabs; der Tab steht im Anker (#einstellungen/ki), damit Links und Zurück dorthin führen */
+/** Einstellungen in Tabs; der Tab steht im Anker (#settings/ai), damit Links und Zurück dorthin führen */
 export const Settings = () => {
   const mail = createMemo(() => api.mailSettings());
-  const activeTab = (): Tab => TABS.find((t) => t.id === part())?.id ?? "abrufen";
+  const activeTab = (): Tab => TABS.find((t) => t.id === part())?.id ?? "fetching";
   const tabs: HTMLButtonElement[] = [];
   const switchTab = (index: number) => {
     const t = TABS[(index + TABS.length) % TABS.length]!;
-    goTo("einstellungen", t.id);
+    goTo("settings", t.id);
     tabs[TABS.indexOf(t)]?.focus();
   };
   return (
@@ -78,13 +78,13 @@ export const Settings = () => {
               type="button"
               role="tab"
               id={`tab-${t.id}`}
-              aria-controls={`tabinhalt-${t.id}`}
+              aria-controls={`tabpanel-${t.id}`}
               aria-selected={activeTab() === t.id ? "true" : "false"}
               tabindex={activeTab() === t.id ? 0 : -1}
               ref={(el) => {
                 tabs[i()] = el;
               }}
-              onClick={() => goTo("einstellungen", t.id)}
+              onClick={() => goTo("settings", t.id)}
               onKeyDown={(e) => {
                 if (e.key === "ArrowRight") switchTab(i() + 1);
                 else if (e.key === "ArrowLeft") switchTab(i() - 1);
@@ -100,11 +100,11 @@ export const Settings = () => {
       </div>
       <div
         role="tabpanel"
-        id={`tabinhalt-${activeTab()}`}
+        id={`tabpanel-${activeTab()}`}
         aria-labelledby={`tab-${activeTab()}`}
         class="flex flex-col gap-6"
       >
-        <Show when={activeTab() === "abrufen"}>
+        <Show when={activeTab() === "fetching"}>
           <SettingsSection title={m.schedule_title()} text={m.schedule_intro()}>
             <ScheduleSettings />
           </SettingsSection>
@@ -118,12 +118,12 @@ export const Settings = () => {
             </Loading>
           </SettingsSection>
         </Show>
-        <Show when={activeTab() === "ki"}>
+        <Show when={activeTab() === "ai"}>
           <SettingsSection title={m.access_title()} text={m.access_intro()}>
             <Access />
           </SettingsSection>
         </Show>
-        <Show when={activeTab() === "ueber"}>
+        <Show when={activeTab() === "about"}>
           <SettingsSection title={m.about_title()} text={m.about_intro()}>
             <div class="flex max-w-xs flex-col gap-4">
               <WindowPicker />

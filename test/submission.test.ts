@@ -89,7 +89,7 @@ describe("persoenlicheDaten", () => {
       "await page.waitForTimeout(30_000); // noreply@portal.de, test@example.com",
     ].join("\n");
     const findings = findPersonalData(text, ["302-1234567-7654321"]);
-    expect(findings.map((f) => [f.zeile, f.art])).toEqual([
+    expect(findings.map((f) => [f.line, f.kind])).toEqual([
       [1, "E-Mail-Adresse"],
       [2, "IBAN"],
       [3, "Rechnungsnummer aus deinem Konto"],
@@ -101,48 +101,48 @@ describe("persoenlicheDaten", () => {
 
   it("findet eine IBAN auch ohne Leerzeichen, deren letzte Gruppe kürzer ist", () => {
     const findings = findPersonalData('const iban = "DE29100100100987654321";');
-    expect(findings.map((f) => f.art)).toEqual(["IBAN"]);
+    expect(findings.map((f) => f.kind)).toEqual(["IBAN"]);
   });
 });
 
 describe("Einreichen", () => {
   it("verlangt README und einen bestandenen Testlauf des aktuellen Stands", async () => {
-    await app.service.saveOwnRecipe({ id: "probe", quelle: recipeSource });
-    await expect(app.service.startSubmission("probe", { fundeGeprueft: false })).rejects.toThrow(
+    await app.service.saveOwnRecipe({ id: "probe", source: recipeSource });
+    await expect(app.service.startSubmission("probe", { findingsReviewed: false })).rejects.toThrow(
       /README/,
     );
     await app.service.saveOwnRecipe({
       id: "probe",
-      quelle: recipeSource,
+      source: recipeSource,
       readme: "# Probe\n\nTest.",
     });
-    await expect(app.service.startSubmission("probe", { fundeGeprueft: false })).rejects.toThrow(
+    await expect(app.service.startSubmission("probe", { findingsReviewed: false })).rejects.toThrow(
       /testen/,
     );
     expect((await app.service.testRecipe("probe")).status).toBe("ok");
-    expect((await app.service.getSubmission("probe")).testlauf).toMatchObject({
-      gefunden: 2,
-      proben: 2,
+    expect((await app.service.getSubmission("probe")).testRun).toMatchObject({
+      found: 2,
+      samples: 2,
     });
     // Geändert: der Testlauf gilt nicht mehr
     await app.service.saveOwnRecipe({
       id: "probe",
-      quelle: recipeSource.replace("1.0.0", "1.0.1"),
+      source: recipeSource.replace("1.0.0", "1.0.1"),
       readme: "# Probe\n\nTest.",
     });
-    expect((await app.service.getSubmission("probe")).testlauf).toBeNull();
+    expect((await app.service.getSubmission("probe")).testRun).toBeNull();
     await app.service.testRecipe("probe");
   });
 
   it("meldet sich per Code an, legt Fork, Commit und Pull Request an und vergisst das Token", async () => {
-    const started = await app.service.startSubmission("probe", { fundeGeprueft: false });
-    expect(started.einreichung).toMatchObject({ status: "code", code: "ABCD-1234" });
+    const started = await app.service.startSubmission("probe", { findingsReviewed: false });
+    expect(started.state).toMatchObject({ status: "code", code: "ABCD-1234" });
     const done = await until(
       () => app.service.getSubmission("probe"),
-      (s) => s.einreichung?.status === "fertig" || s.einreichung?.status === "fehler",
+      (s) => s.state?.status === "done" || s.state?.status === "error",
     );
-    expect(done.einreichung).toEqual({
-      status: "fertig",
+    expect(done.state).toEqual({
+      status: "done",
       pr: "https://github.com/Speicherstadt/abgeholt/pull/99",
     });
 
@@ -166,7 +166,7 @@ describe("Einreichen", () => {
       body: string;
     };
     expect(pr.title).toBe("Rezept: Probe");
-    expect(pr.head).toMatch(/^nutzer:rezept-probe-/);
+    expect(pr.head).toMatch(/^nutzer:recipe-probe-/);
     expect(pr.body).toContain("2 Rechnungen gefunden");
     // Das Token geht nur an GitHub und steht nirgends im Stand
     expect(
@@ -181,17 +181,17 @@ describe("Einreichen", () => {
     const id = "probe-de";
     await app.service.saveOwnRecipe({
       id,
-      quelle: recipeSource.replace('id: "probe"', `id: "${id}"`),
+      source: recipeSource.replace('id: "probe"', `id: "${id}"`),
       readme: "# Probe (DE)\n\nTest.",
     });
     await app.service.testRecipe(id);
     calls.length = 0;
-    await app.service.startSubmission(id, { fundeGeprueft: false });
+    await app.service.startSubmission(id, { findingsReviewed: false });
     const done = await until(
       () => app.service.getSubmission(id),
-      (s) => s.einreichung?.status === "fertig" || s.einreichung?.status === "fehler",
+      (s) => s.state?.status === "done" || s.state?.status === "error",
     );
-    expect(done.einreichung?.status).toBe("fertig");
+    expect(done.state?.status).toBe("done");
     const tree = calls.find((a) => a.url.endsWith("/repos/nutzer/abgeholt/git/trees"))!.body as {
       tree: { path: string }[];
     };
@@ -205,13 +205,13 @@ describe("Einreichen", () => {
     await app.service.setAccessEnabled(true);
     const { token } = await app.service.createAccessToken({
       name: "t",
-      scopes: ["lesen", "abrufen", "entwickeln"],
+      scopes: ["read", "fetch", "develop"],
     });
     for (const method of ["GET", "POST"]) {
       const r = await app.app.request("http://localhost/api/v1/recipes/probe/submission", {
         method,
         headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-        body: method === "POST" ? JSON.stringify({ fundeGeprueft: true }) : undefined,
+        body: method === "POST" ? JSON.stringify({ findingsReviewed: true }) : undefined,
       });
       expect(r.status).toBe(403);
     }

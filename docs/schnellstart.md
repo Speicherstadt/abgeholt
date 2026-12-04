@@ -21,7 +21,7 @@ in the taskbar. All it takes is Chrome, Edge, Brave or Chromium (on Windows Chro
 Chromium that Abgeholt brings along for the portals, and on Linux, as a last resort, a browser as a Flatpak (the
 taskbar under Wayland then shows that browser's icon); without one of them, a browser tab opens. You can change
 this under **Settings › About › Open as**. The interface is always at <http://localhost:4317>;
-`abgeholt oeffnen` opens it and starts Abgeholt if it isn't running. `abgeholt uninstall` undoes all this; your
+`abgeholt open` opens it and starts Abgeholt if it isn't running. `abgeholt uninstall` undoes all this; your
 data stays.
 
 **AppImage (Linux):** `abgeholt-x86_64.AppImage` (or `abgeholt-aarch64.AppImage`) runs without installing:
@@ -78,10 +78,10 @@ host or origin). All data is in the data folder: from source `data/`, as an app
 | File | Contents |
 |---|---|
 | `abgeholt.db` | SQLite: accounts, fetches, invoices, webhook destinations, deliveries, settings |
-| `invoices/<rezept>/` | The invoices as PDF or XML |
+| `invoices/<recipe>/` | The invoices as PDF or XML |
 | `secret.key` | Key that encrypts sessions, tokens, credentials and webhook headers (AES-256-GCM) in the database |
 | `recipes/<id>/` | Your own recipes, by you or your agent ([Developing recipes](rezepte-entwickeln.md#aus-der-app)); next to them `src/recipe/contract.ts`, the contract they import |
-| `fenster/` | Browser profile of the app window (size, position) |
+| `window/` | Browser profile of the app window (size, position) |
 
 Back up the data folder as a whole; without `secret.key` the stored logins are lost, the invoices are not.
 
@@ -96,3 +96,4 @@ Back up the data folder as a whole; without `secret.key` the stored logins are l
 | `ABGEHOLT_BROWSER` | – | Path to Chrome or Brave instead of Playwright's Chromium |
 | `ABGEHOLT_HEADFUL` | – | `1`: run fetches visibly, for debugging |
 | `ABGEHOLT_CDP` | – | For development only: use a running browser with remote debugging |
+| `ABGEHOLT_RECIPES_REPO` | `Speicherstadt/abgeholt` | For development only: repository (`owner/name`) that submitted recipes go to |

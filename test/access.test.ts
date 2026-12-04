@@ -12,7 +12,7 @@ let app: Awaited<ReturnType<typeof createApp>>;
 let cleanup: () => Promise<void>;
 
 beforeAll(async () => {
-  const t = await testDir("zugang");
+  const t = await testDir("access");
   cleanup = t.cleanup;
   app = await createApp({ dataDir: t.dir, recipesDir: "recipes", deliveryIntervalMs: 0 });
   await app.service.createAccount({
@@ -76,7 +76,7 @@ describe("Zugang mit API-Token", () => {
   it("ist ausgeschaltet, bis man ihn einschaltet; das Token steht nur einmal im Klartext", async () => {
     const created = await uiRequest("POST", "/settings/access/tokens", {
       name: "Claude Code",
-      scopes: ["lesen"],
+      scopes: ["read"],
     });
     expect(created.status).toBe(201);
     expect(created.json.token).toMatch(/^abg_/);
@@ -91,8 +91,8 @@ describe("Zugang mit API-Token", () => {
   });
 
   it("REST nur mit dem passenden Recht, nie die Einstellungen; alles im Protokoll", async () => {
-    const readToken = await newToken(["lesen"]);
-    const runToken = await newToken(["abrufen"]);
+    const readToken = await newToken(["read"]);
+    const runToken = await newToken(["fetch"]);
     const account = (await uiRequest("GET", "/accounts")).json.data[0].id;
 
     expect((await withToken(readToken, "GET", "/api/v1/invoices")).status).toBe(200);
@@ -100,16 +100,16 @@ describe("Zugang mit API-Token", () => {
     expect((await withToken(runToken, "GET", "/api/v1/invoices")).status).toBe(403);
     expect((await withToken(readToken, "GET", "/api/v1/settings/access")).status).toBe(403);
     expect((await withToken(readToken, "POST", "/api/v1/accounts", {})).status).toBe(403);
-    expect(requiredScope("POST", `/api/v1/accounts/${account}/runs`)).toBe("abrufen");
+    expect(requiredScope("POST", `/api/v1/accounts/${account}/runs`)).toBe("fetch");
     expect(requiredScope("DELETE", `/api/v1/accounts/${account}`)).toBeNull();
 
     const calls = (await uiRequest("GET", "/settings/access")).json.calls;
-    expect(calls[0]).toMatchObject({ was: "GET /api/v1/invoices", ok: true });
+    expect(calls[0]).toMatchObject({ action: "GET /api/v1/invoices", ok: true });
   });
 
   it("MCP: Werkzeuge je nach Recht, Aufrufe mit Antwort und Protokoll", async () => {
-    const readToken = await newToken(["lesen"]);
-    const bothToken = await newToken(["lesen", "abrufen"]);
+    const readToken = await newToken(["read"]);
+    const bothToken = await newToken(["read", "fetch"]);
 
     expect((await mcpCall("abg_falsch", "tools/list")).status).toBe(401);
     const init = await mcpCall(readToken, "initialize", {
@@ -121,33 +121,28 @@ describe("Zugang mit API-Token", () => {
 
     const toolNames = async (token: string) =>
       (await mcpCall(token, "tools/list")).json.result.tools.map((t: { name: string }) => t.name);
-    expect(await toolNames(readToken)).toEqual([
-      "uebersicht",
-      "konten",
-      "rechnungen",
-      "zustellungen",
-    ]);
-    expect(await toolNames(bothToken)).toContain("abrufen");
+    expect(await toolNames(readToken)).toEqual(["overview", "accounts", "invoices", "deliveries"]);
+    expect(await toolNames(bothToken)).toContain("fetch");
 
-    const overview = await mcpCall(readToken, "tools/call", { name: "uebersicht", arguments: {} });
+    const overview = await mcpCall(readToken, "tools/call", { name: "overview", arguments: {} });
     const data = JSON.parse(overview.json.result.content[0].text);
-    expect(data.konten[0]).toMatchObject({ name: "Cloudflare", letzterAbruf: "noch nie" });
+    expect(data.accounts[0]).toMatchObject({ name: "Cloudflare", lastRun: "never" });
 
     const missing = await mcpCall(bothToken, "tools/call", {
-      name: "code_eingeben",
-      arguments: { konto: "Cloudflare", code: "1" },
+      name: "enter_code",
+      arguments: { account: "Cloudflare", code: "1" },
     });
     expect(missing.json.result.isError).toBe(true);
     expect(missing.json.result.content[0].text).toContain("wartet auf keinen Code");
 
     const calls = (await uiRequest("GET", "/settings/access")).json.calls;
-    expect(calls[0]).toMatchObject({ was: "code_eingeben", ok: false });
-    expect(calls[1]).toMatchObject({ was: "uebersicht", ok: true });
+    expect(calls[0]).toMatchObject({ action: "enter_code", ok: false });
+    expect(calls[1]).toMatchObject({ action: "overview", ok: true });
   });
 
   it("widerrufene Tokens gelten nicht mehr", async () => {
     const created = (
-      await uiRequest("POST", "/settings/access/tokens", { name: "Weg", scopes: ["lesen"] })
+      await uiRequest("POST", "/settings/access/tokens", { name: "Weg", scopes: ["read"] })
     ).json;
     expect((await withToken(created.token, "GET", "/api/v1/accounts")).status).toBe(200);
     expect((await uiRequest("DELETE", `/settings/access/tokens/${created.id}`)).status).toBe(204);

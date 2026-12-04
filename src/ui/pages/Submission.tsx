@@ -28,8 +28,8 @@ export const Submission = (props: { id: string }) => {
   const start = createAction();
   // Solange GitHub auf die Bestätigung wartet oder eingereicht wird: alle zwei Sekunden den Stand holen
   const timer = setInterval(() => {
-    const e = state().einreichung;
-    if (e?.status === "code" || e?.status === "laeuft") refresh(state);
+    const e = state().state;
+    if (e?.status === "code" || e?.status === "running") refresh(state);
   }, 2000);
   onCleanup(() => clearInterval(timer));
   const retry = () =>
@@ -49,28 +49,28 @@ export const Submission = (props: { id: string }) => {
             text={state().readme ? m.submit_readme_present() : m.submit_readme_missing()}
           />
           <CheckItem
-            ok={state().testlauf !== null}
+            ok={state().testRun !== null}
             text={
-              state().testlauf
+              state().testRun
                 ? m.submit_test_passed({
-                    date: formatDate(state().testlauf!.am),
-                    found: state().testlauf!.gefunden,
-                    samples: state().testlauf!.proben,
+                    date: formatDate(state().testRun!.at),
+                    found: state().testRun!.found,
+                    samples: state().testRun!.samples,
                   })
                 : m.submit_test_missing()
             }
           />
           <CheckItem
-            ok={state().funde.length === 0}
-            text={state().funde.length === 0 ? m.submit_no_findings() : m.submit_findings()}
+            ok={state().findings.length === 0}
+            text={state().findings.length === 0 ? m.submit_no_findings() : m.submit_findings()}
           />
         </ul>
-        <Show when={state().funde.length > 0}>
+        <Show when={state().findings.length > 0}>
           <ul class="flex flex-col gap-1 rounded-md bg-warning-surface px-3 py-2 text-meta text-warning">
-            <For each={state().funde}>
+            <For each={state().findings}>
               {(f) => (
                 <li translate="no">
-                  {f.datei}:{f.zeile} · {f.art} · {f.text}
+                  {f.file}:{f.line} · {f.kind} · {f.text}
                 </li>
               )}
             </For>
@@ -87,18 +87,18 @@ export const Submission = (props: { id: string }) => {
         </Show>
         <ErrorMessage text={start.error()} />
         <Show
-          when={state().einreichung}
+          when={state().state}
           fallback={
             <div class="flex flex-col items-start gap-2">
               <p class="text-meta text-muted-foreground">
-                {m.submit_hint({ title: state().titel })}
+                {m.submit_hint({ title: state().title })}
               </p>
               <Button
                 disabled={
                   start.running() ||
                   !state().readme ||
-                  !state().testlauf ||
-                  (state().funde.length > 0 && !reviewed())
+                  !state().testRun ||
+                  (state().findings.length > 0 && !reviewed())
                 }
                 onClick={retry}
               >
@@ -117,12 +117,12 @@ export const Submission = (props: { id: string }) => {
 
 /** Stand der Einreichung, flach: je nach status sind die übrigen Felder gesetzt */
 type FlatSubmission = {
-  status: "code" | "laeuft" | "fertig" | "fehler";
+  status: "code" | "running" | "done" | "error";
   code?: string;
-  adresse?: string;
-  schritt?: string;
+  url?: string;
+  step?: string;
   pr?: string;
-  meldung?: string;
+  message?: string;
 };
 
 const SubmissionStatus = (props: { e: FlatSubmission; onRetry: () => void }) => (
@@ -130,32 +130,32 @@ const SubmissionStatus = (props: { e: FlatSubmission; onRetry: () => void }) => 
     <Show when={props.e.status === "code"}>
       <p>{m.submit_code()}</p>
       <code
-        class="rounded-md bg-muted px-3 py-2 font-mono text-titel tracking-widest"
+        class="rounded-md bg-muted px-3 py-2 font-mono text-title tracking-widest"
         translate="no"
       >
         {props.e.code}
       </code>
       <a
-        href={props.e.adresse}
+        href={props.e.url}
         target="_blank"
         rel="noopener"
         class="inline-flex items-center gap-1.5 underline underline-offset-4"
       >
-        {props.e.adresse}
+        {props.e.url}
         <Icon icon={ExternalLink} size={14} />
       </a>
     </Show>
-    <Show when={props.e.status === "laeuft"}>
-      <p>{m.submit_running({ step: props.e.schritt ?? "" })}</p>
+    <Show when={props.e.status === "running"}>
+      <p>{m.submit_running({ step: props.e.step ?? "" })}</p>
     </Show>
-    <Show when={props.e.status === "fertig"}>
+    <Show when={props.e.status === "done"}>
       <p class="text-success">{m.submit_done()}</p>
       <a href={props.e.pr} target="_blank" rel="noopener" class="underline underline-offset-4">
         {props.e.pr}
       </a>
     </Show>
-    <Show when={props.e.status === "fehler"}>
-      <p class="text-danger">{props.e.meldung}</p>
+    <Show when={props.e.status === "error"}>
+      <p class="text-danger">{props.e.message}</p>
       <Button variant="outline" onClick={props.onRetry}>
         {m.submit_retry()}
       </Button>
@@ -186,11 +186,11 @@ const TestRun = (props: { id: string; onTested: () => void }) => {
         {(t) => (
           <div class="flex flex-col gap-1 text-meta">
             <p
-              class={t().status === "ok" && t().proben.length > 0 ? "text-success" : "text-danger"}
+              class={t().status === "ok" && t().samples.length > 0 ? "text-success" : "text-danger"}
             >
-              {t().hinweis}
+              {t().hint}
             </p>
-            <For each={t().fehler}>{(f) => <p class="text-danger">{f}</p>}</For>
+            <For each={t().errors}>{(f) => <p class="text-danger">{f}</p>}</For>
           </div>
         )}
       </Show>

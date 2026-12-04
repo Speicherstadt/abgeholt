@@ -93,13 +93,13 @@ export const AccountForm = (props: {
           <Button variant="outline" onClick={props.onDone}>
             {m.cancel()}
           </Button>
-          <Button type="submit" form="konto-formular" disabled={save.running()}>
+          <Button type="submit" form="account-form" disabled={save.running()}>
             {m.save()}
           </Button>
         </>
       }
     >
-      <form id="konto-formular" class="flex flex-col gap-4" onSubmit={submit}>
+      <form id="account-form" class="flex flex-col gap-4" onSubmit={submit}>
         <ErrorMessage text={save.error()} />
         <Select
           label={m.field_recipe()}

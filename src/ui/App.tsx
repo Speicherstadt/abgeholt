@@ -22,8 +22,8 @@ const PRODUCT = "Abgeholt";
 
 /** Braucht der Bereich Aufmerksamkeit? */
 const needsAttention = (id: SectionId) =>
-  (id === "konten" && overview().accountsNeedingAttention > 0) ||
-  (id === "weitergabe" && overview().failedDeliveries > 0);
+  (id === "accounts" && overview().accountsNeedingAttention > 0) ||
+  (id === "forwarding" && overview().failedDeliveries > 0);
 
 const AttentionDot = (props: { id: SectionId; class?: string }) => (
   <Show when={needsAttention(props.id)}>
@@ -44,7 +44,7 @@ const Brand = () => (
       <Icon icon={PackageCheck} size={18} />
     </span>
     <span class="flex min-w-0 flex-col leading-tight">
-      <span class="font-semibold text-titel" translate="no">
+      <span class="font-semibold text-title" translate="no">
         {PRODUCT}
       </span>
       <span class="text-meta text-muted-foreground">{m.app_subtitle()}</span>
@@ -73,11 +73,11 @@ const Sidebar = () => (
     <div class="px-2 pb-5">
       <Brand />
     </div>
-    <For each={sections.filter((b) => b.id !== "einstellungen")}>
+    <For each={sections.filter((b) => b.id !== "settings")}>
       {(b) => <NavItem id={b.id} name={b.name()} icon={b.icon} />}
     </For>
     <div class="mt-auto flex flex-col gap-3 border-t border-border pt-3">
-      <NavItem id="einstellungen" name={m.tab_settings()} icon={sections[4].icon} />
+      <NavItem id="settings" name={m.tab_settings()} icon={sections[4].icon} />
       <ThemePicker />
       <LanguagePicker />
       <p class="px-1 text-mini text-muted-foreground tabular-nums" translate="no">
@@ -141,7 +141,7 @@ export const App = () => {
           <Brand />
         </header>
         <main
-          id="inhalt"
+          id="content"
           tabindex={-1}
           ref={(el) => {
             content = el;
@@ -149,19 +149,19 @@ export const App = () => {
           class="mx-auto flex w-full min-w-0 max-w-6xl flex-1 flex-col gap-6 px-4 pt-6 pb-24 outline-none md:px-8 md:pt-8 md:pb-10"
         >
           <Switch>
-            <Match when={section() === "konten"}>
+            <Match when={section() === "accounts"}>
               <Accounts />
             </Match>
-            <Match when={section() === "rechnungen"}>
+            <Match when={section() === "invoices"}>
               <Invoices />
             </Match>
-            <Match when={section() === "weitergabe"}>
+            <Match when={section() === "forwarding"}>
               <Forwarding />
             </Match>
-            <Match when={section() === "rezepte"}>
+            <Match when={section() === "recipes"}>
               <Recipes />
             </Match>
-            <Match when={section() === "einstellungen"}>
+            <Match when={section() === "settings"}>
               <Settings />
             </Match>
           </Switch>

@@ -1,6 +1,6 @@
 /**
  * Start: bun src/server/main.ts (aus dem Repo) oder die App als eine Datei (scripts/app.ts): `abgeholt`,
- * `abgeholt oeffnen` (Oberfläche als Fenster oder Tab, startet bei Bedarf den Dienst), `abgeholt install`,
+ * `abgeholt open` (Oberfläche als Fenster oder Tab, startet bei Bedarf den Dienst), `abgeholt install`,
  * `abgeholt uninstall`, `abgeholt --version`.
  *
  * ABGEHOLT_DATA (Vorgabe: ./data im Repo, in der App der Datenordner des Systems), ABGEHOLT_RECIPES (./recipes),
@@ -20,6 +20,7 @@ import { install, uninstall } from "./install.ts";
 import { showNotification } from "./notify.ts";
 import { isServiceRunning, openCommand } from "./open.ts";
 import { appDataDir } from "./paths.ts";
+import { moveLegacyFolders } from "./upgrade.ts";
 import { openAs } from "./window.ts";
 
 const embedded = getEmbedded();
@@ -29,7 +30,7 @@ if (command === "--version") {
   console.log(embedded?.version ?? "aus dem Repo");
   process.exit(0);
 }
-if (command === "oeffnen") {
+if (command === "open") {
   await openCommand(process.env.ABGEHOLT_DATA ?? appDataDir());
   process.exit(0);
 }
@@ -54,16 +55,18 @@ if (command === undefined && (await isServiceRunning(port))) {
 
 /** Aus dem Repo: Ordner neben dem Code; in der App: alles eingebettet, Daten im Ordner des Systems */
 async function loadConfig(): Promise<AppConfig> {
+  const root = join(import.meta.dirname, "../..");
+  const dataDir = process.env.ABGEHOLT_DATA ?? (embedded ? appDataDir() : join(root, "data"));
+  // Ordner älterer Versionen umbenennen, bevor etwas darin entpackt wird
+  await moveLegacyFolders(dataDir);
   // In der App zuerst Playwright entpacken: findBrowser braucht es schon
-  const appData = embedded ? (process.env.ABGEHOLT_DATA ?? appDataDir()) : null;
-  if (embedded && appData) setPlaywrightFolder(await unpackPlaywright(embedded, appData));
+  if (embedded) setPlaywrightFolder(await unpackPlaywright(embedded, dataDir));
   const browser = {
     executablePath: findBrowser(process.env.ABGEHOLT_BROWSER || undefined) ?? undefined,
     cdpEndpoint: process.env.ABGEHOLT_CDP || undefined,
     headful: process.env.ABGEHOLT_HEADFUL === "1",
   };
-  if (embedded && appData) {
-    const dataDir = appData;
+  if (embedded) {
     return {
       dataDir,
       recipesDir: "",
@@ -74,10 +77,9 @@ async function loadConfig(): Promise<AppConfig> {
       notify: showNotification,
     };
   }
-  const root = join(import.meta.dirname, "../..");
   const uiDir = join(root, "dist");
   return {
-    dataDir: process.env.ABGEHOLT_DATA ?? join(root, "data"),
+    dataDir,
     recipesDir: process.env.ABGEHOLT_RECIPES ?? join(root, "recipes"),
     uiDir: existsSync(join(uiDir, "index.html")) ? uiDir : undefined,
     browser,
@@ -102,14 +104,9 @@ console.log(
   `Daten: ${config.dataDir}; Browser: ${config.browser?.executablePath ?? "keiner gefunden"}`,
 );
 // Von Hand gestartet (nicht vom Autostart): gleich die Oberfläche öffnen, als Fenster oder Tab wie eingestellt
-if (embedded && command !== "--hintergrund") {
-  const { oeffnen } = await service.getWindowSettings();
-  openAs(
-    oeffnen,
-    `http://localhost:${server.port}`,
-    config.dataDir,
-    config.browser?.executablePath,
-  );
+if (embedded && command !== "--background") {
+  const { open } = await service.getWindowSettings();
+  openAs(open, `http://localhost:${server.port}`, config.dataDir, config.browser?.executablePath);
 }
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {

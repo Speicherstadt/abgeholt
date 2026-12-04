@@ -70,7 +70,7 @@ Description=Abgeholt: Rechnungen aus Online-Portalen
 After=network-online.target
 
 [Service]
-ExecStart="${file}" --hintergrund
+ExecStart="${file}" --background
 Restart=on-failure
 
 [Install]
@@ -83,7 +83,7 @@ export function launchAgent(file: string) {
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
   <key>Label</key><string>org.speicherstadt.abgeholt</string>
-  <key>ProgramArguments</key><array><string>${file}</string><string>--hintergrund</string></array>
+  <key>ProgramArguments</key><array><string>${file}</string><string>--background</string></array>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>
 </dict></plist>
@@ -96,7 +96,7 @@ export function desktopEntry(file: string, icon: string, wmClass = windowClass()
 Type=Application
 Name=Abgeholt
 Comment=Rechnungen aus Online-Portalen
-Exec="${file}" oeffnen
+Exec="${file}" open
 Icon=${icon}
 StartupWMClass=${wmClass}
 Categories=Office;Finance;
@@ -117,7 +117,7 @@ async function sameFile(a: string, b: string) {
 export async function replaceFile(source: string, target: string): Promise<boolean> {
   if (await sameFile(source, target)) return false;
   await mkdir(dirname(target), { recursive: true });
-  const temp = `${target}.neu`;
+  const temp = `${target}.new`;
   await copyFile(source, temp);
   await chmod(temp, 0o755).catch(() => {});
   await rename(temp, target);
@@ -142,11 +142,11 @@ export async function install() {
       "/t",
       "REG_SZ",
       "/d",
-      `"${target.file}" --hintergrund`,
+      `"${target.file}" --background`,
       "/f",
     ]);
     if (target.startMenu) windowsShortcut(target.startMenu, target.file);
-    succeeds("cmd", ["/c", "start", "", "/b", target.file, "--hintergrund"]);
+    succeeds("cmd", ["/c", "start", "", "/b", target.file, "--background"]);
   } else if (process.platform === "darwin") {
     await mkdir(dirname(target.autostart), { recursive: true });
     await writeFile(target.autostart, launchAgent(target.file));
@@ -173,9 +173,9 @@ export async function install() {
       await mkdir(dirname(autostart), { recursive: true });
       await writeFile(
         autostart,
-        `[Desktop Entry]\nType=Application\nName=Abgeholt\nExec="${target.file}" --hintergrund\n`,
+        `[Desktop Entry]\nType=Application\nName=Abgeholt\nExec="${target.file}" --background\n`,
       );
-      spawn(target.file, ["--hintergrund"], { detached: true, stdio: "ignore" }).unref();
+      spawn(target.file, ["--background"], { detached: true, stdio: "ignore" }).unref();
     }
     if (target.startMenu) {
       await mkdir(dirname(target.startMenu), { recursive: true });
@@ -239,12 +239,12 @@ async function installIcon(): Promise<string> {
   return target;
 }
 
-/** Verknüpfung im Startmenü von Windows: startet `abgeholt oeffnen` */
+/** Verknüpfung im Startmenü von Windows: startet `abgeholt open` */
 function windowsShortcut(lnk: string, file: string) {
   const quoted = (t: string) => t.replaceAll("'", "''");
   succeeds("powershell", [
     "-NoProfile",
     "-Command",
-    `$s=(New-Object -ComObject WScript.Shell).CreateShortcut('${quoted(lnk)}'); $s.TargetPath='${quoted(file)}'; $s.Arguments='oeffnen'; $s.IconLocation='${quoted(file)}'; $s.Description='Abgeholt'; $s.Save()`,
+    `$s=(New-Object -ComObject WScript.Shell).CreateShortcut('${quoted(lnk)}'); $s.TargetPath='${quoted(file)}'; $s.Arguments='open'; $s.IconLocation='${quoted(file)}'; $s.Description='Abgeholt'; $s.Save()`,
   ]);
 }

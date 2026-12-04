@@ -13,8 +13,8 @@
   --background: #ffffff;
   --muted: #fafafa;
   /* Kachel eines Rezepts: Helligkeit und Sättigung, der Farbton kommt je Rezept dazu */
-  --kachel-grund: 0.94 0.04;
-  --kachel-schrift: 0.42 0.12;
+  --tile-background: 0.94 0.04;
+  --tile-foreground: 0.42 0.12;
   --accent: #f4f4f5;
   --border: #e4e4e7;
   --control-border: #878790;
@@ -34,8 +34,8 @@
   :root:not([data-theme="light"]) {
     --background: #09090b;
     --muted: #18181b;
-    --kachel-grund: 0.32 0.06;
-    --kachel-schrift: 0.88 0.08;
+    --tile-background: 0.32 0.06;
+    --tile-foreground: 0.88 0.08;
     --accent: #27272a;
     --border: #27272a;
     --control-border: #71717a;
@@ -55,8 +55,8 @@
 :root[data-theme="dark"] {
   --background: #09090b;
   --muted: #18181b;
-  --kachel-grund: 0.32 0.06;
-  --kachel-schrift: 0.88 0.08;
+  --tile-background: 0.32 0.06;
+  --tile-foreground: 0.88 0.08;
   --accent: #27272a;
   --border: #27272a;
   --control-border: #71717a;
@@ -92,9 +92,9 @@
   /* Schriftgrößen aus DESIGN.md: Leiste am Handy, Nebentext, Abschnittstitel, Name im Kopf, Seitentitel */
   --text-mini: 11px;
   --text-meta: 12px;
-  --text-titel: 15px;
-  --text-marke: 18px;
-  --text-seite: 22px;
+  --text-title: 15px;
+  --text-brand: 18px;
+  --text-page: 22px;
   --radius-sm: 6px;
   --radius-md: 8px;
   --radius-lg: 12px;

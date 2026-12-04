@@ -46,7 +46,7 @@ describe("Zeitplan „Automatisch abrufen“", () => {
       now: () => now,
     });
     expect(await service.runScheduleIfDue()).toBe(false);
-    await service.saveSchedule({ aktiv: true, uhrzeit: "07:00" });
+    await service.saveSchedule({ enabled: true, time: "07:00" });
     // Heute um 7 war der Rechner aus: jetzt nachholen, danach nicht noch einmal
     expect(await service.runScheduleIfDue()).toBe(true);
     await service.idle();
@@ -54,7 +54,7 @@ describe("Zeitplan „Automatisch abrufen“", () => {
     now = new Date(2026, 11, 2, 7, 1);
     expect(await service.runScheduleIfDue()).toBe(true);
     await service.idle();
-    expect((await service.getSchedule()).zuletzt).toBe(now.toISOString());
+    expect((await service.getSchedule()).lastRun).toBe(now.toISOString());
   });
 });
 
@@ -80,12 +80,12 @@ describe("Installieren und Datenordner", () => {
     expect(linux.autostart).toBe("/home/a/.config/systemd/user/abgeholt.service");
     const windows = installTarget("win32", { LOCALAPPDATA: "C:\\L" }, "C:\\U");
     expect(windows.file).toContain("abgeholt.exe");
-    // Eine .lnk-Verknüpfung, denn sie startet `abgeholt oeffnen`; eine .url kennt keine Argumente
+    // Eine .lnk-Verknüpfung, denn sie startet `abgeholt open`; eine .url kennt keine Argumente
     expect(windows.startMenu).toMatch(/Abgeholt\.lnk$/);
     expect(systemdUnit("/home/a/.local/bin/abgeholt")).toContain(
-      'ExecStart="/home/a/.local/bin/abgeholt" --hintergrund',
+      'ExecStart="/home/a/.local/bin/abgeholt" --background',
     );
-    expect(launchAgent("/x/abgeholt")).toContain("<string>--hintergrund</string>");
+    expect(launchAgent("/x/abgeholt")).toContain("<string>--background</string>");
   });
 
   it.skipIf(process.platform !== "linux")(

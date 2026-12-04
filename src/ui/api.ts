@@ -50,7 +50,7 @@ export const api = {
   recipes: () =>
     call<{ data: Recipe[]; errors: { id: string; message: string }[] }>("GET", "/recipes"),
   recipeSource: (id: string) =>
-    call<{ id: string; herkunft: "eingebaut" | "eigen"; quelle: string; readme: string | null }>(
+    call<{ id: string; origin: "builtin" | "own"; source: string; readme: string | null }>(
       "GET",
       `/recipes/${encodeURIComponent(id)}/source`,
     ),
@@ -58,9 +58,9 @@ export const api = {
     call<RecipeTest>("POST", `/recipes/${encodeURIComponent(id)}/test`, {}),
   submission: (id: string) =>
     call<RecipeSubmission>("GET", `/recipes/${encodeURIComponent(id)}/submission`),
-  startSubmission: (id: string, fundeGeprueft: boolean) =>
+  startSubmission: (id: string, findingsReviewed: boolean) =>
     call<RecipeSubmission>("POST", `/recipes/${encodeURIComponent(id)}/submission`, {
-      fundeGeprueft,
+      findingsReviewed,
     }),
   deleteRecipe: (id: string) => call<void>("DELETE", `/recipes/${encodeURIComponent(id)}`),
   accounts: () => call<{ data: Account[] }>("GET", "/accounts").then((r) => r.data),
@@ -100,11 +100,11 @@ export const api = {
   deleteMailSettings: () => call<void>("DELETE", "/settings/mail"),
   testMail: () => call<{ messages: number }>("POST", "/settings/mail/test"),
   windowSettings: () => call<WindowSettings>("GET", "/settings/window"),
-  saveWindowSettings: (oeffnen: WindowSettings["oeffnen"]) =>
-    call<WindowSettings>("PUT", "/settings/window", { oeffnen }),
+  saveWindowSettings: (open: WindowSettings["open"]) =>
+    call<WindowSettings>("PUT", "/settings/window", { open }),
   schedule: () => call<Schedule>("GET", "/settings/schedule"),
-  saveSchedule: (aktiv: boolean, uhrzeit: string) =>
-    call<Schedule>("PUT", "/settings/schedule", { aktiv, uhrzeit }),
+  saveSchedule: (enabled: boolean, time: string) =>
+    call<Schedule>("PUT", "/settings/schedule", { enabled, time }),
   access: () => call<AccessSettings>("GET", "/settings/access"),
   setAccess: (enabled: boolean) => call<AccessSettings>("PUT", "/settings/access", { enabled }),
   createToken: (name: string, scopes: TokenScope[]) =>

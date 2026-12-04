@@ -23,7 +23,7 @@ export const Textarea = (props: TextareaProps) => {
       </label>
       <textarea
         id={id}
-        aria-describedby={props.hint ? `${id}-hinweis` : undefined}
+        aria-describedby={props.hint ? `${id}-hint` : undefined}
         spellcheck={false}
         autocapitalize="off"
         class="min-w-0 rounded-md border border-control-border bg-background px-3 py-2 font-mono text-meta outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-foreground"
@@ -32,7 +32,7 @@ export const Textarea = (props: TextareaProps) => {
         {props.value ?? ""}
       </textarea>
       <Show when={props.hint}>
-        <p id={`${id}-hinweis`} class="text-meta text-muted-foreground">
+        <p id={`${id}-hint`} class="text-meta text-muted-foreground">
           {props.hint}
         </p>
       </Show>

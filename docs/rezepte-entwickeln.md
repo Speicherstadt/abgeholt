@@ -31,12 +31,12 @@ Chromium (not as a Flatpak or Snap), just like the fetches.
     Then restart Claude Code; `/mcp` shows the Abgeholt tools. Other agents connect via Streamable HTTP to the
     same address with the same header ([AI assistants](ki-assistenten.md#einrichten)).
 2. Copy the task from the dialog and give it to the agent. It reads the contract and the rules with
-   `rezept_anleitung`.
-3. The agent opens the portal with `portal_oeffnen` in a window on your computer. **You sign in and handle
+   `recipe_guide`.
+3. The agent opens the portal with `portal_open` in a window on your computer. **You sign in and handle
    captchas and confirmations yourself**; it waits meanwhile and then reads the page and the network.
-4. It saves the recipe with `rezept_speichern` and tests it with `rezept_testen` until an invoice arrives as a PDF.
+4. It saves the recipe with `recipe_save` and tests it with `recipe_test` until an invoice arrives as a PDF.
    It tests API recipes with an account where you have entered the token. If a recipe doesn't load,
-   `rezept_speichern` names the error (for syntax errors with line and column) and keeps the previous version (for
+   `recipe_save` names the error (for syntax errors with line and column) and keeps the previous version (for
    a new recipe: none). If the agent has a shell, it checks and formats the recipe like the repo before saving and
    fixes whatever Biome still reports, otherwise the pull request fails at lint:
    `npx @biomejs/biome@2 check --write --error-on-warnings --indent-style=space --line-width=100 recipe.ts`.
@@ -56,13 +56,13 @@ sequenceDiagram
   participant App as Abgeholt
   participant Portal
   Du->>Agent: “Build a recipe for stadtwerke-xy.de”
-  Agent->>App: portal_oeffnen
+  Agent->>App: portal_open
   App->>Portal: visible window on your computer
   Du->>Portal: sign in, captcha, second factor
-  Agent->>App: portal_seite, portal_netzwerk
-  Agent->>App: rezept_speichern
+  Agent->>App: portal_page, portal_network
+  Agent->>App: recipe_save
   loop until an invoice arrives as a PDF
-    Agent->>App: rezept_testen
+    Agent->>App: recipe_test
     App-->>Agent: invoices, samples, errors with step
   end
   App-->>Du: recipe under “Own”, add account

@@ -26,7 +26,7 @@ const AccessSettings = z
         at: z.string(),
         tokenId: z.string(),
         tokenName: z.string().nullable(),
-        was: z.string(),
+        action: z.string(),
         ok: z.boolean(),
         ms: z.number(),
       }),
@@ -37,7 +37,7 @@ const AccessSettings = z
 const getAccess = createRoute({
   method: "get",
   path: "/settings/access",
-  tags: ["Zugang"],
+  tags: ["Access"],
   summary: "Zugang für MCP und REST: Schalter, Tokens (ohne Klartext) und die letzten Aufrufe",
   responses: { 200: json(AccessSettings) },
 });
@@ -45,7 +45,7 @@ const getAccess = createRoute({
 const putAccess = createRoute({
   method: "put",
   path: "/settings/access",
-  tags: ["Zugang"],
+  tags: ["Access"],
   summary: "Zugang ein- oder ausschalten",
   request: body(z.object({ enabled: z.boolean() }).strict()),
   responses: { 200: json(AccessSettings) },
@@ -54,7 +54,7 @@ const putAccess = createRoute({
 const postToken = createRoute({
   method: "post",
   path: "/settings/access/tokens",
-  tags: ["Zugang"],
+  tags: ["Access"],
   summary: "Token anlegen; der Klartext steht nur in dieser Antwort",
   request: body(
     z.object({ name: z.string().min(1).max(100), scopes: z.array(Scope).min(1) }).strict(),
@@ -65,7 +65,7 @@ const postToken = createRoute({
 const deleteToken = createRoute({
   method: "delete",
   path: "/settings/access/tokens/{id}",
-  tags: ["Zugang"],
+  tags: ["Access"],
   summary: "Token widerrufen",
   request: { params: idParam },
   responses: { 204: { description: "Widerrufen" }, ...errors },

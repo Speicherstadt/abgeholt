@@ -3,7 +3,7 @@
  * recipes/<land>/<name>/): Sie importieren den Vertrag über ../../src/recipe/contract.ts, den Abgeholt dafür in den
  * Datenordner legt; der Quelltext eines eingebauten Rezepts kommt darum mit diesem Pfad heraus. Sie überdecken ein
  * eingebautes Rezept gleicher Kennung (Reparatur) und werden ohne Neustart neu geladen. Ein eigenes Rezept läuft mit den
- * Rechten der App; darum dürfen nur die Oberfläche und Tokens mit dem Recht „entwickeln“ sie anlegen.
+ * Rechten der App; darum dürfen nur die Oberfläche und Tokens mit dem Recht `develop` sie anlegen.
  * Teil von createService (../service.ts).
  */
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -58,8 +58,8 @@ export async function getRecipeSource(c: Ctx, id: string) {
     const folder = join(ownRecipesDir(c), id);
     return {
       id,
-      herkunft: "eigen" as const,
-      quelle: await readFile(join(folder, "recipe.ts"), "utf8"),
+      origin: "own" as const,
+      source: await readFile(join(folder, "recipe.ts"), "utf8"),
       readme: await readFile(join(folder, "README.md"), "utf8").catch(() => null),
     };
   }
@@ -68,8 +68,8 @@ export async function getRecipeSource(c: Ctx, id: string) {
   const folder = resolve(c.options.recipesDir ?? "recipes", recipePathFromId(id));
   return {
     id,
-    herkunft: "eingebaut" as const,
-    quelle: toOwnRecipeSource(
+    origin: "builtin" as const,
+    source: toOwnRecipeSource(
       embedded?.source ?? (await readFile(join(folder, "recipe.ts"), "utf8")),
     ),
     readme: c.builtIn.get(id)?.readme ?? null,
@@ -82,14 +82,14 @@ export async function getRecipeSource(c: Ctx, id: string) {
  */
 export async function saveOwnRecipe(
   c: Ctx,
-  input: { id: string; quelle: string; readme?: string | null },
+  input: { id: string; source: string; readme?: string | null },
 ) {
   checkId(input.id);
-  if (input.quelle.length > 200_000) throw new ServiceError(400, "recipe.ts ist zu groß");
+  if (input.source.length > 200_000) throw new ServiceError(400, "recipe.ts ist zu groß");
   const folder = join(ownRecipesDir(c), input.id);
   const previous = await readFiles(folder);
   await mkdir(folder, { recursive: true });
-  await writeFile(join(folder, "recipe.ts"), input.quelle);
+  await writeFile(join(folder, "recipe.ts"), input.source);
   if (input.readme != null) await writeFile(join(folder, "README.md"), input.readme);
   await loadOwnRecipes(c);
   const loadError = c.state.ownErrors.find((e) => e.id === input.id)?.message ?? null;
@@ -97,7 +97,7 @@ export async function saveOwnRecipe(
     await restoreFiles(folder, previous);
     await loadOwnRecipes(c);
   }
-  return { id: input.id, geladen: loadError === null, fehler: loadError };
+  return { id: input.id, loaded: loadError === null, error: loadError };
 }
 
 const RECIPE_FILES = ["recipe.ts", "README.md"] as const;

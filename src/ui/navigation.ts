@@ -1,7 +1,7 @@
 /**
- * Die Bereiche der App und welcher gerade offen ist. Der Bereich steht im Anker der Adresse (`#rechnungen`), damit
+ * Die Bereiche der App und welcher gerade offen ist. Der Bereich steht im Anker der Adresse (`#invoices`), damit
  * Zurück, Lesezeichen und Neuladen funktionieren; ein fremder Anker lässt den Bereich, wie er ist. Nach einem / folgt
- * ein Teil des Bereichs, etwa der Tab der Einstellungen (`#einstellungen/ki`).
+ * ein Teil des Bereichs, etwa der Tab der Einstellungen (`#settings/ai`).
  */
 import { BookOpen, KeyRound, Receipt, Send, Settings } from "lucide";
 import { createSignal } from "solid-js";
@@ -9,11 +9,11 @@ import type { IconNode } from "./components/icon.tsx";
 import { m } from "./paraglide/messages.js";
 
 export const sections = [
-  { id: "konten", name: m.tab_accounts, icon: KeyRound },
-  { id: "rechnungen", name: m.tab_invoices, icon: Receipt },
-  { id: "weitergabe", name: m.tab_forwarding, icon: Send },
-  { id: "rezepte", name: m.tab_recipes, icon: BookOpen },
-  { id: "einstellungen", name: m.tab_settings, icon: Settings },
+  { id: "accounts", name: m.tab_accounts, icon: KeyRound },
+  { id: "invoices", name: m.tab_invoices, icon: Receipt },
+  { id: "forwarding", name: m.tab_forwarding, icon: Send },
+  { id: "recipes", name: m.tab_recipes, icon: BookOpen },
+  { id: "settings", name: m.tab_settings, icon: Settings },
 ] as const satisfies readonly { id: string; name: () => string; icon: IconNode }[];
 
 export type SectionId = (typeof sections)[number]["id"];
@@ -25,10 +25,10 @@ const fromHash = (): { id: SectionId; part: string | null } | null => {
 };
 
 const start = fromHash();
-const [section, setSection] = createSignal<SectionId>(start?.id ?? "konten");
+const [section, setSection] = createSignal<SectionId>(start?.id ?? "accounts");
 const [part, setPart] = createSignal<string | null>(start?.part ?? null);
 
-/** Der Teil des Bereichs aus dem Anker (`#einstellungen/ki` → „ki“), sonst null */
+/** Der Teil des Bereichs aus dem Anker (`#settings/ai` → „ai“), sonst null */
 export { part, section };
 
 addEventListener("hashchange", () => {
@@ -48,7 +48,7 @@ const [pendingRecipe, setPendingRecipe] = createSignal<string | null>(null);
 
 export const createAccountFor = (recipeId: string) => {
   setPendingRecipe(recipeId);
-  goTo("konten");
+  goTo("accounts");
 };
 
 /** Das vorgemerkte Rezept, einmal: danach ist es vergessen */

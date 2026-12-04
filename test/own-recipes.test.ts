@@ -1,6 +1,6 @@
 /**
  * Eigene Rezepte im Datenordner: speichern und sofort laden, ein eingebautes überdecken und wiederherstellen, nur die
- * Imports eines Repo-Rezepts, Testlauf ohne Speichern; über MCP und REST nur mit dem Recht „entwickeln“.
+ * Imports eines Repo-Rezepts, Testlauf ohne Speichern; über MCP und REST nur mit dem Recht „develop“.
  */
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -76,104 +76,104 @@ const recipe = (id: string) => app.service.listRecipes().find((r) => r.id === id
 
 describe("Eigene Rezepte", () => {
   it("speichert, lädt sofort und lädt eine neue Fassung ohne Neustart", async () => {
-    expect(await app.service.saveOwnRecipe({ id: "probe", quelle: probeRecipe("1.0.0") })).toEqual({
+    expect(await app.service.saveOwnRecipe({ id: "probe", source: probeRecipe("1.0.0") })).toEqual({
       id: "probe",
-      geladen: true,
-      fehler: null,
+      loaded: true,
+      error: null,
     });
     expect(recipe("probe")).toMatchObject({
-      herkunft: "eigen",
+      origin: "own",
       version: "1.0.0",
       hosts: ["api.probe.test"],
     });
     await app.service.saveOwnRecipe({
       id: "probe",
-      quelle: probeRecipe("1.0.1"),
+      source: probeRecipe("1.0.1"),
       readme: "# Probe\n\nTest.",
     });
     expect(recipe("probe")).toMatchObject({ version: "1.0.1", readme: "# Probe\n\nTest." });
-    expect((await app.service.getRecipeSource("probe")).quelle).toContain('version: "1.0.1"');
+    expect((await app.service.getRecipeSource("probe")).source).toContain('version: "1.0.1"');
   });
 
   it("Testlauf listet und lädt zwei zur Probe, speichert aber nichts", async () => {
     const testRun = await app.service.testRecipe("probe");
     expect(testRun.status).toBe("ok");
-    expect(testRun.gefunden).toBe(3);
-    expect(testRun.rechnungen[0]).toMatchObject({ id: "P-3", datum: "2026-11-01", betrag: 4.99 });
-    expect(testRun.proben).toHaveLength(2);
-    expect(testRun.proben[0]).toMatchObject({ art: "pdf" });
+    expect(testRun.found).toBe(3);
+    expect(testRun.invoices[0]).toMatchObject({ id: "P-3", date: "2026-11-01", amount: 4.99 });
+    expect(testRun.samples).toHaveLength(2);
+    expect(testRun.samples[0]).toMatchObject({ kind: "pdf" });
     expect(app.service.listInvoices({}).total).toBe(0);
   });
 
   it("überdeckt ein eingebautes Rezept; gelöscht gilt wieder das eingebaute", async () => {
     const builtIn = recipe("cloudflare")!;
-    const quelle = (await app.service.getRecipeSource("cloudflare")).quelle.replace(
+    const source = (await app.service.getRecipeSource("cloudflare")).source.replace(
       /version: "[^"]+"/,
       'version: "9.9.9"',
     );
     // Der Vertrag liegt im Datenordner eine Ebene höher als im Repo (recipes/global/cloudflare/)
-    expect(quelle).toContain('from "../../src/recipe/contract.ts"');
-    expect(await app.service.saveOwnRecipe({ id: "cloudflare", quelle })).toMatchObject({
-      geladen: true,
+    expect(source).toContain('from "../../src/recipe/contract.ts"');
+    expect(await app.service.saveOwnRecipe({ id: "cloudflare", source })).toMatchObject({
+      loaded: true,
     });
-    expect(recipe("cloudflare")).toMatchObject({ herkunft: "eigen", version: "9.9.9" });
+    expect(recipe("cloudflare")).toMatchObject({ origin: "own", version: "9.9.9" });
     await app.service.deleteOwnRecipe("cloudflare");
     expect(recipe("cloudflare")).toMatchObject({
-      herkunft: "eingebaut",
+      origin: "builtin",
       version: builtIn.version,
     });
   });
 
   it("liest den Quelltext eines eingebauten Rezepts aus seinem Länderordner", async () => {
     const source = await app.service.getRecipeSource("tesla-de");
-    expect(source).toMatchObject({ herkunft: "eingebaut" });
-    expect(source.quelle).toContain('id: "tesla-de"');
+    expect(source).toMatchObject({ origin: "builtin" });
+    expect(source.source).toContain('id: "tesla-de"');
     expect(source.readme).toContain("(DE)");
   });
 
   it("lädt nur mit den Imports eines Repo-Rezepts", async () => {
     const withFs = await app.service.saveOwnRecipe({
       id: "boese",
-      quelle: probeRecipe("1.0.0", 'import { readFileSync } from "node:fs";\n').replace(
+      source: probeRecipe("1.0.0", 'import { readFileSync } from "node:fs";\n').replace(
         'id: "probe"',
         'id: "boese"',
       ),
     });
-    expect(withFs.geladen).toBe(false);
-    expect(withFs.fehler).toContain("node:fs");
+    expect(withFs.loaded).toBe(false);
+    expect(withFs.error).toContain("node:fs");
     const withDynamicImport = await app.service.saveOwnRecipe({
       id: "boese",
-      quelle: probeRecipe("1.0.0")
+      source: probeRecipe("1.0.0")
         .replace('id: "probe"', 'id: "boese"')
         .replace(
           "async download(",
           'async x() { await import("node:child_process"); },\n  async download(',
         ),
     });
-    expect(withDynamicImport.fehler).toContain("node:child_process");
+    expect(withDynamicImport.error).toContain("node:child_process");
     expect(recipe("boese")).toBeUndefined();
   });
 
   it("behält ein Rezept, das nicht lädt, nicht: kein Ladefehler bleibt, die alte Fassung gilt weiter", async () => {
-    const broken = await app.service.saveOwnRecipe({ id: "kaputt", quelle: "export default {" });
-    expect(broken.geladen).toBe(false);
-    expect(broken.fehler).toBeTruthy();
+    const broken = await app.service.saveOwnRecipe({ id: "kaputt", source: "export default {" });
+    expect(broken.loaded).toBe(false);
+    expect(broken.error).toBeTruthy();
     expect(app.service.recipeErrors().map((e) => e.id)).not.toContain("kaputt");
     await expect(app.service.getRecipeSource("kaputt")).rejects.toThrow(/Kein Rezept/);
 
-    const before = (await app.service.getRecipeSource("probe")).quelle;
+    const before = (await app.service.getRecipeSource("probe")).source;
     const wrongId = await app.service.saveOwnRecipe({
       id: "probe",
-      quelle: probeRecipe("2.0.0").replace('id: "probe"', 'id: "anders"'),
+      source: probeRecipe("2.0.0").replace('id: "probe"', 'id: "anders"'),
       readme: "# Neu",
     });
-    expect(wrongId.fehler).toContain("anders");
+    expect(wrongId.error).toContain("anders");
     expect(recipe("probe")).toMatchObject({
-      herkunft: "eigen",
+      origin: "own",
       version: "1.0.1",
       readme: "# Probe\n\nTest.",
     });
-    expect((await app.service.getRecipeSource("probe")).quelle).toBe(before);
+    expect((await app.service.getRecipeSource("probe")).source).toBe(before);
     expect(app.service.recipeErrors().map((e) => e.id)).not.toContain("probe");
   });
 
@@ -184,16 +184,16 @@ describe("Eigene Rezepte", () => {
   });
 
   it("nennt bei einem Syntaxfehler Zeile und Spalte", async () => {
-    const { fehler } = await app.service.saveOwnRecipe({
+    const { error } = await app.service.saveOwnRecipe({
       id: "syntax",
-      quelle:
+      source:
         'import { defineApiRecipe } from "../../src/recipe/contract.ts";\nexport default defineApiRecipe({ id: , });\n',
     });
-    expect(fehler).toMatch(/Zeile 2, Spalte \d+/);
+    expect(error).toMatch(/Zeile 2, Spalte \d+/);
   });
 
   it("lehnt Kennungen außerhalb des Ordners ab", async () => {
-    await expect(app.service.saveOwnRecipe({ id: "../x", quelle: "x" })).rejects.toThrow(/Kennung/);
+    await expect(app.service.saveOwnRecipe({ id: "../x", source: "x" })).rejects.toThrow(/Kennung/);
   });
 });
 
@@ -220,36 +220,36 @@ describe("Zugang zu Entwicklung", () => {
       await request("POST", "/api/mcp", t, { jsonrpc: "2.0", id: 1, method: "tools/list" })
     ).json.result.tools.map((w: { name: string }) => w.name) as string[];
 
-  it("MCP-Werkzeuge zum Entwickeln nur mit dem Recht „entwickeln“; Löschen nie mit Token", async () => {
+  it("MCP-Werkzeuge zum Entwickeln nur mit dem Recht „develop“; Löschen nie mit Token", async () => {
     await request("PUT", "/api/v1/settings/access", undefined, { enabled: true });
-    const readToken = await token(["lesen"]);
-    const developToken = await token(["entwickeln"]);
-    expect(await toolNames(readToken)).not.toContain("rezept_speichern");
+    const readToken = await token(["read"]);
+    const developToken = await token(["develop"]);
+    expect(await toolNames(readToken)).not.toContain("recipe_save");
     expect(await toolNames(developToken)).toEqual(
       expect.arrayContaining([
-        "rezept_anleitung",
-        "rezept_speichern",
-        "rezept_testen",
-        "portal_oeffnen",
-        "portal_netzwerk",
+        "recipe_guide",
+        "recipe_save",
+        "recipe_test",
+        "portal_open",
+        "portal_network",
       ]),
     );
-    expect(await toolNames(developToken)).not.toContain("rechnungen");
+    expect(await toolNames(developToken)).not.toContain("invoices");
 
     const guide = await request("POST", "/api/mcp", developToken, {
       jsonrpc: "2.0",
       id: 2,
       method: "tools/call",
-      params: { name: "rezept_anleitung", arguments: {} },
+      params: { name: "recipe_guide", arguments: {} },
     });
     const content = JSON.parse(guide.json.result.content[0].text);
     expect(content.contractTs).toContain("defineBrowserRecipe");
-    expect(content.anleitung).toContain("Captcha");
+    expect(content.guide).toContain("Captcha");
 
-    expect((await request("GET", "/api/v1/recipes/probe/source", readToken)).json.quelle).toContain(
+    expect((await request("GET", "/api/v1/recipes/probe/source", readToken)).json.source).toContain(
       "defineApiRecipe",
     );
     expect((await request("DELETE", "/api/v1/recipes/probe", developToken)).status).toBe(403);
-    expect(recipe("probe")?.herkunft).toBe("eigen");
+    expect(recipe("probe")?.origin).toBe("own");
   });
 });

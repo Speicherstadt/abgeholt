@@ -216,13 +216,13 @@ sequenceDiagram
   participant App as Abgeholt
   participant Portal
   Du->>Agent: “Build a recipe for stadtwerke-xy.de”
-  Agent->>App: portal_oeffnen
+  Agent->>App: portal_open
   App->>Portal: visible window on your computer
   Du->>Portal: sign in, captcha, second factor
-  Agent->>App: portal_seite, portal_netzwerk
-  Agent->>App: rezept_speichern
+  Agent->>App: portal_page, portal_network
+  Agent->>App: recipe_save
   loop until an invoice arrives as PDF
-    Agent->>App: rezept_testen
+    Agent->>App: recipe_test
     App-->>Agent: invoices, samples, errors with step
   end
   App-->>Du: recipe under “Own”, add account
