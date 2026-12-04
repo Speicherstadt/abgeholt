@@ -7,7 +7,7 @@ export type TextareaProps = Omit<
   "class" | "id" | "value"
 > & {
   label: string;
-  hinweis?: string;
+  hint?: string;
   value?: string;
   class?: string;
 };
@@ -15,7 +15,7 @@ export type TextareaProps = Omit<
 /** Mehrzeiliges Feld wie Input: Beschriftung, Hinweis per aria-describedby; in Mono für Header und Parameter */
 export const Textarea = (props: TextareaProps) => {
   const id = createUniqueId();
-  const rest = omit(props, "label", "hinweis", "class", "value");
+  const rest = omit(props, "label", "hint", "class", "value");
   return (
     <div class={cn("flex flex-col gap-1.5", props.class)}>
       <label for={id} class="font-medium">
@@ -23,7 +23,7 @@ export const Textarea = (props: TextareaProps) => {
       </label>
       <textarea
         id={id}
-        aria-describedby={props.hinweis ? `${id}-hinweis` : undefined}
+        aria-describedby={props.hint ? `${id}-hinweis` : undefined}
         spellcheck={false}
         autocapitalize="off"
         class="min-w-0 rounded-md border border-control-border bg-background px-3 py-2 font-mono text-meta outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-foreground"
@@ -31,9 +31,9 @@ export const Textarea = (props: TextareaProps) => {
       >
         {props.value ?? ""}
       </textarea>
-      <Show when={props.hinweis}>
+      <Show when={props.hint}>
         <p id={`${id}-hinweis`} class="text-meta text-muted-foreground">
-          {props.hinweis}
+          {props.hint}
         </p>
       </Show>
     </div>

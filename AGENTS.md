@@ -75,6 +75,6 @@ Aus diesem Projekt: `checks` (alle Prüfungen), `recipe-author` (Rezept schreibe
   `variants()`, Icons aus `lucide` über `Icon`.
 - Projekt: **Texte** auf Deutsch (Grundsprache) und Englisch mit Paraglide JS: in `messages/de.json` und
   `messages/en.json`, im Code `m.key()` aus `src/ui/paraglide/messages.js` (erzeugt, nicht einchecken).
-  Keine festen Texte in Komponenten; Produktnamen mit `i18n-ignore`. Datum und Beträge über `datum`, `zeit`,
-  `euro` in `src/ui/api.ts`.
+  Keine festen Texte in Komponenten; Produktnamen mit `i18n-ignore`. Datum und Beträge über
+  `formatDate`, `formatDateTime`, `formatMoney` in `src/ui/api.ts`.
 - Projekt: **Rezepte** deterministisch, Selektoren über Rolle und Text, benannte Schritte (Skill `recipe-author`).

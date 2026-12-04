@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { liesThema, wendeThemaAn } from "../src/ui/thema.ts";
+import { applyTheme, readTheme } from "../src/ui/theme.ts";
 
 describe("Thema hell, dunkel, System", () => {
   it("liest das gespeicherte Thema, sonst System, auch bei gesperrtem Speicher", () => {
-    const speicher = (wert: string | null) => ({ getItem: () => wert, setItem: () => {} });
-    expect(liesThema(speicher("dunkel"))).toBe("dunkel");
-    expect(liesThema(speicher("lila"))).toBe("system");
-    expect(liesThema(undefined)).toBe("system");
+    const store = (value: string | null) => ({ getItem: () => value, setItem: () => {} });
+    expect(readTheme(store("dunkel"))).toBe("dunkel");
+    expect(readTheme(store("lila"))).toBe("system");
+    expect(readTheme(undefined)).toBe("system");
     expect(
-      liesThema({
+      readTheme({
         getItem: () => {
           throw new Error("gesperrt");
         },
@@ -19,11 +19,11 @@ describe("Thema hell, dunkel, System", () => {
 
   it("setzt data-theme, für System nimmt es ihn weg", () => {
     const root = { dataset: {} as Record<string, string> } as unknown as HTMLElement;
-    wendeThemaAn(root, "dunkel");
+    applyTheme(root, "dunkel");
     expect(root.dataset.theme).toBe("dark");
-    wendeThemaAn(root, "hell");
+    applyTheme(root, "hell");
     expect(root.dataset.theme).toBe("light");
-    wendeThemaAn(root, "system");
+    applyTheme(root, "system");
     expect(root.dataset.theme).toBeUndefined();
   });
 });

@@ -5,11 +5,11 @@
 
 import type { Account, Delivery, Invoice, Recipe, Run, Webhook } from "../api.ts";
 
-export const vor = (tage: number) => new Date(Date.now() - tage * 86_400_000).toISOString();
-const tag = (tage: number) => vor(tage).slice(0, 10);
+export const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+const isoDaysAgo = (days: number) => daysAgo(days).slice(0, 10);
 
 // Alle Rezepte des Repos, Angaben aus dem Quelltext gelesen: der Katalog der Demo zeigt, was es wirklich gibt
-const quellen = import.meta.glob<string>("../../../recipes/*/recipe.ts", {
+const sources = import.meta.glob<string>("../../../recipes/*/recipe.ts", {
   query: "?raw",
   import: "default",
   eager: true,
@@ -20,38 +20,38 @@ const readmes = import.meta.glob<string>("../../../recipes/*/README.md", {
   eager: true,
 });
 
-export const recipes: Recipe[] = Object.entries(quellen).map(([pfad, quelle]) => {
-  const ordner = pfad.split("/").at(-2) ?? "";
-  const feld = (name: string) => quelle.match(new RegExp(`${name}: "([^"]+)"`))?.[1];
-  const kind = quelle.includes("defineApiRecipe") ? "api" : "browser";
-  const secrets = [...quelle.matchAll(/\{ name: "([^"]+)", label: "([^"]+)" \}/g)].map((t) => ({
+export const recipes: Recipe[] = Object.entries(sources).map(([path, source]) => {
+  const folder = path.split("/").at(-2) ?? "";
+  const field = (name: string) => source.match(new RegExp(`${name}: "([^"]+)"`))?.[1];
+  const kind = source.includes("defineApiRecipe") ? "api" : "browser";
+  const secrets = [...source.matchAll(/\{ name: "([^"]+)", label: "([^"]+)" \}/g)].map((t) => ({
     name: t[1]!,
     label: t[2]!,
   }));
   return {
-    id: feld("id") ?? ordner,
-    name: feld("name") ?? ordner,
+    id: field("id") ?? folder,
+    name: field("name") ?? folder,
     kind,
-    version: feld("version") ?? "1.0.0",
-    readme: readmes[pfad.replace("recipe.ts", "README.md")] ?? null,
+    version: field("version") ?? "1.0.0",
+    readme: readmes[path.replace("recipe.ts", "README.md")] ?? null,
     secrets,
-    autoLogin: kind === "browser" && /\basync login\(/.test(quelle),
+    autoLogin: kind === "browser" && /\basync login\(/.test(source),
     herkunft: "eingebaut" as const,
     hosts: [],
   };
 });
 
-type Beispiel = {
+type Sample = {
   recipe: string;
   name: string;
-  rechnungen: [string, number, number, string, string][];
+  invoices: [string, number, number, string, string][];
 };
 
-const beispiel: Beispiel[] = [
+const SAMPLES: Sample[] = [
   {
     recipe: "amazon-de",
     name: "Amazon privat",
-    rechnungen: [
+    invoices: [
       ["302-0000000-0000001", 3, 3499, "EUR", "Amazon Rechnung"],
       ["302-0000000-0000002", 9, 1299, "EUR", "Amazon Rechnung"],
       ["302-0000000-0000003", 16, 5990, "EUR", "Amazon Gutschrift"],
@@ -60,7 +60,7 @@ const beispiel: Beispiel[] = [
   {
     recipe: "cloudflare",
     name: "Cloudflare",
-    rechnungen: [
+    invoices: [
       ["IN-10000001", 5, 820, "USD", "Cloudflare Rechnung"],
       ["IN-10000002", 35, 820, "USD", "Cloudflare Rechnung"],
     ],
@@ -68,24 +68,24 @@ const beispiel: Beispiel[] = [
   {
     recipe: "github",
     name: "GitHub",
-    rechnungen: [["ch_beispiel0001", 12, 1000, "USD", "GitHub Zahlung"]],
+    invoices: [["ch_beispiel0001", 12, 1000, "USD", "GitHub Zahlung"]],
   },
   {
     recipe: "ebay-de",
     name: "eBay",
-    rechnungen: [["01-00000-00001", 20, 7599, "EUR", "eBay Ladekabel Typ 2"]],
+    invoices: [["01-00000-00001", 20, 7599, "EUR", "eBay Ladekabel Typ 2"]],
   },
   {
     recipe: "smartmobil-de",
     name: "Handyvertrag",
-    rechnungen: [
+    invoices: [
       ["B000000001", 1, 1499, "EUR", "smartmobil Rechnung 11/2026"],
       ["B000000002", 31, 1499, "EUR", "smartmobil Rechnung 10/2026"],
     ],
   },
 ];
 
-export type Zustand = {
+export type DemoState = {
   accounts: (Omit<Account, "lastRun"> & { lastRunId: string | null })[];
   runs: Run[];
   invoices: Omit<Invoice, "deliveries">[];
@@ -96,7 +96,7 @@ export type Zustand = {
 
 /** Der Anfangszustand; jedes Neuladen der Seite beginnt wieder hier */
 /** Belegt als Archiv und Haben als Buchhaltung, wie nach „Belegt anbinden“ und „Haben anbinden“ */
-const ziele = (): Zustand["webhooks"] => [
+const sampleWebhooks = (): DemoState["webhooks"] => [
   {
     id: "belegt",
     name: "Belegt",
@@ -105,7 +105,7 @@ const ziele = (): Zustand["webhooks"] => [
     fileField: "datei",
     params: {},
     enabled: true,
-    createdAt: vor(40),
+    createdAt: daysAgo(40),
   },
   {
     id: "haben",
@@ -115,40 +115,44 @@ const ziele = (): Zustand["webhooks"] => [
     fileField: "datei",
     params: { externalSource: "abgeholt", externalId: "{{recipe}}:{{invoice_id}}" },
     enabled: true,
-    createdAt: vor(40),
+    createdAt: daysAgo(40),
   },
 ];
 
 /** Zustellungen einer Rechnung: an Haben (die jüngsten warten noch), ins Archiv Belegt sofort */
-const zustellungen = (nummer: string, id: string, alter: number): Zustand["deliveries"] => [
+const sampleDeliveries = (
+  invoiceNumber: string,
+  id: string,
+  age: number,
+): DemoState["deliveries"] => [
   {
-    id: `zustellung-${nummer}`,
+    id: `zustellung-${invoiceNumber}`,
     webhookId: "haben",
     invoiceId: id,
-    status: alter < 2 ? "pending" : "sent",
+    status: age < 2 ? "pending" : "sent",
     attempts: 1,
-    nextAttemptAt: vor(-0.01),
-    responseStatus: alter < 2 ? null : 201,
-    lastError: alter < 2 ? "Haben nicht erreichbar (Zeitüberschreitung)" : null,
-    createdAt: vor(alter),
-    deliveredAt: alter < 2 ? null : vor(alter - 0.5),
+    nextAttemptAt: daysAgo(-0.01),
+    responseStatus: age < 2 ? null : 201,
+    lastError: age < 2 ? "Haben nicht erreichbar (Zeitüberschreitung)" : null,
+    createdAt: daysAgo(age),
+    deliveredAt: age < 2 ? null : daysAgo(age - 0.5),
   },
   {
-    id: `archiv-${nummer}`,
+    id: `archiv-${invoiceNumber}`,
     webhookId: "belegt",
     invoiceId: id,
     status: "sent",
     attempts: 1,
-    nextAttemptAt: vor(-0.01),
+    nextAttemptAt: daysAgo(-0.01),
     responseStatus: 201,
     lastError: null,
-    createdAt: vor(alter),
-    deliveredAt: vor(alter > 10 ? alter - 1 : 0.1),
+    createdAt: daysAgo(age),
+    deliveredAt: daysAgo(age > 10 ? age - 1 : 0.1),
   },
 ];
 
-export function anfang(): Zustand {
-  const z: Zustand = {
+export function initialState(): DemoState {
+  const state: DemoState = {
     accounts: [],
     runs: [],
     invoices: [],
@@ -156,20 +160,20 @@ export function anfang(): Zustand {
     deliveries: [],
     mail: null,
   };
-  z.webhooks.push(...ziele());
-  for (const [i, konto] of beispiel.entries()) {
-    const accountId = `konto-${konto.recipe}`;
-    const runId = `lauf-${konto.recipe}`;
-    const status = konto.recipe === "smartmobil-de" ? "login_required" : "ok";
-    z.runs.push({
+  state.webhooks.push(...sampleWebhooks());
+  for (const [i, sample] of SAMPLES.entries()) {
+    const accountId = `konto-${sample.recipe}`;
+    const runId = `lauf-${sample.recipe}`;
+    const status = sample.recipe === "smartmobil-de" ? "login_required" : "ok";
+    state.runs.push({
       id: runId,
       accountId,
-      recipeId: konto.recipe,
-      recipeVersion: recipes.find((r) => r.id === konto.recipe)?.version ?? "1.0.0",
+      recipeId: sample.recipe,
+      recipeVersion: recipes.find((r) => r.id === sample.recipe)?.version ?? "1.0.0",
       status,
-      since: tag(365),
-      found: konto.rechnungen.length + 4,
-      downloaded: status === "ok" ? konto.rechnungen.length : 0,
+      since: isoDaysAgo(365),
+      found: sample.invoices.length + 4,
+      downloaded: status === "ok" ? sample.invoices.length : 0,
       skipped: status === "ok" ? 4 : 0,
       errors: [],
       log: [
@@ -177,42 +181,42 @@ export function anfang(): Zustand {
         "Rechnungen gelesen",
         status === "ok" ? "fertig" : "Anmeldung nötig",
       ],
-      startedAt: vor(0.02 * (i + 1)),
-      finishedAt: vor(0.02 * (i + 1)),
+      startedAt: daysAgo(0.02 * (i + 1)),
+      finishedAt: daysAgo(0.02 * (i + 1)),
       prompt: null,
     });
-    z.accounts.push({
+    state.accounts.push({
       id: accountId,
-      recipeId: konto.recipe,
-      name: konto.name,
-      secretNames: konto.recipe === "cloudflare" ? ["token"] : [],
+      recipeId: sample.recipe,
+      name: sample.name,
+      secretNames: sample.recipe === "cloudflare" ? ["token"] : [],
       // Die Sitzung des Handyvertrags ist älter als der Abruf: nächster Schritt „Anmelden“
       sessionSavedAt:
-        konto.recipe === "cloudflare" ? null : vor(konto.recipe === "smartmobil-de" ? 40 : 2),
+        sample.recipe === "cloudflare" ? null : daysAgo(sample.recipe === "smartmobil-de" ? 40 : 2),
       login: null,
-      createdAt: vor(60),
+      createdAt: daysAgo(60),
       lastRunId: runId,
     });
-    for (const [nummer, alter, betrag, waehrung, titel] of konto.rechnungen) {
-      const id = `rechnung-${nummer}`;
-      z.invoices.push({
+    for (const [invoiceNumber, age, total, currency, title] of sample.invoices) {
+      const id = `rechnung-${invoiceNumber}`;
+      state.invoices.push({
         id,
-        recipeId: konto.recipe,
+        recipeId: sample.recipe,
         accountId,
         runId,
-        invoiceId: nummer,
-        date: tag(alter),
-        total: betrag,
-        currency: waehrung,
-        title: titel,
+        invoiceId: invoiceNumber,
+        date: isoDaysAgo(age),
+        total: total,
+        currency: currency,
+        title: title,
         kind: "pdf",
         sha256: "",
         size: 0,
         originalFilename: null,
-        fetchedAt: vor(alter > 10 ? alter - 1 : 0.1),
+        fetchedAt: daysAgo(age > 10 ? age - 1 : 0.1),
       });
-      z.deliveries.push(...zustellungen(nummer, id, alter));
+      state.deliveries.push(...sampleDeliveries(invoiceNumber, id, age));
     }
   }
-  return z;
+  return state;
 }

@@ -5,34 +5,33 @@
 import { createMemo, Loading, refresh, Show } from "solid-js";
 import { api, type WindowSettings } from "../api.ts";
 import { m } from "../paraglide/messages.js";
-import { aktion, Fehler } from "./Teile.tsx";
+import { createAction, ErrorMessage } from "./Shared.tsx";
 
-const WAHL: { wert: WindowSettings["oeffnen"]; name: () => string }[] = [
-  { wert: "app", name: m.oeffnen_app },
-  { wert: "browser", name: m.oeffnen_browser },
+const OPTIONS: { value: WindowSettings["oeffnen"]; name: () => string }[] = [
+  { value: "app", name: m.oeffnen_app },
+  { value: "browser", name: m.oeffnen_browser },
 ];
 
-export const Fensterwahl = () => {
-  const einstellung = createMemo(() => api.windowSettings());
-  const speichern = aktion();
+export const WindowPicker = () => {
+  const setting = createMemo(() => api.windowSettings());
+  const save = createAction();
   return (
     <Loading>
-      <Show when={einstellung().lokal}>
+      <Show when={setting().lokal}>
         <div class="flex flex-col gap-1.5">
-          <Fehler text={speichern.fehler()} />
+          <ErrorMessage text={save.error()} />
           <label class="flex flex-col gap-1.5">
             <span class="font-medium">{m.oeffnen_label()}</span>
             <select
               class="h-9 w-full min-w-0 rounded-md border border-control-border bg-background px-3 max-md:h-11"
-              disabled={speichern.laeuft()}
+              disabled={save.running()}
               onChange={async (event) => {
-                const wert = event.currentTarget.value as WindowSettings["oeffnen"];
-                if (await speichern.ausfuehren(() => api.saveWindowSettings(wert)))
-                  refresh(einstellung);
+                const value = event.currentTarget.value as WindowSettings["oeffnen"];
+                if (await save.run(() => api.saveWindowSettings(value))) refresh(setting);
               }}
             >
-              {WAHL.map((w) => (
-                <option value={w.wert} selected={einstellung().oeffnen === w.wert}>
+              {OPTIONS.map((w) => (
+                <option value={w.value} selected={setting().oeffnen === w.value}>
                   {w.name()}
                 </option>
               ))}

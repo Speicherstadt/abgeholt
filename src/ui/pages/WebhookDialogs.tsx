@@ -6,10 +6,10 @@ import { Dialog } from "../components/dialog.tsx";
 import { Input } from "../components/input.tsx";
 import { Textarea } from "../components/textarea.tsx";
 import { m } from "../paraglide/messages.js";
-import { aktion, Bestaetigung, Fehler } from "./Teile.tsx";
+import { ConfirmDialog, createAction, ErrorMessage } from "./Shared.tsx";
 
 /** Beschreibung je Platzhalter in der Sprache der Oberfläche; unbekannte zeigen den Text vom Server */
-const platzhalterText: Record<string, () => string> = {
+const PLACEHOLDER_TEXT: Record<string, () => string> = {
   recipe: m.platzhalter_recipe,
   recipe_name: m.platzhalter_recipe_name,
   account: m.platzhalter_account,
@@ -20,22 +20,22 @@ const platzhalterText: Record<string, () => string> = {
 };
 
 /** „Name: Wert“ bzw. „name=wert“ je Zeile in ein Objekt */
-const zeilen = (text: string, trenner: ":" | "=") =>
+const parseLines = (text: string, separator: ":" | "=") =>
   Object.fromEntries(
     text
       .split("\n")
       .map((line) => line.trim())
       .filter(Boolean)
       .map((line) => {
-        const i = line.indexOf(trenner);
+        const i = line.indexOf(separator);
         return i < 0 ? [line, ""] : [line.slice(0, i).trim(), line.slice(i + 1).trim()];
       }),
   ) as Record<string, string>;
 
 /** Ein Wert, der noch wie ein Platzhalter der Vorlage aussieht („<haben>“), ist nicht ausgefüllt */
-const unausgefuellt = (text: string) => /<[^>]*>/.test(text);
+const isUnfilled = (text: string) => /<[^>]*>/.test(text);
 
-export type Vorlage = "haben" | "belegt";
+export type Template = "haben" | "belegt";
 
 /**
  * Fertige Ziele aus der Speicherstadt, je mit Adresse und Token:
@@ -44,87 +44,86 @@ export type Vorlage = "haben" | "belegt";
  * - Belegt (Dokumentenarchiv) nimmt Originale per POST /api/dokumente an (Feld `datei`), mit einem Token mit dem Recht
  *   `schreiben`; dieselbe Datei beantwortet es mit 409, das gilt hier als zugestellt.
  */
-const VORLAGEN = {
+const TEMPLATES = {
   haben: {
     name: "Haben",
     // i18n-ignore: Beispieladresse
-    beispiel: "https://haben.example.de",
-    pfad: "/api/v1/belege",
+    example: "https://haben.example.de",
+    path: "/api/v1/belege",
     params: {
       externalSource: "abgeholt",
       externalId: "{{recipe}}:{{invoice_id}}",
       dateiname: "{{recipe}} {{date}} {{invoice_id}}",
     },
-    titel: m.haben_anbinden,
+    title: m.haben_anbinden,
     intro: m.haben_intro,
-    adresse: m.haben_adresse,
-    adresseHinweis: m.haben_adresse_hinweis,
-    tokenHinweis: m.haben_token_hinweis,
+    address: m.haben_adresse,
+    addressHint: m.haben_adresse_hinweis,
+    tokenHint: m.haben_token_hinweis,
   },
   belegt: {
     name: "Belegt",
     // i18n-ignore: Beispieladresse
-    beispiel: "https://belegt.example.de",
-    pfad: "/api/dokumente",
+    example: "https://belegt.example.de",
+    path: "/api/dokumente",
     params: {},
-    titel: m.belegt_anbinden,
+    title: m.belegt_anbinden,
     intro: m.belegt_intro,
-    adresse: m.belegt_adresse,
-    adresseHinweis: m.belegt_adresse_hinweis,
-    tokenHinweis: m.belegt_token_hinweis,
+    address: m.belegt_adresse,
+    addressHint: m.belegt_adresse_hinweis,
+    tokenHint: m.belegt_token_hinweis,
   },
-} satisfies Record<Vorlage, unknown>;
+} satisfies Record<Template, unknown>;
 
-export const VorlageDialog = (props: { vorlage: Vorlage; onFertig: () => void }) => {
-  const v = () => VORLAGEN[props.vorlage];
-  const speichern = aktion();
-  const absenden = async (event: SubmitEvent) => {
+export const TemplateDialog = (props: { template: Template; onDone: () => void }) => {
+  const v = () => TEMPLATES[props.template];
+  const save = createAction();
+  const submit = async (event: SubmitEvent) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget as HTMLFormElement);
-    const adresse = String(form.get("adresse")).trim().replace(/\/+$/, "");
+    const address = String(form.get("adresse")).trim().replace(/\/+$/, "");
     const token = String(form.get("token")).trim();
-    const ok = await speichern.ausfuehren(async () => {
-      if (unausgefuellt(adresse) || unausgefuellt(token))
-        throw new Error(m.haben_platzhalter_fehler());
+    const ok = await save.run(async () => {
+      if (isUnfilled(address) || isUnfilled(token)) throw new Error(m.haben_platzhalter_fehler());
       await api.createWebhook({
         name: v().name,
-        url: `${adresse}${v().pfad}`,
+        url: `${address}${v().path}`,
         fileField: "datei",
         headers: { Authorization: `Bearer ${token}` },
         params: v().params,
         enabled: true,
       });
     });
-    if (ok) props.onFertig();
+    if (ok) props.onDone();
   };
   return (
     <Dialog
-      offen
-      titel={v().titel()}
-      onSchliessen={props.onFertig}
-      aktionen={
+      open
+      title={v().title()}
+      onClose={props.onDone}
+      actions={
         <>
-          <Button variant="outline" onClick={props.onFertig}>
+          <Button variant="outline" onClick={props.onDone}>
             {m.abbrechen()}
           </Button>
-          <Button type="submit" form="vorlage-formular" disabled={speichern.laeuft()}>
+          <Button type="submit" form="vorlage-formular" disabled={save.running()}>
             {m.anbinden()}
           </Button>
         </>
       }
     >
-      <form id="vorlage-formular" class="flex flex-col gap-4" onSubmit={absenden}>
+      <form id="vorlage-formular" class="flex flex-col gap-4" onSubmit={submit}>
         <p class="text-muted-foreground">{v().intro()}</p>
-        <Fehler text={speichern.fehler()} />
+        <ErrorMessage text={save.error()} />
         <Input
-          label={v().adresse()}
+          label={v().address()}
           name="adresse"
           type="url"
           required
-          placeholder={v().beispiel}
+          placeholder={v().example}
           spellcheck={false}
           autocapitalize="off"
-          hinweis={v().adresseHinweis()}
+          hint={v().addressHint()}
         />
         <Input
           label={m.haben_token()}
@@ -134,14 +133,14 @@ export const VorlageDialog = (props: { vorlage: Vorlage; onFertig: () => void })
           autocomplete="off"
           spellcheck={false}
           autocapitalize="off"
-          hinweis={v().tokenHinweis()}
+          hint={v().tokenHint()}
         />
       </form>
     </Dialog>
   );
 };
 
-export type Entwurf = {
+export type Draft = {
   name: string;
   url: string;
   headers: string;
@@ -149,7 +148,7 @@ export type Entwurf = {
   params: string;
 };
 
-export const leererEntwurf = (): Entwurf => ({
+export const emptyDraft = (): Draft => ({
   name: "",
   url: "",
   headers: "",
@@ -158,7 +157,7 @@ export const leererEntwurf = (): Entwurf => ({
 });
 
 /** Ein vorhandenes Ziel als Entwurf; Header-Werte gibt die API nicht heraus, leer heißt unverändert */
-export const entwurfVon = (webhook: Webhook): Entwurf => ({
+export const draftFrom = (webhook: Webhook): Draft => ({
   name: webhook.name,
   url: webhook.url,
   headers: webhook.headerNames.map((n) => `${n}: `).join("\n"),
@@ -168,18 +167,15 @@ export const entwurfVon = (webhook: Webhook): Entwurf => ({
     .join("\n"),
 });
 
-const Platzhalter = (props: { placeholders: Record<string, string> }) => (
+const PlaceholderList = (props: { placeholders: Record<string, string> }) => (
   <details class="rounded-lg border border-border px-4 py-3">
     <summary class="cursor-pointer font-medium">{m.platzhalter()}</summary>
     <dl class="mt-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-muted-foreground">
       <For each={Object.entries(props.placeholders)}>
-        {(eintrag) => (
+        {(entry) => (
           <>
-            <dt
-              class="font-mono text-meta text-foreground"
-              translate="no"
-            >{`{{${eintrag[0]}}}`}</dt>
-            <dd>{platzhalterText[eintrag[0]]?.() ?? eintrag[1]}</dd>
+            <dt class="font-mono text-meta text-foreground" translate="no">{`{{${entry[0]}}}`}</dt>
+            <dd>{PLACEHOLDER_TEXT[entry[0]]?.() ?? entry[1]}</dd>
           </>
         )}
       </For>
@@ -187,63 +183,63 @@ const Platzhalter = (props: { placeholders: Record<string, string> }) => (
   </details>
 );
 
-export const WebhookFormular = (props: {
+export const WebhookForm = (props: {
   webhook: Webhook | null;
-  entwurf: Entwurf;
+  draft: Draft;
   placeholders: Record<string, string>;
-  onFertig: () => void;
+  onDone: () => void;
 }) => {
-  const speichern = aktion();
-  const [loeschenFragen, setLoeschenFragen] = createSignal(false);
+  const save = createAction();
+  const [confirmDelete, setConfirmDelete] = createSignal(false);
 
-  const absenden = async (event: SubmitEvent) => {
+  const submit = async (event: SubmitEvent) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget as HTMLFormElement);
     const body = {
       name: String(form.get("name")).trim(),
       url: String(form.get("url")).trim(),
       fileField: String(form.get("fileField")).trim(),
-      headers: zeilen(String(form.get("headers") ?? ""), ":"),
-      params: zeilen(String(form.get("params") ?? ""), "="),
+      headers: parseLines(String(form.get("headers") ?? ""), ":"),
+      params: parseLines(String(form.get("params") ?? ""), "="),
       enabled: form.get("enabled") === "on",
     };
-    const ok = await speichern.ausfuehren(() =>
+    const ok = await save.run(() =>
       props.webhook ? api.updateWebhook(props.webhook.id, body) : api.createWebhook(body),
     );
-    if (ok) props.onFertig();
+    if (ok) props.onDone();
   };
 
   return (
     <Dialog
-      offen
-      titel={props.webhook ? m.ziel_bearbeiten() : m.ziel_anlegen()}
-      onSchliessen={props.onFertig}
-      aktionen={
+      open
+      title={props.webhook ? m.ziel_bearbeiten() : m.ziel_anlegen()}
+      onClose={props.onDone}
+      actions={
         <>
           <Show when={props.webhook}>
             <Button
               variant="ghost"
               class="me-auto text-danger"
-              onClick={() => setLoeschenFragen(true)}
+              onClick={() => setConfirmDelete(true)}
             >
               {m.loeschen()}
             </Button>
           </Show>
-          <Button variant="outline" onClick={props.onFertig}>
+          <Button variant="outline" onClick={props.onDone}>
             {m.abbrechen()}
           </Button>
-          <Button type="submit" form="webhook-formular" disabled={speichern.laeuft()}>
+          <Button type="submit" form="webhook-formular" disabled={save.running()}>
             {m.speichern()}
           </Button>
         </>
       }
     >
-      <form id="webhook-formular" class="flex flex-col gap-4" onSubmit={absenden}>
+      <form id="webhook-formular" class="flex flex-col gap-4" onSubmit={submit}>
         <Show when={!props.webhook}>
           <p class="text-muted-foreground">{m.ziel_intro()}</p>
         </Show>
-        <Fehler text={speichern.fehler()} />
-        <Input label={m.feld_name()} name="name" required value={props.entwurf.name} />
+        <ErrorMessage text={save.error()} />
+        <Input label={m.feld_name()} name="name" required value={props.draft.name} />
         <Input
           label={m.feld_url()}
           name="url"
@@ -251,14 +247,14 @@ export const WebhookFormular = (props: {
           required
           spellcheck={false}
           autocapitalize="off"
-          value={props.entwurf.url}
+          value={props.draft.url}
         />
         <Textarea
           label={m.feld_header()}
           name="headers"
           rows={2}
-          value={props.entwurf.headers}
-          hinweis={props.webhook ? m.header_hinweis_bearbeiten() : m.header_hinweis_neu()}
+          value={props.draft.headers}
+          hint={props.webhook ? m.header_hinweis_bearbeiten() : m.header_hinweis_neu()}
         />
         <Input
           label={m.feld_datei_feld()}
@@ -266,14 +262,14 @@ export const WebhookFormular = (props: {
           required
           spellcheck={false}
           autocapitalize="off"
-          value={props.entwurf.fileField}
+          value={props.draft.fileField}
         />
         <Textarea
           label={m.feld_parameter()}
           name="params"
           rows={4}
-          value={props.entwurf.params}
-          hinweis={m.parameter_hinweis()}
+          value={props.draft.params}
+          hint={m.parameter_hinweis()}
         />
         <label class="flex min-h-9 items-center gap-2">
           <input
@@ -284,18 +280,18 @@ export const WebhookFormular = (props: {
           />
           {m.eingeschaltet()}
         </label>
-        <Platzhalter placeholders={props.placeholders} />
+        <PlaceholderList placeholders={props.placeholders} />
       </form>
-      <Show when={loeschenFragen() && props.webhook}>
+      <Show when={confirmDelete() && props.webhook}>
         {(webhook) => (
-          <Bestaetigung
-            titel={m.ziel_loeschen_titel()}
+          <ConfirmDialog
+            title={m.ziel_loeschen_titel()}
             text={m.ziel_loeschen_frage({ name: webhook().name })}
-            knopf={m.loeschen()}
-            onNein={() => setLoeschenFragen(false)}
-            onJa={async () => {
+            confirmLabel={m.loeschen()}
+            onCancel={() => setConfirmDelete(false)}
+            onConfirm={async () => {
               await api.deleteWebhook(webhook().id);
-              props.onFertig();
+              props.onDone();
             }}
           />
         )}

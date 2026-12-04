@@ -1,134 +1,132 @@
 import { Archive, Pencil, Plus, RefreshCw, Send } from "lucide";
 import { createMemo, createSignal, For, Loading, refresh, Show } from "solid-js";
-import { api, type Delivery, datum, type Webhook, zeit } from "../api.ts";
+import { api, type Delivery, formatDate, formatDateTime, type Webhook } from "../api.ts";
 import { Badge } from "../components/badge.tsx";
 import { Button } from "../components/button.tsx";
 import { Icon } from "../components/icon.tsx";
 import { Table, Tbody, Td, Th, Thead, Tr } from "../components/table.tsx";
+import { refreshOverview } from "../overview.ts";
 import { m } from "../paraglide/messages.js";
-import { ueberblickNeu } from "../ueberblick.ts";
 import {
-  Abschnitt,
-  aktion,
+  createAction,
   DeliveryBadge,
-  Fehler,
-  Flaeche,
-  Kopf,
-  Laedt,
-  Leer,
-  Meldung,
-} from "./Teile.tsx";
+  Empty,
+  ErrorMessage,
+  LoadingText,
+  PageHeader,
+  Panel,
+  Section,
+  StatusMessage,
+} from "./Shared.tsx";
 import {
-  type Entwurf,
-  entwurfVon,
-  leererEntwurf,
-  type Vorlage,
-  VorlageDialog,
-  WebhookFormular,
-} from "./WebhookDialoge.tsx";
+  type Draft,
+  draftFrom,
+  emptyDraft,
+  type Template,
+  TemplateDialog,
+  WebhookForm,
+} from "./WebhookDialogs.tsx";
 
 /** Was Handeln braucht zuerst (gescheitert, wartend), dann die neuesten */
-const rang = { failed: 0, pending: 1, sent: 2 } as const;
-const sortiert = (liste: Delivery[]) =>
-  [...liste].sort(
-    (a, b) => rang[a.status] - rang[b.status] || b.createdAt.localeCompare(a.createdAt),
+const RANK = { failed: 0, pending: 1, sent: 2 } as const;
+const sorted = (list: Delivery[]) =>
+  [...list].sort(
+    (a, b) => RANK[a.status] - RANK[b.status] || b.createdAt.localeCompare(a.createdAt),
   );
 
-type Formular =
-  | { art: "vorlage"; vorlage: Vorlage }
-  | { art: "ziel"; webhook: Webhook | null; entwurf: Entwurf };
+type FormState =
+  | { kind: "template"; template: Template }
+  | { kind: "target"; webhook: Webhook | null; draft: Draft };
 
-export const Weitergabe = () => {
+export const Forwarding = () => {
   const webhooks = createMemo(() => api.webhooks());
   const deliveries = createMemo(() => api.deliveries());
-  const [formular, setFormular] = createSignal<Formular | null>(null);
-  const [hinweis, setHinweis] = createSignal<string | null>(null);
-  const ablauf = aktion();
+  const [form, setForm] = createSignal<FormState | null>(null);
+  const [notice, setNotice] = createSignal<string | null>(null);
+  const action = createAction();
 
-  const neuLaden = () => {
+  const reload = () => {
     refresh(webhooks);
     refresh(deliveries);
-    void ueberblickNeu();
+    void refreshOverview();
   };
-  const ausfuehren = (fn: () => Promise<unknown>) => {
-    setHinweis(null);
-    void ablauf.ausfuehren(fn).then(neuLaden);
+  const runAction = (fn: () => Promise<unknown>) => {
+    setNotice(null);
+    void action.run(fn).then(reload);
   };
-  const fertig = () => {
-    setFormular(null);
-    neuLaden();
+  const done = () => {
+    setForm(null);
+    reload();
   };
 
   return (
     <>
-      <Kopf
-        titel={m.weitergabe_titel()}
-        beschreibung={m.weitergabe_intro()}
-        aktionen={
+      <PageHeader
+        title={m.weitergabe_titel()}
+        description={m.weitergabe_intro()}
+        actions={
           <>
             <Button
               variant="outline"
-              onClick={() => setFormular({ art: "ziel", webhook: null, entwurf: leererEntwurf() })}
+              onClick={() => setForm({ kind: "target", webhook: null, draft: emptyDraft() })}
             >
               <Icon icon={Plus} />
               {m.anderes_ziel()}
             </Button>
             <Button
               variant="outline"
-              onClick={() => setFormular({ art: "vorlage", vorlage: "belegt" })}
+              onClick={() => setForm({ kind: "template", template: "belegt" })}
             >
               <Icon icon={Archive} />
               {m.belegt_anbinden()}
             </Button>
-            <Button onClick={() => setFormular({ art: "vorlage", vorlage: "haben" })}>
+            <Button onClick={() => setForm({ kind: "template", template: "haben" })}>
               <Icon icon={Send} />
               {m.haben_anbinden()}
             </Button>
           </>
         }
       />
-      <Fehler text={ablauf.fehler()} />
-      <Meldung text={hinweis()} />
-      <Loading fallback={<Laedt />}>
-        <Abschnitt titel={m.ziele_titel()}>
-          <Show when={webhooks().data.length > 0} fallback={<Leer>{m.webhooks_leer()}</Leer>}>
-            <Flaeche>
+      <ErrorMessage text={action.error()} />
+      <StatusMessage text={notice()} />
+      <Loading fallback={<LoadingText />}>
+        <Section title={m.ziele_titel()}>
+          <Show when={webhooks().data.length > 0} fallback={<Empty>{m.webhooks_leer()}</Empty>}>
+            <Panel>
               <ul class="divide-y divide-border" aria-label={m.ziele_titel()}>
                 <For each={webhooks().data}>
                   {(webhook) => (
-                    <Ziel
+                    <Target
                       webhook={webhook}
-                      gesperrt={ablauf.laeuft()}
-                      onSenden={() =>
-                        ausfuehren(async () => {
+                      locked={action.running()}
+                      onSend={() =>
+                        runAction(async () => {
                           const { queued } = await api.sendExisting(webhook.id);
-                          setHinweis(
+                          setNotice(
                             m.vorhandene_eingereiht({ anzahl: queued, ziel: webhook.name }),
                           );
                         })
                       }
-                      onBearbeiten={() =>
-                        setFormular({ art: "ziel", webhook, entwurf: entwurfVon(webhook) })
-                      }
+                      onEdit={() => setForm({ kind: "target", webhook, draft: draftFrom(webhook) })}
                     />
                   )}
                 </For>
               </ul>
-            </Flaeche>
+            </Panel>
           </Show>
-        </Abschnitt>
-        <Abschnitt
-          titel={m.zustellungen_titel()}
-          aktion={
-            <Button size="sm" variant="outline" onClick={neuLaden}>
+        </Section>
+        <Section
+          title={m.zustellungen_titel()}
+          action={
+            <Button size="sm" variant="outline" onClick={reload}>
               <Icon icon={RefreshCw} />
               {m.aktualisieren()}
             </Button>
           }
         >
-          <Show when={deliveries().length > 0} fallback={<Leer>{m.zustellungen_leer()}</Leer>}>
+          <Show when={deliveries().length > 0} fallback={<Empty>{m.zustellungen_leer()}</Empty>}>
             <div class="rounded-lg border border-border">
-              <Table beschriftung={m.zustellungen_titel()}>
+              <Table caption={m.zustellungen_titel()}>
                 <Thead>
                   <Tr>
                     <Th class="ps-4">{m.spalte_rechnung()}</Th>
@@ -142,13 +140,13 @@ export const Weitergabe = () => {
                   </Tr>
                 </Thead>
                 <Tbody>
-                  <For each={sortiert(deliveries())}>
+                  <For each={sorted(deliveries())}>
                     {(d) => (
-                      <Zustellung
+                      <DeliveryRow
                         delivery={d}
-                        ziel={webhooks().data.find((w) => w.id === d.webhookId)?.name ?? "–"}
-                        gesperrt={ablauf.laeuft()}
-                        onSenden={() => ausfuehren(() => api.retryDelivery(d.id))}
+                        target={webhooks().data.find((w) => w.id === d.webhookId)?.name ?? "–"}
+                        locked={action.running()}
+                        onSend={() => runAction(() => api.retryDelivery(d.id))}
                       />
                     )}
                   </For>
@@ -156,18 +154,18 @@ export const Weitergabe = () => {
               </Table>
             </div>
           </Show>
-        </Abschnitt>
-        <Show when={formular()}>
+        </Section>
+        <Show when={form()}>
           {(f) => {
-            const aktuell = f();
-            return aktuell.art === "vorlage" ? (
-              <VorlageDialog vorlage={aktuell.vorlage} onFertig={fertig} />
+            const current = f();
+            return current.kind === "template" ? (
+              <TemplateDialog template={current.template} onDone={done} />
             ) : (
-              <WebhookFormular
-                webhook={aktuell.webhook}
-                entwurf={aktuell.entwurf}
+              <WebhookForm
+                webhook={current.webhook}
+                draft={current.draft}
                 placeholders={webhooks().placeholders}
-                onFertig={fertig}
+                onDone={done}
               />
             );
           }}
@@ -177,11 +175,11 @@ export const Weitergabe = () => {
   );
 };
 
-const Ziel = (props: {
+const Target = (props: {
   webhook: Webhook;
-  gesperrt: boolean;
-  onSenden: () => void;
-  onBearbeiten: () => void;
+  locked: boolean;
+  onSend: () => void;
+  onEdit: () => void;
 }) => (
   <li class="grid gap-x-4 gap-y-2 px-4 py-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
     <div class="flex min-w-0 flex-col gap-0.5">
@@ -207,7 +205,7 @@ const Ziel = (props: {
       </span>
     </div>
     <div class="flex flex-wrap items-center gap-1">
-      <Button size="sm" variant="outline" disabled={props.gesperrt} onClick={props.onSenden}>
+      <Button size="sm" variant="outline" disabled={props.locked} onClick={props.onSend}>
         {m.vorhandene_senden()}
       </Button>
       <Button
@@ -215,7 +213,7 @@ const Ziel = (props: {
         variant="icon"
         aria-label={m.bearbeiten_fuer({ name: props.webhook.name })}
         title={m.bearbeiten()}
-        onClick={props.onBearbeiten}
+        onClick={props.onEdit}
       >
         <Icon icon={Pencil} />
       </Button>
@@ -223,11 +221,11 @@ const Ziel = (props: {
   </li>
 );
 
-const Zustellung = (props: {
+const DeliveryRow = (props: {
   delivery: Delivery;
-  ziel: string;
-  gesperrt: boolean;
-  onSenden: () => void;
+  target: string;
+  locked: boolean;
+  onSend: () => void;
 }) => (
   <Tr>
     <Td class="ps-4">
@@ -236,21 +234,22 @@ const Zustellung = (props: {
           {props.delivery.externalInvoiceId}
         </span>
         <span class="text-meta text-muted-foreground whitespace-nowrap">
-          {props.delivery.accountName ?? props.delivery.recipeId} · {datum(props.delivery.date)}
+          {props.delivery.accountName ?? props.delivery.recipeId} ·{" "}
+          {formatDate(props.delivery.date)}
         </span>
       </span>
     </Td>
-    <Td class="whitespace-nowrap">{props.ziel}</Td>
+    <Td class="whitespace-nowrap">{props.target}</Td>
     <Td>
       <DeliveryBadge status={props.delivery.status} />
     </Td>
     <Td class="text-end">{props.delivery.attempts}</Td>
     <Td class="min-w-56 max-w-96 text-muted-foreground">
-      <Antwort delivery={props.delivery} />
+      <DeliveryResponse delivery={props.delivery} />
     </Td>
     <Td class="pe-4 text-end">
       <Show when={props.delivery.status !== "sent"}>
-        <Button size="sm" variant="outline" disabled={props.gesperrt} onClick={props.onSenden}>
+        <Button size="sm" variant="outline" disabled={props.locked} onClick={props.onSend}>
           {m.jetzt_senden()}
         </Button>
       </Show>
@@ -258,14 +257,14 @@ const Zustellung = (props: {
   </Tr>
 );
 
-const Antwort = (props: { delivery: Delivery }) => {
+const DeliveryResponse = (props: { delivery: Delivery }) => {
   const d = () => props.delivery;
-  const naechster = () => m.naechster_versuch({ zeit: zeit(d().nextAttemptAt) });
+  const nextAttempt = () => m.naechster_versuch({ zeit: formatDateTime(d().nextAttemptAt) });
   return (
     <span class="line-clamp-2 break-words" title={d().lastError ?? undefined}>
       {d().status === "sent"
-        ? m.angenommen_am({ zeit: zeit(d().deliveredAt) })
-        : [d().lastError, d().status === "pending" ? naechster() : null]
+        ? m.angenommen_am({ zeit: formatDateTime(d().deliveredAt) })
+        : [d().lastError, d().status === "pending" ? nextAttempt() : null]
             .filter(Boolean)
             .join(" · ")}
     </span>

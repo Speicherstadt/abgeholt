@@ -7,12 +7,12 @@ import { Input } from "../components/input.tsx";
 import { Select } from "../components/select.tsx";
 import { m } from "../paraglide/messages.js";
 import { Markdown } from "./Markdown.tsx";
-import { aktion, Bestaetigung, Fehler } from "./Teile.tsx";
+import { ConfirmDialog, createAction, ErrorMessage } from "./Shared.tsx";
 
 /** Felder ohne Rechtschreibprüfung und Großschreibung: Namen, Tokens, Codes */
-const roh = { spellcheck: false, autocapitalize: "off" } as const;
+const RAW_INPUT = { spellcheck: false, autocapitalize: "off" } as const;
 
-const AutoLogin = (props: { gespeichert: (name: string) => string | undefined }) => (
+const AutoLogin = (props: { savedHint: (name: string) => string | undefined }) => (
   <fieldset class="flex flex-col gap-3 rounded-lg border border-border p-4">
     <legend class="px-1 font-medium">{m.auto_login_titel()}</legend>
     <p class="text-muted-foreground">{m.auto_login_hinweis()}</p>
@@ -20,44 +20,44 @@ const AutoLogin = (props: { gespeichert: (name: string) => string | undefined })
       label={m.feld_benutzer()}
       name="secret:login.username"
       autocomplete="off"
-      {...roh}
-      hinweis={props.gespeichert("login.username")}
+      {...RAW_INPUT}
+      hint={props.savedHint("login.username")}
     />
     <Input
       label={m.feld_passwort()}
       name="secret:login.password"
       type="password"
       autocomplete="new-password"
-      hinweis={props.gespeichert("login.password")}
+      hint={props.savedHint("login.password")}
     />
     <Input
       label={m.feld_totp()}
       name="secret:login.totp"
       type="password"
       autocomplete="off"
-      {...roh}
-      hinweis={props.gespeichert("login.totp") ?? m.totp_hinweis()}
+      {...RAW_INPUT}
+      hint={props.savedHint("login.totp") ?? m.totp_hinweis()}
     />
   </fieldset>
 );
 
-export const KontoFormular = (props: {
+export const AccountForm = (props: {
   recipes: Recipe[];
   account: Account | null;
   /** Aus dem Katalog vorgewählt */
   recipeId?: string;
-  onFertig: () => void;
+  onDone: () => void;
 }) => {
   const [recipeId, setRecipeId] = createSignal(
     props.account?.recipeId ?? props.recipeId ?? props.recipes[0]?.id ?? "",
   );
   const recipe = () => props.recipes.find((r) => r.id === recipeId());
-  const [loeschenFragen, setLoeschenFragen] = createSignal(false);
-  const speichern = aktion();
-  const gespeichert = (name: string) =>
+  const [confirmDelete, setConfirmDelete] = createSignal(false);
+  const save = createAction();
+  const savedHint = (name: string) =>
     props.account?.secretNames.includes(name) ? m.gespeichert_loeschbar() : undefined;
 
-  const absenden = async (event: SubmitEvent) => {
+  const submit = async (event: SubmitEvent) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget as HTMLFormElement);
     const secrets = Object.fromEntries(
@@ -66,41 +66,41 @@ export const KontoFormular = (props: {
         .map(([k, v]) => [k.slice("secret:".length), String(v)]),
     );
     const name = String(form.get("name")).trim();
-    const ok = await speichern.ausfuehren(() =>
+    const ok = await save.run(() =>
       props.account
         ? api.updateAccount(props.account.id, { name, secrets })
         : api.createAccount({ recipeId: recipeId(), name, secrets }),
     );
-    if (ok) props.onFertig();
+    if (ok) props.onDone();
   };
 
   return (
     <Dialog
-      offen
-      titel={props.account ? m.konto_bearbeiten() : m.konto_anlegen()}
-      onSchliessen={props.onFertig}
-      aktionen={
+      open
+      title={props.account ? m.konto_bearbeiten() : m.konto_anlegen()}
+      onClose={props.onDone}
+      actions={
         <>
           <Show when={props.account}>
             <Button
               variant="ghost"
               class="me-auto text-danger"
-              onClick={() => setLoeschenFragen(true)}
+              onClick={() => setConfirmDelete(true)}
             >
               {m.loeschen()}
             </Button>
           </Show>
-          <Button variant="outline" onClick={props.onFertig}>
+          <Button variant="outline" onClick={props.onDone}>
             {m.abbrechen()}
           </Button>
-          <Button type="submit" form="konto-formular" disabled={speichern.laeuft()}>
+          <Button type="submit" form="konto-formular" disabled={save.running()}>
             {m.speichern()}
           </Button>
         </>
       }
     >
-      <form id="konto-formular" class="flex flex-col gap-4" onSubmit={absenden}>
-        <Fehler text={speichern.fehler()} />
+      <form id="konto-formular" class="flex flex-col gap-4" onSubmit={submit}>
+        <ErrorMessage text={save.error()} />
         <Select
           label={m.feld_rezept()}
           name="recipeId"
@@ -119,14 +119,14 @@ export const KontoFormular = (props: {
           label={m.feld_name()}
           name="name"
           required
-          {...roh}
+          {...RAW_INPUT}
           value={props.account?.name ?? recipe()?.name ?? ""}
         />
         <Show when={recipe()?.kind === "browser"}>
           <p class="text-muted-foreground">{m.browser_hinweis()}</p>
         </Show>
         <Show when={recipe()?.autoLogin}>
-          <AutoLogin gespeichert={gespeichert} />
+          <AutoLogin savedHint={savedHint} />
         </Show>
         <For each={recipe()?.secrets ?? []}>
           {(s) => (
@@ -135,9 +135,9 @@ export const KontoFormular = (props: {
               name={`secret:${s.name}`}
               type="password"
               autocomplete="off"
-              {...roh}
+              {...RAW_INPUT}
               required={!props.account}
-              hinweis={props.account?.secretNames.includes(s.name) ? m.gespeichert() : undefined}
+              hint={props.account?.secretNames.includes(s.name) ? m.gespeichert() : undefined}
             />
           )}
         </For>
@@ -150,16 +150,16 @@ export const KontoFormular = (props: {
           )}
         </Show>
       </form>
-      <Show when={loeschenFragen() && props.account}>
+      <Show when={confirmDelete() && props.account}>
         {(account) => (
-          <Bestaetigung
-            titel={m.konto_loeschen_titel()}
+          <ConfirmDialog
+            title={m.konto_loeschen_titel()}
             text={m.konto_loeschen_frage({ name: account().name })}
-            knopf={m.loeschen()}
-            onNein={() => setLoeschenFragen(false)}
-            onJa={async () => {
+            confirmLabel={m.loeschen()}
+            onCancel={() => setConfirmDelete(false)}
+            onConfirm={async () => {
               await api.deleteAccount(account().id);
-              props.onFertig();
+              props.onDone();
             }}
           />
         )}

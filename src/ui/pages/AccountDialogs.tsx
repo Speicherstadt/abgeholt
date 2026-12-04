@@ -1,12 +1,12 @@
 /** Ergebnis, Protokoll, Anmeldung und Code-Abfrage eines Kontos. */
 import { createMemo, For, Loading, Show } from "solid-js";
-import { type Account, api, datum, type Run, zeit } from "../api.ts";
+import { type Account, api, formatDate, formatDateTime, type Run } from "../api.ts";
 import { Badge } from "../components/badge.tsx";
 import { Button } from "../components/button.tsx";
 import { Dialog } from "../components/dialog.tsx";
 import { Input } from "../components/input.tsx";
 import { m } from "../paraglide/messages.js";
-import { aktion, Fehler, Laedt, Leer, RunBadge } from "./Teile.tsx";
+import { createAction, Empty, ErrorMessage, LoadingText, RunBadge } from "./Shared.tsx";
 
 /** Ergebnis eines Abrufs in einem Satz; ein Fehler nennt den Schritt */
 export const RunSummary = (props: { run: Run }) => (
@@ -32,14 +32,14 @@ export const RunSummary = (props: { run: Run }) => (
   </Show>
 );
 
-const Lauf = (props: { run: Run }) => (
+const RunEntry = (props: { run: Run }) => (
   <li class="flex flex-col gap-1.5 py-3 first:pt-0 last:pb-0">
     <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
       <RunBadge status={props.run.status} />
-      <span class="font-medium tabular-nums">{zeit(props.run.startedAt)}</span>
+      <span class="font-medium tabular-nums">{formatDateTime(props.run.startedAt)}</span>
       <span class="text-meta text-muted-foreground">
         <span translate="no">v{props.run.recipeVersion}</span> ·{" "}
-        {m.abruf_ab({ datum: datum(props.run.since) })}
+        {m.abruf_ab({ datum: formatDate(props.run.since) })}
       </span>
     </div>
     <RunSummary run={props.run} />
@@ -69,24 +69,24 @@ const Lauf = (props: { run: Run }) => (
   </li>
 );
 
-export const Protokoll = (props: { account: Account; onSchliessen: () => void }) => {
+export const RunLog = (props: { account: Account; onClose: () => void }) => {
   const runs = createMemo(() => api.runs(props.account.id));
   return (
     <Dialog
-      offen
-      breite="breit"
-      titel={m.protokoll_titel({ name: props.account.name })}
-      onSchliessen={props.onSchliessen}
-      aktionen={
-        <Button variant="outline" onClick={props.onSchliessen}>
+      open
+      width="wide"
+      title={m.protokoll_titel({ name: props.account.name })}
+      onClose={props.onClose}
+      actions={
+        <Button variant="outline" onClick={props.onClose}>
           {m.schliessen()}
         </Button>
       }
     >
-      <Loading fallback={<Laedt />}>
-        <Show when={runs().length > 0} fallback={<Leer>{m.abrufe_leer()}</Leer>}>
+      <Loading fallback={<LoadingText />}>
+        <Show when={runs().length > 0} fallback={<Empty>{m.abrufe_leer()}</Empty>}>
           <ol class="flex flex-col divide-y divide-border">
-            <For each={runs()}>{(run) => <Lauf run={run} />}</For>
+            <For each={runs()}>{(run) => <RunEntry run={run} />}</For>
           </ol>
         </Show>
       </Loading>
@@ -95,21 +95,21 @@ export const Protokoll = (props: { account: Account; onSchliessen: () => void })
 };
 
 /** Stand der Anmeldung: API-Token, Sitzung vom …, nicht angemeldet oder Fenster offen */
-export const Anmeldung = (props: { account: Account; browser: boolean }) => (
+export const LoginState = (props: { account: Account; browser: boolean }) => (
   <Show
     when={props.browser}
     fallback={<span class="text-muted-foreground">{m.anmeldung_api()}</span>}
   >
     <Show
       when={props.account.login?.status !== "open"}
-      fallback={<Badge ton="warning">{m.fenster_offen()}</Badge>}
+      fallback={<Badge tone="warning">{m.fenster_offen()}</Badge>}
     >
       <span class="flex min-w-0 flex-col">
         <Show
           when={props.account.sessionSavedAt}
           fallback={<span class="text-muted-foreground">{m.nicht_angemeldet()}</span>}
         >
-          {(seit) => <span>{m.sitzung_vom({ zeit: zeit(seit()) })}</span>}
+          {(since) => <span>{m.sitzung_vom({ zeit: formatDateTime(since()) })}</span>}
         </Show>
         <Show when={props.account.login?.message}>
           {(text) => <span class="text-meta text-danger">{text()}</span>}
@@ -129,34 +129,33 @@ export const CodeDialog = (props: {
   runId: string;
   promptId: string;
   label: string | null;
-  onSpaeter: () => void;
-  onFertig: () => void;
+  onLater: () => void;
+  onDone: () => void;
 }) => {
-  const senden = aktion();
-  const absenden = async (event: SubmitEvent) => {
+  const send = createAction();
+  const submit = async (event: SubmitEvent) => {
     event.preventDefault();
     const code = String(new FormData(event.currentTarget as HTMLFormElement).get("code") ?? "");
-    if (await senden.ausfuehren(() => api.answer(props.runId, props.promptId, code.trim())))
-      props.onFertig();
+    if (await send.run(() => api.answer(props.runId, props.promptId, code.trim()))) props.onDone();
   };
   return (
     <Dialog
-      offen
-      titel={m.eingabe_noetig({ name: props.name })}
-      onSchliessen={props.onSpaeter}
-      aktionen={
+      open
+      title={m.eingabe_noetig({ name: props.name })}
+      onClose={props.onLater}
+      actions={
         <>
-          <Button variant="outline" onClick={props.onSpaeter}>
+          <Button variant="outline" onClick={props.onLater}>
             {m.spaeter()}
           </Button>
-          <Button type="submit" form="code-formular" disabled={senden.laeuft()}>
+          <Button type="submit" form="code-formular" disabled={send.running()}>
             {m.senden()}
           </Button>
         </>
       }
     >
-      <form id="code-formular" class="flex flex-col gap-3" onSubmit={absenden}>
-        <Fehler text={senden.fehler()} />
+      <form id="code-formular" class="flex flex-col gap-3" onSubmit={submit}>
+        <ErrorMessage text={send.error()} />
         <Input
           label={props.label ?? m.feld_code()}
           name="code"

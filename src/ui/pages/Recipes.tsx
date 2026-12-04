@@ -6,50 +6,57 @@ import type { JSX } from "@solidjs/web";
 import { Code, Globe, Plug, Plus, Search, Sparkles, Trash2, Wrench } from "lucide";
 import { createMemo, createSignal, For, Loading, Show } from "solid-js";
 import { api, type Recipe } from "../api.ts";
+import { hue, matches, shortDescription } from "../catalog.ts";
 import { Badge } from "../components/badge.tsx";
 import { Button } from "../components/button.tsx";
 import { cn } from "../components/cn.ts";
 import { Dialog } from "../components/dialog.tsx";
 import { Icon } from "../components/icon.tsx";
 import { Input } from "../components/input.tsx";
-import { farbton, kurzbeschreibung, passt } from "../katalog.ts";
-import { geheZu, kontoAnlegenFuer } from "../navigation.ts";
+import { createAccountFor, goTo } from "../navigation.ts";
 import { m } from "../paraglide/messages.js";
-import { Einreichen } from "./Einreichen.tsx";
 import { Markdown } from "./Markdown.tsx";
-import { aktion, Bestaetigung, Fehler, Kopf, Kopierfeld, Laedt } from "./Teile.tsx";
+import {
+  ConfirmDialog,
+  CopyField,
+  createAction,
+  ErrorMessage,
+  LoadingText,
+  PageHeader,
+} from "./Shared.tsx";
+import { Submission } from "./Submission.tsx";
 
-type Filter = "alle" | "genutzt" | "eigene" | "browser" | "api";
+type Filter = "all" | "used" | "own" | "browser" | "api";
 
-const FILTER: { wert: Filter; name: () => string }[] = [
-  { wert: "alle", name: m.filter_alle },
-  { wert: "genutzt", name: m.filter_genutzt },
-  { wert: "eigene", name: m.filter_eigene },
-  { wert: "browser", name: m.art_browser },
-  { wert: "api", name: m.art_api },
+const FILTERS: { value: Filter; name: () => string }[] = [
+  { value: "all", name: m.filter_alle },
+  { value: "used", name: m.filter_genutzt },
+  { value: "own", name: m.filter_eigene },
+  { value: "browser", name: m.art_browser },
+  { value: "api", name: m.art_api },
 ];
 
 // i18n-ignore: Adresse des Repos
-const QUELLTEXT = "https://github.com/Speicherstadt/abgeholt/tree/main/recipes/";
+const SOURCE_URL = "https://github.com/Speicherstadt/abgeholt/tree/main/recipes/";
 
-export const Rezepte = () => {
+export const Recipes = () => {
   const recipes = createMemo(() => api.recipes());
   const accounts = createMemo(() => api.accounts());
-  const [suche, setSuche] = createSignal("");
-  const [filter, setFilter] = createSignal<Filter>("alle");
-  const [offen, setOffen] = createSignal<Recipe | null>(null);
-  const [erstellen, setErstellen] = createSignal<string | null>(null);
+  const [query, setQuery] = createSignal("");
+  const [filter, setFilter] = createSignal<Filter>("all");
+  const [openRecipe, setOpenRecipe] = createSignal<Recipe | null>(null);
+  const [createFor, setCreateFor] = createSignal<string | null>(null);
 
-  const konten = (id: string) => accounts().filter((a) => a.recipeId === id).length;
-  const treffer = () =>
+  const accountCount = (id: string) => accounts().filter((a) => a.recipeId === id).length;
+  const filtered = () =>
     recipes()
-      .data.filter((r) => passt(r, suche()))
+      .data.filter((r) => matches(r, query()))
       .filter((r) =>
-        filter() === "genutzt"
-          ? konten(r.id) > 0
-          : filter() === "eigene"
+        filter() === "used"
+          ? accountCount(r.id) > 0
+          : filter() === "own"
             ? r.herkunft === "eigen"
-            : filter() === "alle"
+            : filter() === "all"
               ? true
               : r.kind === filter(),
       )
@@ -57,11 +64,11 @@ export const Rezepte = () => {
 
   return (
     <>
-      <Kopf
-        titel={m.rezepte_titel()}
-        beschreibung={m.rezepte_intro()}
-        aktionen={
-          <Button onClick={() => setErstellen(suche())}>
+      <PageHeader
+        title={m.rezepte_titel()}
+        description={m.rezepte_intro()}
+        actions={
+          <Button onClick={() => setCreateFor(query())}>
             <Icon icon={Plus} />
             {m.rezept_erstellen()}
           </Button>
@@ -76,9 +83,9 @@ export const Rezepte = () => {
           />
           <input
             type="search"
-            value={suche()}
+            value={query()}
             placeholder={m.katalog_suche_platzhalter()}
-            onInput={(e) => setSuche(e.currentTarget.value)}
+            onInput={(e) => setQuery(e.currentTarget.value)}
             class="h-9 w-full min-w-0 rounded-md border border-control-border bg-background ps-9 pe-3 outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-foreground max-md:h-11"
           />
         </label>
@@ -86,15 +93,15 @@ export const Rezepte = () => {
           aria-label={m.katalog_filter()}
           class="grid grid-cols-5 gap-0.5 rounded-md border border-border bg-background p-0.5"
         >
-          <For each={FILTER}>
+          <For each={FILTERS}>
             {(f) => (
               <button
                 type="button"
-                aria-pressed={filter() === f.wert ? "true" : "false"}
-                onClick={() => setFilter(f.wert)}
+                aria-pressed={filter() === f.value ? "true" : "false"}
+                onClick={() => setFilter(f.value)}
                 class={cn(
                   "h-7 whitespace-nowrap rounded-sm px-3 text-meta transition-colors focus-visible:outline-2 focus-visible:outline-foreground max-md:h-10",
-                  filter() === f.wert
+                  filter() === f.value
                     ? "bg-accent text-foreground"
                     : "text-muted-foreground hover:text-foreground",
                 )}
@@ -105,23 +112,23 @@ export const Rezepte = () => {
           </For>
         </fieldset>
       </div>
-      <Loading fallback={<Laedt />}>
+      <Loading fallback={<LoadingText />}>
         <For each={recipes().errors}>
-          {(e) => <Fehler text={m.rezept_nicht_geladen({ id: e.id, meldung: e.message })} />}
+          {(e) => <ErrorMessage text={m.rezept_nicht_geladen({ id: e.id, meldung: e.message })} />}
         </For>
-        <Show when={treffer().length === 0 && suche().trim()}>
+        <Show when={filtered().length === 0 && query().trim()}>
           <p class="text-muted-foreground" role="status">
-            {m.katalog_keine_treffer({ suche: suche().trim() })}
+            {m.katalog_keine_treffer({ suche: query().trim() })}
           </p>
         </Show>
         <ul class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          <For each={treffer()}>
+          <For each={filtered()}>
             {(recipe) => (
               <li>
-                <Karte
+                <Card
                   recipe={recipe}
-                  konten={konten(recipe.id)}
-                  onOeffnen={() => setOffen(recipe)}
+                  accountCount={accountCount(recipe.id)}
+                  onOpen={() => setOpenRecipe(recipe)}
                 />
               </li>
             )}
@@ -129,7 +136,7 @@ export const Rezepte = () => {
           <li>
             <button
               type="button"
-              onClick={() => setErstellen(suche())}
+              onClick={() => setCreateFor(query())}
               class="flex h-full min-h-32 w-full flex-col items-start justify-center gap-1.5 rounded-lg border border-dashed border-border p-4 text-start transition-colors hover:border-foreground/30 hover:bg-accent/50 focus-visible:outline-2 focus-visible:outline-foreground"
             >
               <span class="flex items-center gap-2 font-semibold">
@@ -141,92 +148,96 @@ export const Rezepte = () => {
           </li>
         </ul>
       </Loading>
-      <Show when={offen()}>
+      <Show when={openRecipe()}>
         {(r) => (
-          <Details recipe={r()} konten={konten(r().id)} onSchliessen={() => setOffen(null)} />
+          <Details
+            recipe={r()}
+            accountCount={accountCount(r().id)}
+            onClose={() => setOpenRecipe(null)}
+          />
         )}
       </Show>
-      <Show when={erstellen() !== null}>
-        <Erstellen portal={erstellen() ?? ""} onSchliessen={() => setErstellen(null)} />
+      <Show when={createFor() !== null}>
+        <CreateRecipe portal={createFor() ?? ""} onClose={() => setCreateFor(null)} />
       </Show>
     </>
   );
 };
 
 /** Kachel mit dem Anfangsbuchstaben, in einem Farbton je Rezept */
-const Kachel = (props: { recipe: Recipe; gross?: boolean }) => (
+const Tile = (props: { recipe: Recipe; large?: boolean }) => (
   <span
     aria-hidden="true"
     style={{
-      "background-color": `oklch(var(--kachel-grund) ${farbton(props.recipe.id)})`,
-      color: `oklch(var(--kachel-schrift) ${farbton(props.recipe.id)})`,
+      "background-color": `oklch(var(--kachel-grund) ${hue(props.recipe.id)})`,
+      color: `oklch(var(--kachel-schrift) ${hue(props.recipe.id)})`,
     }}
     class={cn(
       "flex shrink-0 items-center justify-center rounded-lg font-semibold",
-      props.gross ? "size-12 text-marke" : "size-10 text-titel",
+      props.large ? "size-12 text-marke" : "size-10 text-titel",
     )}
   >
     {props.recipe.name.slice(0, 1).toUpperCase()}
   </span>
 );
 
-const Merkmale = (props: { recipe: Recipe; konten: number; alle?: boolean }) => (
+const RecipeBadges = (props: { recipe: Recipe; accountCount: number; full?: boolean }) => (
   <span class="flex flex-wrap items-center gap-1.5">
     <Badge>
       <Icon icon={props.recipe.kind === "api" ? Plug : Globe} size={12} />
       {props.recipe.kind === "api" ? m.art_api() : m.art_browser()}
     </Badge>
     <Show when={props.recipe.herkunft === "eigen"}>
-      <Badge ton="warning">
+      <Badge tone="warning">
         <Icon icon={Wrench} size={12} />
         {m.katalog_eigen()}
       </Badge>
     </Show>
-    <Show when={props.konten > 0}>
-      <Badge ton="success">{m.filter_genutzt()}</Badge>
+    <Show when={props.accountCount > 0}>
+      <Badge tone="success">{m.filter_genutzt()}</Badge>
     </Show>
-    <Show when={props.alle && props.recipe.autoLogin}>
+    <Show when={props.full && props.recipe.autoLogin}>
       <Badge>{m.katalog_auto_login()}</Badge>
     </Show>
   </span>
 );
 
-const Karte = (props: { recipe: Recipe; konten: number; onOeffnen: () => void }) => (
+const Card = (props: { recipe: Recipe; accountCount: number; onOpen: () => void }) => (
   <button
     type="button"
-    onClick={props.onOeffnen}
+    onClick={props.onOpen}
     class="flex h-full w-full flex-col gap-3 rounded-lg border border-border p-4 text-start transition-colors hover:border-foreground/30 hover:bg-accent/50 focus-visible:outline-2 focus-visible:outline-foreground"
   >
     <span class="flex items-start gap-3">
-      <Kachel recipe={props.recipe} />
+      <Tile recipe={props.recipe} />
       <span class="flex min-w-0 flex-1 flex-col gap-1">
         <span class="truncate font-semibold text-titel">{props.recipe.name}</span>
-        <Merkmale recipe={props.recipe} konten={props.konten} />
+        <RecipeBadges recipe={props.recipe} accountCount={props.accountCount} />
       </span>
     </span>
-    <span class="line-clamp-2 text-muted-foreground">{kurzbeschreibung(props.recipe.readme)}</span>
+    <span class="line-clamp-2 text-muted-foreground">{shortDescription(props.recipe.readme)}</span>
   </button>
 );
 
-const Details = (props: { recipe: Recipe; konten: number; onSchliessen: () => void }) => {
-  const eigen = () => props.recipe.herkunft === "eigen";
-  const [quelle, setQuelle] = createSignal<string | null>(null);
-  const [loeschenFragen, setLoeschenFragen] = createSignal(false);
-  const laden = aktion();
+const Details = (props: { recipe: Recipe; accountCount: number; onClose: () => void }) => {
+  const isOwn = () => props.recipe.herkunft === "eigen";
+  const [source, setSource] = createSignal<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = createSignal(false);
+  const sourceAction = createAction();
   return (
     <Dialog
-      offen
-      breite="breit"
-      titel={props.recipe.name}
-      onSchliessen={props.onSchliessen}
-      aktionen={
+      open
+      width="wide"
+      title={props.recipe.name}
+      onClose={props.onClose}
+      actions={
         <>
           <Show
-            when={eigen()}
+            when={isOwn()}
             fallback={
               <a
                 class="me-auto self-center text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-                href={`${QUELLTEXT}${props.recipe.id}`}
+                href={`${SOURCE_URL}${props.recipe.id}`}
                 target="_blank"
                 rel="noopener"
               >
@@ -237,26 +248,26 @@ const Details = (props: { recipe: Recipe; konten: number; onSchliessen: () => vo
             <div class="me-auto flex gap-2">
               <Button
                 variant="outline"
-                disabled={laden.laeuft()}
+                disabled={sourceAction.running()}
                 onClick={() =>
-                  void laden.ausfuehren(async () =>
-                    setQuelle(quelle() ? null : (await api.recipeSource(props.recipe.id)).quelle),
+                  void sourceAction.run(async () =>
+                    setSource(source() ? null : (await api.recipeSource(props.recipe.id)).quelle),
                   )
                 }
               >
                 <Icon icon={Code} />
-                {quelle() ? m.katalog_quelltext_aus() : m.katalog_quelltext()}
+                {source() ? m.katalog_quelltext_aus() : m.katalog_quelltext()}
               </Button>
-              <Button variant="outline" onClick={() => setLoeschenFragen(true)}>
+              <Button variant="outline" onClick={() => setConfirmDelete(true)}>
                 <Icon icon={Trash2} />
                 {m.loeschen()}
               </Button>
             </div>
           </Show>
-          <Button variant="outline" onClick={props.onSchliessen}>
+          <Button variant="outline" onClick={props.onClose}>
             {m.schliessen()}
           </Button>
-          <Button onClick={() => kontoAnlegenFuer(props.recipe.id)}>
+          <Button onClick={() => createAccountFor(props.recipe.id)}>
             <Icon icon={Plus} />
             {m.konto_anlegen()}
           </Button>
@@ -265,22 +276,22 @@ const Details = (props: { recipe: Recipe; konten: number; onSchliessen: () => vo
     >
       <div class="flex flex-col gap-4">
         <div class="flex items-center gap-3">
-          <Kachel recipe={props.recipe} gross />
+          <Tile recipe={props.recipe} large />
           <div class="flex min-w-0 flex-col gap-1">
-            <Merkmale recipe={props.recipe} konten={props.konten} alle />
+            <RecipeBadges recipe={props.recipe} accountCount={props.accountCount} full />
             <span class="font-mono text-meta text-muted-foreground" translate="no">
               {props.recipe.id} · v{props.recipe.version}
             </span>
           </div>
         </div>
-        <Show when={eigen()}>
+        <Show when={isOwn()}>
           <p class="rounded-md bg-warning-surface px-3 py-2 text-warning">
             {m.katalog_eigen_hinweis()}
           </p>
         </Show>
-        <Fehler text={laden.fehler()} />
-        <Show when={eigen()}>
-          <Einreichen id={props.recipe.id} />
+        <ErrorMessage text={sourceAction.error()} />
+        <Show when={isOwn()}>
+          <Submission id={props.recipe.id} />
         </Show>
         <Show when={props.recipe.hosts.length > 0}>
           <p class="text-meta text-muted-foreground">
@@ -291,7 +302,7 @@ const Details = (props: { recipe: Recipe; konten: number; onSchliessen: () => vo
           </p>
         </Show>
         <Show
-          when={quelle()}
+          when={source()}
           fallback={
             <Show when={props.recipe.readme}>{(readme) => <Markdown text={readme()} />}</Show>
           }
@@ -306,13 +317,13 @@ const Details = (props: { recipe: Recipe; konten: number; onSchliessen: () => vo
           )}
         </Show>
       </div>
-      <Show when={loeschenFragen()}>
-        <Bestaetigung
-          titel={m.katalog_loeschen_titel({ name: props.recipe.name })}
+      <Show when={confirmDelete()}>
+        <ConfirmDialog
+          title={m.katalog_loeschen_titel({ name: props.recipe.name })}
           text={m.katalog_loeschen_text()}
-          knopf={m.loeschen()}
-          onNein={() => setLoeschenFragen(false)}
-          onJa={async () => {
+          confirmLabel={m.loeschen()}
+          onCancel={() => setConfirmDelete(false)}
+          onConfirm={async () => {
             await api.deleteRecipe(props.recipe.id);
             location.reload();
           }}
@@ -323,73 +334,70 @@ const Details = (props: { recipe: Recipe; konten: number; onSchliessen: () => vo
 };
 
 /** Der Weg zum eigenen Rezept: Agent verbinden, Auftrag geben, im Fenster anmelden */
-const Erstellen = (props: { portal: string; onSchliessen: () => void }) => {
+const CreateRecipe = (props: { portal: string; onClose: () => void }) => {
   const [portal, setPortal] = createSignal(props.portal);
-  const [kopiert, setKopiert] = createSignal(false);
-  const auftrag = () =>
-    m.erstellen_auftrag({ portal: portal().trim() || m.erstellen_portal_leer() });
+  const [copied, setCopied] = createSignal(false);
+  const task = () => m.erstellen_auftrag({ portal: portal().trim() || m.erstellen_portal_leer() });
   return (
     <Dialog
-      offen
-      titel={m.erstellen_titel()}
-      onSchliessen={props.onSchliessen}
-      aktionen={
-        <Button variant="outline" onClick={props.onSchliessen}>
+      open
+      title={m.erstellen_titel()}
+      onClose={props.onClose}
+      actions={
+        <Button variant="outline" onClick={props.onClose}>
           {m.schliessen()}
         </Button>
       }
     >
       <ol class="flex flex-col gap-5">
-        <Schritt nummer={1}>
+        <Step number={1}>
           <span>{m.erstellen_schritt_1()}</span>
           <Button
             size="sm"
             variant="outline"
             onClick={() => {
-              props.onSchliessen();
-              geheZu("einstellungen", "ki");
+              props.onClose();
+              goTo("einstellungen", "ki");
             }}
           >
             {m.erstellen_zugang()}
           </Button>
-        </Schritt>
-        <Schritt nummer={2}>
+        </Step>
+        <Step number={2}>
           <Input
             class="w-full"
             label={m.erstellen_portal()}
-            hinweis={m.erstellen_portal_hinweis()}
+            hint={m.erstellen_portal_hinweis()}
             value={portal()}
             spellcheck={false}
             autocapitalize="off"
             onInput={(e) => {
               setPortal(e.currentTarget.value);
-              setKopiert(false);
+              setCopied(false);
             }}
           />
-          <Kopierfeld
+          <CopyField
             label={m.erstellen_schritt_2()}
-            text={auftrag()}
-            fliesstext
-            kopiert={kopiert()}
-            onKopieren={() =>
-              void navigator.clipboard.writeText(auftrag()).then(() => setKopiert(true))
-            }
+            text={task()}
+            prose
+            copied={copied()}
+            onCopy={() => void navigator.clipboard.writeText(task()).then(() => setCopied(true))}
           />
-        </Schritt>
-        <Schritt nummer={3}>{m.erstellen_schritt_3()}</Schritt>
-        <Schritt nummer={4}>{m.erstellen_schritt_4()}</Schritt>
+        </Step>
+        <Step number={3}>{m.erstellen_schritt_3()}</Step>
+        <Step number={4}>{m.erstellen_schritt_4()}</Step>
       </ol>
     </Dialog>
   );
 };
 
-const Schritt = (props: { nummer: number; children: JSX.Element }) => (
+const Step = (props: { number: number; children: JSX.Element }) => (
   <li class="flex gap-3">
     <span
       aria-hidden="true"
       class="flex size-6 shrink-0 items-center justify-center rounded-full bg-accent font-semibold text-meta tabular-nums"
     >
-      {props.nummer}
+      {props.number}
     </span>
     <div class="flex min-w-0 flex-1 flex-col items-start gap-3 pt-0.5">{props.children}</div>
   </li>
