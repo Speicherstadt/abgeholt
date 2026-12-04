@@ -59,7 +59,7 @@ const getInvoicesIdFile = createRoute({
   },
 });
 
-export function registerRechnungen(api: OpenAPIHono, service: Service) {
+export function registerInvoices(api: OpenAPIHono, service: Service) {
   api.openapi(getInvoices, (c) => c.json(service.listInvoices(c.req.valid("query")), 200));
   api.openapi(getInvoicesId, (c) => c.json(service.getInvoice(c.req.valid("param").id), 200));
   api.openapi(getInvoicesIdFile, async (c) => {

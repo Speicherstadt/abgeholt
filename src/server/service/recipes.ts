@@ -13,12 +13,12 @@ export function listRecipes(c: Ctx) {
     autoLogin: recipe.kind === "browser" && typeof recipe.login === "function",
     readme,
     /** eigen: im Datenordner, von dir oder deinem Agenten; überdeckt ein eingebautes gleicher Kennung */
-    herkunft: (c.state.eigene.has(recipe.id) ? "eigen" : "eingebaut") as "eigen" | "eingebaut",
+    herkunft: (c.state.own.has(recipe.id) ? "eigen" : "eingebaut") as "eigen" | "eingebaut",
     hosts: recipe.hosts ?? [],
   }));
 }
 
 /** Ladefehler: eingebaute beim Start, eigene beim letzten Laden */
 export function recipeErrors(c: Ctx) {
-  return [...(c.options.recipeErrors ?? []), ...c.state.eigeneFehler];
+  return [...(c.options.recipeErrors ?? []), ...c.state.ownErrors];
 }

@@ -8,7 +8,7 @@ export type Db = ReturnType<typeof openDb>;
 
 const repoMigrations = join(import.meta.dirname, "../../../drizzle");
 
-/** `migrationsFolder`: in der App als eine Datei der entpackte Ordner (src/server/eingebettet.ts) */
+/** `migrationsFolder`: in der App als eine Datei der entpackte Ordner (src/server/embedded.ts) */
 export function openDb(file: string, migrationsFolder = repoMigrations) {
   const sqlite = new Database(file, { create: true, strict: true });
   sqlite.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;");

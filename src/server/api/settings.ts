@@ -120,7 +120,7 @@ const putSettingsWindow = createRoute({
   responses: { 200: json(WindowSettings), ...errors },
 });
 
-export function registerEinstellungen(api: OpenAPIHono, service: Service) {
+export function registerSettings(api: OpenAPIHono, service: Service) {
   api.openapi(getSettingsMail, async (c) =>
     c.json({ data: await service.getMailSettings(), presets: mailPresets }, 200),
   );

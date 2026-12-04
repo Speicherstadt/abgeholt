@@ -16,7 +16,8 @@
   "sicherheit": [
     "^src/server/secrets\\.ts$",
     "^src/server/api\\.ts$",
-    "^src/server/service/zugang\\.ts$"
+    "^src/server/service/access\\.ts$",
+    "^src/server/access-guard\\.ts$"
   ],
   "grosseDateien": ".checks/large-files.txt"
 }

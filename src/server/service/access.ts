@@ -18,7 +18,7 @@ export type TokenScope = (typeof TOKEN_SCOPES)[number];
 
 const TOKEN_PREFIX = "abg_";
 /** So viele Aufrufe merkt sich das Protokoll */
-const PROTOKOLL = 50;
+const CALL_LOG_LIMIT = 50;
 
 interface Token {
   id: string;
@@ -32,7 +32,7 @@ interface Token {
   revokedAt: string | null;
 }
 
-export interface Aufruf {
+export interface Call {
   at: string;
   tokenId: string;
   /** Werkzeug (MCP) oder Methode und Pfad (REST) */
@@ -41,10 +41,10 @@ export interface Aufruf {
   ms: number;
 }
 
-interface Zugang {
+interface AccessState {
   enabled: boolean;
   tokens: Token[];
-  calls: Aufruf[];
+  calls: Call[];
 }
 
 export interface Access {
@@ -55,15 +55,15 @@ export interface Access {
 
 const hash = (token: string) => createHash("sha256").update(token).digest("hex");
 
-async function laden(c: Ctx): Promise<Zugang> {
+async function load(c: Ctx): Promise<AccessState> {
   const row = c.db.select().from(settings).where(eq(settings.key, "zugang")).get();
   if (!row) return { enabled: false, tokens: [], calls: [] };
   const { daten } = await c.cipher.decrypt(row.valueCiphertext);
-  return JSON.parse(daten ?? "{}") as Zugang;
+  return JSON.parse(daten ?? "{}") as AccessState;
 }
 
-async function speichern(c: Ctx, zugang: Zugang) {
-  const valueCiphertext = await c.cipher.encrypt({ daten: JSON.stringify(zugang) });
+async function save(c: Ctx, state: AccessState) {
+  const valueCiphertext = await c.cipher.encrypt({ daten: JSON.stringify(state) });
   c.db
     .insert(settings)
     .values({ key: "zugang", valueCiphertext, updatedAt: c.iso() })
@@ -75,18 +75,18 @@ const tokenView = ({ hash: _hash, ...t }: Token) => t;
 
 /** Für die Einstellungen: Schalter, Tokens ohne Hash, die letzten Aufrufe mit dem Namen des Tokens */
 export async function getAccessSettings(c: Ctx) {
-  const z = await laden(c);
-  const namen = new Map(z.tokens.map((t) => [t.id, t.name]));
+  const z = await load(c);
+  const tokenNames = new Map(z.tokens.map((t) => [t.id, t.name]));
   return {
     enabled: z.enabled,
     tokens: z.tokens.map(tokenView),
-    calls: z.calls.map((call) => ({ ...call, tokenName: namen.get(call.tokenId) ?? null })),
+    calls: z.calls.map((call) => ({ ...call, tokenName: tokenNames.get(call.tokenId) ?? null })),
   };
 }
 
 export async function setAccessEnabled(c: Ctx, enabled: boolean) {
-  const z = await laden(c);
-  await speichern(c, { ...z, enabled });
+  const z = await load(c);
+  await save(c, { ...z, enabled });
   return getAccessSettings(c);
 }
 
@@ -97,7 +97,7 @@ export async function createAccessToken(c: Ctx, input: { name: string; scopes: T
   const scopes = TOKEN_SCOPES.filter((s) => input.scopes.includes(s));
   if (scopes.length === 0) throw new ServiceError(400, "Mindestens ein Recht wählen");
   const token = `${TOKEN_PREFIX}${randomBytes(32).toString("base64url")}`;
-  const eintrag: Token = {
+  const entry: Token = {
     id: crypto.randomUUID(),
     name,
     prefix: token.slice(0, TOKEN_PREFIX.length + 4),
@@ -107,17 +107,17 @@ export async function createAccessToken(c: Ctx, input: { name: string; scopes: T
     lastUsedAt: null,
     revokedAt: null,
   };
-  const z = await laden(c);
-  await speichern(c, { ...z, tokens: [...z.tokens, eintrag] });
-  return { token, ...tokenView(eintrag) };
+  const z = await load(c);
+  await save(c, { ...z, tokens: [...z.tokens, entry] });
+  return { token, ...tokenView(entry) };
 }
 
 export async function revokeAccessToken(c: Ctx, id: string) {
-  const z = await laden(c);
+  const z = await load(c);
   const t = z.tokens.find((x) => x.id === id);
   if (!t) throw new ServiceError(404, "Token nicht gefunden");
   t.revokedAt ??= c.iso();
-  await speichern(c, z);
+  await save(c, z);
 }
 
 /**
@@ -130,20 +130,20 @@ export async function authenticate(
 ): Promise<Access | null> {
   const token = authorization?.match(/^Bearer\s+(\S+)$/i)?.[1];
   if (!token?.startsWith(TOKEN_PREFIX)) return null;
-  const z = await laden(c);
+  const z = await load(c);
   if (!z.enabled) return null;
-  const gesucht = Buffer.from(hash(token), "hex");
+  const wanted = Buffer.from(hash(token), "hex");
   const t = z.tokens.find(
-    (x) => !x.revokedAt && timingSafeEqual(Buffer.from(x.hash, "hex"), gesucht),
+    (x) => !x.revokedAt && timingSafeEqual(Buffer.from(x.hash, "hex"), wanted),
   );
   return t ? { tokenId: t.id, name: t.name, scopes: t.scopes } : null;
 }
 
 /** Ein Aufruf ins Protokoll; vorne die neuesten */
 export async function recordCall(c: Ctx, access: Access, was: string, ok: boolean, ms: number) {
-  const z = await laden(c);
+  const z = await load(c);
   const t = z.tokens.find((x) => x.id === access.tokenId);
   if (t) t.lastUsedAt = c.iso();
-  const call: Aufruf = { at: c.iso(), tokenId: access.tokenId, was, ok, ms: Math.round(ms) };
-  await speichern(c, { ...z, calls: [call, ...z.calls].slice(0, PROTOKOLL) });
+  const call: Call = { at: c.iso(), tokenId: access.tokenId, was, ok, ms: Math.round(ms) };
+  await save(c, { ...z, calls: [call, ...z.calls].slice(0, CALL_LOG_LIMIT) });
 }

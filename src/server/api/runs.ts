@@ -90,7 +90,7 @@ const getOverview = createRoute({
   },
 });
 
-export function registerAbrufe(api: OpenAPIHono, service: Service) {
+export function registerRuns(api: OpenAPIHono, service: Service) {
   // Vor /runs/{id}: sonst nähme Hono „all“ als Kennung
   api.openapi(postRunsAll, (c) => c.json(service.startAllRuns(), 202));
   api.openapi(getOverview, (c) => c.json(service.overview(), 200));

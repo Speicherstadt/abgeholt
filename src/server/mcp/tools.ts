@@ -6,12 +6,12 @@
  * Kein Werkzeug gibt Sitzungen, Tokens, Passwörter oder Header von Webhook-Zielen aus.
  */
 import { z } from "zod";
-import { ENTWICKELN_TOOLS } from "./entwickeln.ts";
-import { type Konto, kontoFinden, type McpTool, werkzeug } from "./werkzeug.ts";
+import { DEVELOP_TOOLS } from "./develop-tools.ts";
+import { type Account, defineTool, findAccount, type McpTool } from "./tool.ts";
 
-export type { McpTool, ToolContext } from "./werkzeug.ts";
+export type { McpTool, ToolContext } from "./tool.ts";
 
-const betrag = (cents: number | null) => (cents === null ? null : cents / 100);
+const euros = (cents: number | null) => (cents === null ? null : cents / 100);
 const limitSchema = z
   .number()
   .int()
@@ -20,7 +20,7 @@ const limitSchema = z
   .default(50)
   .describe("Höchstens so viele Einträge (Standard 50)");
 
-function kontoView(a: Konto) {
+function accountView(a: Account) {
   const run = a.lastRun;
   return {
     id: a.id,
@@ -41,7 +41,7 @@ function kontoView(a: Konto) {
 }
 
 /** Was der Nutzer selbst tun muss, damit ein Konto wieder abholt */
-function naechsterSchritt(a: Konto): string | null {
+function nextStep(a: Account): string | null {
   const status = a.lastRun?.status;
   if (status === "waiting")
     return `Code eingeben: ${a.lastRun?.prompt?.label ?? "Code"} (Werkzeug „code_eingeben“)`;
@@ -52,7 +52,7 @@ function naechsterSchritt(a: Konto): string | null {
 }
 
 export const MCP_TOOLS: McpTool[] = [
-  werkzeug({
+  defineTool({
     name: "uebersicht",
     title: "Übersicht",
     description:
@@ -61,34 +61,34 @@ export const MCP_TOOLS: McpTool[] = [
     scope: "lesen",
     input: {},
     run: async (_args, { service, base }) => {
-      const [konten, rechnungen, ueberblick] = await Promise.all([
+      const [accounts, invoices, overview] = await Promise.all([
         service.listAccounts(),
         Promise.resolve(service.listInvoices({ limit: 5 })),
         Promise.resolve(service.overview()),
       ]);
       return {
-        konten: konten.map((a) => ({
+        konten: accounts.map((a) => ({
           name: a.name,
           rezept: a.recipeId,
           letzterAbruf: a.lastRun?.status ?? "noch nie",
           am: a.lastRun?.startedAt ?? null,
-          zuTun: naechsterSchritt(a),
+          zuTun: nextStep(a),
         })),
-        rechnungenGesamt: rechnungen.total,
-        neuesteRechnungen: rechnungen.data.map((i) => ({
+        rechnungenGesamt: invoices.total,
+        neuesteRechnungen: invoices.data.map((i) => ({
           datum: i.date,
           nummer: i.invoiceId,
           titel: i.title,
-          betrag: betrag(i.total),
+          betrag: euros(i.total),
           waehrung: i.currency,
         })),
-        gescheiterteZustellungen: ueberblick.failedDeliveries,
-        alleAbrufenLaeuft: ueberblick.fetchingAll,
+        gescheiterteZustellungen: overview.failedDeliveries,
+        alleAbrufenLaeuft: overview.fetchingAll,
         link: base,
       };
     },
   }),
-  werkzeug({
+  defineTool({
     name: "konten",
     title: "Konten",
     description:
@@ -96,9 +96,9 @@ export const MCP_TOOLS: McpTool[] = [
       "Fehler mit dem Schritt des Rezepts, und ob der Abruf auf einen Code wartet.",
     scope: "lesen",
     input: {},
-    run: async (_args, { service }) => (await service.listAccounts()).map(kontoView),
+    run: async (_args, { service }) => (await service.listAccounts()).map(accountView),
   }),
-  werkzeug({
+  defineTool({
     name: "rechnungen",
     title: "Rechnungen",
     description:
@@ -113,10 +113,10 @@ export const MCP_TOOLS: McpTool[] = [
       limit: limitSchema,
     },
     run: async ({ konto, von, bis, suche, limit }, { service, base }) => {
-      const accountId = konto ? (await kontoFinden(service, konto)).id : undefined;
-      const namen = new Map((await service.listAccounts()).map((a) => [a.id, a.name]));
+      const accountId = konto ? (await findAccount(service, konto)).id : undefined;
+      const accountNames = new Map((await service.listAccounts()).map((a) => [a.id, a.name]));
       const q = suche?.toLowerCase();
-      const treffer = service
+      const matches = service
         .listInvoices({ accountId, limit: 500 })
         .data.filter(
           (i) =>
@@ -125,20 +125,20 @@ export const MCP_TOOLS: McpTool[] = [
             (!q || `${i.invoiceId} ${i.title ?? ""}`.toLowerCase().includes(q)),
         );
       return {
-        anzahl: treffer.length,
-        summeEuro: betrag(
-          treffer
+        anzahl: matches.length,
+        summeEuro: euros(
+          matches
             .filter((i) => (i.currency ?? "EUR") === "EUR")
             .reduce((s, i) => s + (i.total ?? 0), 0),
         ),
-        rechnungen: treffer.slice(0, limit).map((i) => ({
+        rechnungen: matches.slice(0, limit).map((i) => ({
           id: i.id,
           datum: i.date,
-          konto: (i.accountId && namen.get(i.accountId)) ?? null,
+          konto: (i.accountId && accountNames.get(i.accountId)) ?? null,
           rezept: i.recipeId,
           nummer: i.invoiceId,
           titel: i.title,
-          betrag: betrag(i.total),
+          betrag: euros(i.total),
           waehrung: i.currency,
           datei: i.kind,
           weitergabe: i.deliveries.map((d) => d.status),
@@ -147,7 +147,7 @@ export const MCP_TOOLS: McpTool[] = [
       };
     },
   }),
-  werkzeug({
+  defineTool({
     name: "zustellungen",
     title: "Zustellungen",
     description:
@@ -161,18 +161,18 @@ export const MCP_TOOLS: McpTool[] = [
       limit: limitSchema,
     },
     run: async ({ status, limit }, { service }) => {
-      const ziele = new Map((await service.listWebhooks()).map((w) => [w.id, w.name]));
-      const rang = { failed: 0, pending: 1, sent: 2 } as const;
+      const targetNames = new Map((await service.listWebhooks()).map((w) => [w.id, w.name]));
+      const rank = { failed: 0, pending: 1, sent: 2 } as const;
       return service
         .listDeliveries({ status, limit: 200 })
-        .sort((a, b) => rang[a.status] - rang[b.status] || b.createdAt.localeCompare(a.createdAt))
+        .sort((a, b) => rank[a.status] - rank[b.status] || b.createdAt.localeCompare(a.createdAt))
         .slice(0, limit)
         .map((d) => ({
           id: d.id,
           rechnung: d.externalInvoiceId,
           konto: d.accountName,
           datum: d.date,
-          ziel: ziele.get(d.webhookId) ?? null,
+          ziel: targetNames.get(d.webhookId) ?? null,
           status: d.status,
           versuche: d.attempts,
           letzterFehler: d.lastError,
@@ -180,14 +180,14 @@ export const MCP_TOOLS: McpTool[] = [
         }));
     },
   }),
-  werkzeug({
+  defineTool({
     name: "abrufen",
     title: "Rechnungen abrufen",
     description:
       "Holt neue Rechnungen: ohne Konto alle Konten nacheinander, sonst nur das genannte. Läuft im Hintergrund; " +
       "den Stand zeigt danach „konten“. Braucht ein Konto eine Anmeldung oder einen Code, sagt das Ergebnis dort, was zu tun ist.",
     scope: "abrufen",
-    schreibt: true,
+    writes: true,
     input: {
       konto: z.string().optional().describe("Name oder ID des Kontos; leer: alle"),
       seit: z
@@ -204,7 +204,7 @@ export const MCP_TOOLS: McpTool[] = [
           hinweis: "Alle Konten werden nacheinander abgerufen; Stand mit „konten“ prüfen.",
         };
       }
-      const a = await kontoFinden(service, konto);
+      const a = await findAccount(service, konto);
       const run = await service.startRun(a.id, seit ? { since: seit } : {});
       return {
         konto: a.name,
@@ -214,39 +214,39 @@ export const MCP_TOOLS: McpTool[] = [
       };
     },
   }),
-  werkzeug({
+  defineTool({
     name: "code_eingeben",
     title: "Code eingeben",
     description:
       "Beantwortet die Frage eines laufenden Abrufs nach einem Code (etwa aus einer E-Mail oder SMS). " +
       "Nur mit einem Code, den der Nutzer gerade genannt hat; nie raten.",
     scope: "abrufen",
-    schreibt: true,
+    writes: true,
     input: {
       konto: z.string().describe("Name oder ID des Kontos, dessen Abruf wartet"),
       code: z.string().min(1).describe("Der Code"),
     },
     run: async ({ konto, code }, { service }) => {
-      const a = await kontoFinden(service, konto);
+      const a = await findAccount(service, konto);
       const run = a.lastRun;
       if (run?.status !== "waiting" || !run.prompt)
         throw new Error(`Der Abruf von „${a.name}“ wartet auf keinen Code`);
-      const danach = service.answerPrompt(run.id, { promptId: run.prompt.id, code: code.trim() });
-      return { konto: a.name, status: danach.status };
+      const after = service.answerPrompt(run.id, { promptId: run.prompt.id, code: code.trim() });
+      return { konto: a.name, status: after.status };
     },
   }),
-  werkzeug({
+  defineTool({
     name: "erneut_senden",
     title: "Zustellung erneut senden",
     description:
       "Sendet eine gescheiterte oder wartende Zustellung sofort erneut (ID aus „zustellungen“).",
     scope: "abrufen",
-    schreibt: true,
+    writes: true,
     input: { zustellung: z.string().describe("ID der Zustellung") },
     run: async ({ zustellung }, { service }) => {
       const d = await service.retryDelivery(zustellung);
       return { status: d.status, versuche: d.attempts, letzterFehler: d.lastError };
     },
   }),
-  ...ENTWICKELN_TOOLS,
+  ...DEVELOP_TOOLS,
 ];

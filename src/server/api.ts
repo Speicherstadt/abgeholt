@@ -5,13 +5,13 @@
  */
 import { OpenAPIHono } from "@hono/zod-openapi";
 import type { Context, MiddlewareHandler } from "hono";
-import { registerAbrufe } from "./api/abrufe.ts";
-import { registerEinstellungen } from "./api/einstellungen.ts";
-import { registerKonten } from "./api/konten.ts";
-import { registerRechnungen } from "./api/rechnungen.ts";
-import { registerRezepte } from "./api/rezepte.ts";
-import { registerWebhooks } from "./api/weitergabe.ts";
-import { registerZugang } from "./api/zugang.ts";
+import { registerAccess } from "./api/access.ts";
+import { registerAccounts } from "./api/accounts.ts";
+import { registerInvoices } from "./api/invoices.ts";
+import { registerRecipes } from "./api/recipes.ts";
+import { registerRuns } from "./api/runs.ts";
+import { registerSettings } from "./api/settings.ts";
+import { registerWebhooks } from "./api/webhooks.ts";
 import { type Service, ServiceError } from "./service.ts";
 export function createApi(service: Service) {
   const api = new OpenAPIHono({
@@ -37,13 +37,13 @@ export function createApi(service: Service) {
     return c.json({ error: { code: "internal_error", message: "Interner Fehler" } }, 500);
   });
 
-  registerRezepte(api, service);
-  registerKonten(api, service);
-  registerAbrufe(api, service);
-  registerRechnungen(api, service);
+  registerRecipes(api, service);
+  registerAccounts(api, service);
+  registerRuns(api, service);
+  registerInvoices(api, service);
   registerWebhooks(api, service);
-  registerEinstellungen(api, service);
-  registerZugang(api, service);
+  registerSettings(api, service);
+  registerAccess(api, service);
 
   api.doc31("/openapi.json", {
     openapi: "3.1.0",

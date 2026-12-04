@@ -3,10 +3,10 @@
  * testen, Portal im sichtbaren Fenster öffnen und lesen. Ein Rezept ist Code, der mit den Rechten der App läuft.
  */
 import { z } from "zod";
-import { kontoFinden, type McpTool, werkzeug } from "./werkzeug.ts";
+import { defineTool, findAccount, type McpTool } from "./tool.ts";
 
 /** Was ein Agent vor dem ersten Rezept wissen muss (Kurzfassung des Skills recipe-author) */
-const ANLEITUNG = `So entsteht ein Rezept mit Abgeholt:
+const GUIDE = `So entsteht ein Rezept mit Abgeholt:
 
 1. Kennung wählen (Kleinbuchstaben, Ziffern, -, etwa stadtwerke-xy). Gibt es eine API mit Rechnungen als PDF und ein
    Token, wird es ein API-Rezept (defineApiRecipe, Token in secrets); sonst ein Browser-Rezept (defineBrowserRecipe).
@@ -40,8 +40,8 @@ Regeln:
   bzw. „Zuletzt geprüft: JJJJ-MM-TT“.
 - Eingebautes Rezept reparieren: gleiche Kennung speichern (überdeckt das eingebaute), Version erhöhen.`;
 
-export const ENTWICKELN_TOOLS: McpTool[] = [
-  werkzeug({
+export const DEVELOP_TOOLS: McpTool[] = [
+  defineTool({
     name: "rezept_anleitung",
     title: "Anleitung: Rezept entwickeln",
     description:
@@ -50,14 +50,14 @@ export const ENTWICKELN_TOOLS: McpTool[] = [
     scope: "entwickeln",
     input: {},
     run: async (_args, { service }) => ({
-      anleitung: ANLEITUNG,
+      anleitung: GUIDE,
       rezepte: service
         .listRecipes()
         .map((r) => ({ id: r.id, name: r.name, art: r.kind, herkunft: r.herkunft })),
       contractTs: await service.contractSource(),
     }),
   }),
-  werkzeug({
+  defineTool({
     name: "rezept_lesen",
     title: "Rezept lesen",
     description:
@@ -66,14 +66,14 @@ export const ENTWICKELN_TOOLS: McpTool[] = [
     input: { id: z.string().describe("Kennung des Rezepts, etwa tesla-de") },
     run: ({ id }, { service }) => service.getRecipeSource(id),
   }),
-  werkzeug({
+  defineTool({
     name: "rezept_speichern",
     title: "Rezept speichern",
     description:
       "Speichert ein eigenes Rezept (recipe.ts, optional README.md) im Datenordner und lädt es sofort; gleiche Kennung " +
       "wie ein eingebautes überdeckt dieses. Antwortet mit dem Ladefehler, falls es nicht lädt. Danach rezept_testen.",
     scope: "entwickeln",
-    schreibt: true,
+    writes: true,
     input: {
       id: z.string().describe("Kennung, gleich der id im Rezept"),
       quelle: z.string().min(1).describe("Inhalt von recipe.ts"),
@@ -81,14 +81,14 @@ export const ENTWICKELN_TOOLS: McpTool[] = [
     },
     run: ({ id, quelle, readme }, { service }) => service.saveOwnRecipe({ id, quelle, readme }),
   }),
-  werkzeug({
+  defineTool({
     name: "rezept_testen",
     title: "Rezept testen",
     description:
       "Testlauf: listet die Rechnungen und lädt bis zu zwei zur Probe, ohne etwas zu speichern. Browser-Rezepte nutzen " +
       "die Sitzung aus portal_oeffnen; API-Rezepte brauchen konto (ein Konto mit diesem Rezept, Token dort eingetragen).",
     scope: "entwickeln",
-    schreibt: true,
+    writes: true,
     input: {
       id: z.string().describe("Kennung des Rezepts"),
       seit: z.string().date().optional().describe("Rechnungen ab (JJJJ-MM-TT); Standard ein Jahr"),
@@ -97,24 +97,24 @@ export const ENTWICKELN_TOOLS: McpTool[] = [
     run: async ({ id, seit, konto }, { service }) =>
       service.testRecipe(id, {
         since: seit,
-        konto: konto ? (await kontoFinden(service, konto)).id : null,
+        accountId: konto ? (await findAccount(service, konto)).id : null,
       }),
   }),
-  werkzeug({
+  defineTool({
     name: "portal_oeffnen",
     title: "Portal im Fenster öffnen",
     description:
       "Öffnet die Adresse in einem sichtbaren Fenster auf dem Rechner des Nutzers, mit eigener Sitzung je Rezept (oder " +
       "geht im offenen Fenster dorthin). Anmelden, Captchas und Bestätigungen macht der Mensch selbst; frag ihn und warte.",
     scope: "entwickeln",
-    schreibt: true,
+    writes: true,
     input: {
       id: z.string().describe("Kennung des Rezepts, für das du entwickelst"),
       url: z.string().url().describe("https-Adresse, etwa die Login-Seite oder die Rechnungsliste"),
     },
     run: ({ id, url }, { service }) => service.openPortal(id, url),
   }),
-  werkzeug({
+  defineTool({
     name: "portal_seite",
     title: "Seite im Fenster lesen",
     description:
@@ -124,7 +124,7 @@ export const ENTWICKELN_TOOLS: McpTool[] = [
     input: { id: z.string().describe("Kennung des Rezepts") },
     run: ({ id }, { service }) => service.readPortalPage(id),
   }),
-  werkzeug({
+  defineTool({
     name: "portal_netzwerk",
     title: "Netzwerk des Fensters",
     description:
@@ -137,9 +137,9 @@ export const ENTWICKELN_TOOLS: McpTool[] = [
       alle: z.boolean().optional().describe("Auch Bilder, Skripte und Styles"),
     },
     run: async ({ id, filter, alle }, { service }) =>
-      service.readPortalNetwork(id, { filter, alle }),
+      service.readPortalNetwork(id, { filter, all: alle }),
   }),
-  werkzeug({
+  defineTool({
     name: "portal_antwort",
     title: "Antwort lesen",
     description:
@@ -151,12 +151,12 @@ export const ENTWICKELN_TOOLS: McpTool[] = [
     },
     run: ({ id, url }, { service }) => service.readPortalResponse(id, url),
   }),
-  werkzeug({
+  defineTool({
     name: "portal_schliessen",
     title: "Fenster schließen",
     description: "Sichert die Sitzung für weitere Testläufe und schließt das Fenster.",
     scope: "entwickeln",
-    schreibt: true,
+    writes: true,
     input: { id: z.string().describe("Kennung des Rezepts") },
     run: ({ id }, { service }) => service.closePortal(id),
   }),

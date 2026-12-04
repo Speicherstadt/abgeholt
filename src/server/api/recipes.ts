@@ -125,7 +125,7 @@ const postTestRoute = createRoute({
   },
 });
 
-export function registerRezepte(api: OpenAPIHono, service: Service) {
+export function registerRecipes(api: OpenAPIHono, service: Service) {
   api.openapi(getRecipeSource, async (c) =>
     c.json(await service.getRecipeSource(c.req.valid("param").id), 200),
   );
@@ -137,7 +137,7 @@ export function registerRezepte(api: OpenAPIHono, service: Service) {
   );
   api.openapi(postTestRoute, async (c) =>
     c.json(
-      await service.testRecipe(c.req.valid("param").id, { konto: c.req.valid("json").konto }),
+      await service.testRecipe(c.req.valid("param").id, { accountId: c.req.valid("json").konto }),
       200,
     ),
   );

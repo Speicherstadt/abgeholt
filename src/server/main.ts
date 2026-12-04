@@ -15,64 +15,63 @@ import { findBrowser } from "../recipe/find-browser.ts";
 import { recipesFromModules } from "../recipe/loader.ts";
 import { setPlaywrightFolder } from "../recipe/playwright.ts";
 import { type AppConfig, createApp } from "./app.ts";
-import { holeEingebettet, migrationenEntpacken, playwrightEntpacken } from "./eingebettet.ts";
-import { oeffnenAls } from "./fenster.ts";
-import { deinstallieren, installieren } from "./installieren.ts";
-import { melden } from "./melden.ts";
-import { dienstLaeuft, oeffnenBefehl } from "./oeffnen.ts";
-import { appDatenordner } from "./pfade.ts";
+import { getEmbedded, unpackMigrations, unpackPlaywright } from "./embedded.ts";
+import { install, uninstall } from "./install.ts";
+import { showNotification } from "./notify.ts";
+import { isServiceRunning, openCommand } from "./open.ts";
+import { appDataDir } from "./paths.ts";
+import { openAs } from "./window.ts";
 
-const eingebettet = holeEingebettet();
-const befehl = process.argv[2];
+const embedded = getEmbedded();
+const command = process.argv[2];
 
-if (befehl === "--version") {
-  console.log(eingebettet?.version ?? "aus dem Repo");
+if (command === "--version") {
+  console.log(embedded?.version ?? "aus dem Repo");
   process.exit(0);
 }
-if (befehl === "oeffnen") {
-  await oeffnenBefehl(process.env.ABGEHOLT_DATA ?? appDatenordner());
+if (command === "oeffnen") {
+  await openCommand(process.env.ABGEHOLT_DATA ?? appDataDir());
   process.exit(0);
 }
-if (befehl === "install" || befehl === "uninstall") {
-  if (!eingebettet) {
+if (command === "install" || command === "uninstall") {
+  if (!embedded) {
     console.error("install und uninstall gibt es nur in der App als eine Datei (bun run app).");
     process.exit(2);
   }
-  await (befehl === "install" ? installieren() : deinstallieren());
+  await (command === "install" ? install() : uninstall());
   process.exit(0);
 }
 
 // Ohne Befehl gestartet, während schon ein Dienst läuft (zweiter Klick auf den Startmenü-Eintrag des AppImages, nach
 // install der Autostart): dessen Oberfläche öffnen, statt am belegten Port abzubrechen
 const port = process.env.ABGEHOLT_PORT ?? "4317";
-if (befehl === undefined && (await dienstLaeuft(port))) {
+if (command === undefined && (await isServiceRunning(port))) {
   console.log(`Abgeholt läuft schon auf http://localhost:${port}`);
-  if (eingebettet)
-    await oeffnenBefehl(process.env.ABGEHOLT_DATA ?? appDatenordner(), { selbstStarten: false });
+  if (embedded)
+    await openCommand(process.env.ABGEHOLT_DATA ?? appDataDir(), { startIfMissing: false });
   process.exit(0);
 }
 
 /** Aus dem Repo: Ordner neben dem Code; in der App: alles eingebettet, Daten im Ordner des Systems */
-async function konfiguration(): Promise<AppConfig> {
+async function loadConfig(): Promise<AppConfig> {
   // In der App zuerst Playwright entpacken: findBrowser braucht es schon
-  const appDaten = eingebettet ? (process.env.ABGEHOLT_DATA ?? appDatenordner()) : null;
-  if (eingebettet && appDaten)
-    setPlaywrightFolder(await playwrightEntpacken(eingebettet, appDaten));
+  const appData = embedded ? (process.env.ABGEHOLT_DATA ?? appDataDir()) : null;
+  if (embedded && appData) setPlaywrightFolder(await unpackPlaywright(embedded, appData));
   const browser = {
     executablePath: findBrowser(process.env.ABGEHOLT_BROWSER || undefined) ?? undefined,
     cdpEndpoint: process.env.ABGEHOLT_CDP || undefined,
     headful: process.env.ABGEHOLT_HEADFUL === "1",
   };
-  if (eingebettet && appDaten) {
-    const dataDir = appDaten;
+  if (embedded && appData) {
+    const dataDir = appData;
     return {
       dataDir,
       recipesDir: "",
-      recipes: recipesFromModules(eingebettet.rezepte),
-      uiFiles: new Map(Object.entries(eingebettet.ui)),
-      migrationsFolder: await migrationenEntpacken(eingebettet, dataDir),
+      recipes: recipesFromModules(embedded.recipes),
+      uiFiles: new Map(Object.entries(embedded.ui)),
+      migrationsFolder: await unpackMigrations(embedded, dataDir),
       browser,
-      notify: melden,
+      notify: showNotification,
     };
   }
   const root = join(import.meta.dirname, "../..");
@@ -85,7 +84,7 @@ async function konfiguration(): Promise<AppConfig> {
   };
 }
 
-const config = await konfiguration();
+const config = await loadConfig();
 const { app, service, close } = await createApp(config);
 
 const hostname = process.env.ABGEHOLT_HOST ?? "127.0.0.1";
@@ -103,9 +102,9 @@ console.log(
   `Daten: ${config.dataDir}; Browser: ${config.browser?.executablePath ?? "keiner gefunden"}`,
 );
 // Von Hand gestartet (nicht vom Autostart): gleich die Oberfläche öffnen, als Fenster oder Tab wie eingestellt
-if (eingebettet && befehl !== "--hintergrund") {
+if (embedded && command !== "--hintergrund") {
   const { oeffnen } = await service.getWindowSettings();
-  oeffnenAls(
+  openAs(
     oeffnen,
     `http://localhost:${server.port}`,
     config.dataDir,

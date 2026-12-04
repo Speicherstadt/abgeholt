@@ -1,4 +1,4 @@
-/** Bausteine der MCP-Werkzeuge (tools.ts, entwickeln.ts): Form eines Werkzeugs und Konto nach Name finden. */
+/** Bausteine der MCP-Werkzeuge (tools.ts, develop-tools.ts): Form eines Werkzeugs und Konto nach Name finden. */
 import type { z } from "zod";
 import type { Service, TokenScope } from "../service.ts";
 
@@ -14,29 +14,29 @@ export interface McpTool<Shape extends z.ZodRawShape = z.ZodRawShape> {
   description: string;
   scope: TokenScope;
   /** Ändert etwas (startet einen Abruf, sendet erneut): für die Hinweise an den Client */
-  schreibt?: boolean;
+  writes?: boolean;
   input: Shape;
   run: (args: z.infer<z.ZodObject<Shape>>, context: ToolContext) => Promise<unknown>;
 }
 
 /** Hält die Eingabetypen eines Werkzeugs fest; die Liste selbst kennt nur die allgemeine Form */
-export const werkzeug = <Shape extends z.ZodRawShape>(tool: McpTool<Shape>) =>
+export const defineTool = <Shape extends z.ZodRawShape>(tool: McpTool<Shape>) =>
   tool as unknown as McpTool;
 
-export type Konto = Awaited<ReturnType<Service["listAccounts"]>>[number];
+export type Account = Awaited<ReturnType<Service["listAccounts"]>>[number];
 
 /** Konto nach ID oder Name (ohne Groß- und Kleinschreibung) */
-export async function kontoFinden(service: Service, konto: string): Promise<Konto> {
-  const alle = await service.listAccounts();
-  const k = konto.trim().toLowerCase();
-  const treffer =
-    alle.find((a) => a.id === konto) ??
-    alle.find((a) => a.name.toLowerCase() === k) ??
-    alle.find((a) => a.recipeId === k);
-  if (!treffer) {
+export async function findAccount(service: Service, nameOrId: string): Promise<Account> {
+  const accounts = await service.listAccounts();
+  const k = nameOrId.trim().toLowerCase();
+  const match =
+    accounts.find((a) => a.id === nameOrId) ??
+    accounts.find((a) => a.name.toLowerCase() === k) ??
+    accounts.find((a) => a.recipeId === k);
+  if (!match) {
     throw new Error(
-      `Kein Konto „${konto}“. Vorhanden: ${alle.map((a) => a.name).join(", ") || "keins"}`,
+      `Kein Konto „${nameOrId}“. Vorhanden: ${accounts.map((a) => a.name).join(", ") || "keins"}`,
     );
   }
-  return treffer;
+  return match;
 }

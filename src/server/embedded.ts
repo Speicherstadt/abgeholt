@@ -6,64 +6,64 @@ import { createHash } from "node:crypto";
 import { access, mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
-export interface Eingebettet {
+export interface Embedded {
   version: string;
-  rezepte: { id: string; mod: { default?: unknown }; readme: string | null; quelle: string }[];
+  recipes: { id: string; mod: { default?: unknown }; readme: string | null; source: string }[];
   /** Text von src/recipe/contract.ts: eigene Rezepte im Datenordner importieren ihn wie im Repo */
-  vertrag: string;
+  contract: string;
   /** Pfad der Oberfläche („/index.html“, „/assets/…“) → eingebettete Datei */
   ui: Record<string, string>;
   /** Pfad unter drizzle/ („0000_….sql“, „meta/_journal.json“) → Inhalt */
-  migrationen: Record<string, string>;
+  migrations: Record<string, string>;
   /** Version von playwright-core und seine Dateien (Pfad im Paket → eingebettete Datei); siehe recipe/playwright.ts */
-  playwright: { version: string; dateien: Record<string, string> };
+  playwright: { version: string; files: Record<string, string> };
 }
 
-let eingebettet: Eingebettet | null = null;
+let embedded: Embedded | null = null;
 
 /** @public Vom erzeugten Einstieg .app/start.ts aufgerufen (scripts/app.ts) */
-export function setzeEingebettet(e: Eingebettet) {
-  eingebettet = e;
+export function setEmbedded(e: Embedded) {
+  embedded = e;
 }
 
-export function holeEingebettet(): Eingebettet | null {
-  return eingebettet;
+export function getEmbedded(): Embedded | null {
+  return embedded;
 }
 
 /**
  * Drizzle liest Migrationen aus einem Ordner: die eingebetteten in den Datenordner schreiben, je Stand ein eigener
  * Unterordner, damit eine neue Version nie mit alten Dateien migriert.
  */
-export async function migrationenEntpacken(e: Eingebettet, dataDir: string): Promise<string> {
-  const stand = createHash("sha256")
-    .update(JSON.stringify(e.migrationen))
+export async function unpackMigrations(e: Embedded, dataDir: string): Promise<string> {
+  const revision = createHash("sha256")
+    .update(JSON.stringify(e.migrations))
     .digest("hex")
     .slice(0, 12);
-  const ordner = join(dataDir, ".migrationen", stand);
-  for (const [pfad, inhalt] of Object.entries(e.migrationen)) {
-    await mkdir(dirname(join(ordner, pfad)), { recursive: true });
-    await writeFile(join(ordner, pfad), inhalt);
+  const folder = join(dataDir, ".migrationen", revision);
+  for (const [path, content] of Object.entries(e.migrations)) {
+    await mkdir(dirname(join(folder, path)), { recursive: true });
+    await writeFile(join(folder, path), content);
   }
-  return ordner;
+  return folder;
 }
 
 /**
  * Entpackt playwright-core in den Datenordner (je Version ein Ordner, nur beim ersten Start) und gibt den Ordner
  * zurück. Eine Markierungsdatei zeigt, dass alles da ist; ein abgebrochenes Entpacken wird wiederholt.
  */
-export async function playwrightEntpacken(e: Eingebettet, dataDir: string): Promise<string> {
-  const ordner = join(dataDir, ".laufzeit", `playwright-core-${e.playwright.version}`);
-  const fertig = join(ordner, ".vollstaendig");
-  const vorhanden = await access(fertig).then(
+export async function unpackPlaywright(e: Embedded, dataDir: string): Promise<string> {
+  const folder = join(dataDir, ".laufzeit", `playwright-core-${e.playwright.version}`);
+  const marker = join(folder, ".vollstaendig");
+  const complete = await access(marker).then(
     () => true,
     () => false,
   );
-  if (!vorhanden) {
-    for (const [pfad, datei] of Object.entries(e.playwright.dateien)) {
-      await mkdir(dirname(join(ordner, pfad)), { recursive: true });
-      await Bun.write(join(ordner, pfad), Bun.file(datei));
+  if (!complete) {
+    for (const [path, file] of Object.entries(e.playwright.files)) {
+      await mkdir(dirname(join(folder, path)), { recursive: true });
+      await Bun.write(join(folder, path), Bun.file(file));
     }
-    await writeFile(fertig, "");
+    await writeFile(marker, "");
   }
-  return ordner;
+  return folder;
 }

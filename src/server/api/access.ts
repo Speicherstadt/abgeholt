@@ -71,7 +71,7 @@ const deleteToken = createRoute({
   responses: { 204: { description: "Widerrufen" }, ...errors },
 });
 
-export function registerZugang(api: OpenAPIHono, service: Service) {
+export function registerAccess(api: OpenAPIHono, service: Service) {
   api.openapi(getAccess, async (c) => c.json(await service.getAccessSettings(), 200));
   api.openapi(putAccess, async (c) =>
     c.json(await service.setAccessEnabled(c.req.valid("json").enabled), 200),
