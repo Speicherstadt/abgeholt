@@ -139,7 +139,7 @@ describe("Eigene Rezepte", () => {
     const source = await app.service.getRecipeSource("tesla-de");
     expect(source).toMatchObject({ origin: "builtin" });
     expect(source.source).toContain('id: "tesla-de"');
-    expect(source.readme).toContain("(DE)");
+    expect(source.readme).toContain("Zuletzt geprüft");
   });
 
   it("lädt nur mit den Imports eines Repo-Rezepts", async () => {

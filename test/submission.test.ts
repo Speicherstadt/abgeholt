@@ -182,7 +182,7 @@ describe("Einreichen", () => {
     await app.service.saveOwnRecipe({
       id,
       source: recipeSource.replace('id: "probe"', `id: "${id}"`),
-      readme: "# Probe (DE)\n\nTest.",
+      readme: "# Probe\n\nTest.",
     });
     await app.service.testRecipe(id);
     calls.length = 0;

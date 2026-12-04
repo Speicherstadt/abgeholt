@@ -63,8 +63,8 @@ async function loadOrders(page: Page, since: string): Promise<Order[]> {
 
 export default defineBrowserRecipe({
   id: "temu-de",
-  name: "Temu (DE)",
-  version: "1.0.1",
+  name: "Temu",
+  version: "1.0.2",
   loginUrl: "https://www.temu.com/login.html",
 
   async isLoggedIn({ page }) {

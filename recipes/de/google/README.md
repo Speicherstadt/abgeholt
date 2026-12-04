@@ -1,4 +1,4 @@
-# Google (DE)
+# Google
 
 Holt aus dem **Google-Zahlungscenter** (pay.google.com › Aktivitäten) jede Transaktion, zu der Google eine
 **Rechnung mit ausgewiesener Umsatzsteuer** anbietet, als PDF: etwa Google One mit Gemini (Google AI Pro, Ultra),

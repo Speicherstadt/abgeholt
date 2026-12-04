@@ -1,4 +1,4 @@
-# AliExpress (DE)
+# AliExpress
 
 Holt zu jeder bezahlten Bestellung aus **Konto › Bestellungen** den **Beleg** als PDF: die Übersicht hinter dem Knopf
 „Beleg“ an der Bestellung, mit Bestell-ID, Artikeln, Händler, Zahlung, Versand, Steuern und Zoll. AliExpress bietet

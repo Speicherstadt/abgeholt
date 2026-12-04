@@ -114,8 +114,8 @@ async function energyDocuments(page: Page, contract: string): Promise<InvoiceRef
 
 export default defineBrowserRecipe({
   id: "check24-de",
-  name: "CHECK24 (DE)",
-  version: "1.0.0",
+  name: "CHECK24",
+  version: "1.0.1",
   loginUrl: "https://kundenbereich.check24.de/user/account.html",
 
   async isLoggedIn({ page }) {
