@@ -30,20 +30,20 @@ Other clients connect via Streamable HTTP to `http://localhost:4317/api/mcp` and
 
 | Tool | Permission | What it does |
 |---|---|---|
-| `uebersicht` | Read | Accounts with last fetch and what needs action, invoice total and the newest ones, failed deliveries |
-| `konten` | Read | All accounts with sign-in and last fetch, errors with the recipe's step |
-| `rechnungen` | Read | Invoices filtered by account, period and search text, sum in euros, link to the file |
-| `zustellungen` | Read | Forwarding to the destinations, failed and waiting ones first |
-| `abrufen` | Fetch | Fetch all accounts or one account, in the background |
-| `code_eingeben` | Fetch | Enter a code for a waiting fetch, only one you have just given |
-| `erneut_senden` | Fetch | Resend a delivery right away |
-| `rezept_anleitung` | Develop | Procedure, rules and contract (`contract.ts`) for a recipe, plus the existing recipes |
-| `rezept_lesen` | Develop | Source and README of your own or a built-in recipe |
-| `rezept_speichern` | Develop | Save your own recipe in the data folder and load it right away |
-| `rezept_testen` | Develop | Test run: list invoices, download up to two as samples, save nothing |
-| `portal_oeffnen` | Develop | Open a portal in a visible window; you sign in yourself |
-| `portal_seite`, `portal_netzwerk`, `portal_antwort` | Develop | Read the page, requests and responses in the window |
-| `portal_schliessen` | Develop | Save the session, close the window |
+| `overview` | Read | Accounts with last fetch and what needs action, invoice total and the newest ones, failed deliveries |
+| `accounts` | Read | All accounts with sign-in and last fetch, errors with the recipe's step |
+| `invoices` | Read | Invoices filtered by account, period and search text, sum in euros, link to the file |
+| `deliveries` | Read | Forwarding to the destinations, failed and waiting ones first |
+| `fetch` | Fetch | Fetch all accounts or one account, in the background |
+| `enter_code` | Fetch | Enter a code for a waiting fetch, only one you have just given |
+| `resend` | Fetch | Resend a delivery right away |
+| `recipe_guide` | Develop | Procedure, rules and contract (`contract.ts`) for a recipe, plus the existing recipes |
+| `recipe_read` | Develop | Source and README of your own or a built-in recipe |
+| `recipe_save` | Develop | Save your own recipe in the data folder and load it right away |
+| `recipe_test` | Develop | Test run: list invoices, download up to two as samples, save nothing |
+| `portal_open` | Develop | Open a portal in a visible window; you sign in yourself |
+| `portal_page`, `portal_network`, `portal_response` | Develop | Read the page, requests and responses in the window |
+| `portal_close` | Develop | Save the session, close the window |
 
 Signing in to the portal, captchas and passkeys stay with you: for those, the assistant refers you to Abgeholt.
 
@@ -52,7 +52,7 @@ Signing in to the portal, captchas and passkeys stay with you: for those, the as
 The same tokens work for the [REST API](api.md), also from another computer if Abgeholt is reachable there
 (`ABGEHOLT_HOST`): `Authorization: Bearer <Token>`. With **Read**, every `GET` request except the settings; with
 **Fetch**, `POST /accounts/{id}/runs`, `POST /runs/all`, `POST /runs/{id}/answer` and
-`POST /deliveries/{id}/retry`. A token never changes accounts, destinations or the access itself; developing recipes is only available via MCP.
+`POST /deliveries/{id}/retry`. In the API, the permissions are called `read`, `fetch` and `develop`. A token never changes accounts, destinations or the access itself; developing recipes is only available via MCP.
 
 ## Security { #sicherheit }
 

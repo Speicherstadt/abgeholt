@@ -132,7 +132,7 @@ An app with a simple UI from the start; what matters are the functions, not the 
 | 4 | Regular fetching, 2FA (TOTP), recipe CI (schema, lint, PII check), repair PRs by agent |
 | 5 | Expand the UI; MCP server and API tokens as in Haben (done) |
 | 6 | App on the computer: one file per system, `abgeholt install` with autostart, window in app mode, schedule, desktop notifications, release workflow (done) |
-| 7 | Develop recipes from the app: catalog, own recipes in the data folder, MCP tools `rezept_*` and `portal_*` with the “develop” permission (done); submitting as a pull request from the app with device flow (done) |
+| 7 | Develop recipes from the app: catalog, own recipes in the data folder, MCP tools `recipe_*` and `portal_*` with the “develop” permission (done); submitting as a pull request from the app with device flow (done) |
 | later | own download of Chromium if no browser is installed; home server with login as in Haben and a live view for signing in to portals |
 
 ## As an app on the computer { #als-app-auf-dem-rechner }
@@ -146,7 +146,7 @@ finished invoices. With us they go via file webhook to Haben, wherever Haben run
 **Form:** no desktop framework, but one executable file per system (`bun run app`, in the release for Linux,
 Windows, macOS). It contains server, interface, recipes and migrations.
 - `abgeholt install` copies it to a fixed location and sets up the start at login (systemd user service,
-  Run key, LaunchAgent) as well as a start menu entry (`abgeholt oeffnen`: interface as a window in Chromium's app mode or as a tab, configurable); `abgeholt uninstall` removes that, the data stays.
+  Run key, LaunchAgent) as well as a start menu entry (`abgeholt open`: interface as a window in Chromium's app mode or as a tab, configurable); `abgeholt uninstall` removes that, the data stays.
 - The interface opens in its own window (`--app`, own profile in the data folder) or as a tab, configurable.
 - Data in the system's folder (`~/.local/share/abgeholt`, `%LOCALAPPDATA%\Abgeholt`,
   `~/Library/Application Support/Abgeholt`).

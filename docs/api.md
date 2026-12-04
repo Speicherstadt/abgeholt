@@ -19,12 +19,12 @@ the complete description as OpenAPI 3.1 under `/api/v1/openapi.json`.
 
 | Endpoint | |
 |---|---|
-| `GET /recipes` | List recipes (with load errors), with origin built-in or own |
+| `GET /recipes` | List recipes (with load errors), with `origin` `builtin` or `own` |
 | `GET /recipes/{id}/source` | Source (`recipe.ts`) and README of a recipe |
 | `DELETE /recipes/{id}` | Delete your own recipe; an overridden built-in one then applies again |
-| `POST /recipes/{id}/test` | Test run: list and download up to two as samples, save nothing |
+| `POST /recipes/{id}/test` | Test run: list and download up to two as samples, save nothing; for API recipes with `accountId` |
 | `GET /recipes/{id}/submission` | Submitting as a pull request: README, test run, personal data findings, state |
-| `POST /recipes/{id}/submission` | Start submitting (`fundeGeprueft`); responds with the code for github.com/login/device |
+| `POST /recipes/{id}/submission` | Start submitting (`findingsReviewed`); responds with the code for github.com/login/device |
 | `GET /accounts` | List accounts |
 | `POST /accounts` | Add an account |
 | `GET /accounts/{id}` | Read an account |
@@ -51,15 +51,15 @@ the complete description as OpenAPI 3.1 under `/api/v1/openapi.json`.
 | `POST /deliveries/{id}/retry` | Retry a delivery right away |
 | `GET /settings/access` | Access for MCP and REST: switch, tokens (without plain text), recent calls |
 | `PUT /settings/access` | Switch access on or off |
-| `POST /settings/access/tokens` | Create a token with permissions; the plain text is only in this response |
+| `POST /settings/access/tokens` | Create a token with permissions (`read`, `fetch`, `develop`); the plain text is only in this response |
 | `DELETE /settings/access/tokens/{id}` | Revoke a token |
 | `GET /settings/mail` | Mailbox for one-time codes (without password) and templates for known providers |
 | `PUT /settings/mail` | Save the mailbox (an empty password keeps the stored one) |
 | `DELETE /settings/mail` | Remove the mailbox |
 | `POST /settings/mail/test` | Sign in to the mailbox and open the folder |
-| `GET /settings/schedule` | Fetch automatically: on or off, time, last run |
+| `GET /settings/schedule` | Fetch automatically: on or off (`enabled`), `time`, last run (`lastRun`) |
 | `PUT /settings/schedule` | Set up automatic fetching |
-| `GET /settings/window` | Open as window or tab (`oeffnen`), browser found, whether Abgeholt runs as an app |
+| `GET /settings/window` | Open as window or tab (`open`), browser found, whether Abgeholt runs as an app (`local`) |
 | `PUT /settings/window` | Set open as window (`app`) or tab (`browser`) |
 
 Example: fetch all invoices of an account since the start of 2024 and query the state.
