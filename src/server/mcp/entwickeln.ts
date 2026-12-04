@@ -33,7 +33,8 @@ Regeln:
   npx @biomejs/biome@2 check --write --error-on-warnings --indent-style=space --line-width=100 recipe.ts
 - hosts: die Domains, die das Rezept aufruft (Angabe fürs Review).
 - README in der Sprache des Portals (Portal für Deutschland wie amazon.de oder eine andere .de-Domain: deutsch, sonst
-  englisch): was das Rezept holt, wo die Rechnungen im Portal liegen, Anmeldung, am Ende „Last checked: YYYY-MM-DD“ bzw. „Zuletzt geprüft: JJJJ-MM-TT“.
+  englisch): was das Rezept holt, wo die Rechnungen im Portal liegen, Anmeldung, am Ende „Last checked: YYYY-MM-DD“
+  bzw. „Zuletzt geprüft: JJJJ-MM-TT“.
 - Eingebautes Rezept reparieren: gleiche Kennung speichern (überdeckt das eingebaute), Version erhöhen.`;
 
 export const ENTWICKELN_TOOLS: McpTool[] = [
