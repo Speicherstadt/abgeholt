@@ -1,6 +1,6 @@
 {
   "$kommentar": "Einstellungen für die Werkbank (https://github.com/Speicherstadt/werkbank); Standards in werkzeug/konfiguration.ts",
-  "board": null,
+  "board": { "owner": "Speicherstadt", "nummer": 8 },
   "anleitung": "https://speicherstadt.org/abgeholt/mitwirken.html#wenn-eine-pruefung-anschlaegt",
   "uebernehmen": "https://speicherstadt.org/abgeholt/mitwirken.html#etwas-uebernehmen",
   "konventionen": "AGENTS.md, Arbeitsweise",

@@ -23,7 +23,12 @@ Before every push, run the same checks as the CI; the commands are in the skill 
 
 ## Taking something on { #etwas-uebernehmen }
 
-Abgeholt doesn't have a board yet. If you want to help build, pick an [issue](https://github.com/Speicherstadt/abgeholt/issues), ideally one with the label `einstieg` to get started, and briefly write there that you are taking it on, preferably with a plan. A proposal without an issue gets an issue first. A new recipe for a portal also works without an issue: skill `recipe-author`.
+If you want to help build, pick a task on the [board](https://github.com/orgs/Speicherstadt/projects/8):
+
+1. **Pick:** a card from “Geplant”, ideally near the top, because the order is the priority. Issues with the label `einstieg` are good for getting started. A proposal without an issue gets an issue first. A new recipe for a portal also works without an issue: skill `recipe-author`.
+2. **Take it on:** comment a line `/übernehmen` in the issue, preferably with a short plan below it. The “Übernehmen” workflow assigns the issue to you, moves the card to “In Arbeit” and confirms it in the issue; you don't need write access for that. It declines with a reason if the issue is already taken, has no card yet or is already done.
+3. **Follow-up and release:** if for 14 days there is neither a pull request with `Refs` or `Umgesetzt` nor a comment from you, the workflow asks in the issue; if nothing comes for seven more days, it removes the assignment and the card goes back to “Geplant”. If you want to stop, comment `/freigeben`.
+4. **Build:** as described below, with `Umgesetzt #…` in the description and, before “Ready for review”, the [self-check](#beitraege-annehmen).
 
 ## Branches, titles and commits { #branches }
 
@@ -38,6 +43,8 @@ Abgeholt doesn't have a board yet. If you want to help build, pick an [issue](ht
 ### From issue to release { #vom-issue-zum-release }
 
 Merged with `Umgesetzt`, an issue is fully built; it is closed with the release that contains it.
+
+The board moves the card forward, never back: issue assigned or pull request with `Refs`/`Umgesetzt` opened → “In Arbeit”; merged with `Umgesetzt` → “Im nächsten Release”; the issue closed with the release → “Erledigt”. Whatever the automation doesn't see is handled by the skill `board-pflegen`.
 
 A release is made with the button **Actions › Bump version › Run workflow** on `main`: it bumps the version in
 `package.json` (patch, minor, major or a release candidate), commits, tags `vX.Y.Z` and starts
