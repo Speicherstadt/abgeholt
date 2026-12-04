@@ -64,10 +64,8 @@ Aus diesem Projekt: `checks` (alle Prüfungen), `recipe-author` (Rezept schreibe
 
 - Sprache: nach dem Punkt „Language“ in [`docs/mitwirken.md`](docs/mitwirken.md) (Doku und README englisch, deutsche Rezepte mit
   `-de` und deutscher README, Zusammenarbeit deutsch).
-- Bezeichner englisch, Kommentare deutsch; was dazugehört, steht unter „Language“ in docs/mitwirken.md. Interne
-  deutsche Namen in Zeilen, die eine Änderung ohnehin ändert, werden mit umbenannt. Öffentliche Namen (MCP-Werkzeuge
-  und ihre Parameter, API-Pfade und -Felder, Umgebungsvariablen, gespeicherte Schlüssel, Tabellen und Spalten) nur in
-  einem eigenen Pull Request, mit Doku und Abschnitt „Für das Release“.
+- Bezeichner englisch, Kommentare deutsch; was dazugehört und wann umbenannt wird, steht unter „Language“ in
+  docs/mitwirken.md.
 - Funktional, keine Klassen; eine Datei über ~400 Zeilen und eine Funktion über ~80 werden geteilt.
 - Fremde, nicht committete Änderungen gehören jemand anderem (oft einem anderen Agenten): beim eigenen Umfang bleiben.
 - Quellen nennen, wo sie ein Detail entscheiden; GitHub-Quellen flach in ein temporäres Verzeichnis klonen.
