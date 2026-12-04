@@ -1,17 +1,30 @@
 /** Migrationen auf bestehenden Daten: alte Kennungen deutscher Rezepte werden zu -de. */
 import { Database } from "bun:sqlite";
-import { readFile } from "node:fs/promises";
+import { cp, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { openDb } from "../src/server/db/index.ts";
 import { testDir } from "./helpers.ts";
 
+const migrationen = join(import.meta.dirname, "../drizzle");
+
+/** Die Migrationen bis einschließlich `bis` (Index im Journal), wie eine ältere Version sie mitbrachte */
+async function migrationenBis(ziel: string, bis: number) {
+  await cp(migrationen, ziel, { recursive: true });
+  const journal = JSON.parse(await readFile(join(ziel, "meta/_journal.json"), "utf8")) as {
+    entries: { idx: number }[];
+  };
+  journal.entries = journal.entries.filter((e) => e.idx <= bis);
+  await writeFile(join(ziel, "meta/_journal.json"), JSON.stringify(journal));
+}
+
 describe("Migration 0002: Kennungen deutscher Rezepte", () => {
-  it("schreibt Konten, Abrufe und Rechnungen auf -de um und lässt andere Rezepte in Ruhe", async () => {
+  it("schreibt beim Öffnen Konten, Abrufe und Rechnungen auf -de um, andere Rezepte nicht", async () => {
     const { dir, cleanup } = await testDir("migration-0002");
     try {
       const datei = join(dir, "abgeholt.db");
-      openDb(datei);
+      await migrationenBis(join(dir, "alt"), 1);
+      openDb(datei, join(dir, "alt"));
       const db = new Database(datei, { strict: true });
       const konten: [string, string][] = [
         ["a1", "tesla"],
@@ -29,19 +42,17 @@ describe("Migration 0002: Kennungen deutscher Rezepte", () => {
           [`i-${id}`, rezept, id],
         );
       }
-      const sql = await readFile(
-        join(import.meta.dirname, "../drizzle/0002_rezept_kennungen_de.sql"),
-        "utf8",
-      );
-      for (const teil of sql.split("--> statement-breakpoint")) db.run(teil);
+      db.close();
+      openDb(datei);
+      const neu = new Database(datei, { strict: true });
       for (const tabelle of ["accounts", "runs", "invoices"]) {
-        const rezepte = db
+        const rezepte = neu
           .query(`SELECT recipe_id FROM ${tabelle} ORDER BY recipe_id`)
           .all()
           .map((z) => (z as { recipe_id: string }).recipe_id);
         expect(rezepte).toEqual(["github", "smartmobil-de", "tesla-de"]);
       }
-      db.close();
+      neu.close();
     } finally {
       await cleanup();
     }
