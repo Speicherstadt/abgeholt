@@ -12,7 +12,10 @@ export interface MailSettings {
   host: string;
   port: number;
   user: string;
+  /** Leer bei einem Microsoft-Konto: dort meldet das Access-Token an */
   password: string;
+  /** Access-Token eines mit Microsoft verbundenen Kontos (XOAUTH2), statt des Passworts */
+  accessToken?: string;
   /** Ordner, in dem die Codes ankommen; Vorgabe INBOX */
   folder: string;
 }
@@ -49,8 +52,14 @@ async function connect(settings: MailSettings): Promise<ImapFlow> {
   try {
     await client.connect();
   } catch (error) {
-    if ((error as { authenticationFailed?: boolean } | null | undefined)?.authenticationFailed)
+    if ((error as { authenticationFailed?: boolean } | null | undefined)?.authenticationFailed) {
+      if (settings.accessToken) {
+        throw new Error(
+          "Microsoft hat die Anmeldung am Postfach abgelehnt. Bei Outlook.com muss IMAP eingeschaltet sein (outlook.com → Einstellungen → E-Mail → Weiterleitung und IMAP); sonst verbinde das Konto erneut",
+        );
+      }
       throw mailboxAuthRefused();
+    }
     throw new Error(errorText(error));
   }
   return client;
@@ -113,7 +122,10 @@ export async function testMailbox(settings: MailSettings): Promise<{ messages: n
  * GMX hilfe.gmx.net/pop-imap/imap/imap-serverdaten.html, web.de hilfe.web.de/pop-imap/imap/imap-serverdaten.html,
  * Posteo posteo.de/en/help/how-do-i-set-up-posteo-in-an-email-client-pop3-imap-and-smtp,
  * mailbox.org kb.mailbox.org/en/private/e-mail/e-mail-configuration/. Wo die Seite 587 mit STARTTLS als Vorgabe
- * nennt, steht 587, sonst 465 (TLS von Anfang an).
+ * nennt, steht 587, sonst 465 (TLS von Anfang an). Microsoft (Outlook.com und Microsoft 365) meldet sich nur mit
+ * „Mit Microsoft verbinden“ an, nie mit Passwort (#85); IMAP und SMTP nach
+ * support.microsoft.com/en-us/office/pop-imap-and-smtp-settings-for-outlook-com-d088b986-291d-42b8-9564-9c414e2aa040,
+ * der Server zum Senden hängt an der Adresse (microsoftSmtpServer).
  */
 export const mailPresets = {
   gmail: { host: "imap.gmail.com", port: 993, smtp: { host: "smtp.gmail.com", port: 465 } },
@@ -125,10 +137,39 @@ export const mailPresets = {
     port: 993,
     smtp: { host: "smtp.mailbox.org", port: 465 },
   },
+  microsoft: {
+    host: "outlook.office365.com",
+    port: 993,
+    smtp: { host: "smtp-mail.outlook.com", port: 587 },
+  },
 } as const;
 
-/** SMTP-Server der Vorlage, deren IMAP-Server das Postfach nutzt; ohne passende Vorlage nichts (nicht raten) */
-export function smtpPresetFor(imapHost: string): { host: string; port: number } | undefined {
+/** IMAP-Server von Microsoft: wer ihn wählt, verbindet das Konto, statt ein Passwort einzugeben */
+export const isMicrosoftHost = (imapHost: string) =>
+  imapHost.trim().toLowerCase() === mailPresets.microsoft.host;
+
+/**
+ * Server zum Senden eines Microsoft-Kontos: Private Adressen (Outlook.com, Hotmail, Live, MSN) senden über
+ * smtp-mail.outlook.com (Hilfeseite zu Outlook.com), Konten von Microsoft 365 über smtp.office365.com
+ * (learn.microsoft.com/en-us/exchange/client-developer/legacy-protocols/how-to-authenticate-an-imap-pop-smtp-application-by-using-oauth).
+ * Die Oberfläche (src/ui/smtp-form.ts) hat dieselbe Regel.
+ */
+export function microsoftSmtpServer(address: string): { host: string; port: number } {
+  const personal = /@(outlook|hotmail|live)\.[a-z.]+$|@(msn|windowslive|passport)\.com$/i.test(
+    address.trim(),
+  );
+  return personal ? { ...mailPresets.microsoft.smtp } : { host: "smtp.office365.com", port: 587 };
+}
+
+/**
+ * SMTP-Server der Vorlage, deren IMAP-Server das Postfach nutzt; ohne passende Vorlage nichts (nicht raten). Bei
+ * Microsoft entscheidet die Adresse des Postfachs (`user`).
+ */
+export function smtpPresetFor(
+  imapHost: string,
+  user = "",
+): { host: string; port: number } | undefined {
+  if (isMicrosoftHost(imapHost)) return microsoftSmtpServer(user);
   const host = imapHost.trim().toLowerCase();
   return Object.values(mailPresets).find((p) => p.host === host)?.smtp;
 }

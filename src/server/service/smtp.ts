@@ -3,14 +3,16 @@
  * Einmalcodes. Mit „mailbox“ gelten Benutzer und Passwort des Postfachs (gelesen, nicht kopiert: ein neues Passwort
  * trägt man nur dort ein). Der Server zum Senden folgt dann der Anbieter-Vorlage des Postfachs (mailPresets); nur bei
  * einem Postfach ohne Vorlage gilt der hier gespeicherte Server, und nur, solange das Postfach auf dem IMAP-Server
- * liegt, für den er eingetragen wurde (`mailboxHost`, #93). Teil von createService (../service.ts).
+ * liegt, für den er eingetragen wurde (`mailboxHost`, #93). Ist das Postfach mit Microsoft verbunden (#85), sendet
+ * Abgeholt mit dessen Access-Token, ohne neues Verbinden. Teil von createService (../service.ts).
  */
 import { eq } from "drizzle-orm";
 import { settings } from "../db/schema.ts";
 import { smtpPresetFor } from "../mail.ts";
 import { isAddress, type SmtpSettings, sendMail } from "../smtp.ts";
 import { type Ctx, ServiceError } from "./context.ts";
-import { loadMailSettings } from "./mail.ts";
+import { mailboxForUse } from "./mail.ts";
+import { loadMailSettings } from "./mail-store.ts";
 
 const KEY = "smtp";
 
@@ -54,11 +56,11 @@ function storedServer(stored: Stored, mailboxHost: string | undefined) {
  * gespeicherte. resolveSmtp (Versand) und getSmtpSettings (Anzeige) nutzen beide diesen Helfer, damit sie nie
  * auseinanderlaufen.
  */
-function serverFor(stored: Stored, mailboxHost: string | undefined) {
-  const preset = mailboxHost === undefined ? undefined : smtpPresetFor(mailboxHost);
+function serverFor(stored: Stored, mailbox: { host: string; user: string } | null | undefined) {
+  const preset = mailbox ? smtpPresetFor(mailbox.host, mailbox.user) : undefined;
   return preset
     ? { ...preset, fromPreset: true }
-    : { ...storedServer(stored, mailboxHost), fromPreset: false };
+    : { ...storedServer(stored, mailbox?.host), fromPreset: false };
 }
 
 /** Der Zugang zum Senden mit Benutzer und Passwort; wirft, wenn er fehlt. */
@@ -70,7 +72,7 @@ export async function resolveSmtp(c: Ctx): Promise<SmtpSettings> {
     const { host, port, user, password } = stored;
     return { host, port, user, password };
   }
-  const mailbox = await loadMailSettings(c);
+  const mailbox = await mailboxForUse(c);
   if (!mailbox) {
     throw new ServiceError(
       400,
@@ -78,7 +80,7 @@ export async function resolveSmtp(c: Ctx): Promise<SmtpSettings> {
       "Der Versand nutzt den Zugang des Postfachs für Einmalcodes, aber es ist keins eingerichtet",
     );
   }
-  const { host, port } = serverFor(stored, mailbox.host);
+  const { host, port } = serverFor(stored, mailbox);
   if (!host || !port) {
     throw new ServiceError(
       400,
@@ -86,7 +88,8 @@ export async function resolveSmtp(c: Ctx): Promise<SmtpSettings> {
       "Server zum Senden fehlt: Trag ihn unter Einstellungen › Weitergabe ein",
     );
   }
-  return { host, port, user: mailbox.user, password: mailbox.password };
+  const { user, password, accessToken } = mailbox;
+  return { host, port, user, password, ...(accessToken ? { accessToken } : {}) };
 }
 
 /** Absender einer Mail: der abweichende des Ziels, sonst die Adresse des Zugangs. */
@@ -121,7 +124,7 @@ export async function getSmtpSettings(c: Ctx) {
     };
   }
   const mailbox = await loadMailSettings(c);
-  const { host, port, fromPreset } = serverFor(stored, mailbox?.host);
+  const { host, port, fromPreset } = serverFor(stored, mailbox);
   return {
     source: stored.source,
     host,
@@ -149,7 +152,7 @@ export async function saveSmtpSettings(c: Ctx, input: SmtpInput) {
         "Erst das Postfach für Einmalcodes einrichten",
       );
     // Mit Vorlage folgt der Server dem Postfach; ohne Vorlage braucht es einen eigenen
-    if (!smtpPresetFor(mailbox.host) && (!base.host || !base.port)) {
+    if (!smtpPresetFor(mailbox.host, mailbox.user) && (!base.host || !base.port)) {
       throw new ServiceError(
         400,
         "smtp_server_port_missing",

@@ -10,7 +10,10 @@ export interface SmtpSettings {
   host: string;
   port: number;
   user: string;
+  /** Leer bei einem Microsoft-Konto: dort meldet das Access-Token an */
   password: string;
+  /** Access-Token eines mit Microsoft verbundenen Kontos (XOAUTH2), statt des Passworts */
+  accessToken?: string;
 }
 
 export interface OutgoingMail {
@@ -31,9 +34,14 @@ interface TransportOptions {
 
 /**
  * Ein verständlicher Satz vor Antworten, bei denen die Person selbst etwas ändern muss (RFC 4954, Abschnitt 6):
- * 534 5.7.9 will ein App-Passwort (etwa Gmail mit Bestätigung in zwei Schritten), 535 lehnt die Anmeldung ab.
+ * 534 5.7.9 will ein App-Passwort (etwa Gmail mit Bestätigung in zwei Schritten), 535 lehnt die Anmeldung ab. Bei
+ * einem mit Microsoft verbundenen Konto (`oauth`) heißt 535: Token abgelehnt oder SMTP AUTH für das Postfach aus
+ * (5.7.139, learn.microsoft.com/en-us/exchange/clients-and-mobile-in-exchange-online/authenticated-client-smtp-submission).
  */
-function explain(code: number, response: string): string | null {
+function explain(code: number, response: string, oauth: boolean): string | null {
+  if (code === 535 && oauth) {
+    return "Microsoft hat die Anmeldung zum Senden abgelehnt. Bitte das Konto unter Einstellungen → Postfach erneut verbinden; hilft das nicht, ist das Senden per SMTP für dieses Postfach bei Microsoft abgeschaltet";
+  }
   if (code === 534 && /5\.7\.9|application-specific password/i.test(response)) {
     return "Der Anbieter verlangt ein App-Passwort statt deines normalen Passworts. Leg es in deinem Konto beim Anbieter an und trag es hier ein";
   }
@@ -44,7 +52,7 @@ function explain(code: number, response: string): string | null {
 }
 
 /** Fehler von nodemailer auf Code und Antwort des Servers zurückführen; nodemailer nimmt keine Zugangsdaten in die Meldung auf */
-function failure(error: unknown): SendResult {
+function failure(error: unknown, oauth: boolean): SendResult {
   const e = error as { responseCode?: number; response?: string; code?: string; message?: string };
   const hasCode = typeof e.responseCode === "number" && e.responseCode > 0;
   const response = (e.response ?? "").replace(/\s+/g, " ").trim().slice(0, 300);
@@ -59,7 +67,7 @@ function failure(error: unknown): SendResult {
   }
   if (hasCode) {
     const raw = `SMTP ${response || e.responseCode}`;
-    const explanation = explain(e.responseCode as number, response);
+    const explanation = explain(e.responseCode as number, response, oauth);
     return {
       ok: false,
       code: e.responseCode as number,
@@ -120,7 +128,7 @@ export async function sendMail(
     });
     return { ok: true };
   } catch (error) {
-    return failure(error);
+    return failure(error, Boolean(settings.accessToken));
   } finally {
     transport.close();
   }

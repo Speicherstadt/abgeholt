@@ -38,7 +38,7 @@ type Reply = Record<string, unknown>;
 function fakeMicrosoft() {
   const calls: { url: string; body: URLSearchParams }[] = [];
   const tokenReplies: Reply[] = [];
-  const fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+  const fakeFetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     const body = new URLSearchParams(String(init?.body ?? ""));
     calls.push({ url, body });
@@ -62,9 +62,9 @@ function fakeMicrosoft() {
       return reply(next, next.error ? 400 : 200);
     }
     throw new Error(`Unerwarteter Aufruf: ${url}`);
-  }) as typeof fetch;
+  }) as typeof globalThis.fetch;
   return {
-    fetch,
+    fetch: fakeFetch,
     calls,
     tokenReplies,
     tokenCalls: () => calls.filter((c) => c.url.endsWith("/token")),

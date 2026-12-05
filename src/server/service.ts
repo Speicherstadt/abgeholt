@@ -34,7 +34,14 @@ import {
   testRecipe,
 } from "./service/development.ts";
 import { getInvoice, getInvoiceFile, listInvoices } from "./service/invoices.ts";
-import { deleteMailSettings, getMailSettings, saveMailSettings, testMail } from "./service/mail.ts";
+import {
+  deleteMailSettings,
+  getMailSettings,
+  microsoftInfo,
+  saveMailSettings,
+  testMail,
+} from "./service/mail.ts";
+import { cancelMicrosoft, getMicrosoftStatus, startMicrosoft } from "./service/microsoft.ts";
 import {
   contractSource,
   deleteOwnRecipe,
@@ -106,6 +113,10 @@ export function createService(options: ServiceOptions) {
     saveMailSettings: bind(saveMailSettings),
     deleteMailSettings: bind(deleteMailSettings),
     testMail: bind(testMail),
+    microsoftInfo,
+    startMicrosoft: bind(startMicrosoft),
+    getMicrosoftStatus: bind(getMicrosoftStatus),
+    cancelMicrosoft: bind(cancelMicrosoft),
     getSmtpSettings: bind(getSmtpSettings),
     saveSmtpSettings: bind(saveSmtpSettings),
     deleteSmtpSettings: bind(deleteSmtpSettings),

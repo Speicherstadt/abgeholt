@@ -1,30 +1,51 @@
-/** Postfach für Einmalcodes (verschlüsselt). Teil von createService (../service.ts). */
-import { eq } from "drizzle-orm";
-import { settings } from "../db/schema.ts";
-import { isMailboxAuthRefused, type MailSettings, testMailbox } from "../mail.ts";
+/**
+ * Postfach für Einmalcodes (verschlüsselt, mail-store.ts): mit Benutzer und Passwort oder mit Microsoft verbunden
+ * (#85, microsoft.ts). Teil von createService (../service.ts).
+ */
+import {
+  isMailboxAuthRefused,
+  isMicrosoftHost,
+  type MailSettings,
+  testMailbox,
+} from "../mail.ts";
+import { MICROSOFT_CLIENT_ID } from "../microsoft.ts";
 import { type Ctx, ServiceError } from "./context.ts";
+import { deleteStoredMail, loadMailSettings, writeMailSettings } from "./mail-store.ts";
+import { microsoftAccessToken } from "./microsoft.ts";
 
-export async function loadMailSettings(c: Ctx): Promise<MailSettings | null> {
-  const { db, cipher } = c;
-  const row = db.select().from(settings).where(eq(settings.key, "mail")).get();
-  if (!row) return null;
-  const v = await cipher.decrypt(row.valueCiphertext);
-  return {
-    host: v.host ?? "",
-    port: Number(v.port),
-    user: v.user ?? "",
-    password: v.password ?? "",
-    folder: v.folder || "INBOX",
-  };
+/**
+ * Das Postfach zum Anmelden: bei Microsoft mit gültigem Access-Token (bei Bedarf erneuert), sonst mit Passwort.
+ * Null ohne Postfach.
+ */
+export async function mailboxForUse(c: Ctx): Promise<MailSettings | null> {
+  const stored = await loadMailSettings(c);
+  if (!stored) return null;
+  const { microsoft, ...mail } = stored;
+  return microsoft ? { ...mail, accessToken: await microsoftAccessToken(c, stored) } : mail;
 }
 
-/** Einstellungen ohne Passwort, für die Oberfläche */
+/** Einstellungen ohne Passwort und ohne Tokens, für die Oberfläche */
 export async function getMailSettings(c: Ctx) {
   const mail = await loadMailSettings(c);
   if (!mail) return null;
-  const { password, ...rest } = mail;
-  return { ...rest, hasPassword: password !== "" };
+  const { password, microsoft, ...rest } = mail;
+  return {
+    ...rest,
+    hasPassword: password !== "",
+    ...(microsoft
+      ? {
+          microsoft: {
+            clientId: microsoft.clientId,
+            tenant: microsoft.tenant,
+            needsReconnect: microsoft.needsReconnect,
+          },
+        }
+      : {}),
+  };
 }
+
+/** Ob Abgeholt eine eigene Client-ID für Microsoft mitbringt (sonst braucht es eine eigene) */
+export const microsoftInfo = () => ({ builtInClientId: MICROSOFT_CLIENT_ID !== "" });
 
 export async function saveMailSettings(
   c: Ctx,
@@ -36,35 +57,42 @@ export async function saveMailSettings(
     folder?: string;
   },
 ) {
-  const { db, cipher, iso } = c;
   const current = await loadMailSettings(c);
-  const password = input.password || current?.password || "";
+  const folder = input.folder?.trim() || "INBOX";
+  if (isMicrosoftHost(input.host)) {
+    // Microsoft lehnt die Anmeldung mit Passwort ab (535 5.7.3); nur Ordner und Adresse lassen sich ändern
+    if (input.password) {
+      throw new ServiceError(
+        400,
+        "Bei Microsoft gibt es kein Passwort: Nutz „Mit Microsoft verbinden“",
+      );
+    }
+    if (!current?.microsoft) {
+      throw new ServiceError(400, "Erst „Mit Microsoft verbinden“, dann speichern");
+    }
+    await writeMailSettings(c, { ...current, user: input.user, folder });
+    return getMailSettings(c);
+  }
+  // Ein Wechsel weg von Microsoft braucht ein Passwort; die Tokens fallen weg
+  const password = input.password || (current?.microsoft ? "" : current?.password) || "";
   if (!password) throw new ServiceError(400, "mailbox_password_missing", "Passwort fehlt");
-  const value = {
-    host: input.host.trim(),
-    port: String(input.port),
-    user: input.user.trim(),
+  await writeMailSettings(c, {
+    host: input.host,
+    port: input.port,
+    user: input.user,
     password,
-    folder: input.folder?.trim() || "INBOX",
-  };
-  db.insert(settings)
-    .values({ key: "mail", valueCiphertext: await cipher.encrypt(value), updatedAt: iso() })
-    .onConflictDoUpdate({
-      target: settings.key,
-      set: { valueCiphertext: await cipher.encrypt(value), updatedAt: iso() },
-    })
-    .run();
+    folder,
+  });
   return getMailSettings(c);
 }
 
 export function deleteMailSettings(c: Ctx) {
-  const { db } = c;
-  db.delete(settings).where(eq(settings.key, "mail")).run();
+  deleteStoredMail(c);
 }
 
 export async function testMail(c: Ctx) {
   const { options } = c;
-  const mail = await loadMailSettings(c);
+  const mail = await mailboxForUse(c);
   if (!mail) throw new ServiceError(400, "mailbox_missing", "Kein Postfach hinterlegt");
   try {
     return await (options.testMailbox ?? testMailbox)(mail);

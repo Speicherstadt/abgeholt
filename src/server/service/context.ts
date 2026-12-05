@@ -10,6 +10,7 @@ import type { Cipher } from "../secrets.ts";
 import type { sendMail } from "../smtp.ts";
 import type { TargetTemplate } from "../targets.ts";
 import type { ServiceErrorCode } from "./error-codes.ts";
+import type { MicrosoftFlow } from "./microsoft.ts";
 
 /** Wartezeit vor dem n-ten Wiederholungsversuch; danach gilt die Zustellung als gescheitert. */
 export const retryDelaysMs = [
@@ -105,6 +106,10 @@ export function createContext(options: ServiceOptions) {
       delivering: null as Promise<void> | null,
       /** „Alle abrufen“: die Konten nacheinander */
       batch: null as Promise<void> | null,
+      /** „Mit Microsoft verbinden“: das laufende oder zuletzt beendete Verbinden (Gerätecode bleibt im Ablauf) */
+      microsoft: null as MicrosoftFlow | null,
+      /** Laufende Erneuerung des Access-Tokens von Microsoft, geteilt von allen, die es gerade brauchen */
+      refreshing: null as Promise<string> | null,
       /** Eigene Rezepte im Datenordner (Kennungen) und ihre Ladefehler */
       own: new Set<string>(),
       ownErrors: [] as RecipeLoadError[],

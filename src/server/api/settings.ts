@@ -1,6 +1,7 @@
 /** REST: Einstellungen. Teil von createApi (../api.ts). */
 import { createRoute, type OpenAPIHono, z } from "@hono/zod-openapi";
 import { mailPresets } from "../mail.ts";
+import { CLIENT_ID_PATTERN, TENANT_PATTERN } from "../microsoft.ts";
 import type { Service } from "../service.ts";
 import { body, errors, json } from "./schemas.ts";
 
@@ -11,6 +12,16 @@ const MailSettings = z
     user: z.string(),
     folder: z.string(),
     hasPassword: z.boolean(),
+    /** Nur bei einem mit Microsoft verbundenen Konto; Tokens kommen nie heraus */
+    microsoft: z
+      .object({
+        /** Eigene Client-ID, leer bei der mitgelieferten */
+        clientId: z.string(),
+        tenant: z.string(),
+        /** Microsoft hat die Verbindung abgelehnt (abgelaufen, widerrufen): erneut verbinden */
+        needsReconnect: z.boolean(),
+      })
+      .optional(),
   })
   .openapi("MailSettings");
 
@@ -32,6 +43,8 @@ const getSettingsMail = createRoute({
             smtp: z.object({ host: z.string(), port: z.number().int() }),
           }),
         ),
+        /** Ob Abgeholt eine Client-ID für Microsoft mitbringt; sonst braucht „Mit Microsoft verbinden“ eine eigene */
+        microsoft: z.object({ builtInClientId: z.boolean() }),
       }),
     ),
   },
@@ -71,6 +84,65 @@ const postSettingsMailTest = createRoute({
   tags: ["Settings"],
   summary: "Am Postfach anmelden und den Ordner öffnen",
   responses: { 200: json(z.object({ messages: z.number().int() })), ...errors },
+});
+
+const MicrosoftStatus = z
+  .object({
+    status: z.enum(["idle", "pending", "connected", "declined", "expired", "failed"]),
+    /** Code zum Eintippen bei Microsoft und der Link dorthin, solange das Verbinden läuft */
+    userCode: z.string().nullable(),
+    verificationUri: z.string().nullable(),
+    user: z.string().nullable(),
+    /** Bei „failed“: consent (Zustimmung fehlt, Administrator fragen), client (App falsch eingerichtet) */
+    reason: z.enum(["consent", "client"]).nullable(),
+    message: z.string().nullable(),
+  })
+  .openapi("MicrosoftStatus");
+
+const postSettingsMailMicrosoft = createRoute({
+  method: "post",
+  path: "/settings/mail/microsoft",
+  tags: ["Settings"],
+  summary:
+    "Mit Microsoft verbinden (Gerätecode): liefert Code und Link; nach der Bestätigung bei Microsoft ist das Postfach verbunden",
+  request: body(
+    z
+      .object({
+        /** Adresse des Microsoft-Kontos (Anmeldung an IMAP und SMTP) */
+        user: z
+          .string()
+          .max(320)
+          .regex(/^[^\s@<>,;"]+@[^\s@<>,;"]+\.[^\s@<>,;"]+$/, "E-Mail-Adresse"),
+        folder: z.string().max(200).optional(),
+        /** Eigene App bei Microsoft; leer nimmt die mitgelieferte */
+        clientId: z.union([z.literal(""), z.string().regex(CLIENT_ID_PATTERN, "GUID")]).optional(),
+        tenant: z.union([z.literal(""), z.string().regex(TENANT_PATTERN, "Mandant")]).optional(),
+      })
+      .strict()
+      .openapi("MicrosoftConnectInput"),
+  ),
+  responses: {
+    200: json(
+      z.object({ userCode: z.string(), verificationUri: z.string(), expiresIn: z.number() }),
+    ),
+    ...errors,
+  },
+});
+
+const getSettingsMailMicrosoft = createRoute({
+  method: "get",
+  path: "/settings/mail/microsoft",
+  tags: ["Settings"],
+  summary: "Stand von „Mit Microsoft verbinden“",
+  responses: { 200: json(MicrosoftStatus) },
+});
+
+const deleteSettingsMailMicrosoft = createRoute({
+  method: "delete",
+  path: "/settings/mail/microsoft",
+  tags: ["Settings"],
+  summary: "Laufendes Verbinden mit Microsoft abbrechen",
+  responses: { 204: { description: "Abgebrochen" } },
 });
 
 const server = { host: z.string().min(1).max(253), port: z.number().int().min(1).max(65535) };
@@ -200,7 +272,14 @@ const putSettingsWindow = createRoute({
 
 export function registerSettings(api: OpenAPIHono, service: Service) {
   api.openapi(getSettingsMail, async (c) =>
-    c.json({ data: await service.getMailSettings(), presets: mailPresets }, 200),
+    c.json(
+      {
+        data: await service.getMailSettings(),
+        presets: mailPresets,
+        microsoft: service.microsoftInfo(),
+      },
+      200,
+    ),
   );
   api.openapi(putSettingsMail, async (c) =>
     c.json((await service.saveMailSettings(c.req.valid("json")))!, 200),
@@ -210,6 +289,14 @@ export function registerSettings(api: OpenAPIHono, service: Service) {
     return c.body(null, 204);
   });
   api.openapi(postSettingsMailTest, async (c) => c.json(await service.testMail(), 200));
+  api.openapi(postSettingsMailMicrosoft, async (c) =>
+    c.json(await service.startMicrosoft(c.req.valid("json")), 200),
+  );
+  api.openapi(getSettingsMailMicrosoft, (c) => c.json(service.getMicrosoftStatus(), 200));
+  api.openapi(deleteSettingsMailMicrosoft, (c) => {
+    service.cancelMicrosoft();
+    return c.body(null, 204);
+  });
   api.openapi(getSettingsSmtp, async (c) => c.json({ data: await service.getSmtpSettings() }, 200));
   api.openapi(putSettingsSmtp, async (c) =>
     c.json((await service.saveSmtpSettings(c.req.valid("json")))!, 200),
