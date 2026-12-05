@@ -32,6 +32,20 @@ async function loadStored(c: Ctx) {
   };
 }
 
+type Stored = NonNullable<Awaited<ReturnType<typeof loadStored>>>;
+
+/**
+ * Der Server, über den beim Zugang des Postfachs gesendet wird: der SMTP-Server der Vorlage des Postfachs, sonst der
+ * gespeicherte. resolveSmtp (Versand) und getSmtpSettings (Anzeige) nutzen beide diesen Helfer, damit sie nie
+ * auseinanderlaufen.
+ */
+function serverFor(stored: Stored, mailboxHost: string | undefined) {
+  const preset = mailboxHost === undefined ? undefined : smtpPresetFor(mailboxHost);
+  return preset
+    ? { ...preset, fromPreset: true }
+    : { host: stored.host, port: stored.port, fromPreset: false };
+}
+
 /** Der Zugang zum Senden mit Benutzer und Passwort; wirft, wenn er fehlt. */
 export async function resolveSmtp(c: Ctx): Promise<SmtpSettings> {
   const stored = await loadStored(c);
@@ -47,11 +61,11 @@ export async function resolveSmtp(c: Ctx): Promise<SmtpSettings> {
       "Der Versand nutzt den Zugang des Postfachs für Einmalcodes, aber es ist keins eingerichtet",
     );
   }
-  const server = smtpPresetFor(mailbox.host) ?? { host: stored.host, port: stored.port };
-  if (!server.host) {
+  const { host, port } = serverFor(stored, mailbox.host);
+  if (!host) {
     throw new ServiceError(400, "Server zum Senden fehlt: Trag ihn unter Weitergabe ein");
   }
-  return { ...server, user: mailbox.user, password: mailbox.password };
+  return { host, port, user: mailbox.user, password: mailbox.password };
 }
 
 /** Absender einer Mail: der abweichende des Ziels, sonst die Adresse des Zugangs. */
@@ -85,14 +99,14 @@ export async function getSmtpSettings(c: Ctx) {
     };
   }
   const mailbox = await loadMailSettings(c);
-  const preset = mailbox ? smtpPresetFor(mailbox.host) : undefined;
+  const { host, port, fromPreset } = serverFor(stored, mailbox?.host);
   return {
     source: stored.source,
-    host: preset?.host ?? stored.host,
-    port: preset?.port ?? stored.port,
+    host,
+    port,
     user: mailbox?.user ?? "",
     hasPassword: Boolean(mailbox?.password),
-    serverFromMailbox: Boolean(preset),
+    serverFromMailbox: fromPreset,
   };
 }
 
