@@ -2,7 +2,8 @@
  * Zugang zum Senden per E-Mail (SMTP), eine Einstellung für alle E-Mail-Ziele, verschlüsselt wie das Postfach für
  * Einmalcodes. Mit „mailbox“ gelten Benutzer und Passwort des Postfachs (gelesen, nicht kopiert: ein neues Passwort
  * trägt man nur dort ein). Der Server zum Senden folgt dann der Anbieter-Vorlage des Postfachs (mailPresets); nur bei
- * einem Postfach ohne Vorlage gilt der hier gespeicherte Server. Teil von createService (../service.ts).
+ * einem Postfach ohne Vorlage gilt der hier gespeicherte Server, und nur, solange das Postfach auf dem IMAP-Server
+ * liegt, für den er eingetragen wurde (`mailboxHost`, #93). Teil von createService (../service.ts).
  */
 import { eq } from "drizzle-orm";
 import { settings } from "../db/schema.ts";
@@ -29,21 +30,31 @@ async function loadStored(c: Ctx) {
     port: Number(v.port),
     user: v.user ?? "",
     password: v.password ?? "",
+    // IMAP-Server des Postfachs beim Speichern; fehlt bei Zugängen aus der Zeit vor #93 und zählt dann wie ein Umzug
+    mailboxHost: v.mailboxHost ?? "",
   };
 }
 
 type Stored = NonNullable<Awaited<ReturnType<typeof loadStored>>>;
 
+/** Derselbe IMAP-Server; Namen von Servern unterscheiden nicht nach Groß- und Kleinschreibung */
+const sameHost = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
 /**
  * Der Server, über den beim Zugang des Postfachs gesendet wird: der SMTP-Server der Vorlage des Postfachs, sonst der
- * gespeicherte. resolveSmtp (Versand) und getSmtpSettings (Anzeige) nutzen beide diesen Helfer, damit sie nie
- * auseinanderlaufen.
+ * gespeicherte, solange das Postfach noch auf dem IMAP-Server liegt, für den er eingetragen wurde; sonst keiner.
+ * resolveSmtp (Versand) und getSmtpSettings (Anzeige) nutzen beide diesen Helfer, damit sie nie auseinanderlaufen.
  */
 function serverFor(stored: Stored, mailboxHost: string | undefined) {
   const preset = mailboxHost === undefined ? undefined : smtpPresetFor(mailboxHost);
-  return preset
-    ? { ...preset, fromPreset: true }
-    : { host: stored.host, port: stored.port, fromPreset: false };
+  if (preset) return { ...preset, fromPreset: true };
+  const valid =
+    mailboxHost !== undefined &&
+    stored.mailboxHost !== "" &&
+    sameHost(stored.mailboxHost, mailboxHost);
+  return valid
+    ? { host: stored.host, port: stored.port, fromPreset: false }
+    : { host: "", port: 0, fromPreset: false };
 }
 
 /** Der Zugang zum Senden mit Benutzer und Passwort; wirft, wenn er fehlt. */
@@ -141,7 +152,7 @@ export async function saveSmtpSettings(c: Ctx, input: SmtpInput) {
         "Server zum Senden fehlt: Trag Server und Port deines Anbieters ein",
       );
     }
-    value = base;
+    value = { ...base, mailboxHost: mailbox.host };
   } else {
     const user = input.user.trim();
     if (!base.host) throw new ServiceError(400, "smtp_host_missing", "Server fehlt");

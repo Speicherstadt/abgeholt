@@ -456,8 +456,9 @@ describe("Zugang wie das Postfach: Server aus der Vorlage des Postfachs", () => 
         port: 993,
         user: "ich@eigener-server.example",
       });
+      // Der gespeicherte Server galt für das Postfach bei Gmail, nicht für dieses (#93)
       expect(await service.getSmtpSettings()).toMatchObject({
-        host: "mail.anderer-server.example",
+        host: "",
         serverFromMailbox: false,
       });
       await expect(service.saveSmtpSettings({ source: "mailbox" })).rejects.toThrow(
