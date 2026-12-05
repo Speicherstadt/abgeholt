@@ -1,6 +1,6 @@
 /**
- * Kleiner SMTP-Testserver für die Tests des E-Mail-Ziels (ohne TLS, nur 127.0.0.1): EHLO, AUTH PLAIN, MAIL, RCPT,
- * DATA nach RFC 5321 und RFC 4954. Merkt sich Anmeldungen und Mails; Antworten auf AUTH, RCPT und DATA lassen sich
+ * Kleiner SMTP-Testserver für die Tests des E-Mail-Ziels (ohne TLS, nur 127.0.0.1): EHLO, AUTH PLAIN und XOAUTH2
+ * (Anmeldung mit Microsoft, #85), MAIL, RCPT, DATA nach RFC 5321 und RFC 4954. Merkt sich Anmeldungen und Mails; Antworten auf AUTH, RCPT und DATA lassen sich
  * je Test setzen, etwa „451 4.3.0 Try again later“ oder „550 5.1.1 No such user“.
  */
 import { createServer, type Socket } from "node:net";
@@ -15,7 +15,8 @@ export interface ReceivedMail {
 export interface SmtpTestServer {
   port: number;
   mails: ReceivedMail[];
-  logins: { user: string; password: string }[];
+  /** Bei XOAUTH2 steht das Bearer-Token in `token`, das Passwort ist leer */
+  logins: { user: string; password: string; token?: string }[];
   /** Antworten, die statt „235“ bzw. „250“ kommen; null heißt Erfolg */
   replies: { auth: string | null; rcpt: string | null; data: string | null };
   close(): Promise<void>;
@@ -32,10 +33,20 @@ function session(socket: Socket, server: SmtpTestServer) {
     const arg = rest.join(" ");
     switch (verb.toUpperCase()) {
       case "EHLO":
-        return send("250-localhost\r\n250-AUTH PLAIN\r\n250 8BITMIME");
+        return send("250-localhost\r\n250-AUTH PLAIN XOAUTH2\r\n250 8BITMIME");
       case "HELO":
         return send("250 localhost");
       case "AUTH": {
+        if (rest[0]?.toUpperCase() === "XOAUTH2") {
+          // user=<Adresse>^Aauth=Bearer <Token>^A^A (developers.google.com/workspace/gmail/imap/xoauth2-protocol)
+          const fields = Buffer.from(rest[1] ?? "", "base64")
+            .toString("utf8")
+            .split("\x01");
+          const user = fields.find((f) => f.startsWith("user="))?.slice(5) ?? "";
+          const token = fields.find((f) => f.startsWith("auth=Bearer "))?.slice(12) ?? "";
+          server.logins.push({ user, password: "", token });
+          return send(server.replies.auth ?? "235 2.7.0 Authentication successful");
+        }
         const [, user = "", password = ""] = Buffer.from(rest[1] ?? "", "base64")
           .toString("utf8")
           .split("\0");
