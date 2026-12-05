@@ -78,21 +78,35 @@ const LOAD_MORE_WAIT_MS = 15_000;
 /** Beschriftungen von „Mehr laden“, falls die Übersetzungstabelle der Seite fehlt */
 const LOAD_MORE_LABELS = ["Load more", "Load More", "Mehr laden"];
 
+/** Attribut, mit dem das Rezept den gefundenen Knopf „Mehr laden“ für den Klick markiert (nur im Browser) */
+const LOAD_MORE_MARK = "data-abgeholt-load-more";
+
 /**
- * Sucht den Knopf „Mehr laden“ und liefert seine Stelle unter allen Knöpfen der Seite, sonst -1. Er muss im
+ * Sucht den Knopf „Mehr laden“ und markiert ihn mit `mark` (Attribut `LOAD_MORE_MARK`); true, wenn genau einer
+ * markiert ist. Alte Markierungen entfernt es vorher. Er muss im
  * Container der Rechnungsliste liegen (dem kleinsten Element, das alle Rechnungslinks enthält; bei Skool stehen
  * Zeilen und Knopf dort nebeneinander), sichtbar sein, kein `submit` sein und genau „Mehr laden“ heißen: in der
  * Sprache des Kontos aus der Übersetzungstabelle, die Skool in `__NEXT_DATA__` mitliefert (Schlüssel „Load
- * more“), oder aus `LOAD_MORE_LABELS`. Nicht genau ein solcher Knopf: -1, dann klickt das Rezept nichts.
+ * more“), oder aus `LOAD_MORE_LABELS`. Nicht genau ein solcher Knopf: false, nichts markiert, kein Klick.
+ * Läuft im Browser: Name des Attributs und die Beschriftungen kommen als Argument.
  */
-function findLoadMore(fallbackLabels: string[]): number {
+function markLoadMore({
+  attribute,
+  mark,
+  fallbackLabels,
+}: {
+  attribute: string;
+  mark: string;
+  fallbackLabels: string[];
+}): boolean {
+  for (const old of document.querySelectorAll(`[${attribute}]`)) old.removeAttribute(attribute);
   const links = [...document.querySelectorAll("a[href*='/--/inv/']")];
   let container = links[0]?.parentElement ?? null;
   while (container && !links.every((link) => container?.contains(link))) {
     container = container.parentElement;
   }
   if (!container || container === document.body || container === document.documentElement)
-    return -1;
+    return false;
   let translation: Record<string, string> = {};
   try {
     const data = JSON.parse(document.getElementById("__NEXT_DATA__")?.textContent ?? "{}");
@@ -113,7 +127,9 @@ function findLoadMore(fallbackLabels: string[]): number {
       button.getAttribute("type") !== "submit" &&
       labels.has((button.textContent ?? "").trim().toLowerCase()),
   );
-  return matches.length === 1 ? buttons.indexOf(matches[0]!) : -1;
+  if (matches.length !== 1) return false;
+  matches[0]!.setAttribute(attribute, mark);
+  return true;
 }
 
 /**
@@ -124,7 +140,11 @@ function findLoadMore(fallbackLabels: string[]): number {
  * Seite). Meldet Skool weitere, die das Rezept nicht lesen kann (Knopf fehlt, nichts Neues kommt,
  * `MAX_LOAD_MORE` Klicks erreicht), ist der Abruf unvollständig: ein Fehler, kein Erfolg.
  */
-async function loadInvoices(page: Page, since: string): Promise<SkoolInvoice[]> {
+export async function loadInvoices(
+  page: Page,
+  since: string,
+  { waitMs = LOAD_MORE_WAIT_MS }: { waitMs?: number } = {},
+): Promise<SkoolInvoice[]> {
   const invoices: SkoolInvoice[] = [];
   let responses = 0;
   let hasMore = false;
@@ -153,15 +173,26 @@ async function loadInvoices(page: Page, since: string): Promise<SkoolInvoice[]> 
       throw incomplete(`the recipe stops after ${MAX_LOAD_MORE} clicks on "Load more"`);
     }
     // Die Antwort ist schon da (beim Öffnen oder nach dem letzten Klick abgewartet); die Liste baut sich danach
-    // erst auf: bis zu LOAD_MORE_WAIT_MS auf den Knopf warten
-    let index = -1;
-    for (let waited = 0; waited <= LOAD_MORE_WAIT_MS && index < 0; waited += 500) {
-      index = await page.evaluate(findLoadMore, LOAD_MORE_LABELS);
-      if (index < 0) await page.waitForTimeout(500);
+    // erst auf: bis zu `waitMs` auf den Knopf warten. Gesucht und markiert wird im selben Schritt; geklickt wird
+    // genau der markierte Knopf über Playwright: ein echter Klick, mit Prüfung auf sichtbar und nicht verdeckt.
+    // Eine Stelle (`nth`) zu übergeben wäre unsicher: Playwright zählt Knöpfe im Shadow DOM mit, und die Seite
+    // kann sich zwischen Suchen und Klicken ändern.
+    const mark = `${clicks}-${Date.now()}`;
+    const marked = page.locator(`[${LOAD_MORE_MARK}="${mark}"]`);
+    let found = false;
+    for (let waited = 0; waited <= waitMs && !found; waited += 500) {
+      found = await page.evaluate(markLoadMore, {
+        attribute: LOAD_MORE_MARK,
+        mark,
+        fallbackLabels: LOAD_MORE_LABELS,
+      });
+      if (!found) await page.waitForTimeout(500);
     }
-    if (index < 0) throw incomplete('there is no unambiguous "Load more" button');
+    if (!found || (await marked.count()) !== 1) {
+      throw incomplete('there is no unambiguous "Load more" button');
+    }
     const before = { responses, unique: uniqueCount() };
-    await page.locator("button, [role='button']").nth(index).click();
+    await marked.click();
     if (!(await waitUntil(page, () => responses > before.responses, 30_000))) {
       throw incomplete("they did not load");
     }

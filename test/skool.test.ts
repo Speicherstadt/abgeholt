@@ -4,7 +4,7 @@
  */
 import { type Browser, chromium, type Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import recipe from "../recipes/global/skool/recipe.ts";
+import { loadInvoices } from "../recipes/global/skool/recipe.ts";
 
 interface FakeHistory {
   /** Rechnungen der ersten Seite */
@@ -56,13 +56,9 @@ async function openFakeHistory(browser: Browser, history: FakeHistory): Promise<
   return page;
 }
 
+/** Liest den erfundenen Zahlungsverlauf wie das Rezept, mit kurzer Wartezeit auf „Mehr laden“ */
 function listInvoices(page: Page) {
-  const ctx = {
-    page,
-    step: <T>(_name: string, fn: () => Promise<T> | T) => fn(),
-    log: () => {},
-  } as unknown as Parameters<typeof recipe.listInvoices>[0];
-  return recipe.listInvoices(ctx, { since: "2020-01-01" });
+  return loadInvoices(page, "2020-01-01", { waitMs: 500 });
 }
 
 let browser: Browser;
