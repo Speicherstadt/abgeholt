@@ -310,13 +310,13 @@ const routes: Route[] = [
 
 function createAccount(b: Body) {
   const id = `konto-${crypto.randomUUID()}`;
-  const secrets = (b.secrets ?? {}) as Record<string, string>;
   state.accounts.push({
     id,
     recipeId: String(b.recipeId),
     name: String(b.name),
-    secretNames: Object.keys(secrets).filter((k) => secrets[k]),
+    secretNames: Object.entries(b.secrets ?? {}).flatMap(([k, v]) => (v ? [k] : [])),
     sessionSavedAt: null,
+    startDate: typeof b.startDate === "string" ? b.startDate : null,
     login: null,
     createdAt: now(),
     lastRunId: null,

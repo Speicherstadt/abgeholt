@@ -57,11 +57,19 @@ bun run start                      # http://localhost:4317
 2. For an **API recipe**, enter the token; how to create it is described in the recipe under “Requirements”.
    For a **browser recipe**, save and then click **Sign in**: the portal's login page opens
    ([Signing in](anmelden.md)).
-3. **Fetch.** The first fetch goes back one year, every later one starts from the last successful fetch (with 31
-   days of overlap, for late invoices). Under **Log** you see every step.
-4. Under **Invoices** you can then view and download them; under **Forwarding** you send them
+3. Below the credentials, **Fetch invoices** sets how far back Abgeholt goes: **Only new from today**, **1 year**
+   (the default) or **From date**. The choice is stored with the account as its start date and can't be changed
+   later; older invoices can still be fetched through the [API](api.md#startdatum).
+4. **Fetch.** The first fetch starts at the start date, even if it runs later or a first attempt failed. Every later
+   one starts from the last successful fetch (with 31 days of overlap, for late invoices), but never before the
+   start date. Under **Log** you see every step.
+
+   Two things to know about the start date: it is compared with the date the recipe reports for an invoice, not
+   with when it was fetched; Amazon reports the order date, so the invoice for an older order doesn't come along.
+   And an invoice that appears late with a date before the start date is never fetched.
+5. Under **Invoices** you can then view and download them; under **Forwarding** you send them
    [to Haben or another app](weitergabe.md).
-5. Under **Settings › Fetching › Fetch automatically**, Abgeholt fetches all accounts daily at the time you choose,
+6. Under **Settings › Fetching › Fetch automatically**, Abgeholt fetches all accounts daily at the time you choose,
    as long as it is running, and catches up on a missed fetch at the next start. If an account needs you
    (sign-in, code, error), it notifies you on the desktop.
 
