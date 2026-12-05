@@ -108,8 +108,8 @@ export function createContext(options: ServiceOptions) {
       batch: null as Promise<void> | null,
       /** „Mit Microsoft verbinden“: das laufende oder zuletzt beendete Verbinden (Gerätecode bleibt im Ablauf) */
       microsoft: null as MicrosoftFlow | null,
-      /** Laufende Erneuerung des Access-Tokens von Microsoft, geteilt von allen, die es gerade brauchen */
-      refreshing: null as Promise<string> | null,
+      /** Laufende Erneuerung des Access-Tokens von Microsoft, geteilt von allen, die es für dieselbe Verbindung brauchen */
+      refreshing: null as { refreshToken: string; done: Promise<string> } | null,
       /** Eigene Rezepte im Datenordner (Kennungen) und ihre Ladefehler */
       own: new Set<string>(),
       ownErrors: [] as RecipeLoadError[],

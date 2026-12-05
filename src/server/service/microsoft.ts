@@ -185,11 +185,15 @@ export async function microsoftAccessToken(c: Ctx, stored: StoredMail): Promise<
   if (ms.accessToken && Date.parse(ms.accessExpires) - RENEW_BEFORE_MS > c.now().getTime()) {
     return ms.accessToken;
   }
-  // Mehrere gleichzeitige Nutzer (Abruf, Zustellung, Test) teilen sich eine Erneuerung
-  c.state.refreshing ??= renew(c, ms).finally(() => {
-    c.state.refreshing = null;
+  // Mehrere gleichzeitige Nutzer (Abruf, Zustellung, Test) teilen sich eine Erneuerung, aber nur für dieselbe
+  // Verbindung (derselbe Refresh-Token): nach einem neuen Verbinden bekommt niemand das Token der alten
+  const running = c.state.refreshing;
+  if (running?.refreshToken === ms.refreshToken) return running.done;
+  const done = renew(c, ms).finally(() => {
+    if (c.state.refreshing?.done === done) c.state.refreshing = null;
   });
-  return c.state.refreshing;
+  c.state.refreshing = { refreshToken: ms.refreshToken, done };
+  return done;
 }
 
 async function renew(c: Ctx, ms: NonNullable<StoredMail["microsoft"]>) {
@@ -202,11 +206,11 @@ async function renew(c: Ctx, ms: NonNullable<StoredMail["microsoft"]>) {
       error instanceof MicrosoftError &&
       ["revoked", "consent", "client"].includes(error.reason)
     ) {
-      await updateLogin(c, { needsReconnect: true });
+      await updateLogin(c, ms.refreshToken, { needsReconnect: true });
     }
     throw new ServiceError(400, (error as Error).message);
   }
-  await updateLogin(c, {
+  await updateLogin(c, ms.refreshToken, {
     accessToken: tokens.accessToken,
     // Ein neuer Refresh-Token ersetzt den alten; ohne neuen bleibt der bisherige
     ...(tokens.refreshToken ? { refreshToken: tokens.refreshToken } : {}),
@@ -216,9 +220,17 @@ async function renew(c: Ctx, ms: NonNullable<StoredMail["microsoft"]>) {
   return tokens.accessToken;
 }
 
-/** Ändert die Anmeldung im gerade gespeicherten Postfach (frisch gelesen, damit eine Änderung am Ordner bleibt) */
-async function updateLogin(c: Ctx, patch: Partial<NonNullable<StoredMail["microsoft"]>>) {
+/**
+ * Ändert die Anmeldung im gerade gespeicherten Postfach (frisch gelesen, damit eine Änderung am Ordner bleibt), aber
+ * nur, wenn es noch die Verbindung ist, für die die Erneuerung lief (`refreshToken`): Wurde das Konto inzwischen neu
+ * verbunden oder das Postfach entfernt, schreibt eine ältere Erneuerung nichts.
+ */
+async function updateLogin(
+  c: Ctx,
+  refreshToken: string,
+  patch: Partial<NonNullable<StoredMail["microsoft"]>>,
+) {
   const latest = await loadMailSettings(c);
-  if (!latest?.microsoft) return;
+  if (latest?.microsoft?.refreshToken !== refreshToken) return;
   await writeMailSettings(c, { ...latest, microsoft: { ...latest.microsoft, ...patch } });
 }
