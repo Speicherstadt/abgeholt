@@ -181,6 +181,82 @@ export const Settings = () => {
   );
 };
 
+/** Benutzer, Passwort (gespeichert erscheint nur „Gespeichert“) und Ordner des Postfachs */
+const MailboxCredentials = (props: { saved: MailSettings | null }) => (
+  <>
+    <Input
+      label={m.mailbox_user()}
+      name="user"
+      required
+      autocomplete="off"
+      spellcheck={false}
+      autocapitalize="off"
+      value={props.saved?.user ?? ""}
+    />
+    <Input
+      label={m.mailbox_password()}
+      name="password"
+      type="password"
+      autocomplete="new-password"
+      required={!props.saved?.hasPassword}
+      hint={props.saved?.hasPassword ? m.saved() : m.mailbox_password_hint()}
+    />
+    <Input
+      label={m.mailbox_folder()}
+      name="folder"
+      spellcheck={false}
+      autocapitalize="off"
+      value={props.saved?.folder ?? "INBOX"}
+    />
+  </>
+);
+
+/** „Postfach entfernen“ mit Rückfrage */
+const RemoveMailbox = (props: { onRemoved: () => void }) => {
+  const [confirm, setConfirm] = createSignal(false);
+  return (
+    <>
+      <Button variant="ghost" class="text-danger sm:ms-auto" onClick={() => setConfirm(true)}>
+        {m.mailbox_remove()}
+      </Button>
+      <Show when={confirm()}>
+        <ConfirmDialog
+          title={m.mailbox_remove()}
+          text={m.mailbox_remove_question()}
+          confirmLabel={m.remove()}
+          onCancel={() => setConfirm(false)}
+          onConfirm={async () => {
+            await api.deleteMailSettings();
+            setConfirm(false);
+            props.onRemoved();
+          }}
+        />
+      </Show>
+    </>
+  );
+};
+
+/** Speichern, und für ein gespeichertes Postfach „Verbindung testen“ und „Postfach entfernen“ */
+const MailboxActions = (props: {
+  saved: boolean;
+  saving: boolean;
+  testing: boolean;
+  onTest: () => void;
+  onRemoved: () => void;
+}) => (
+  <div class="flex flex-wrap gap-2 pt-1">
+    <Button type="submit" disabled={props.saving}>
+      {m.save()}
+    </Button>
+    <Show when={props.saved}>
+      <Button variant="outline" disabled={props.testing} onClick={props.onTest}>
+        {props.testing ? m.mailbox_testing() : m.mailbox_test()}
+      </Button>
+      <RemoveMailbox onRemoved={props.onRemoved} />
+    </Show>
+  </div>
+);
+
 const MailboxForm = (props: {
   saved: MailSettings | null;
   presets: Record<string, MailPreset>;
@@ -189,7 +265,6 @@ const MailboxForm = (props: {
   const [host, setHost] = createSignal(props.saved?.host ?? "");
   const [port, setPort] = createSignal(String(props.saved?.port ?? 993));
   const [notice, setNotice] = createSignal<string | null>(null);
-  const [confirmRemove, setConfirmRemove] = createSignal(false);
   const save = createAction();
   const test = createAction();
 
@@ -236,61 +311,17 @@ const MailboxForm = (props: {
         onHost={setHost}
         onPort={setPort}
       />
-      <Input
-        label={m.mailbox_user()}
-        name="user"
-        required
-        autocomplete="off"
-        spellcheck={false}
-        autocapitalize="off"
-        value={props.saved?.user ?? ""}
+      <MailboxCredentials saved={props.saved} />
+      <MailboxActions
+        saved={Boolean(props.saved)}
+        saving={save.running()}
+        testing={test.running()}
+        onTest={testConnection}
+        onRemoved={() => {
+          setNotice(null);
+          props.onChanged();
+        }}
       />
-      <Input
-        label={m.mailbox_password()}
-        name="password"
-        type="password"
-        autocomplete="new-password"
-        required={!props.saved?.hasPassword}
-        hint={props.saved?.hasPassword ? m.saved() : m.mailbox_password_hint()}
-      />
-      <Input
-        label={m.mailbox_folder()}
-        name="folder"
-        spellcheck={false}
-        autocapitalize="off"
-        value={props.saved?.folder ?? "INBOX"}
-      />
-      <div class="flex flex-wrap gap-2 pt-1">
-        <Button type="submit" disabled={save.running()}>
-          {m.save()}
-        </Button>
-        <Show when={props.saved}>
-          <Button variant="outline" disabled={test.running()} onClick={testConnection}>
-            {test.running() ? m.mailbox_testing() : m.mailbox_test()}
-          </Button>
-          <Button
-            variant="ghost"
-            class="text-danger sm:ms-auto"
-            onClick={() => setConfirmRemove(true)}
-          >
-            {m.mailbox_remove()}
-          </Button>
-        </Show>
-      </div>
-      <Show when={confirmRemove()}>
-        <ConfirmDialog
-          title={m.mailbox_remove()}
-          text={m.mailbox_remove_question()}
-          confirmLabel={m.remove()}
-          onCancel={() => setConfirmRemove(false)}
-          onConfirm={async () => {
-            await api.deleteMailSettings();
-            setConfirmRemove(false);
-            setNotice(null);
-            props.onChanged();
-          }}
-        />
-      </Show>
     </form>
   );
 };
