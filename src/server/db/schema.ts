@@ -99,6 +99,8 @@ export const webhooks = sqliteTable("webhooks", {
   /** E-Mail: abweichender Absender; leer heißt die Adresse des SMTP-Zugangs */
   emailFrom: text("email_from"),
   enabled: integer("enabled", { mode: "boolean" }).notNull().default(true),
+  /** Kennung der Ziel-Vorlage (targets/<kennung>/), aus der das Ziel entstand; sonst leer. Nur zur Auskunft */
+  template: text("template"),
   createdAt: text("created_at").notNull().default(now),
 });
 

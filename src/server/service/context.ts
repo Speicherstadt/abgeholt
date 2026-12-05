@@ -8,6 +8,7 @@ import type { runs } from "../db/schema.ts";
 import type { MailSettings } from "../mail.ts";
 import type { Cipher } from "../secrets.ts";
 import type { sendMail } from "../smtp.ts";
+import type { TargetTemplate } from "../targets.ts";
 import type { ServiceErrorCode } from "./error-codes.ts";
 
 /** Wartezeit vor dem n-ten Wiederholungsversuch; danach gilt die Zustellung als gescheitert. */
@@ -46,6 +47,8 @@ export interface ServiceOptions {
   recipeErrors?: RecipeLoadError[];
   /** Ordner der eingebauten Rezepte (aus dem Repo); in der App stecken sie samt Quelltext in der Datei */
   recipesDir?: string;
+  /** Ziel-Vorlagen aus targets/, schon geprüft */
+  targetTemplates?: TargetTemplate[];
   cipher: Cipher;
   browser?: BrowserSettings;
   fetch?: typeof fetch;

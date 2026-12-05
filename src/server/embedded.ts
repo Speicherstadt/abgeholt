@@ -1,6 +1,7 @@
 /**
- * Was in der App als eine Datei steckt (scripts/app.ts erzeugt den Einstieg): Rezepte, Oberfläche und Migrationen.
- * Aus dem Repo gestartet ist nichts eingebettet; dann liest Abgeholt recipes/, dist/ und drizzle/ vom Datenträger.
+ * Was in der App als eine Datei steckt (scripts/app.ts erzeugt den Einstieg): Rezepte, Ziel-Vorlagen, Oberfläche und
+ * Migrationen. Aus dem Repo gestartet ist nichts eingebettet; dann liest Abgeholt recipes/, targets/, dist/ und drizzle/
+ * vom Datenträger.
  */
 import { createHash } from "node:crypto";
 import { access, mkdir, writeFile } from "node:fs/promises";
@@ -9,6 +10,8 @@ import { dirname, join } from "node:path";
 export interface Embedded {
   version: string;
   recipes: { id: string; mod: { default?: unknown }; readme: string | null; source: string }[];
+  /** Ziel-Vorlagen: Ordnername, Text von target.json und README.md; geprüft wird beim Start (src/server/targets.ts) */
+  targets: { id: string; json: string; readme: string | null }[];
   /** Text von src/recipe/contract.ts: eigene Rezepte im Datenordner importieren ihn wie im Repo */
   contract: string;
   /** Pfad der Oberfläche („/index.html“, „/assets/…“) → eingebettete Datei */
