@@ -67,6 +67,7 @@ describe("Rezepte aus den Länderordnern laden", () => {
       "ebay-de",
       "github",
       "google-de",
+      "skool",
       "smartmobil-de",
       "temu-de",
       "tesla-de",

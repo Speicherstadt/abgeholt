@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { RECEIPT } from "../recipes/de/check24/recipe.ts";
 import { parseAmount as ddAmount, parseDate as ddDate } from "../recipes/de/ddownload/recipe.ts";
 import { NO_RECEIPT, parseAmount as temuAmount } from "../recipes/de/temu/recipe.ts";
+import { isoDay, toInvoiceRef } from "../recipes/global/skool/recipe.ts";
 
 describe("Rezept temu-de", () => {
   it("liest den Betrag der Liste in Cent", () => {
@@ -32,5 +33,45 @@ describe("Rezept check24-de", () => {
     expect(RECEIPT.test("MAINGAU Energie GmbH - Ihr Abschlag")).toBe(true);
     expect(RECEIPT.test("Grüne Karte")).toBe(false);
     expect(RECEIPT.test("Versicherungsbedingungen")).toBe(false);
+  });
+});
+
+describe("Rezept skool", () => {
+  // Erfundene Rechnung im Aufbau von api2.skool.com/self/invoices
+  const invoice = {
+    invoice_id: "in_1TestAbc123",
+    invoice_number: "ABCD1234-0007",
+    group: { name: "beispiel-community", metadata: { display_name: "Beispiel Community" } },
+    invoice_created_at: 1_793_574_000, // 2026-11-01 23:00 UTC, in Berlin schon der 2.
+    amount: 4900,
+    currency: "usd",
+    refunded: false,
+  };
+
+  it("bildet das Datum in der Zeitzone des Browsers", () => {
+    expect(isoDay(1_793_574_000, "UTC")).toBe("2026-11-01");
+    expect(isoDay(1_793_574_000, "Europe/Berlin")).toBe("2026-11-02");
+  });
+
+  it("liest Kennung, Betrag in Cent, Währung und den Weg zur Rechnung", () => {
+    expect(toInvoiceRef(invoice, "UTC")).toEqual({
+      id: "in_1TestAbc123",
+      date: "2026-11-01",
+      total: 4900,
+      currency: "USD",
+      title: "Skool Beispiel Community",
+      data: { path: "/beispiel-community/--/inv/in_1TestAbc123?cus=true", number: "ABCD1234-0007" },
+    });
+  });
+
+  it("vermerkt Erstattungen im Titel", () => {
+    expect(toInvoiceRef({ ...invoice, refunded: true }, "UTC")?.title).toBe(
+      "Skool Beispiel Community (refunded)",
+    );
+  });
+
+  it("verwirft Einträge ohne Stripe-Kennung oder Community", () => {
+    expect(toInvoiceRef({ ...invoice, invoice_id: "../settings" })).toBeNull();
+    expect(toInvoiceRef({ ...invoice, group: {} })).toBeNull();
   });
 });
