@@ -59,6 +59,30 @@ describe("REST", () => {
     expect((await call("DELETE", `/accounts/${id}`)).status).toBe(204);
   });
 
+  it("Startdatum beim Anlegen setzen und lesen, danach nicht änderbar", async () => {
+    const created = await call("POST", "/accounts", {
+      recipeId: "cloudflare",
+      name: "CF",
+      secrets: { token: "geheim" },
+      startDate: "2026-11-10",
+    });
+    expect(created).toMatchObject({ status: 201, json: { startDate: "2026-11-10" } });
+    const id = created.json.id;
+    expect((await call("GET", `/accounts/${id}`)).json.startDate).toBe("2026-11-10");
+    expect(
+      (await call("PATCH", `/accounts/${id}`, { startDate: "2025-01-01" })).json.error.code,
+    ).toBe("validation_failed");
+    expect((await call("GET", `/accounts/${id}`)).json.startDate).toBe("2026-11-10");
+    for (const startDate of ["2026-13-01", "10.11.2026", ""])
+      expect(
+        (await call("POST", "/accounts", { recipeId: "cloudflare", name: "X", startDate })).status,
+      ).toBe(400);
+    const without = await call("POST", "/accounts", { recipeId: "cloudflare", name: "Ohne" });
+    expect(without.json.startDate).toBeNull();
+    for (const a of [id, without.json.id])
+      expect((await call("DELETE", `/accounts/${a}`)).status).toBe(204);
+  });
+
   it("Fehler in einer Form", async () => {
     expect(await call("POST", "/accounts", { recipeId: "gibtsnicht", name: "x" })).toMatchObject({
       status: 400,

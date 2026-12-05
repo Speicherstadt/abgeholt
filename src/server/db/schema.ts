@@ -13,6 +13,11 @@ export const accounts = sqliteTable("accounts", {
   /** Browser-Rezepte: Sitzung (Playwright storageState) als Chiffrat */
   sessionCiphertext: text("session_ciphertext"),
   sessionSavedAt: text("session_saved_at"),
+  /**
+   * Erster Tag, ab dem Rechnungen geholt werden (YYYY-MM-DD), beim Anlegen gewählt und danach fest: der erste Abruf
+   * beginnt hier, spätere nie davor. null bei Konten von vor dieser Spalte.
+   */
+  startDate: text("start_date"),
   createdAt: text("created_at").notNull().default(now),
 });
 

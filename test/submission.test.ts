@@ -4,7 +4,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../src/server/app.ts";
-import { findPersonalData } from "../src/server/service/submission.ts";
+import { findPersonalData, prepareReadmeForRepo } from "../src/server/service/submission.ts";
 import { testDir, until } from "./helpers.ts";
 
 const recipeSource = `import { defineApiRecipe } from "../../src/recipe/contract.ts";
@@ -160,6 +160,8 @@ describe("Einreichen", () => {
     expect(tree.tree[0]!.content).toContain(
       'import { defineApiRecipe } from "../../../src/recipe/contract.ts";',
     );
+    expect(tree.tree[0]!.content.endsWith("\n")).toBe(true);
+    expect(tree.tree[1]!.content).toMatch(/\n\nLast checked: \d{4}-\d{2}-\d{2}\n$/);
     const pr = calls.find((a) => a.url.endsWith("/repos/Speicherstadt/abgeholt/pulls"))!.body as {
       title: string;
       head: string;
@@ -181,7 +183,7 @@ describe("Einreichen", () => {
     const id = "probe-de";
     await app.service.saveOwnRecipe({
       id,
-      source: recipeSource.replace('id: "probe"', `id: "${id}"`),
+      source: recipeSource.replace('id: "probe"', `id: "${id}"`).trimEnd(),
       readme: "# Probe\n\nTest.",
     });
     await app.service.testRecipe(id);
@@ -193,12 +195,29 @@ describe("Einreichen", () => {
     );
     expect(done.state?.status).toBe("done");
     const tree = calls.find((a) => a.url.endsWith("/repos/nutzer/abgeholt/git/trees"))!.body as {
-      tree: { path: string }[];
+      tree: { path: string; content: string }[];
     };
     expect(tree.tree.map((t) => t.path)).toEqual([
       "recipes/de/probe/recipe.ts",
       "recipes/de/probe/README.md",
     ]);
+    expect(tree.tree[0]!.content.endsWith("\n")).toBe(true);
+    expect(tree.tree[1]!.content).toMatch(/\n\nZuletzt geprüft: \d{4}-\d{2}-\d{2}\n$/);
+  });
+
+  it("ergänzt die Prüfzeile der README nur, wenn sie fehlt", () => {
+    expect(prepareReadmeForRepo("# Probe\n\nText.", "probe-de", "2026-12-05")).toBe(
+      "# Probe\n\nText.\n\nZuletzt geprüft: 2026-12-05\n",
+    );
+    expect(prepareReadmeForRepo("# Probe\n\nText.", "probe", "2026-12-05")).toBe(
+      "# Probe\n\nText.\n\nLast checked: 2026-12-05\n",
+    );
+    expect(
+      prepareReadmeForRepo("# Probe\n\nZuletzt geprüft: 2026-11-01", "probe-de", "2026-12-05"),
+    ).toBe("# Probe\n\nZuletzt geprüft: 2026-11-01\n");
+    expect(prepareReadmeForRepo("# Probe\n\nText.", "probe-uk", "2026-12-05")).toBe(
+      "# Probe\n\nText.\n",
+    );
   });
 
   it("ist mit einem API-Token nicht erreichbar", async () => {

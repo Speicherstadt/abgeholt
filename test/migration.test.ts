@@ -1,4 +1,4 @@
-/** Migrationen auf bestehenden Daten: alte Kennungen deutscher Rezepte werden zu -de. */
+/** Migrationen auf bestehenden Daten: alte Kennungen deutscher Rezepte werden zu -de, Konten ohne Startdatum. */
 import { Database } from "bun:sqlite";
 import { cp, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -96,6 +96,33 @@ describe("Migration 0003: AliExpress, Temu und ddownload als deutsche Rezepte", 
           "tesla-de",
         ]);
       }
+      reopened.close();
+    } finally {
+      await cleanup();
+    }
+  });
+});
+
+describe("Migration account_start_date: Startdatum am Konto", () => {
+  it("bestehende Konten bekommen kein Startdatum und holen wie bisher", async () => {
+    const { dir, cleanup } = await testDir("migration-start-date");
+    try {
+      const file = join(dir, "abgeholt.db");
+      const journal = JSON.parse(
+        await readFile(join(migrationsDir, "meta/_journal.json"), "utf8"),
+      ) as { entries: { idx: number; tag: string }[] };
+      // Über den Namen gesucht: die Nummer kann sich vor dem Merge noch ändern
+      const own = journal.entries.find((e) => e.tag.endsWith("_account_start_date"));
+      await migrationsUpTo(join(dir, "alt"), own!.idx - 1);
+      openDb(file, join(dir, "alt"));
+      const db = new Database(file, { strict: true });
+      db.run("INSERT INTO accounts (id, recipe_id, name) VALUES ('a1', 'github', 'GitHub')");
+      db.close();
+      openDb(file);
+      const reopened = new Database(file, { strict: true });
+      expect(reopened.query("SELECT start_date FROM accounts").all()).toEqual([
+        { start_date: null },
+      ]);
       reopened.close();
     } finally {
       await cleanup();
