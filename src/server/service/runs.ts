@@ -56,7 +56,7 @@ export async function startRun(c: Ctx, accountId: string, input: { since?: strin
   const { running, logins } = c.state;
   const account = accountRow(c, accountId);
   if (running.has(accountId))
-    throw new ServiceError(409, "run_in_progress", "Für dieses Konto läuft schon ein Abruf");
+    throw new ServiceError(409, "run_already_running", "Für dieses Konto läuft schon ein Abruf");
   if (logins.get(accountId)?.status === "open")
     throw new ServiceError(409, "login_window_open", "Das Login-Fenster ist noch offen");
   const recipe = recipeOrThrow(account.recipeId);

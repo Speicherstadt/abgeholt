@@ -32,6 +32,7 @@ export const serviceErrorCodes = [
   "recipe_not_saved",
   "recipe_source_too_large",
   "recipe_unknown",
+  "run_already_running",
   "run_in_progress",
   "run_not_found",
   "session_browser_only",

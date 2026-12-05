@@ -15,12 +15,13 @@ the complete description as OpenAPI 3.1 under `/api/v1/openapi.json`.
   (`secretNames`, `headerNames`), passwords of mailbox and SMTP account only as `hasPassword`.
 - **With a token**, only the token's permissions apply ([REST with a token](ki-assistenten.md#rest-mit-token));
   `/settings/*` and everything that changes accounts, destinations or recipes only without a token from the interface.
-- **Errors** always have the form `{ "error": { "code": "…", "message": "…" } }`, with a German message. An error
-  from Abgeholt itself also carries `messageCode`, a stable English code for the message (such as
-  `webhook_url_protocol` or `mailbox_auth_refused`), `params` with the values inserted into the message, and, where
-  another system answered (such as the mail server in the mailbox test), its raw answer as `detail`. The interface
-  translates `messageCode` and shows `detail` unchanged after it; without a code it shows `message`. Errors from the
-  input check (`validation_failed` from the schema) have no `messageCode`. The codes are listed in
+- **Errors** always have the form `{ "error": { "code": "…", "message": "…" } }`, with a German message. An error from
+  a step of Abgeholt (such as a missing account or a refused mailbox sign-in) also carries `messageCode`, a stable
+  English code for the message (such as `webhook_url_protocol` or `mailbox_auth_refused`), `params` with the values
+  inserted into the message, and, where another system answered (such as the mail server in the mailbox test), its raw
+  answer as `detail`. The interface translates `messageCode` and shows `detail` unchanged after it; without a code it
+  shows `message`. Other errors have no `messageCode`: the input check (`validation_failed` from the schema), unknown
+  paths (`not_found`), `invalid_json`, `internal_error`, `unauthorized` and `forbidden`. The codes are listed in
   `src/server/service/error-codes.ts`.
 
 | Endpoint | |

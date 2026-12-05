@@ -383,6 +383,7 @@
   "error_recipe_not_saved": "Kein Rezept „{id}“; zuerst recipe_save",
   "error_recipe_source_too_large": "recipe.ts ist zu groß",
   "error_recipe_unknown": "Unbekanntes Rezept „{id}“",
+  "error_run_already_running": "Für dieses Konto läuft schon ein Abruf",
   "error_run_in_progress": "Für dieses Konto läuft gerade ein Abruf",
   "error_run_not_found": "Abruf nicht gefunden",
   "error_session_browser_only": "Nur Browser-Rezepte haben eine Sitzung",

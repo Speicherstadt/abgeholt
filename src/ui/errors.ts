@@ -46,6 +46,7 @@ const texts: Record<ServiceErrorCode, Translate> = {
   recipe_not_saved: m.error_recipe_not_saved,
   recipe_source_too_large: m.error_recipe_source_too_large,
   recipe_unknown: m.error_recipe_unknown,
+  run_already_running: m.error_run_already_running,
   run_in_progress: m.error_run_in_progress,
   run_not_found: m.error_run_not_found,
   session_browser_only: m.error_session_browser_only,
