@@ -168,4 +168,31 @@ describe("Mit Microsoft verbinden: gleichzeitiges Schreiben ins Postfach", () =>
     await s.call("POST", "/settings/mail/test");
     expect(s.refreshTokensSent()).toEqual(["rt-1", "rt-2"]);
   });
+  it("Speichern wartet hinter einer anderen Änderung, dann „Postfach entfernen“: entfernt bleibt entfernt", async () => {
+    // Verbunden, das Access-Token läuft gleich ab
+    s.ms.tokenReplies.push(granted("at-1", "rt-1", 0));
+    await s.call("POST", "/settings/mail/microsoft", { user: USER, clientId: CLIENT_ID });
+    expect((await until(s.status, (st) => st.status !== "pending")).status).toBe("connected");
+    // Ein Test erneuert das Token; dessen Speichern hält beim Verschlüsseln an und belegt die Warteschlange
+    const renewing = s.hold("encrypt");
+    s.ms.tokenReplies.push(granted("at-2", "rt-2"));
+    const test = s.call("POST", "/settings/mail/test");
+    await renewing.reached;
+    // Die Person wechselt zu Gmail und speichert (wartet in der Warteschlange) …
+    const save = s.call("PUT", "/settings/mail", {
+      host: "imap.gmail.com",
+      port: 993,
+      user: "ich@gmail.example",
+      password: "App-Passwort",
+      folder: "INBOX",
+    });
+    await new Promise((r) => setTimeout(r, 20));
+    // … und entfernt danach das Postfach
+    expect((await s.call("DELETE", "/settings/mail")).status).toBe(204);
+    renewing.release();
+    await test;
+    await save;
+    // Die letzte Handlung war „entfernen“: kein Postfach, kein Passwort in der Datenbank
+    expect((await s.call("GET", "/settings/mail")).json.data).toBeNull();
+  });
 });
