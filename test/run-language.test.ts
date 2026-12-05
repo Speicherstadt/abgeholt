@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { defineApiRecipe, RecipeStepError } from "../src/recipe/contract.ts";
 import { executeRecipe } from "../src/recipe/execute.ts";
+import { openDb } from "../src/server/db/index.ts";
+import { loadCipher } from "../src/server/secrets.ts";
+import { createService } from "../src/server/service.ts";
+import { testDir, until } from "./helpers.ts";
 
 // Was Abgeholt selbst in einen Abruf schreibt, steht in der Sprache des Rezepts: deutsch unter -de,
 // sonst englisch, wie die Schritte des Rezepts daneben (docs/mitwirken.md, „Language“)
@@ -79,5 +83,71 @@ describe("Texte des Abrufs in der Sprache des Rezepts", () => {
     expect(new RecipeStepError("github", "1.0.0", "Open payment history", "Timeout").message).toBe(
       "github 1.0.0 › Open payment history: Timeout",
     );
+  });
+});
+
+// Review #89: weitere eigene Fehler und Zeilen der App, die in einem Abruf stehen
+describe("Texte des Abrufs in der Sprache des Rezepts (Review)", () => {
+  it("meldet ein ungültiges TOTP-Geheimnis bei einem globalen Rezept englisch", async () => {
+    const totpRecipe = defineApiRecipe({
+      id: "beispiel",
+      name: "beispiel",
+      version: "1.0.0",
+      listInvoices: async ({ step, totp }) => {
+        await step("Enter code", () => totp());
+        return [];
+      },
+      download: async () => ({ bytes: new TextEncoder().encode("%PDF-1.4") }),
+    });
+    const result = await executeRecipe({
+      recipe: totpRecipe,
+      secrets: {},
+      credentials: { totpSecret: "kein base32!" },
+      since: "2026-01-01",
+      isKnown: () => false,
+      onInvoice: async () => {},
+    });
+    expect(result.errors).toEqual([{ step: "Enter code", message: "TOTP secret is not Base32" }]);
+  });
+
+  it("schreibt einen Fehler des Postfachs bei einem globalen Rezept englisch ins Protokoll", async () => {
+    const t = await testDir("mail-en");
+    const db = openDb(`${t.dir}/abgeholt.db`);
+    const mailRecipe = defineApiRecipe({
+      id: "mailcode",
+      name: "Mailcode",
+      version: "1.0.0",
+      async listInvoices({ mail, step }) {
+        await step("Code from mail", () => mail.code({ from: "portal.example", label: "Code" }));
+        return [];
+      },
+      download: async () => ({ bytes: new TextEncoder().encode("%PDF-1.4") }),
+    });
+    const svc = createService({
+      db,
+      dataDir: t.dir,
+      recipes: new Map([["mailcode", { recipe: mailRecipe, readme: null }]]),
+      cipher: await loadCipher(t.dir),
+      mailSource: () => async () => {
+        throw new Error("connection refused");
+      },
+    });
+    await svc.saveMailSettings({
+      host: "imap.example",
+      port: 993,
+      user: "me@example",
+      password: "x",
+    });
+    const account = await svc.createAccount({ recipeId: "mailcode", name: "A" });
+    const run = await svc.startRun(account.id);
+    const waiting = await until(
+      () => svc.getRun(run.id),
+      (r) => r.status === "waiting",
+    );
+    svc.answerPrompt(run.id, { promptId: waiting.prompt!.id, code: "1" });
+    await svc.idle();
+    expect(svc.getRun(run.id).log).toContain("✉ Mailbox: connection refused");
+    db.$client.close();
+    await t.cleanup();
   });
 });
