@@ -24,3 +24,5 @@ Das Rezept speichert keine Zugangsdaten.
 
 - Manche alte oder ungültige `showPDF`-Links leiten auf HTML-Seiten um statt ein PDF auszuliefern. Diese Rechnungen werden automatisch übersprungen (kein Fehler, das Rezept läuft weiter).
 - Persönliche Daten gehören nicht ins Rezept und werden nicht übermittelt.
+
+Zuletzt geprüft: 2026-12-05
