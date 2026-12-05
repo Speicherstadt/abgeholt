@@ -63,14 +63,14 @@ function checkRules(t: z.infer<typeof templateSchema>) {
   const fields = new Map(t.fields.map((f) => [f.name, f]));
   if (fields.size !== t.fields.length) throw new Error("Feldnamen doppelt");
   for (const name of fields.keys()) {
-    if (name in placeholders)
+    if (Object.hasOwn(placeholders, name))
       throw new Error(`Feld „${name}“ heißt wie ein Platzhalter der Rechnung`);
   }
   const { url, headers = {}, params = {} } = t.webhook;
   const parts = { url: [url], headers: Object.values(headers), params: Object.values(params) };
   const used = new Set(Object.values(parts).flat().flatMap(names));
   for (const name of used) {
-    if (!fields.has(name) && !(name in placeholders))
+    if (!fields.has(name) && !Object.hasOwn(placeholders, name))
       throw new Error(`Unbekannter Platzhalter {{${name}}}`);
   }
   for (const f of t.fields) {

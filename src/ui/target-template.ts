@@ -18,7 +18,9 @@ const cleanValue = (field: TemplateField, value: string) => {
 
 /** Setzt die Felder der Vorlage in einen Text ein; ein Wert wird nicht noch einmal ersetzt */
 const fill = (text: string, values: Record<string, string>) =>
-  text.replace(PLACEHOLDER, (whole, name: string) => values[name] ?? whole);
+  text.replace(PLACEHOLDER, (whole, name: string) =>
+    Object.hasOwn(values, name) ? (values[name] ?? whole) : whole,
+  );
 
 const fillMap = (map: Record<string, string> | undefined, values: Record<string, string>) =>
   Object.fromEntries(Object.entries(map ?? {}).map(([k, v]) => [k, fill(v, values)]));
@@ -26,9 +28,15 @@ const fillMap = (map: Record<string, string> | undefined, values: Record<string,
 const cleaned = (template: TargetTemplate, values: Record<string, string>) =>
   Object.fromEntries(template.fields.map((f) => [f.name, cleanValue(f, values[f.name] ?? "")]));
 
-/** Die fertige Adresse, an die Rechnungen und Token gehen: für die Vorschau im Dialog vor dem Speichern */
+/**
+ * Die fertige Adresse, an die Rechnungen und Token gehen: für die Vorschau im Dialog vor dem Speichern. Ein noch
+ * leeres Feld bleibt als {{feld}} stehen, damit die Vorschau nicht wie ein Pfad ohne Host aussieht.
+ */
 export const templateUrl = (template: TargetTemplate, values: Record<string, string>) =>
-  fill(template.webhook.url, cleaned(template, values));
+  fill(
+    template.webhook.url,
+    Object.fromEntries(Object.entries(cleaned(template, values)).filter(([, v]) => v !== "")),
+  );
 
 /** Der Körper für POST /webhooks: ein normales Ziel, das nur noch weiß, aus welcher Vorlage es kam */
 export const targetFromTemplate = (template: TargetTemplate, values: Record<string, string>) => {
