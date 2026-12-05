@@ -34,10 +34,37 @@ stored value, `-` deletes it.
 ## Codes during a fetch { #codes-wahrend-eines-abrufs }
 
 **By e-mail, automatically:** Under **Settings › Mailbox for one-time codes** you add a mailbox via IMAP
-(templates for Gmail, GMX, web.de, Posteo and mailbox.org; Gmail, GMX and web.de need an app password). If a
+(templates for Gmail, GMX, web.de, Posteo, mailbox.org and Microsoft; Gmail, GMX and web.de need an app password). If a
 portal sends a code by e-mail when signing in, Abgeholt waits up to two minutes for the sender's new mail and reads
 the code from it. It opens the folder read-only, reads only the newest mails and changes nothing. The password is
 stored encrypted like the other logins. Ideally, use a mailbox or a folder that only receives such mails.
+
+### Microsoft mailboxes { #microsoft }
+
+Microsoft (Outlook.com, Hotmail, Microsoft 365) rejects signing in with a password, so there is no password field
+for it. Choose **Microsoft** as provider, enter your address and click **Connect with Microsoft**:
+
+1. Abgeholt shows a code and a link to Microsoft (`microsoft.com/devicelogin`).
+2. Open the link, enter the code and sign in with your Microsoft account. Microsoft asks whether Abgeholt may read
+   your mail (IMAP) and send mail (SMTP); confirm.
+3. Back in Abgeholt the mailbox shows **Connected to …**. **Test connection** checks it.
+
+The connection also works for [sending by e-mail](weitergabe.md#per-e-mail), you connect only once. Abgeholt never sees
+your password; it keeps only the tokens from Microsoft, encrypted like the other logins, and never shows them in the
+interface, the API, the MCP server or a log.
+
+- **Outlook.com:** turn on IMAP first: on outlook.com under **Settings › Mail › Forwarding and IMAP**, switch on
+  “Let devices and apps use IMAP” ([Microsoft's guide](https://support.microsoft.com/en-us/office/pop-imap-and-smtp-settings-for-outlook-com-d088b986-291d-42b8-9564-9c414e2aa040)).
+- **Company accounts (Microsoft 365):** if your company does not let users approve apps themselves, Microsoft says
+  that an administrator has to approve Abgeholt. Ask your IT; afterwards connect again. Your company can also block
+  IMAP or SMTP for your mailbox; then sign-in fails even with approval.
+- **Your own app (optional):** under **Your own app at Microsoft** you can enter the client ID of an app you
+  registered in [Microsoft Entra](https://learn.microsoft.com/en-us/entra/identity-platform/quickstart-register-app)
+  yourself, and a tenant (empty means `common`, personal and company accounts). The app needs “Allow public client
+  flows” and the delegated permissions `IMAP.AccessAsUser.All`, `SMTP.Send` and `offline_access`, no client secret.
+  As long as Abgeholt does not ship its own client ID, this field is required.
+- **No longer valid:** if the connection expires or you remove Abgeholt's access in your Microsoft account, the test
+  and the fetch say so, and the mailbox offers **Reconnect**.
 
 **By SMS, or without a mailbox:** The fetch shows **“waiting for you”** and the app opens a dialog. It waits up
 to 10 minutes, then the fetch ends with “input needed”.

@@ -12,7 +12,8 @@ the complete description as OpenAPI 3.1 under `/api/v1/openapi.json`.
 - **With an API token:** programs and AI assistants sign in with `Authorization: Bearer <Token>`, also from
   another computer; what a token may do is described under [AI assistants and API tokens](ki-assistenten.md).
 - **The API never hands out secrets:** tokens, credentials and webhook headers only as names
-  (`secretNames`, `headerNames`), passwords of mailbox and SMTP account only as `hasPassword`.
+  (`secretNames`, `headerNames`), passwords of mailbox and SMTP account only as `hasPassword`; the tokens of a
+  mailbox connected with Microsoft never.
 - **With a token**, only the token's permissions apply ([REST with a token](ki-assistenten.md#rest-mit-token));
   `/settings/*` and everything that changes accounts, destinations or recipes only without a token from the interface.
 - **Errors** always have the form `{ "error": { "code": "…", "message": "…" } }`, with a German message. An error from
@@ -66,6 +67,9 @@ the complete description as OpenAPI 3.1 under `/api/v1/openapi.json`.
 | `PUT /settings/mail` | Save the mailbox (an empty password keeps the stored one) |
 | `DELETE /settings/mail` | Remove the mailbox |
 | `POST /settings/mail/test` | Sign in to the mailbox and open the folder |
+| `POST /settings/mail/microsoft` | Connect with Microsoft (device code): `user`, optionally `folder`, `clientId`, `tenant`; returns `userCode` and `verificationUri` |
+| `GET /settings/mail/microsoft` | State of connecting: `idle`, `pending`, `connected`, `declined`, `expired` or `failed` (with `reason` `consent` or `client`) |
+| `DELETE /settings/mail/microsoft` | Cancel connecting |
 | `GET /settings/smtp` | Account for sending e-mail destinations (without password) |
 | `PUT /settings/smtp` | Save it: `source` `mailbox` (user and password of the mailbox; `host` and `port` only if the mailbox uses no provider template) or `own` (an empty password keeps the stored one) |
 | `DELETE /settings/smtp` | Remove the account for sending |
