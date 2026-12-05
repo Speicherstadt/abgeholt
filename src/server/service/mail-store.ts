@@ -90,8 +90,9 @@ export function updateMailSettings(
   c: Ctx,
   change: (latest: StoredMail | null) => StoredMail | null,
 ): Promise<void> {
+  // Beim Einreihen gemerkt: auch ein „Postfach entfernen“, während die Änderung noch wartet, zählt
+  const generation = c.state.mailGeneration;
   const run = c.state.mailWrites.then(async () => {
-    const generation = c.state.mailGeneration;
     const next = change(await loadMailSettings(c));
     if (!next) return;
     const valueCiphertext = await c.cipher.encrypt(toRecord(next));
