@@ -1,5 +1,5 @@
 /** Formular „Konto anlegen“ und „Konto bearbeiten“, mit Geheimnissen und Zugangsdaten. */
-import { createSignal, For, Show } from "solid-js";
+import { createSignal, createUniqueId, For, Show } from "solid-js";
 import { type Account, api, type Recipe } from "../api.ts";
 import { Button } from "../components/button.tsx";
 import { Dialog } from "../components/dialog.tsx";
@@ -57,15 +57,19 @@ function startDateFrom(form: FormData) {
   return localDay(365);
 }
 
-/** Auswahl „Rechnungen abholen“, nur beim Anlegen: ab wann der erste Abruf holt und spätere nie früher */
+/**
+ * Auswahl „Rechnungen abholen“, nur beim Anlegen: ab wann der erste Abruf holt und spätere nie früher. Der Hinweis
+ * steht unter dem Datumsfeld, wenn es da ist, damit sein „hier“ auf das Datum zeigt; er gehört trotzdem zur Auswahl.
+ */
 const StartChoice = () => {
   const [choice, setChoice] = createSignal("year");
+  const hintId = createUniqueId();
   return (
-    <>
+    <div class="flex flex-col gap-1.5">
       <Select
         label={m.start_label()}
         name="start"
-        hint={m.start_hint()}
+        aria-describedby={hintId}
         onChange={(e) => setChoice(e.currentTarget.value)}
       >
         <option value="today">{m.start_today()}</option>
@@ -76,6 +80,7 @@ const StartChoice = () => {
       </Select>
       <Show when={choice() === "date"}>
         <Input
+          class="mt-2.5"
           label={m.field_start_date()}
           name="startDate"
           type="date"
@@ -83,7 +88,10 @@ const StartChoice = () => {
           max={localDay()}
         />
       </Show>
-    </>
+      <p id={hintId} class="text-meta text-muted-foreground">
+        {m.start_hint()}
+      </p>
+    </div>
   );
 };
 
