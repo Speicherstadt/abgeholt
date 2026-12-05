@@ -37,24 +37,28 @@ async function loadStored(c: Ctx) {
 
 type Stored = NonNullable<Awaited<ReturnType<typeof loadStored>>>;
 
-/** Derselbe IMAP-Server; Namen von Servern unterscheiden nicht nach Groß- und Kleinschreibung */
-const sameHost = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+/**
+ * Der gespeicherte Server zum Senden, solange das Postfach noch auf dem IMAP-Server liegt, für den er eingetragen wurde
+ * (#93); sonst keiner. Ohne gemerkten IMAP-Server (Zugänge aus der Zeit vor #93) zählt es wie ein Umzug.
+ */
+function storedServer(stored: Stored, mailboxHost: string | undefined) {
+  const same =
+    mailboxHost !== undefined &&
+    stored.mailboxHost !== "" &&
+    stored.mailboxHost.trim().toLowerCase() === mailboxHost.trim().toLowerCase();
+  return same ? { host: stored.host, port: stored.port } : { host: "", port: 0 };
+}
 
 /**
  * Der Server, über den beim Zugang des Postfachs gesendet wird: der SMTP-Server der Vorlage des Postfachs, sonst der
- * gespeicherte, solange das Postfach noch auf dem IMAP-Server liegt, für den er eingetragen wurde; sonst keiner.
- * resolveSmtp (Versand) und getSmtpSettings (Anzeige) nutzen beide diesen Helfer, damit sie nie auseinanderlaufen.
+ * gespeicherte. resolveSmtp (Versand) und getSmtpSettings (Anzeige) nutzen beide diesen Helfer, damit sie nie
+ * auseinanderlaufen.
  */
 function serverFor(stored: Stored, mailboxHost: string | undefined) {
   const preset = mailboxHost === undefined ? undefined : smtpPresetFor(mailboxHost);
-  if (preset) return { ...preset, fromPreset: true };
-  const valid =
-    mailboxHost !== undefined &&
-    stored.mailboxHost !== "" &&
-    sameHost(stored.mailboxHost, mailboxHost);
-  return valid
-    ? { host: stored.host, port: stored.port, fromPreset: false }
-    : { host: "", port: 0, fromPreset: false };
+  return preset
+    ? { ...preset, fromPreset: true }
+    : { ...storedServer(stored, mailboxHost), fromPreset: false };
 }
 
 /** Der Zugang zum Senden mit Benutzer und Passwort; wirft, wenn er fehlt. */
