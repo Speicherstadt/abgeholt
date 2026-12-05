@@ -57,8 +57,8 @@ export async function loadMailSettings(c: Ctx): Promise<StoredMail | null> {
   };
 }
 
-/** Speichert das Postfach; ohne `microsoft` nur Server, Benutzer, Passwort und Ordner (alte Tokens fallen weg) */
-export async function writeMailSettings(c: Ctx, mail: StoredMail) {
+/** Der Eintrag zum Verschlüsseln; ohne `microsoft` nur Server, Benutzer, Passwort und Ordner (alte Tokens fallen weg) */
+function toRecord(mail: StoredMail): Record<string, string> {
   const base = {
     host: mail.host.trim(),
     port: String(mail.port),
@@ -66,7 +66,7 @@ export async function writeMailSettings(c: Ctx, mail: StoredMail) {
     folder: mail.folder.trim() || "INBOX",
   };
   const ms = mail.microsoft;
-  const value = ms
+  return ms
     ? {
         ...base,
         auth: "microsoft",
@@ -78,14 +78,36 @@ export async function writeMailSettings(c: Ctx, mail: StoredMail) {
         needsReconnect: ms.needsReconnect ? "1" : "",
       }
     : { ...base, password: mail.password };
-  const valueCiphertext = await c.cipher.encrypt(value);
-  c.db
-    .insert(settings)
-    .values({ key: KEY, valueCiphertext, updatedAt: c.iso() })
-    .onConflictDoUpdate({ target: settings.key, set: { valueCiphertext, updatedAt: c.iso() } })
-    .run();
 }
 
+/**
+ * Ändert das Postfach: `change` bekommt den gerade gespeicherten Stand (frisch gelesen) und gibt den neuen zurück,
+ * oder null für „nichts schreiben“. Alle Änderungen laufen nacheinander, damit keine einen Stand zurückschreibt, den
+ * eine andere inzwischen ersetzt hat (etwa einen neuen Refresh-Token). Wird das Postfach währenddessen entfernt, auch
+ * mitten im Verschlüsseln, schreibt die Änderung nichts mehr.
+ */
+export function updateMailSettings(
+  c: Ctx,
+  change: (latest: StoredMail | null) => StoredMail | null,
+): Promise<void> {
+  const run = c.state.mailWrites.then(async () => {
+    const generation = c.state.mailGeneration;
+    const next = change(await loadMailSettings(c));
+    if (!next) return;
+    const valueCiphertext = await c.cipher.encrypt(toRecord(next));
+    if (generation !== c.state.mailGeneration) return;
+    c.db
+      .insert(settings)
+      .values({ key: KEY, valueCiphertext, updatedAt: c.iso() })
+      .onConflictDoUpdate({ target: settings.key, set: { valueCiphertext, updatedAt: c.iso() } })
+      .run();
+  });
+  c.state.mailWrites = run.catch(() => {});
+  return run;
+}
+
+/** Entfernt das Postfach sofort; eine laufende Änderung schreibt danach nichts mehr (updateMailSettings) */
 export function deleteStoredMail(c: Ctx) {
+  c.state.mailGeneration += 1;
   c.db.delete(settings).where(eq(settings.key, KEY)).run();
 }

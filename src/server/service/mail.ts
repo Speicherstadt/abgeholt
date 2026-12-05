@@ -10,7 +10,7 @@ import {
 } from "../mail.ts";
 import { MICROSOFT_CLIENT_ID } from "../microsoft.ts";
 import { type Ctx, ServiceError } from "./context.ts";
-import { deleteStoredMail, loadMailSettings, writeMailSettings } from "./mail-store.ts";
+import { deleteStoredMail, loadMailSettings, updateMailSettings } from "./mail-store.ts";
 import { cancelMicrosoft, microsoftAccessToken } from "./microsoft.ts";
 
 /**
@@ -70,19 +70,22 @@ export async function saveMailSettings(
     if (!current?.microsoft) {
       throw new ServiceError(400, "Erst „Mit Microsoft verbinden“, dann speichern");
     }
-    await writeMailSettings(c, { ...current, user: input.user, folder });
+    // Die Tokens frisch aus dem gespeicherten Stand: eine Erneuerung kann sie inzwischen ersetzt haben
+    await updateMailSettings(c, (latest) =>
+      latest?.microsoft ? { ...latest, user: input.user, folder } : null,
+    );
     return getMailSettings(c);
   }
   // Ein Wechsel weg von Microsoft braucht ein Passwort; die Tokens fallen weg
   const password = input.password || (current?.microsoft ? "" : current?.password) || "";
   if (!password) throw new ServiceError(400, "mailbox_password_missing", "Passwort fehlt");
-  await writeMailSettings(c, {
+  await updateMailSettings(c, () => ({
     host: input.host,
     port: input.port,
     user: input.user,
     password,
     folder,
-  });
+  }));
   return getMailSettings(c);
 }
 

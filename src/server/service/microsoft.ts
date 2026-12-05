@@ -17,7 +17,7 @@ import {
   type Tokens,
 } from "../microsoft.ts";
 import { type Ctx, ServiceError } from "./context.ts";
-import { loadMailSettings, type StoredMail, writeMailSettings } from "./mail-store.ts";
+import { type StoredMail, updateMailSettings } from "./mail-store.ts";
 
 /** Stand des Verbindens für die Oberfläche */
 export type MicrosoftStatus = "idle" | "pending" | "connected" | "declined" | "expired" | "failed";
@@ -105,7 +105,7 @@ async function waitForConfirmation(
     try {
       const tokens = await pollDeviceCode(fetcher(c), app, code.deviceCode);
       if (flow.cancelled) return;
-      await saveConnection(c, input, app, tokens);
+      await saveConnection(c, flow, input, app, tokens);
       flow.status = "connected";
       return;
     } catch (error) {
@@ -133,23 +133,33 @@ function finishFailed(flow: MicrosoftFlow, error: unknown) {
 }
 
 /** Das verbundene Konto als Postfach speichern; ein früheres Postfach (auch mit Passwort) wird ersetzt */
-async function saveConnection(c: Ctx, input: MicrosoftInput, app: MicrosoftApp, tokens: Tokens) {
-  const current = await loadMailSettings(c);
-  await writeMailSettings(c, {
-    host: mailPresets.microsoft.host,
-    port: mailPresets.microsoft.port,
-    user: input.user.trim(),
-    password: "",
-    folder: input.folder?.trim() || current?.folder || "INBOX",
-    microsoft: {
-      clientId: input.clientId?.trim() ?? "",
-      tenant: app.tenant,
-      refreshToken: tokens.refreshToken ?? "",
-      accessToken: tokens.accessToken,
-      accessExpires: expiresAt(c, tokens),
-      needsReconnect: false,
-    },
-  });
+async function saveConnection(
+  c: Ctx,
+  flow: MicrosoftFlow,
+  input: MicrosoftInput,
+  app: MicrosoftApp,
+  tokens: Tokens,
+) {
+  // Abgebrochen (auch durch „Postfach entfernen“): nichts speichern
+  await updateMailSettings(c, (current) =>
+    flow.cancelled
+      ? null
+      : {
+          host: mailPresets.microsoft.host,
+          port: mailPresets.microsoft.port,
+          user: input.user.trim(),
+          password: "",
+          folder: input.folder?.trim() || current?.folder || "INBOX",
+          microsoft: {
+            clientId: input.clientId?.trim() ?? "",
+            tenant: app.tenant,
+            refreshToken: tokens.refreshToken ?? "",
+            accessToken: tokens.accessToken,
+            accessExpires: expiresAt(c, tokens),
+            needsReconnect: false,
+          },
+        },
+  );
 }
 
 export function getMicrosoftStatus(c: Ctx) {
@@ -230,7 +240,9 @@ async function updateLogin(
   refreshToken: string,
   patch: Partial<NonNullable<StoredMail["microsoft"]>>,
 ) {
-  const latest = await loadMailSettings(c);
-  if (latest?.microsoft?.refreshToken !== refreshToken) return;
-  await writeMailSettings(c, { ...latest, microsoft: { ...latest.microsoft, ...patch } });
+  await updateMailSettings(c, (latest) =>
+    latest?.microsoft?.refreshToken === refreshToken
+      ? { ...latest, microsoft: { ...latest.microsoft, ...patch } }
+      : null,
+  );
 }

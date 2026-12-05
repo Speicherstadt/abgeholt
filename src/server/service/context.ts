@@ -108,6 +108,10 @@ export function createContext(options: ServiceOptions) {
       batch: null as Promise<void> | null,
       /** „Mit Microsoft verbinden“: das laufende oder zuletzt beendete Verbinden (Gerätecode bleibt im Ablauf) */
       microsoft: null as MicrosoftFlow | null,
+      /** Änderungen am Postfach laufen nacheinander (service/mail-store.ts) */
+      mailWrites: Promise.resolve() as Promise<void>,
+      /** Zählt „Postfach entfernt“, damit eine laufende Änderung danach nichts mehr schreibt */
+      mailGeneration: 0,
       /** Laufende Erneuerung des Access-Tokens von Microsoft, geteilt von allen, die es für dieselbe Verbindung brauchen */
       refreshing: null as { refreshToken: string; done: Promise<string> } | null,
       /** Eigene Rezepte im Datenordner (Kennungen) und ihre Ladefehler */
