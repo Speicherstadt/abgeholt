@@ -1,9 +1,12 @@
 /** Einstellungen in der Demo (Postfach, Versand per E-Mail, Fenster, Zeitplan, Zugang); Neuladen setzt sie zurück. */
-import type { MailSettings, SmtpSettings } from "../api.ts";
+import type { MailSettings, MicrosoftStatus, SmtpSettings } from "../api.ts";
+import { presetOf } from "../smtp-form.ts";
 import { DemoError, type Route } from "./route.ts";
 
 let mail: MailSettings | null = null;
 let smtp: SmtpSettings | null = null;
+/** „Mit Microsoft verbinden“ in der Demo: nach zwei Nachfragen bestätigt */
+let microsoft: { user: string; folder: string; polls: number } | null = null;
 
 // i18n-ignore: Hostnamen der Anbieter
 const presets = {
@@ -16,14 +19,86 @@ const presets = {
     port: 993,
     smtp: { host: "smtp.mailbox.org", port: 465 },
   },
+  microsoft: {
+    host: "outlook.office365.com",
+    port: 993,
+    smtp: { host: "smtp-mail.outlook.com", port: 587 },
+  },
 };
+
+const idle: MicrosoftStatus = {
+  status: "idle",
+  userCode: null,
+  verificationUri: null,
+  user: null,
+  reason: null,
+  message: null,
+};
+
+/** Stand des Verbindens; bei der dritten Nachfrage gilt es als bestätigt und das Postfach als verbunden */
+function microsoftStatus(): MicrosoftStatus {
+  if (!microsoft) return idle;
+  microsoft.polls += 1;
+  if (microsoft.polls < 3) {
+    return {
+      status: "pending",
+      userCode: "ABCD-1234",
+      verificationUri: "https://microsoft.com/devicelogin",
+      user: microsoft.user,
+      reason: null,
+      message: null,
+    };
+  }
+  const { user, folder } = microsoft;
+  microsoft = null;
+  mail = {
+    host: presets.microsoft.host,
+    port: presets.microsoft.port,
+    user,
+    folder: folder || "INBOX",
+    hasPassword: false,
+    microsoft: { clientId: "", tenant: "common", needsReconnect: false },
+  };
+  return {
+    status: "connected",
+    userCode: "ABCD-1234",
+    verificationUri: "https://microsoft.com/devicelogin",
+    user,
+    reason: null,
+    message: null,
+  };
+}
 
 const refuse = (message: string) => () => {
   throw new DemoError(message);
 };
 
 export const settingsRoutes: Route[] = [
-  ["GET", /^\/settings\/mail$/, () => ({ data: mail, presets })],
+  [
+    "GET",
+    /^\/settings\/mail$/,
+    () => ({ data: mail, presets, microsoft: { builtInClientId: true } }),
+  ],
+  [
+    "POST",
+    /^\/settings\/mail\/microsoft$/,
+    (_, b) => {
+      microsoft = { user: String(b.user), folder: String(b.folder ?? ""), polls: 0 };
+      return {
+        userCode: "ABCD-1234",
+        verificationUri: "https://microsoft.com/devicelogin",
+        expiresIn: 900,
+      };
+    },
+  ],
+  ["GET", /^\/settings\/mail\/microsoft$/, microsoftStatus],
+  [
+    "DELETE",
+    /^\/settings\/mail\/microsoft$/,
+    () => {
+      microsoft = null;
+    },
+  ],
   [
     "PUT",
     /^\/settings\/mail$/,
@@ -52,13 +127,13 @@ export const settingsRoutes: Route[] = [
       const own = b.source === "own";
       if (!own && !mail) throw new DemoError("Erst das Postfach für Einmalcodes einrichten");
       // Wie der Server: beim Postfach-Zugang folgt der Server der Vorlage des Postfachs
-      const preset = own ? undefined : Object.values(presets).find((p) => p.host === mail?.host);
+      const preset = own ? undefined : presetOf(presets, mail?.host, mail?.user);
       smtp = {
         source: own ? "own" : "mailbox",
-        host: preset?.smtp.host ?? String(b.host),
-        port: preset?.smtp.port ?? Number(b.port),
+        host: preset?.host ?? String(b.host),
+        port: preset?.port ?? Number(b.port),
         user: own ? String(b.user) : (mail?.user ?? ""),
-        hasPassword: true,
+        hasPassword: own || !mail?.microsoft,
         serverFromMailbox: Boolean(preset),
       };
       return smtp;
@@ -85,4 +160,5 @@ export const settingsRoutes: Route[] = [
 export function resetSettings() {
   mail = null;
   smtp = null;
+  microsoft = null;
 }

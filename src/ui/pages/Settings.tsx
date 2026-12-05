@@ -7,6 +7,7 @@ import { goTo, part } from "../navigation.ts";
 import { m } from "../paraglide/messages.js";
 import { ThemePicker } from "../theme-picker.tsx";
 import { Access } from "./Access.tsx";
+import { MicrosoftConnect } from "./MicrosoftConnect.tsx";
 import { ScheduleSettings } from "./ScheduleSettings.tsx";
 import { ServerFields } from "./ServerFields.tsx";
 import {
@@ -141,6 +142,7 @@ export const Settings = () => {
               <MailboxForm
                 saved={mail().data}
                 presets={mail().presets}
+                builtInClientId={mail().microsoft.builtInClientId}
                 onChanged={() => {
                   refresh(mail);
                   // Der Server zum Senden hängt am IMAP-Server des Postfachs (#93)
@@ -214,9 +216,57 @@ const MailboxCredentials = (props: { saved: MailSettings | null }) => (
   </>
 );
 
+/** Anmeldung am Postfach: bei Microsoft „Mit Microsoft verbinden“, sonst Benutzer und Passwort */
+const MailboxLogin = (props: {
+  microsoft: boolean;
+  saved: MailSettings | null;
+  builtInClientId: boolean;
+  onConnected: (user: string) => void;
+}) => (
+  <Show when={props.microsoft} fallback={<MailboxCredentials saved={props.saved} />}>
+    <MicrosoftConnect
+      saved={props.saved?.microsoft ? props.saved : null}
+      builtInClientId={props.builtInClientId}
+      onConnected={props.onConnected}
+    />
+  </Show>
+);
+
+/** Was gespeichert wird; bei Microsoft gibt es kein Passwortfeld, das Passwort bleibt leer */
+const mailboxBody = (host: string, port: string, form: FormData) => ({
+  host: host.trim(),
+  port: Number(port),
+  user: String(form.get("user") ?? "").trim(),
+  password: String(form.get("password") ?? ""),
+  folder: String(form.get("folder") ?? "").trim(),
+});
+
+/** Speichern, Testen und Entfernen des Postfachs */
+const MailboxActions = (props: {
+  saved: boolean;
+  saving: boolean;
+  testing: boolean;
+  onTest: () => void;
+  onRemoved: () => void;
+}) => (
+  <SettingsActions
+    saved={props.saved}
+    saving={props.saving}
+    testing={props.testing}
+    testLabel={m.mailbox_test()}
+    testingLabel={m.mailbox_testing()}
+    removeLabel={m.mailbox_remove()}
+    removeQuestion={m.mailbox_remove_question()}
+    onTest={props.onTest}
+    onRemove={api.deleteMailSettings}
+    onRemoved={props.onRemoved}
+  />
+);
+
 const MailboxForm = (props: {
   saved: MailSettings | null;
   presets: Record<string, MailPreset>;
+  builtInClientId: boolean;
   onChanged: () => void;
 }) => {
   const [host, setHost] = createSignal(props.saved?.host ?? "");
@@ -224,20 +274,15 @@ const MailboxForm = (props: {
   const [notice, setNotice] = createSignal<string | null>(null);
   const save = createAction();
   const test = createAction();
+  // Microsoft meldet sich nur mit „Mit Microsoft verbinden“ an, nie mit Passwort (#85)
+  const microsoft = () =>
+    host().trim().toLowerCase() === props.presets.microsoft?.host.toLowerCase();
 
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
     setNotice(null);
     const form = new FormData(event.currentTarget as HTMLFormElement);
-    const ok = await save.run(() =>
-      api.saveMailSettings({
-        host: host().trim(),
-        port: Number(port()),
-        user: String(form.get("user") ?? "").trim(),
-        password: String(form.get("password") ?? ""),
-        folder: String(form.get("folder") ?? "").trim(),
-      }),
-    );
+    const ok = await save.run(() => api.saveMailSettings(mailboxBody(host(), port(), form)));
     if (ok) {
       setNotice(m.mailbox_saved());
       props.onChanged();
@@ -246,10 +291,12 @@ const MailboxForm = (props: {
 
   const testConnection = async () => {
     setNotice(null);
-    await test.run(async () => {
+    const ok = await test.run(async () => {
       const { messages } = await api.testMail();
       setNotice(m.mailbox_ok({ count: messages }));
     });
+    // Bei Microsoft zeigt das Neuladen, ob die Verbindung nicht mehr gilt („erneut verbinden“)
+    if (!ok && props.saved?.microsoft) props.onChanged();
   };
 
   return (
@@ -265,25 +312,32 @@ const MailboxForm = (props: {
         port={port()}
         label={m.mailbox_server()}
         portHint={m.mailbox_port_hint()}
+        fixed={microsoft()}
         onHost={setHost}
         onPort={setPort}
       />
-      <MailboxCredentials saved={props.saved} />
-      <SettingsActions
-        saved={Boolean(props.saved)}
-        saving={save.running()}
-        testing={test.running()}
-        testLabel={m.mailbox_test()}
-        testingLabel={m.mailbox_testing()}
-        removeLabel={m.mailbox_remove()}
-        removeQuestion={m.mailbox_remove_question()}
-        onTest={testConnection}
-        onRemove={api.deleteMailSettings}
-        onRemoved={() => {
-          setNotice(null);
+      <MailboxLogin
+        microsoft={microsoft()}
+        saved={props.saved}
+        builtInClientId={props.builtInClientId}
+        onConnected={(user) => {
+          setNotice(m.microsoft_connected({ user }));
           props.onChanged();
         }}
       />
+      {/* Bei Microsoft gibt es erst nach dem Verbinden etwas zu speichern oder zu testen */}
+      <Show when={!microsoft() || props.saved?.microsoft}>
+        <MailboxActions
+          saved={Boolean(props.saved)}
+          saving={save.running()}
+          testing={test.running()}
+          onTest={testConnection}
+          onRemoved={() => {
+            setNotice(null);
+            props.onChanged();
+          }}
+        />
+      </Show>
     </form>
   );
 };

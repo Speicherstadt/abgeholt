@@ -417,5 +417,32 @@
         "kind=*": "Gilt nicht für ein Webhook: {fields}"
       }
     }
-  ]
+  ],
+  "microsoft_intro": "Microsoft erlaubt keine Anmeldung mit Passwort. Du bestätigst Abgeholt einmal bei Microsoft; danach gilt die Verbindung für das Postfach und für den Versand per E-Mail. Dein Passwort sieht Abgeholt nie.",
+  "microsoft_address": "E-Mail-Adresse",
+  "microsoft_address_hint": "Die Adresse deines Microsoft-Kontos (Outlook.com oder Microsoft 365).",
+  "microsoft_connect": "Mit Microsoft verbinden",
+  "microsoft_reconnect": "Erneut verbinden",
+  "microsoft_connecting": "Verbinde …",
+  "microsoft_code_step": "Öffne die Seite von Microsoft, gib dort diesen Code ein und melde dich mit deinem Microsoft-Konto an.",
+  "microsoft_code": "Code",
+  "microsoft_open": "Seite von Microsoft öffnen",
+  "microsoft_waiting": "Warte auf deine Bestätigung bei Microsoft …",
+  "microsoft_connected": "Verbunden mit {user}.",
+  "microsoft_needs_reconnect": "Die Verbindung zu Microsoft gilt nicht mehr, etwa weil sie abgelaufen ist oder du den Zugriff entzogen hast. Verbinde das Konto erneut.",
+  "microsoft_declined": "Die Anmeldung wurde bei Microsoft abgelehnt.",
+  "microsoft_expired": "Der Code ist abgelaufen. Starte das Verbinden neu.",
+  "microsoft_consent": "Microsoft verlangt eine Zustimmung, die fehlt. Bei einem Konto deiner Firma muss oft ein Administrator Abgeholt einmal freigeben; frag deine IT und verbinde danach erneut.",
+  "microsoft_client": "Microsoft kennt die Client-ID oder den Mandanten nicht, oder die App erlaubt keinen Gerätecode. Prüf die Angaben unter „Eigene App bei Microsoft“.",
+  "microsoft_own_app": "Eigene App bei Microsoft (optional)",
+  "microsoft_own_app_hint": "Nur nötig, wenn deine Firma fremde Apps sperrt. Die App legst du in Microsoft Entra an, mit „Öffentliche Clientflows zulassen“.",
+  "microsoft_own_app_required": "Abgeholt bringt noch keine eigene App bei Microsoft mit. Trag die Client-ID deiner App ein; du legst sie in Microsoft Entra an, mit „Öffentliche Clientflows zulassen“.",
+  "microsoft_client_id": "Client-ID (Anwendungs-ID)",
+  "microsoft_tenant": "Mandant",
+  "microsoft_tenant_hint": "Leer lassen für „common“ (private Konten und Firmen). Sonst die Mandanten-ID oder Domain deiner Firma.",
+  "microsoft_imap_hint": "Bei Outlook.com schaltest du IMAP zuerst ein: Einstellungen → E-Mail → Weiterleitung und IMAP.",
+  "microsoft_imap_link": "Anleitung von Microsoft",
+  "smtp_mailbox_login": "Anmeldung",
+  "smtp_mailbox_microsoft": "mit Microsoft verbunden",
+  "smtp_mailbox_microsoft_hint": "Verbinden und erneut verbinden geht nur beim Postfach für Einmalcodes."
 }
