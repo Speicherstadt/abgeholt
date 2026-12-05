@@ -1,20 +1,26 @@
 /**
  * Zugang zum Senden per E-Mail (Weitergabe an E-Mail-Ziele): der Zugang des Postfachs für Einmalcodes oder ein
- * eigener. Server und Port füllt die Vorlage des Anbieters aus; das Passwort erscheint nie, nur „Gespeichert“.
+ * eigener. Beim Zugang des Postfachs steht die übernommene Anmeldung als eigener Block (Passwort nie, nur „übernommen“),
+ * und der Server zum Senden folgt der Vorlage des Postfachs wie auf dem Server (service/smtp.ts); ohne Vorlage trägt
+ * man ihn ein. Beim eigenen Zugang alle Felder; das Passwort erscheint nie, nur „Gespeichert“.
  */
+import type { JSX } from "@solidjs/web";
 import { createSignal, For, Show } from "solid-js";
 import { api, type MailPreset, type MailSettings, type SmtpSettings } from "../api.ts";
 import { Button } from "../components/button.tsx";
 import { Input } from "../components/input.tsx";
 import { m } from "../paraglide/messages.js";
-import { ServerFields } from "./ServerFields.tsx";
+import { PROVIDER_NAMES, ServerFields } from "./ServerFields.tsx";
 import { ConfirmDialog, createAction, ErrorMessage, StatusMessage } from "./Shared.tsx";
 
 type Source = SmtpSettings["source"];
 
-/** SMTP-Server des Anbieters, dessen IMAP-Server im Postfach steht */
-const smtpOf = (presets: Record<string, MailPreset>, imapHost: string | undefined) =>
-  Object.values(presets).find((p) => p.host === imapHost)?.smtp;
+/** Vorlage, deren IMAP-Server im Postfach steht, mit ihrem Schlüssel (wie smtpPresetFor auf dem Server) */
+const presetOf = (presets: Record<string, MailPreset>, imapHost: string | undefined) => {
+  const host = imapHost?.trim().toLowerCase();
+  const entry = Object.entries(presets).find(([, p]) => p.host === host);
+  return entry ? { key: entry[0], ...entry[1].smtp } : undefined;
+};
 
 const SOURCES: { id: Source; label: () => string }[] = [
   { id: "mailbox", label: m.smtp_source_mailbox },
@@ -51,20 +57,39 @@ const SourceChoice = (props: {
   </fieldset>
 );
 
-/** Benutzer und Passwort: eigene Felder oder der Hinweis, dass sie aus dem Postfach kommen */
-const Credentials = (props: {
-  source: Source;
-  saved: SmtpSettings | null;
-  mailboxUser: string;
-}) => {
+/** Gruppe mit Überschrift (fieldset), damit Anmeldung und Server sichtbar getrennt sind */
+const Group = (props: { title: string; children: JSX.Element }) => (
+  <fieldset class="flex flex-col gap-4">
+    <legend class="mb-1 font-medium">{props.title}</legend>
+    {props.children}
+  </fieldset>
+);
+
+/** Die aus dem Postfach übernommene Anmeldung, nicht bearbeitbar; das Passwort nur als „übernommen“ */
+const MailboxLogin = (props: { user: string }) => (
+  <div class="flex flex-col gap-2 rounded-lg border border-border bg-muted px-4 py-3">
+    <dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1">
+      <dt class="text-muted-foreground">{m.mailbox_user()}</dt>
+      <dd class="truncate font-mono text-meta leading-5" translate="no">
+        {props.user}
+      </dd>
+      <dt class="text-muted-foreground">{m.mailbox_password()}</dt>
+      <dd>{m.smtp_mailbox_password()}</dd>
+    </dl>
+    <p class="text-meta text-muted-foreground">
+      {m.smtp_mailbox_user()}{" "}
+      <a href="#settings/fetching" class="text-foreground underline underline-offset-4">
+        {m.smtp_mailbox_change()}
+      </a>
+    </p>
+  </div>
+);
+
+/** Eigener Zugang: Benutzer und Passwort */
+const OwnLogin = (props: { saved: SmtpSettings | null }) => {
   const own = () => (props.saved?.source === "own" ? props.saved : null);
   return (
-    <Show
-      when={props.source === "own"}
-      fallback={
-        <p class="text-muted-foreground">{m.smtp_mailbox_user({ user: props.mailboxUser })}</p>
-      }
-    >
+    <>
       <Input
         label={m.mailbox_user()}
         name="user"
@@ -82,9 +107,20 @@ const Credentials = (props: {
         required={!own()?.hasPassword}
         hint={own()?.hasPassword ? m.saved() : m.smtp_password_hint()}
       />
-    </Show>
+    </>
   );
 };
+
+/** Server aus der Vorlage des Postfachs, nicht bearbeitbar */
+const PresetServer = (props: { preset: { key: string; host: string; port: number } }) => (
+  <p class="rounded-lg border border-border bg-muted px-4 py-3">
+    {m.smtp_server_from_mailbox({
+      host: props.preset.host,
+      port: String(props.preset.port),
+      provider: PROVIDER_NAMES[props.preset.key] ?? props.preset.key,
+    })}
+  </p>
+);
 
 export const SmtpForm = (props: {
   saved: SmtpSettings | null;
@@ -92,31 +128,18 @@ export const SmtpForm = (props: {
   presets: Record<string, MailPreset>;
   onChanged: () => void;
 }) => {
-  const fromMailbox = () => smtpOf(props.presets, props.mailbox?.host);
+  const fromMailbox = () => presetOf(props.presets, props.mailbox?.host);
   const [source, setSource] = createSignal<Source>(
     () => props.saved?.source ?? (props.mailbox ? "mailbox" : "own"),
   );
-  const [host, setHost] = createSignal(
-    () => props.saved?.host ?? (props.mailbox ? (fromMailbox()?.host ?? "") : ""),
-  );
-  const [port, setPort] = createSignal(() =>
-    String(props.saved?.port ?? (props.mailbox ? (fromMailbox()?.port ?? 465) : 465)),
-  );
+  const [host, setHost] = createSignal(() => props.saved?.host ?? "");
+  const [port, setPort] = createSignal(() => String(props.saved?.port || 465));
   const [notice, setNotice] = createSignal<string | null>(null);
   const [confirmRemove, setConfirmRemove] = createSignal(false);
   const save = createAction();
   const test = createAction();
   const smtpPresets = () =>
     Object.fromEntries(Object.entries(props.presets).map(([key, p]) => [key, p.smtp]));
-
-  const choose = (next: Source) => {
-    setSource(next);
-    const preset = fromMailbox();
-    if (next === "mailbox" && !host() && preset) {
-      setHost(preset.host);
-      setPort(String(preset.port));
-    }
-  };
 
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
@@ -127,10 +150,13 @@ export const SmtpForm = (props: {
       user: String(form.get("user") ?? "").trim(),
       password: String(form.get("password") ?? ""),
     };
+    // Mit Vorlage des Postfachs schickt die Oberfläche keinen Server; der Server nimmt den der Vorlage
     const body =
-      source() === "mailbox"
-        ? { source: "mailbox", ...server }
-        : { source: "own", ...server, ...own };
+      source() === "own"
+        ? { source: "own", ...server, ...own }
+        : fromMailbox()
+          ? { source: "mailbox" }
+          : { source: "mailbox", ...server };
     const ok = await save.run(() => api.saveSmtpSettings(body));
     if (ok) {
       setNotice(m.mailbox_saved());
@@ -153,17 +179,38 @@ export const SmtpForm = (props: {
       <Show when={!props.saved}>
         <p class="text-muted-foreground">{m.smtp_none()}</p>
       </Show>
-      <SourceChoice source={source()} mailboxAvailable={!!props.mailbox} onChoose={choose} />
-      <ServerFields
-        presets={smtpPresets()}
-        host={host()}
-        port={port()}
-        label={m.smtp_server()}
-        portHint={m.smtp_port_hint()}
-        onHost={setHost}
-        onPort={setPort}
-      />
-      <Credentials source={source()} saved={props.saved} mailboxUser={props.mailbox?.user ?? ""} />
+      <SourceChoice source={source()} mailboxAvailable={!!props.mailbox} onChoose={setSource} />
+      <Group title={m.smtp_login_title()}>
+        <Show
+          when={source() === "own"}
+          fallback={<MailboxLogin user={props.mailbox?.user ?? ""} />}
+        >
+          <OwnLogin saved={props.saved} />
+        </Show>
+      </Group>
+      <Group title={m.smtp_server_title()}>
+        <Show
+          when={source() === "mailbox" && fromMailbox()}
+          fallback={
+            <>
+              <Show when={source() === "mailbox"}>
+                <p class="text-meta text-muted-foreground">{m.smtp_server_custom_hint()}</p>
+              </Show>
+              <ServerFields
+                presets={smtpPresets()}
+                host={host()}
+                port={port()}
+                label={m.smtp_server()}
+                portHint={m.smtp_port_hint()}
+                onHost={setHost}
+                onPort={setPort}
+              />
+            </>
+          }
+        >
+          {(preset) => <PresetServer preset={preset()} />}
+        </Show>
+      </Group>
       <p class="text-meta text-muted-foreground">{m.smtp_sender_hint()}</p>
       <div class="flex flex-wrap gap-2 pt-1">
         <Button type="submit" disabled={save.running()}>

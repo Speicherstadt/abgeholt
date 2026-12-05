@@ -110,3 +110,9 @@ export const mailPresets = {
     smtp: { host: "smtp.mailbox.org", port: 465 },
   },
 } as const;
+
+/** SMTP-Server der Vorlage, deren IMAP-Server das Postfach nutzt; ohne passende Vorlage nichts (nicht raten) */
+export function smtpPresetFor(imapHost: string): { host: string; port: number } | undefined {
+  const host = imapHost.trim().toLowerCase();
+  return Object.values(mailPresets).find((p) => p.host === host)?.smtp;
+}

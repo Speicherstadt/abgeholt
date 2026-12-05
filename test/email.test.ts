@@ -199,6 +199,7 @@ describe("Ziel E-Mail", () => {
       port: smtp.port,
       user: "abgeholt@example.org",
       hasPassword: true,
+      serverFromMailbox: false,
     });
     await service.createWebhook({ kind: "email", name: "M", to: "a@b.example", subject: "x" });
     smtp.replies.auth = "535 5.7.8 Authentication credentials invalid";
@@ -396,6 +397,87 @@ describe("Anmeldung abgelehnt", () => {
       expect(error).not.toContain("abgeholt@example.org");
     } finally {
       await server.close();
+    }
+  });
+});
+
+describe("Zugang wie das Postfach: Server aus der Vorlage des Postfachs", () => {
+  it("nimmt den SMTP-Server der Vorlage, auch wenn noch ein anderer gespeichert ist", async () => {
+    const t = await testDir("email-vorlage");
+    const db = openDb(`${t.dir}/abgeholt.db`);
+    const sent: { host: string; port: number; user: string; password: string }[] = [];
+    const service = createService({
+      db,
+      dataDir: t.dir,
+      recipes: new Map(),
+      cipher: await loadCipher(t.dir),
+      sendMail: async (settings) => {
+        sent.push(settings);
+        return { ok: true };
+      },
+    });
+    try {
+      // Vom vorigen Versuch steht noch ein eigener Zugang mit einem anderen Server
+      await service.saveSmtpSettings({
+        source: "own",
+        host: "mail.anderer-server.example",
+        port: 587,
+        user: "alt@anderer-server.example",
+        password: "alt-geheim-1",
+      });
+      await service.saveMailSettings({
+        host: "imap.gmail.com",
+        port: 993,
+        user: "ich@gmail.example",
+        password: PASSWORD,
+      });
+      const switched = await service.saveSmtpSettings({
+        source: "mailbox",
+        host: "mail.anderer-server.example",
+        port: 587,
+      });
+      expect(switched).toEqual({
+        source: "mailbox",
+        host: "smtp.gmail.com",
+        port: 465,
+        user: "ich@gmail.example",
+        hasPassword: true,
+        serverFromMailbox: true,
+      });
+      await service.testSmtp();
+      expect(sent).toEqual([
+        { host: "smtp.gmail.com", port: 465, user: "ich@gmail.example", password: PASSWORD },
+      ]);
+      expect(JSON.stringify(await service.getSmtpSettings())).not.toContain(PASSWORD);
+
+      // Postfach ohne Vorlage: Server zum Senden ist Pflicht und gilt dann so
+      await service.saveMailSettings({
+        host: "imap.eigener-server.example",
+        port: 993,
+        user: "ich@eigener-server.example",
+      });
+      expect(await service.getSmtpSettings()).toMatchObject({
+        host: "mail.anderer-server.example",
+        serverFromMailbox: false,
+      });
+      await expect(service.saveSmtpSettings({ source: "mailbox" })).rejects.toThrow(
+        "Server zum Senden fehlt",
+      );
+      await service.saveSmtpSettings({
+        source: "mailbox",
+        host: "smtp.eigener-server.example",
+        port: 587,
+      });
+      await service.testSmtp();
+      expect(sent.at(-1)).toEqual({
+        host: "smtp.eigener-server.example",
+        port: 587,
+        user: "ich@eigener-server.example",
+        password: PASSWORD,
+      });
+    } finally {
+      db.$client.close();
+      await t.cleanup();
     }
   });
 });

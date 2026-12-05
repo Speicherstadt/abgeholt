@@ -83,6 +83,8 @@ const SmtpSettings = z
     port: z.number().int(),
     user: z.string(),
     hasPassword: z.boolean(),
+    /** Der Server zum Senden folgt der Anbieter-Vorlage des Postfachs */
+    serverFromMailbox: z.boolean(),
   })
   .openapi("SmtpSettings");
 
@@ -103,7 +105,14 @@ const putSettingsSmtp = createRoute({
   request: body(
     z
       .discriminatedUnion("source", [
-        z.object({ source: z.literal("mailbox"), ...server }).strict(),
+        // Server und Port nur nötig, wenn das Postfach keine Anbieter-Vorlage nutzt
+        z
+          .object({
+            source: z.literal("mailbox"),
+            host: server.host.optional(),
+            port: server.port.optional(),
+          })
+          .strict(),
         z
           .object({
             source: z.literal("own"),

@@ -59,7 +59,7 @@ the complete description as OpenAPI 3.1 under `/api/v1/openapi.json`.
 | `DELETE /settings/mail` | Remove the mailbox |
 | `POST /settings/mail/test` | Sign in to the mailbox and open the folder |
 | `GET /settings/smtp` | Account for sending e-mail destinations (without password) |
-| `PUT /settings/smtp` | Save it: `source` `mailbox` (user and password of the mailbox) or `own` (an empty password keeps the stored one) |
+| `PUT /settings/smtp` | Save it: `source` `mailbox` (user and password of the mailbox; `host` and `port` only if the mailbox uses no provider template) or `own` (an empty password keeps the stored one) |
 | `DELETE /settings/smtp` | Remove the account for sending |
 | `POST /settings/smtp/test` | Send a test e-mail to the account's own address |
 | `GET /settings/schedule` | Fetch automatically: on or off (`enabled`), `time`, last run (`lastRun`) |

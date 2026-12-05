@@ -5,7 +5,7 @@ import { Select } from "../components/select.tsx";
 import { m } from "../paraglide/messages.js";
 
 // i18n-ignore: Namen der Anbieter
-const PROVIDER_NAMES: Record<string, string> = {
+export const PROVIDER_NAMES: Record<string, string> = {
   gmail: "Gmail",
   gmx: "GMX",
   webde: "web.de",

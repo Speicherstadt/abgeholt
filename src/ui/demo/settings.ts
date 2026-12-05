@@ -51,12 +51,15 @@ export const settingsRoutes: Route[] = [
     (_, b) => {
       const own = b.source === "own";
       if (!own && !mail) throw new DemoError("Erst das Postfach für Einmalcodes einrichten");
+      // Wie der Server: beim Postfach-Zugang folgt der Server der Vorlage des Postfachs
+      const preset = own ? undefined : Object.values(presets).find((p) => p.host === mail?.host);
       smtp = {
         source: own ? "own" : "mailbox",
-        host: String(b.host),
-        port: Number(b.port),
+        host: preset?.smtp.host ?? String(b.host),
+        port: preset?.smtp.port ?? Number(b.port),
         user: own ? String(b.user) : (mail?.user ?? ""),
         hasPassword: true,
+        serverFromMailbox: Boolean(preset),
       };
       return smtp;
     },

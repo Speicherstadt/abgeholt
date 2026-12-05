@@ -162,6 +162,7 @@ describe("REST", () => {
       port: 587,
       user: "ich@example.org",
       hasPassword: true,
+      serverFromMailbox: false,
     });
     expect(JSON.stringify((await call("GET", "/settings/smtp")).json)).not.toContain(
       "Sehr-geheim-42",
