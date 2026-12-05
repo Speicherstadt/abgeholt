@@ -161,7 +161,7 @@ export const TemplateDialog = (props: { template: TargetTemplate; onDone: () => 
 const Destination = (props: { url: string }) => (
   <div class="flex flex-col gap-1 rounded-md bg-muted px-3 py-2">
     <span class="text-meta text-muted-foreground">{m.template_destination()}</span>
-    <output class="font-mono text-meta break-all" translate="no" aria-live="polite">
+    <output class="font-mono text-meta wrap-anywhere" translate="no" aria-live="polite">
       {props.url}
     </output>
   </div>

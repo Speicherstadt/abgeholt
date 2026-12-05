@@ -102,6 +102,8 @@ describe("Ziel-Vorlagen im Repo", () => {
     expect(templateUrl(haben, { address: "https://h.example/" })).toBe(
       "https://h.example/api/v1/belege",
     );
+    expect(templateUrl(haben, {})).toBe("{{address}}/api/v1/belege");
+    expect(templateUrl(haben, { address: "  " })).toBe("{{address}}/api/v1/belege");
     expect(
       targetFromTemplate(haben, { address: "https://h.example", token: "{{address}}" }).headers,
     ).toEqual({ Authorization: "Bearer {{address}}" });
