@@ -19,6 +19,7 @@ import {
   RecipeStepError,
 } from "./contract.ts";
 import { detectFileKind, type FileKind } from "./file-kind.ts";
+import { runTexts } from "./run-texts.ts";
 import { parseTotpSecret, totp } from "./totp.ts";
 
 export interface ExecuteOptions {
@@ -63,12 +64,12 @@ export function baseContext(
     "secrets" | "credentials" | "askCode" | "mailCode" | "log" | "signal"
   >,
 ): BaseContext {
+  const t = runTexts(recipe.id);
   const log = options.log ?? (() => {});
   const signal = options.signal ?? new AbortController().signal;
   const totpSecret = options.credentials?.totpSecret?.trim();
   const askCode = async (label: string) => {
-    if (!options.askCode)
-      throw new Error(`Eingabe nötig („${label}“), aber niemand kann antworten`);
+    if (!options.askCode) throw new Error(t.noOneToAnswer(label));
     log(`? ${label}`);
     return options.askCode(label, signal);
   };
@@ -78,8 +79,14 @@ export function baseContext(
     log,
     hasTotp: Boolean(totpSecret),
     totp() {
-      if (!totpSecret) throw new Error("Kein TOTP-Geheimnis am Konto hinterlegt");
-      return totp(parseTotpSecret(totpSecret));
+      if (!totpSecret) throw new Error(t.noTotpSecret);
+      let secret: Uint8Array;
+      try {
+        secret = parseTotpSecret(totpSecret);
+      } catch {
+        throw new Error(t.totpNotBase32);
+      }
+      return totp(secret);
     },
     ask: { code: askCode },
     mail: {
@@ -87,14 +94,14 @@ export function baseContext(
         log(`✉ ${mailOptions.label}`);
         const code = options.mailCode ? await options.mailCode(mailOptions, signal) : null;
         if (code) {
-          log("✉ Code aus dem Postfach gelesen");
+          log(`✉ ${t.mailCodeRead}`);
           return code;
         }
         return askCode(mailOptions.label);
       },
     },
     async step(name, fn) {
-      if (signal.aborted) throw new RecipeStepError(recipe.id, recipe.version, name, "abgebrochen");
+      if (signal.aborted) throw new RecipeStepError(recipe.id, recipe.version, name, t.aborted);
       log(`→ ${name}`);
       try {
         return await fn();
@@ -141,14 +148,15 @@ export function browserContext(
 export async function executeRecipe(options: ExecuteOptions): Promise<ExecuteResult> {
   const { recipe } = options;
   const log = options.log ?? (() => {});
+  const t = runTexts(recipe.id);
   const base = baseContext(recipe, options);
 
   const missing = (recipe.secrets ?? []).filter((s) => !options.secrets[s.name]);
   if (missing.length > 0) {
     return failed(0, 0, 0, [
       {
-        step: "Konto prüfen",
-        message: `Geheimnis fehlt: ${missing.map((s) => s.label).join(", ")}`,
+        step: t.checkAccount,
+        message: t.secretMissing(missing.map((s) => s.label).join(", ")),
       },
     ]);
   }
@@ -166,6 +174,7 @@ async function runInBrowser(
   options: ExecuteOptions,
   log: (line: string) => void,
 ): Promise<ExecuteResult> {
+  const t = runTexts(recipe.id);
   let opened: Awaited<ReturnType<typeof openBrowser>>;
   try {
     opened = await openBrowser(options.browser ?? {}, {
@@ -173,7 +182,7 @@ async function runInBrowser(
       recipeId: recipe.id,
     });
   } catch (error) {
-    return failed(0, 0, 0, [{ step: "Browser starten", message: errorMessage(error) }]);
+    return failed(0, 0, 0, [{ step: t.startBrowser, message: errorMessage(error) }]);
   }
   let context: BrowserContext | undefined;
   let loggedIn = false;
@@ -183,7 +192,7 @@ async function runInBrowser(
     const ctx = browserContext(base, page, context);
 
     try {
-      loggedIn = await ctx.step("Anmeldung prüfen", () => recipe.isLoggedIn(ctx));
+      loggedIn = await ctx.step(t.checkLogin, () => recipe.isLoggedIn(ctx));
       if (
         !loggedIn &&
         recipe.login &&
@@ -194,15 +203,10 @@ async function runInBrowser(
           username: options.credentials.username,
           password: options.credentials.password,
         };
-        await ctx.step("Anmelden", () => recipe.login!(ctx, credentials));
-        loggedIn = await ctx.step("Anmeldung prüfen", () => recipe.isLoggedIn(ctx));
+        await ctx.step(t.logIn, () => recipe.login!(ctx, credentials));
+        loggedIn = await ctx.step(t.checkLogin, () => recipe.isLoggedIn(ctx));
         if (!loggedIn)
-          throw new RecipeStepError(
-            recipe.id,
-            recipe.version,
-            "Anmelden",
-            "Nach dem Login nicht angemeldet",
-          );
+          throw new RecipeStepError(recipe.id, recipe.version, t.logIn, t.notLoggedInAfterLogin);
       }
     } catch (error) {
       // Login gescheitert (Captcha, falsches Passwort …): der Nutzer meldet sich im Fenster an
@@ -211,11 +215,11 @@ async function runInBrowser(
         found: 0,
         downloaded: 0,
         skipped: 0,
-        errors: [stepError(error)],
+        errors: [stepError(error, t.unknownStep)],
       };
     }
     if (!loggedIn) {
-      log(`Nicht angemeldet: bitte am Konto „Anmelden“ wählen.`);
+      log(t.notLoggedIn);
       return { status: "login_required", found: 0, downloaded: 0, skipped: 0, errors: [] };
     }
     return await run(ctx, recipe, options, log);
@@ -225,7 +229,7 @@ async function runInBrowser(
       try {
         await options.onSession(await context.storageState());
       } catch (error) {
-        log(`Sitzung nicht gespeichert: ${errorMessage(error)}`);
+        log(t.sessionNotSaved(errorMessage(error)));
       }
     }
     await context?.close().catch(() => {});
@@ -239,6 +243,7 @@ async function run<C extends ApiContext | BrowserContextForRecipe>(
   options: ExecuteOptions,
   log: (line: string) => void,
 ): Promise<ExecuteResult> {
+  const t = runTexts(recipe.id);
   let invoices: InvoiceRef[];
   try {
     // Je nach Art passt ctx zum Rezept; TypeScript sieht die Verbindung über die Union nicht
@@ -247,7 +252,7 @@ async function run<C extends ApiContext | BrowserContextForRecipe>(
       { since: options.since },
     );
   } catch (error) {
-    return failed(0, 0, 0, [stepError(error)]);
+    return failed(0, 0, 0, [stepError(error, t.unknownStep)]);
   }
 
   const errors: RunError[] = [];
@@ -255,11 +260,11 @@ async function run<C extends ApiContext | BrowserContextForRecipe>(
   const seen = new Set<string>();
   for (const invoice of invoices) {
     if (!invoice || typeof invoice.id !== "string" || invoice.id === "") {
-      errors.push({ step: "Rechnungen auflisten", message: "Rechnung ohne id" });
+      errors.push({ step: t.listInvoices, message: t.invoiceWithoutId });
     } else if (!isoDate.test(invoice.date)) {
       errors.push({
-        step: "Rechnungen auflisten",
-        message: `Datum „${invoice.date}“ ist nicht JJJJ-MM-TT`,
+        step: t.listInvoices,
+        message: t.invalidDate(invoice.date),
         invoiceId: invoice.id,
       });
     } else if (!seen.has(invoice.id)) {
@@ -267,7 +272,7 @@ async function run<C extends ApiContext | BrowserContextForRecipe>(
       valid.push(invoice);
     }
   }
-  log(`${valid.length} Rechnungen gefunden`);
+  log(t.found(valid.length));
 
   let downloaded = 0;
   let skipped = 0;
@@ -283,27 +288,22 @@ async function run<C extends ApiContext | BrowserContextForRecipe>(
       );
       const kind = detectFileKind(file.bytes);
       if (!kind) {
-        throw new RecipeStepError(
-          recipe.id,
-          recipe.version,
-          "Datei prüfen",
-          "Download ist weder PDF noch XML",
-        );
+        throw new RecipeStepError(recipe.id, recipe.version, t.checkFile, t.notPdfOrXml);
       }
       await options.onInvoice(invoice, { bytes: file.bytes, filename: file.filename, kind });
       downloaded++;
     } catch (error) {
-      errors.push({ ...stepError(error), invoiceId: invoice.id });
+      errors.push({ ...stepError(error, t.unknownStep), invoiceId: invoice.id });
     }
   }
   if (errors.length > 0) return failed(valid.length, downloaded, skipped, errors);
   return { status: "ok", found: valid.length, downloaded, skipped, errors: [] };
 }
 
-function stepError(error: unknown): { step: string; message: string } {
+function stepError(error: unknown, unknownStep: string): { step: string; message: string } {
   if (error instanceof RecipeStepError)
     return { step: error.step, message: errorMessage(error.cause) };
-  return { step: "unbekannt", message: errorMessage(error) };
+  return { step: unknownStep, message: errorMessage(error) };
 }
 
 function failed(

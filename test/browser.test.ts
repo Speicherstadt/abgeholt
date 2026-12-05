@@ -90,7 +90,7 @@ describe("Browser-Rezepte", () => {
     const { result } = await runRecipe({ credentials: { username: "kunde", password: "falsch" } });
     expect(result).toMatchObject({
       status: "login_required",
-      errors: [{ step: "Anmelden", message: "Falsches Passwort" }],
+      errors: [{ step: "Log in", message: "Falsches Passwort" }],
     });
   });
 });

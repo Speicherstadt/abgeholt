@@ -2,6 +2,7 @@
 import { and, desc, eq } from "drizzle-orm";
 import { executeRecipe } from "../../recipe/execute.ts";
 import { waitForCode } from "../../recipe/mail-code.ts";
+import { type RunTexts, runTexts } from "../../recipe/run-texts.ts";
 import { accounts, deliveries, invoices, runs } from "../db/schema.ts";
 import { imapSource } from "../mail.ts";
 import { storeInvoiceFile } from "../storage.ts";
@@ -84,12 +85,12 @@ async function executeRun(c: Ctx, scope: Scope) {
     browser: c.options.browser,
     since: scope.since,
     isKnown: (invoiceId) => known.has(invoiceId),
-    askCode: askCodeFor(c, scope.id),
-    mailCode: mailCodeFor(c, scope.log),
+    askCode: askCodeFor(c, scope.id, runTexts(scope.recipe.id)),
+    mailCode: mailCodeFor(c, scope.log, runTexts(scope.recipe.id)),
     log: logFor(c, scope),
     fetch: c.options.fetch,
     onInvoice: storeInvoiceFor(c, scope, known),
-  }).catch((error: unknown) => failedResult(error));
+  }).catch((error: unknown) => failedResult(error, runTexts(scope.recipe.id)));
   finishRun(c, scope, result);
 }
 
@@ -126,7 +127,7 @@ function setStatus(c: Ctx, runId: string, status: "running" | "waiting") {
 }
 
 /** Frage an den Nutzer (Dialog in der UI); der Abruf steht so lange auf „waiting“ */
-function askCodeFor(c: Ctx, runId: string): ExecuteOptions["askCode"] {
+function askCodeFor(c: Ctx, runId: string, t: RunTexts): ExecuteOptions["askCode"] {
   const { prompts } = c.state;
   return (label, signal) =>
     new Promise<string>((resolve, reject) => {
@@ -134,14 +135,14 @@ function askCodeFor(c: Ctx, runId: string): ExecuteOptions["askCode"] {
         () => {
           prompts.delete(runId);
           setStatus(c, runId, "running");
-          reject(new Error(`Eingabe nötig: keine Antwort auf „${label}“ in 10 Minuten`));
+          reject(new Error(t.noAnswer(label)));
         },
         c.options.askTimeoutMs ?? 10 * 60_000,
       );
       signal.addEventListener("abort", () => {
         clearTimeout(timer);
         prompts.delete(runId);
-        reject(new Error("abgebrochen"));
+        reject(new Error(t.aborted));
       });
       prompts.set(runId, {
         id: crypto.randomUUID(),
@@ -172,7 +173,7 @@ function notifyAccount(c: Ctx, runId: string, text: string) {
 }
 
 /** Code aus dem hinterlegten Postfach; null ohne Postfach oder bei einem Fehler (dann fragt der Abruf) */
-export function mailCodeFor(c: Ctx, log: string[]): ExecuteOptions["mailCode"] {
+export function mailCodeFor(c: Ctx, log: string[], t: RunTexts): ExecuteOptions["mailCode"] {
   return async (mailOptions, signal) => {
     const mail = await loadMailSettings(c);
     if (!mail) return null;
@@ -184,7 +185,7 @@ export function mailCodeFor(c: Ctx, log: string[]): ExecuteOptions["mailCode"] {
         signal,
       });
     } catch (error) {
-      log.push(`✉ Postfach: ${error instanceof Error ? error.message : String(error)}`);
+      log.push(`✉ ${t.mailbox(error instanceof Error ? error.message : String(error))}`);
       return null;
     }
   };
@@ -235,14 +236,14 @@ function storeInvoiceFor(c: Ctx, scope: Scope, known: Set<string>): ExecuteOptio
   };
 }
 
-function failedResult(error: unknown): ExecuteResult {
+function failedResult(error: unknown, t: RunTexts): ExecuteResult {
   return {
     status: "failed",
     found: 0,
     downloaded: 0,
     skipped: 0,
     errors: [
-      { step: "unbekannt", message: error instanceof Error ? error.message : String(error) },
+      { step: t.unknownStep, message: error instanceof Error ? error.message : String(error) },
     ],
   };
 }
