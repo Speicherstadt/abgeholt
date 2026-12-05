@@ -8,11 +8,14 @@ community you pay for. Skool shows an invoice only as a web page, without a PDF 
   sign in with email and password (set a password in Skool first if needed).
 - **Read only:** the recipe clicks exactly one thing, the “Load more” button below the payment history. Skool shows
   20 invoices at first and loads older ones only through this button; it changes nothing in your account. The recipe
-  finds it as the only button below the last invoice and clicks nothing if it is unclear. It stops once it reaches
-  invoices older than the fetch period, the button is gone, nothing new comes, or after 50 clicks (1,000 invoices).
-  After the first fetch the period is short, so usually no click is needed.
+  clicks it only if it sits in the invoice list and carries exactly that label (in your account's language, from
+  Skool's own translations); if that is unclear, it clicks nothing. After the first fetch the fetch period is short,
+  so usually no click is needed.
+- **Incomplete list:** if Skool reports older invoices within the fetch period that the recipe cannot load (no clear
+  “Load more” button, nothing new comes, or 50 clicks reached, about 1,000 invoices), the fetch fails with a message
+  instead of reporting success.
 - **Dark theme:** if your Skool account uses the dark theme, the recipe still prints the invoice light; your
   setting stays as it is.
 - **Not covered:** payouts you receive as a community owner (Settings › Payouts).
 
-Last checked: 2026-12-04
+Last checked: 2026-12-05
