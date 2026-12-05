@@ -56,6 +56,8 @@ describe("windowCommand", () => {
     );
     expect(command?.[0]).toBe("/pw/chrome");
     expect(command?.[1]).toContain("--user-data-dir=/daten/window");
+    // Das Chromium von Playwright ist Chrome for Testing: ohne die Leiste „nur für automatisierte Tests“
+    expect(command?.[1]).toContain("--disable-infobars");
   });
 
   it("gibt null ohne Chromium-Browser (dann öffnet ein Tab)", () => {
