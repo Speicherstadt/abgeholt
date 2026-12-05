@@ -159,7 +159,10 @@ export function defineBrowserRecipe(recipe: Omit<BrowserRecipe, "kind">): Browse
   return { ...recipe, kind: "browser" };
 }
 
-/** Fehler in einem benannten Schritt: der Fehlerbericht für die Reparatur. */
+/**
+ * Fehler in einem benannten Schritt: der Fehlerbericht für die Reparatur. Die Meldung ist ohne Sprache, weil der
+ * Schritt in der Sprache des Rezepts heißt und der Vertrag nichts importiert.
+ */
 export class RecipeStepError extends Error {
   constructor(
     readonly recipeId: string,
@@ -167,7 +170,7 @@ export class RecipeStepError extends Error {
     readonly step: string,
     override readonly cause: unknown,
   ) {
-    super(`${recipeId} ${recipeVersion}, Schritt „${step}“: ${errorMessage(cause)}`);
+    super(`${recipeId} ${recipeVersion} › ${step}: ${errorMessage(cause)}`);
     this.name = "RecipeStepError";
   }
 }

@@ -161,7 +161,7 @@ describe("Abruf und Weitergabe", () => {
   it("fehlendes Geheimnis bricht vor dem Rezept ab", async () => {
     const account = await service.createAccount({ recipeId: "beispiel", name: "Leer" });
     const run = await runAndWait(account.id);
-    expect(run.errors).toEqual([{ step: "Konto prüfen", message: "Geheimnis fehlt: API-Token" }]);
+    expect(run.errors).toEqual([{ step: "Check account", message: "Secret missing: API-Token" }]);
   });
 
   it("gibt jede neue Rechnung so an Haben weiter, wie Haben sie annimmt", async () => {
@@ -317,7 +317,7 @@ describe("Abruf und Weitergabe", () => {
     expect(svc.getRun(run.id).errors).toEqual([
       {
         step: "Code eingeben",
-        message: "Eingabe nötig: keine Antwort auf „SMS-Code“ in 10 Minuten",
+        message: "Input needed: no answer to “SMS-Code” within 10 minutes",
       },
     ]);
     db.$client.close();
@@ -403,7 +403,7 @@ describe("Abruf und Weitergabe", () => {
         .data.map((i) => i.invoiceId)
         .sort(),
     ).toEqual(["R-1111", "R-731942"]);
-    expect(svc.getRun(second.id).log).toContain("✉ Code aus dem Postfach gelesen");
+    expect(svc.getRun(second.id).log).toContain("✉ Code read from the mailbox");
 
     // Leeres Passwort behält das gespeicherte
     expect(
