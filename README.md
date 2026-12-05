@@ -66,7 +66,7 @@ login, in the menu “Account › Billing › Receipts › Download”.
 | 📥 **Fetch** | One click fetches everything new; the first time one year back, after that from the last successful fetch with one month of overlap. Anything already fetched is never downloaded twice. If you like, daily on its own, with a desktop notification when an account needs you |
 | 💻 **App** | One file for Linux, Windows and macOS: run `install` once, then Abgeholt starts when you log in; the interface opens as its own window or in the browser |
 | 🧾 **Invoices** | List with date, amount and portal, preview of PDF and e-invoice XML, download |
-| 📤 **Forwarding** | File webhook for every new invoice (`multipart/form-data`) with ready-made templates for Belegt and Haben, with placeholders, several targets and retries from 1 minute to 24 hours ([docs](https://speicherstadt.org/abgeholt/weitergabe.html)) |
+| 📤 **Forwarding** | File webhook for every new invoice (`multipart/form-data`) with ready-made templates for Belegt, Haben and Lexware Office, with placeholders, several targets and retries from 1 minute to 24 hours ([docs](https://speicherstadt.org/abgeholt/weitergabe.html)) |
 | 🩺 **Error report** | If a recipe breaks, the fetch names recipe, version and step – exactly what the agent needs for the repair |
 | 🤖 **AI assistants** | MCP server at `/api/mcp`: “Fetch all new invoices” from Claude Code or Claude Desktop, with API tokens and permissions ([docs](https://speicherstadt.org/abgeholt/ki-assistenten.html)) |
 | 🧪 **Your own recipes** | If a portal is missing, your agent builds the recipe with you from the app: open a window, you sign in, it writes and tests ([docs](https://speicherstadt.org/abgeholt/rezepte-entwickeln.html#aus-der-app)) |
@@ -259,7 +259,7 @@ More questions, such as the cost or whether you need Haben: [FAQ](https://speich
 ## Documentation
 
 Everything in detail: **https://speicherstadt.org/abgeholt/**. To get started, [Quick start](https://speicherstadt.org/abgeholt/schnellstart.html)
-and [Signing in](https://speicherstadt.org/abgeholt/anmelden.html); for forwarding, [Forwarding to Belegt and Haben](https://speicherstadt.org/abgeholt/weitergabe.html);
+and [Signing in](https://speicherstadt.org/abgeholt/anmelden.html); for forwarding, [Forwarding](https://speicherstadt.org/abgeholt/weitergabe.html);
 for your own recipes, [Developing recipes](https://speicherstadt.org/abgeholt/rezepte-entwickeln.html); plus the
 [REST API](https://speicherstadt.org/abgeholt/api.html) and the [plan](https://speicherstadt.org/abgeholt/plan.html).
 

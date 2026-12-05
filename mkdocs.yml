@@ -75,7 +75,7 @@ nav:
   - Quick start: schnellstart.md
   - Signing in: anmelden.md
   - Recipes: rezepte.md
-  - Forwarding to Belegt and Haben: weitergabe.md
+  - Forwarding: weitergabe.md
   - Developing recipes: rezepte-entwickeln.md
   - REST API: api.md
   - AI assistants: ki-assistenten.md

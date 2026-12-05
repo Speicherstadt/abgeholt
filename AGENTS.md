@@ -16,6 +16,7 @@ Abschnitte lesen, die die Änderung berühren.
 | Browser, Login | `src/recipe/browser.ts` (headless, Kontext je Konto), `login-window.ts`, `totp.ts`, `mail-code.ts` |
 | Server | Hono + `@hono/zod-openapi` (`src/server/api.ts`, Routen je Bereich in `api/`), Abläufe `service.ts` mit den Bereichen in `service/` (gemeinsamer Zustand `service/context.ts`), SQLite/Drizzle `src/server/db/`, Postfach `mail.ts` |
 | Datei-Webhook | `src/server/webhook/` (Platzhalter, Zustellversuch), Wiederholung in `service/webhooks.ts` |
+| Ziel-Vorlagen | `targets/<name>/` (`target.json`, `README.md`), Prüfung `src/server/targets.ts`, Ausfüllen `src/ui/target-template.ts` |
 | Oberfläche | Solid 2 in `src/ui/`, Komponenten in `src/ui/components/` (aus Soll), Texte in `messages/` |
 | Doku | `docs/` (Zensical, https://speicherstadt.org/abgeholt/) |
 | Aussehen | [`DESIGN.md`](DESIGN.md): Grundsätze, Farben, Maße, Aufbau, Komponenten |
