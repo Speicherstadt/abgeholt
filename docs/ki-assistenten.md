@@ -28,8 +28,9 @@ Other clients connect via Streamable HTTP to `http://localhost:4317/api/mcp` and
 
 ## Tools { #werkzeuge }
 
-Descriptions, hints and messages of the tools are in English. Step names in errors stay in the recipe's language,
-for example German for `amazon-de`.
+Descriptions and hints of the tools are in English. Some errors from Abgeholt itself, such as an unknown recipe, are
+still German. Step names and error messages from a recipe stay in the recipe's language, for example German for
+`amazon-de`.
 
 | Tool | Permission | What it does |
 |---|---|---|
