@@ -1,7 +1,6 @@
 import type { JSX } from "@solidjs/web";
 import { createMemo, createSignal, For, Loading, refresh, Show } from "solid-js";
 import { api, type MailPreset, type MailSettings } from "../api.ts";
-import { Button } from "../components/button.tsx";
 import { Input } from "../components/input.tsx";
 import { LanguagePicker } from "../language-picker.tsx";
 import { goTo, part } from "../navigation.ts";
@@ -11,11 +10,11 @@ import { Access } from "./Access.tsx";
 import { ScheduleSettings } from "./ScheduleSettings.tsx";
 import { ServerFields } from "./ServerFields.tsx";
 import {
-  ConfirmDialog,
   createAction,
   ErrorMessage,
   LoadingText,
   PageHeader,
+  SettingsActions,
   StatusMessage,
 } from "./Shared.tsx";
 import { SmtpForm } from "./SmtpSettings.tsx";
@@ -211,52 +210,6 @@ const MailboxCredentials = (props: { saved: MailSettings | null }) => (
   </>
 );
 
-/** „Postfach entfernen“ mit Rückfrage */
-const RemoveMailbox = (props: { onRemoved: () => void }) => {
-  const [confirm, setConfirm] = createSignal(false);
-  return (
-    <>
-      <Button variant="ghost" class="text-danger sm:ms-auto" onClick={() => setConfirm(true)}>
-        {m.mailbox_remove()}
-      </Button>
-      <Show when={confirm()}>
-        <ConfirmDialog
-          title={m.mailbox_remove()}
-          text={m.mailbox_remove_question()}
-          confirmLabel={m.remove()}
-          onCancel={() => setConfirm(false)}
-          onConfirm={async () => {
-            await api.deleteMailSettings();
-            setConfirm(false);
-            props.onRemoved();
-          }}
-        />
-      </Show>
-    </>
-  );
-};
-
-/** Speichern, und für ein gespeichertes Postfach „Verbindung testen“ und „Postfach entfernen“ */
-const MailboxActions = (props: {
-  saved: boolean;
-  saving: boolean;
-  testing: boolean;
-  onTest: () => void;
-  onRemoved: () => void;
-}) => (
-  <div class="flex flex-wrap gap-2 pt-1">
-    <Button type="submit" disabled={props.saving}>
-      {m.save()}
-    </Button>
-    <Show when={props.saved}>
-      <Button variant="outline" disabled={props.testing} onClick={props.onTest}>
-        {props.testing ? m.mailbox_testing() : m.mailbox_test()}
-      </Button>
-      <RemoveMailbox onRemoved={props.onRemoved} />
-    </Show>
-  </div>
-);
-
 const MailboxForm = (props: {
   saved: MailSettings | null;
   presets: Record<string, MailPreset>;
@@ -312,11 +265,16 @@ const MailboxForm = (props: {
         onPort={setPort}
       />
       <MailboxCredentials saved={props.saved} />
-      <MailboxActions
+      <SettingsActions
         saved={Boolean(props.saved)}
         saving={save.running()}
         testing={test.running()}
+        testLabel={m.mailbox_test()}
+        testingLabel={m.mailbox_testing()}
+        removeLabel={m.mailbox_remove()}
+        removeQuestion={m.mailbox_remove_question()}
         onTest={testConnection}
+        onRemove={api.deleteMailSettings}
         onRemoved={() => {
           setNotice(null);
           props.onChanged();

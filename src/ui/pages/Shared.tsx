@@ -156,6 +156,70 @@ export const ConfirmDialog = (props: {
   );
 };
 
+/** Entfernen mit Rückfrage, für SettingsActions */
+const RemoveWithConfirm = (props: {
+  label: string;
+  question: string;
+  onRemove: () => Promise<unknown>;
+  onRemoved: () => void;
+}) => {
+  const [confirm, setConfirm] = createSignal(false);
+  return (
+    <>
+      <Button variant="ghost" class="text-danger sm:ms-auto" onClick={() => setConfirm(true)}>
+        {props.label}
+      </Button>
+      <Show when={confirm()}>
+        <ConfirmDialog
+          title={props.label}
+          text={props.question}
+          confirmLabel={m.remove()}
+          onCancel={() => setConfirm(false)}
+          onConfirm={async () => {
+            await props.onRemove();
+            setConfirm(false);
+            props.onRemoved();
+          }}
+        />
+      </Show>
+    </>
+  );
+};
+
+/**
+ * Knopfleiste einer Einstellung mit Zugang (Postfach, Versand per E-Mail): Speichern, und wenn etwas gespeichert ist,
+ * Testen und Entfernen mit Rückfrage.
+ */
+export const SettingsActions = (props: {
+  saved: boolean;
+  saving: boolean;
+  testing: boolean;
+  testLabel: string;
+  testingLabel: string;
+  removeLabel: string;
+  removeQuestion: string;
+  onTest: () => void;
+  onRemove: () => Promise<unknown>;
+  onRemoved: () => void;
+}) => (
+  <div class="flex flex-wrap gap-2 pt-1">
+    <Button type="submit" disabled={props.saving}>
+      {m.save()}
+    </Button>
+    <Show when={props.saved}>
+      <Button variant="outline" disabled={props.testing} onClick={props.onTest}>
+        {props.testing ? props.testingLabel : props.testLabel}
+      </Button>
+      <RemoveWithConfirm
+        label={props.removeLabel}
+        question={props.removeQuestion}
+        onRemove={props.onRemove}
+        onRemoved={props.onRemoved}
+      />
+    </Show>
+  </div>
+);
+
 /** Text zum Kopieren (Token, Befehl, Auftrag) mit Knopf daneben */
 export const CopyField = (props: {
   label: string;

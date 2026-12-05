@@ -7,12 +7,11 @@
 import type { JSX } from "@solidjs/web";
 import { createSignal, For, Show } from "solid-js";
 import { api, type MailPreset, type MailSettings, type SmtpSettings } from "../api.ts";
-import { Button } from "../components/button.tsx";
 import { Input } from "../components/input.tsx";
 import { m } from "../paraglide/messages.js";
 import { presetOf, serverStart } from "../smtp-server.ts";
 import { PROVIDER_NAMES, ServerFields } from "./ServerFields.tsx";
-import { ConfirmDialog, createAction, ErrorMessage, StatusMessage } from "./Shared.tsx";
+import { createAction, ErrorMessage, SettingsActions, StatusMessage } from "./Shared.tsx";
 
 type Source = SmtpSettings["source"];
 
@@ -168,52 +167,6 @@ function createServerState(source: () => Source, saved: () => SmtpSettings | nul
   return [server, setServer] as const;
 }
 
-/** „Zugang entfernen“ mit Rückfrage */
-const RemoveAccount = (props: { onRemoved: () => void }) => {
-  const [confirm, setConfirm] = createSignal(false);
-  return (
-    <>
-      <Button variant="ghost" class="text-danger sm:ms-auto" onClick={() => setConfirm(true)}>
-        {m.smtp_remove()}
-      </Button>
-      <Show when={confirm()}>
-        <ConfirmDialog
-          title={m.smtp_remove()}
-          text={m.smtp_remove_question()}
-          confirmLabel={m.remove()}
-          onCancel={() => setConfirm(false)}
-          onConfirm={async () => {
-            await api.deleteSmtpSettings();
-            setConfirm(false);
-            props.onRemoved();
-          }}
-        />
-      </Show>
-    </>
-  );
-};
-
-/** Speichern, und für einen gespeicherten Zugang „Testmail senden“ und „Zugang entfernen“ */
-const SmtpActions = (props: {
-  saved: boolean;
-  saving: boolean;
-  testing: boolean;
-  onTest: () => void;
-  onRemoved: () => void;
-}) => (
-  <div class="flex flex-wrap gap-2 pt-1">
-    <Button type="submit" disabled={props.saving}>
-      {m.save()}
-    </Button>
-    <Show when={props.saved}>
-      <Button variant="outline" disabled={props.testing} onClick={props.onTest}>
-        {props.testing ? m.smtp_testing() : m.smtp_test()}
-      </Button>
-      <RemoveAccount onRemoved={props.onRemoved} />
-    </Show>
-  </div>
-);
-
 /** Was gespeichert wird: mit Vorlage des Postfachs ohne Server, der Server nimmt den der Vorlage */
 function smtpBody(
   source: Source,
@@ -294,11 +247,16 @@ export const SmtpForm = (props: {
         onPort={(port) => setServer({ port })}
       />
       <p class="text-meta text-muted-foreground">{m.smtp_sender_hint()}</p>
-      <SmtpActions
+      <SettingsActions
         saved={Boolean(props.saved)}
         saving={save.running()}
         testing={test.running()}
+        testLabel={m.smtp_test()}
+        testingLabel={m.smtp_testing()}
+        removeLabel={m.smtp_remove()}
+        removeQuestion={m.smtp_remove_question()}
         onTest={sendTest}
+        onRemove={api.deleteSmtpSettings}
         onRemoved={() => {
           setNotice(null);
           props.onChanged();
