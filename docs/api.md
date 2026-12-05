@@ -12,7 +12,7 @@ the complete description as OpenAPI 3.1 under `/api/v1/openapi.json`.
 - **With an API token:** programs and AI assistants sign in with `Authorization: Bearer <Token>`, also from
   another computer; what a token may do is described under [AI assistants and API tokens](ki-assistenten.md).
 - **The API never hands out secrets:** tokens, credentials and webhook headers only as names
-  (`secretNames`, `headerNames`).
+  (`secretNames`, `headerNames`), passwords of mailbox and SMTP account only as `hasPassword`.
 - **With a token**, only the token's permissions apply ([REST with a token](ki-assistenten.md#rest-mit-token));
   `/settings/*` and everything that changes accounts, destinations or recipes only without a token from the interface.
 - **Errors** always have the form `{ "error": { "code": "…", "message": "…" } }`, with a German message.
@@ -42,10 +42,11 @@ the complete description as OpenAPI 3.1 under `/api/v1/openapi.json`.
 | `GET /invoices` | List invoices, newest first |
 | `GET /invoices/{id}` | Read an invoice, with the state of its deliveries |
 | `GET /invoices/{id}/file` | The invoice's file (PDF or XML); `?download=1` as an attachment |
-| `GET /webhooks` | List webhook destinations, with placeholders |
-| `POST /webhooks` | Add a webhook destination |
-| `PATCH /webhooks/{id}` | Change a webhook destination (empty header values stay unchanged) |
-| `DELETE /webhooks/{id}` | Delete a webhook destination |
+| `GET /webhooks` | List destinations (`kind`: `webhook` or `email`), with placeholders |
+| `POST /webhooks` | Add a destination: a webhook, or with `kind: "email"` one e-mail per invoice (`to`, `subject`, `text`, `from`) |
+| `PATCH /webhooks/{id}` | Change a destination (empty header values stay unchanged; the kind stays) |
+| `DELETE /webhooks/{id}` | Delete a destination |
+| `GET /webhooks/{id}/send-existing` | How many invoices fetched so far `send-existing` would send (`count`) |
 | `POST /webhooks/{id}/send-existing` | Send all invoices fetched so far to this destination |
 | `GET /deliveries` | List deliveries |
 | `POST /deliveries/{id}/retry` | Retry a delivery right away |
@@ -57,6 +58,10 @@ the complete description as OpenAPI 3.1 under `/api/v1/openapi.json`.
 | `PUT /settings/mail` | Save the mailbox (an empty password keeps the stored one) |
 | `DELETE /settings/mail` | Remove the mailbox |
 | `POST /settings/mail/test` | Sign in to the mailbox and open the folder |
+| `GET /settings/smtp` | Account for sending e-mail destinations (without password) |
+| `PUT /settings/smtp` | Save it: `source` `mailbox` (user and password of the mailbox; `host` and `port` only if the mailbox uses no provider template) or `own` (an empty password keeps the stored one) |
+| `DELETE /settings/smtp` | Remove the account for sending |
+| `POST /settings/smtp/test` | Send a test e-mail to the account's own address |
 | `GET /settings/schedule` | Fetch automatically: on or off (`enabled`), `time`, last run (`lastRun`) |
 | `PUT /settings/schedule` | Set up automatic fetching |
 | `GET /settings/window` | Open as window or tab (`open`), browser found, whether Abgeholt runs as an app (`local`) |

@@ -1,5 +1,5 @@
 /**
- * Die Abläufe der App über der Datenbank: Konten, Abrufe, Rechnungen, Webhook-Ziele, Zustellungen, Zugang.
+ * Die Abläufe der App über der Datenbank: Konten, Abrufe, Rechnungen, Ziele der Weitergabe, Zustellungen, Zugang.
  * REST (api.ts) und Tests rufen nur diese Funktionen. Sie stehen nach Bereich in service/ und bekommen den
  * gemeinsamen Zustand (service/context.ts) als ersten Parameter; hier werden sie daran gebunden.
  */
@@ -23,6 +23,7 @@ import {
   updateAccount,
 } from "./service/accounts.ts";
 import { type Ctx, createContext, type ServiceOptions } from "./service/context.ts";
+import { listDeliveries, processDueDeliveries, retryDelivery } from "./service/deliveries.ts";
 import {
   closeAllPortals,
   closePortal,
@@ -52,15 +53,14 @@ import {
   startRun,
 } from "./service/runs.ts";
 import { getSchedule, runScheduleIfDue, saveSchedule } from "./service/schedule.ts";
+import { deleteSmtpSettings, getSmtpSettings, saveSmtpSettings, testSmtp } from "./service/smtp.ts";
 import { getSubmission, startSubmission } from "./service/submission.ts";
 import {
+  countExisting,
   createWebhook,
   deleteWebhook,
   getWebhook,
-  listDeliveries,
   listWebhooks,
-  processDueDeliveries,
-  retryDelivery,
   sendExisting,
   updateWebhook,
 } from "./service/webhooks.ts";
@@ -105,6 +105,10 @@ export function createService(options: ServiceOptions) {
     saveMailSettings: bind(saveMailSettings),
     deleteMailSettings: bind(deleteMailSettings),
     testMail: bind(testMail),
+    getSmtpSettings: bind(getSmtpSettings),
+    saveSmtpSettings: bind(saveSmtpSettings),
+    deleteSmtpSettings: bind(deleteSmtpSettings),
+    testSmtp: bind(testSmtp),
     startLogin: bind(startLogin),
     startRun: bind(startRun),
     startAllRuns: bind(startAllRuns),
@@ -121,6 +125,7 @@ export function createService(options: ServiceOptions) {
     createWebhook: bind(createWebhook),
     updateWebhook: bind(updateWebhook),
     deleteWebhook: bind(deleteWebhook),
+    countExisting: bind(countExisting),
     sendExisting: bind(sendExisting),
     listDeliveries: bind(listDeliveries),
     retryDelivery: bind(retryDelivery),

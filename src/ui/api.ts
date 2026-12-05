@@ -7,6 +7,8 @@ export type Account = Awaited<ReturnType<Service["listAccounts"]>>[number];
 export type Run = ReturnType<Service["getRun"]>;
 export type Invoice = ReturnType<Service["getInvoice"]>;
 export type Webhook = Awaited<ReturnType<Service["listWebhooks"]>>[number];
+export type WebhookTarget = Extract<Webhook, { kind: "webhook" }>;
+export type EmailTarget = Extract<Webhook, { kind: "email" }>;
 export type Delivery = ReturnType<Service["listDeliveries"]>[number];
 
 export type AccessSettings = Awaited<ReturnType<Service["getAccessSettings"]>>;
@@ -19,6 +21,9 @@ export type RecipeSubmission = Awaited<ReturnType<Service["getSubmission"]>>;
 export type WindowSettings = Awaited<ReturnType<Service["getWindowSettings"]>>;
 
 export type MailSettings = NonNullable<Awaited<ReturnType<Service["getMailSettings"]>>>;
+export type SmtpSettings = NonNullable<Awaited<ReturnType<Service["getSmtpSettings"]>>>;
+/** Vorlage eines Anbieters: Server zum Abholen der Codes (IMAP) und zum Senden (SMTP) */
+export type MailPreset = { host: string; port: number; smtp: { host: string; port: number } };
 
 class ApiError extends Error {}
 
@@ -90,15 +95,21 @@ export const api = {
   createWebhook: (body: unknown) => call<Webhook>("POST", "/webhooks", body),
   updateWebhook: (id: string, body: unknown) => call<Webhook>("PATCH", `/webhooks/${id}`, body),
   deleteWebhook: (id: string) => call<void>("DELETE", `/webhooks/${id}`),
+  countExisting: (id: string) => call<{ count: number }>("GET", `/webhooks/${id}/send-existing`),
   sendExisting: (id: string) => call<{ queued: number }>("POST", `/webhooks/${id}/send-existing`),
   mailSettings: () =>
-    call<{ data: MailSettings | null; presets: Record<string, { host: string; port: number }> }>(
+    call<{ data: MailSettings | null; presets: Record<string, MailPreset> }>(
       "GET",
       "/settings/mail",
     ),
   saveMailSettings: (body: unknown) => call<MailSettings>("PUT", "/settings/mail", body),
   deleteMailSettings: () => call<void>("DELETE", "/settings/mail"),
   testMail: () => call<{ messages: number }>("POST", "/settings/mail/test"),
+  smtpSettings: () =>
+    call<{ data: SmtpSettings | null }>("GET", "/settings/smtp").then((r) => r.data),
+  saveSmtpSettings: (body: unknown) => call<SmtpSettings>("PUT", "/settings/smtp", body),
+  deleteSmtpSettings: () => call<void>("DELETE", "/settings/smtp"),
+  testSmtp: () => call<{ to: string }>("POST", "/settings/smtp/test"),
   windowSettings: () => call<WindowSettings>("GET", "/settings/window"),
   saveWindowSettings: (open: WindowSettings["open"]) =>
     call<WindowSettings>("PUT", "/settings/window", { open }),

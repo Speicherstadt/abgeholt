@@ -125,31 +125,67 @@ export const Invoice = z
   .openapi("Invoice");
 
 const stringMap = z.record(z.string().min(1).max(200), z.string().max(2000));
+const targetCommon = {
+  id: z.string(),
+  name: z.string(),
+  enabled: z.boolean(),
+  createdAt: z.string(),
+  deliveries: z.record(z.string(), z.number().int()),
+};
+/** Ziel der Weitergabe: Datei-Webhook oder E-Mail an eine Adresse (Feld `kind`) */
 export const Webhook = z
-  .object({
-    id: z.string(),
-    name: z.string(),
-    url: z.string(),
-    headerNames: z.array(z.string()),
-    fileField: z.string(),
-    params: stringMap,
-    enabled: z.boolean(),
-    createdAt: z.string(),
-    deliveries: z.record(z.string(), z.number().int()),
-  })
+  .discriminatedUnion("kind", [
+    z.object({
+      ...targetCommon,
+      kind: z.literal("webhook"),
+      url: z.string(),
+      headerNames: z.array(z.string()),
+      fileField: z.string(),
+      params: stringMap,
+    }),
+    z.object({
+      ...targetCommon,
+      kind: z.literal("email"),
+      to: z.string(),
+      subject: z.string(),
+      text: z.string(),
+      /** Abweichender Absender; leer heißt die Adresse des SMTP-Zugangs */
+      from: z.string(),
+    }),
+  ])
   .openapi("Webhook");
+const webhookFields = {
+  url: z.string().min(1).max(2000),
+  headers: stringMap.optional(),
+  fileField: z.string().max(100).optional(),
+  params: stringMap.optional(),
+};
+const emailFields = {
+  to: z.string().min(3).max(320),
+  subject: z.string().min(1).max(500),
+  text: z.string().max(5000).optional(),
+  from: z.string().max(320).optional(),
+};
+const createCommon = { name: z.string().min(1).max(100), enabled: z.boolean().optional() };
+/** Ohne `kind` ein Webhook (wie vor dem E-Mail-Ziel) */
 export const WebhookCreate = z
-  .object({
-    name: z.string().min(1).max(100),
-    url: z.string().min(1).max(2000),
-    headers: stringMap.optional(),
-    fileField: z.string().max(100).optional(),
-    params: stringMap.optional(),
-    enabled: z.boolean().optional(),
-  })
-  .strict()
+  .union([
+    z
+      .object({ ...createCommon, kind: z.literal("email"), ...emailFields })
+      .strict()
+      .openapi("EmailTargetCreate"),
+    z
+      .object({ ...createCommon, kind: z.literal("webhook").optional(), ...webhookFields })
+      .strict()
+      .openapi("WebhookTargetCreate"),
+  ])
   .openapi("WebhookCreate");
-export const WebhookUpdate = WebhookCreate.partial().strict().openapi("WebhookUpdate");
+/** Die Art bleibt; Felder der anderen Art lehnt der Dienst ab */
+export const WebhookUpdate = z
+  .object({ ...createCommon, ...webhookFields, ...emailFields })
+  .partial()
+  .strict()
+  .openapi("WebhookUpdate");
 
 export const DeliveryListItem = Delivery.extend({
   invoiceId: z.string(),

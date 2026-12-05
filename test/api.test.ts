@@ -119,6 +119,75 @@ describe("REST", () => {
     expect((await call("DELETE", "/settings/mail")).status).toBe(204);
   });
 
+  it("Ziel E-Mail: anlegen, ändern, abschalten; Felder je Art", async () => {
+    const created = await call("POST", "/webhooks", {
+      kind: "email",
+      name: "Kanzlei",
+      to: "belege@kanzlei.example",
+      subject: "Rechnung {{invoice_id}}",
+    });
+    expect(created).toMatchObject({
+      status: 201,
+      json: { kind: "email", to: "belege@kanzlei.example", text: "", from: "", enabled: true },
+    });
+    expect(created.json).not.toHaveProperty("url");
+    const id = created.json.id;
+    expect((await call("PATCH", `/webhooks/${id}`, { enabled: false })).json.enabled).toBe(false);
+    expect((await call("PATCH", `/webhooks/${id}`, { url: "https://a.example" })).status).toBe(400);
+    // Ohne Empfänger kein E-Mail-Ziel; ohne Art bleibt es ein Webhook (wie vor #63) und braucht die URL
+    expect(
+      (await call("POST", "/webhooks", { kind: "email", name: "x", subject: "s" })).status,
+    ).toBe(400);
+    expect((await call("POST", "/webhooks", { name: "x", to: "a@b.example" })).status).toBe(400);
+    expect((await call("GET", `/webhooks/${id}/send-existing`)).json).toEqual({ count: 0 });
+    expect((await call("DELETE", `/webhooks/${id}`)).status).toBe(204);
+  });
+
+  it("Zugang zum Senden: ohne Passwort zurück, Vorlagen mit SMTP-Server", async () => {
+    expect((await call("GET", "/settings/mail")).json.presets.gmail.smtp).toEqual({
+      host: "smtp.gmail.com",
+      port: 465,
+    });
+    expect((await call("GET", "/settings/smtp")).json).toEqual({ data: null });
+    const saved = await call("PUT", "/settings/smtp", {
+      source: "own",
+      host: "smtp.example",
+      port: 587,
+      user: "ich@example.org",
+      password: "Sehr-geheim-42",
+    });
+    expect(saved.json).toEqual({
+      source: "own",
+      host: "smtp.example",
+      port: 587,
+      user: "ich@example.org",
+      hasPassword: true,
+      serverFromMailbox: false,
+    });
+    expect(JSON.stringify((await call("GET", "/settings/smtp")).json)).not.toContain(
+      "Sehr-geheim-42",
+    );
+    // Zugang des Postfachs geht erst mit Postfach; fremde Felder lehnt das Schema ab
+    expect(
+      (await call("PUT", "/settings/smtp", { source: "mailbox", host: "smtp.example", port: 465 }))
+        .status,
+    ).toBe(400);
+    expect(
+      (
+        await call("PUT", "/settings/smtp", {
+          source: "mailbox",
+          host: "smtp.example",
+          port: 465,
+          password: "x",
+        })
+      ).status,
+    ).toBe(400);
+    expect((await call("DELETE", "/settings/smtp")).status).toBe(204);
+    expect((await call("POST", "/settings/smtp/test")).json.error.message).toContain(
+      "nicht eingerichtet",
+    );
+  });
+
   it("Übersicht und alle abrufen (ohne Konten: nichts eingereiht)", async () => {
     expect((await call("GET", "/overview")).json).toEqual({
       accountsNeedingAttention: 0,

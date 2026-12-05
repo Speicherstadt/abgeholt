@@ -4,7 +4,15 @@
  */
 
 import { countryOfRecipe, recipeIdFromPath } from "../../recipe/recipe-path.ts";
-import type { Account, Delivery, Invoice, Recipe, Run, Webhook } from "../api.ts";
+import type {
+  Account,
+  Delivery,
+  EmailTarget,
+  Invoice,
+  Recipe,
+  Run,
+  WebhookTarget,
+} from "../api.ts";
 
 export const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
 const isoDaysAgo = (days: number) => daysAgo(days).slice(0, 10);
@@ -91,9 +99,8 @@ export type DemoState = {
   accounts: (Omit<Account, "lastRun"> & { lastRunId: string | null })[];
   runs: Run[];
   invoices: Omit<Invoice, "deliveries">[];
-  webhooks: Omit<Webhook, "deliveries">[];
+  webhooks: (Omit<WebhookTarget, "deliveries"> | Omit<EmailTarget, "deliveries">)[];
   deliveries: Omit<Delivery, "recipeId" | "externalInvoiceId" | "date" | "accountName">[];
-  mail: { host: string; port: number; user: string; folder: string; hasPassword: boolean } | null;
 };
 
 /** Der Anfangszustand; jedes Neuladen der Seite beginnt wieder hier */
@@ -102,6 +109,7 @@ const sampleWebhooks = (): DemoState["webhooks"] => [
   {
     id: "belegt",
     name: "Belegt",
+    kind: "webhook",
     url: "https://belegt.example/api/dokumente",
     headerNames: ["Authorization"],
     fileField: "datei",
@@ -112,6 +120,7 @@ const sampleWebhooks = (): DemoState["webhooks"] => [
   {
     id: "haben",
     name: "Haben",
+    kind: "webhook",
     url: "https://haben.example/api/v1/belege",
     headerNames: ["Authorization"],
     fileField: "datei",
@@ -160,7 +169,6 @@ export function initialState(): DemoState {
     invoices: [],
     webhooks: [],
     deliveries: [],
-    mail: null,
   };
   state.webhooks.push(...sampleWebhooks());
   for (const [i, sample] of SAMPLES.entries()) {
