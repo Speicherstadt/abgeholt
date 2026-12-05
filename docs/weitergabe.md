@@ -67,7 +67,8 @@ Abgeholt fills in the fields (`{{address}}`, `{{token}}`) once when the destinat
 
 A template describes exactly one upload per invoice, without scripts, follow-up requests or reading the response, and
 never contains credentials. In the review of a new template, its URL must follow from the fields or be the documented
-endpoint of the provider.
+endpoint of the provider. A token belongs in a field of type `secret` and only in a header, and the host of the URL
+contains no placeholder of the invoice.
 
 ## Other destination (webhook) { #ein-ziel-anlegen }
 
@@ -156,8 +157,8 @@ sending again is safe (see [Belegt's REST API](https://belegt.store/api.html)).
 ## To Haben { #an-haben }
 
 **Add destination › Haben** fills everything in; you only enter the address and token. In Haben, create a token
-under **Einstellungen › KI-Assistenten und API** with only the “Belege anlegen” permission (`belege:anlegen`) for
-this.
+under **Einstellungen › KI-Assistenten und API** with only the permission “Belege lesen und hochladen”
+(`belege:anlegen`) for this.
 
 | Setting | Value |
 | --- | --- |
