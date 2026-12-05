@@ -80,7 +80,13 @@ export function baseContext(
     hasTotp: Boolean(totpSecret),
     totp() {
       if (!totpSecret) throw new Error(t.noTotpSecret);
-      return totp(parseTotpSecret(totpSecret));
+      let secret: Uint8Array;
+      try {
+        secret = parseTotpSecret(totpSecret);
+      } catch {
+        throw new Error(t.totpNotBase32);
+      }
+      return totp(secret);
     },
     ask: { code: askCode },
     mail: {

@@ -25,6 +25,7 @@ const de = {
   noOneToAnswer: (label: string) => `Eingabe nötig („${label}“), aber niemand kann antworten`,
   noAnswer: (label: string) => `Eingabe nötig: keine Antwort auf „${label}“ in 10 Minuten`,
   noTotpSecret: "Kein TOTP-Geheimnis am Konto hinterlegt",
+  totpNotBase32: "TOTP-Geheimnis ist kein Base32",
   mailCodeRead: "Code aus dem Postfach gelesen",
 };
 
@@ -50,6 +51,7 @@ const en: RunTexts = {
   noOneToAnswer: (label) => `Input needed (“${label}”), but no one can answer`,
   noAnswer: (label) => `Input needed: no answer to “${label}” within 10 minutes`,
   noTotpSecret: "No TOTP secret stored on the account",
+  totpNotBase32: "TOTP secret is not Base32",
   mailCodeRead: "Code read from the mailbox",
 };
 
