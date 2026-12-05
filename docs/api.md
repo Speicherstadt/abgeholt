@@ -26,9 +26,9 @@ the complete description as OpenAPI 3.1 under `/api/v1/openapi.json`.
 | `GET /recipes/{id}/submission` | Submitting as a pull request: README, test run, personal data findings, state |
 | `POST /recipes/{id}/submission` | Start submitting (`findingsReviewed`); responds with the code for github.com/login/device |
 | `GET /accounts` | List accounts |
-| `POST /accounts` | Add an account |
-| `GET /accounts/{id}` | Read an account |
-| `PATCH /accounts/{id}` | Change an account (empty secrets stay unchanged) |
+| `POST /accounts` | Add an account, optionally with `startDate` ([start date](#startdatum)) |
+| `GET /accounts/{id}` | Read an account, with `startDate` |
+| `PATCH /accounts/{id}` | Change an account (empty secrets stay unchanged; not the start date) |
 | `DELETE /accounts/{id}` | Delete an account (fetched invoices stay) |
 | `POST /accounts/{id}/login` | Open the login window; the user signs in there themselves |
 | `PUT /accounts/{id}/session` | Take over a session (Playwright `storageState`: `cookies`, `origins`) |
@@ -68,4 +68,23 @@ Example: fetch all invoices of an account since the start of 2024 and query the 
 curl -s -X POST localhost:4317/api/v1/accounts/<id>/runs \
   -H 'Content-Type: application/json' -d '{"since":"2024-01-01"}'
 curl -s localhost:4317/api/v1/runs/<run-id>
+```
+
+## Start date { #startdatum }
+
+`startDate` (`YYYY-MM-DD`) is the first day from which an account fetches invoices. The interface sets it with
+**Fetch invoices** when adding an account (“Only new from today” is today, “1 year” is 365 days ago); through the API
+you pass it with `POST /accounts` and read it on the account. It can't be changed afterwards: `PATCH` rejects it.
+
+- A fetch without `since` (button, “Fetch all”, schedule, MCP) starts at the start date the first time, also after a
+  failed first attempt; later ones go back 31 days before the last successful fetch, but never before the start date.
+- An explicit `since` applies as given, even before the start date: that's how you fetch older invoices.
+- Accounts without a start date (`null`, all from before this field) fetch as before: one year back the first time.
+- The start date is compared with the date the recipe reports for an invoice, not with when it was fetched; Amazon
+  reports the order date, so the invoice for an older order doesn't come along. An invoice that appears late with a
+  date before the start date is never fetched without an explicit `since`.
+
+```sh
+curl -s -X POST localhost:4317/api/v1/accounts -H 'Content-Type: application/json' \
+  -d '{"recipeId":"cloudflare","name":"Cloudflare","secrets":{"token":"…"},"startDate":"2026-12-01"}'
 ```
