@@ -35,19 +35,25 @@ Rules:
   import type … from "playwright". The app provides everything else through ctx. The path is for own recipes in
   the data folder (recipe_read returns built-in ones like that too); in the repo a recipe sits one level deeper
   under recipes/<country>/<name>/ or recipes/global/<name>/, and submitting adjusts the path.
-- Format as in the repo (Biome: 2 spaces, double quotes, semicolons, at most 100 characters per line), otherwise
-  the pull request fails the lint. With a shell, before recipe_save, then fix what it reports:
+- Format as in the repo (Biome: 2 spaces, double quotes, semicolons, at most 100 characters per line, trailing newline,
+  no unused imports), otherwise the pull request fails the lint. With a shell, before recipe_save, then fix what it
+  reports:
   npx @biomejs/biome@2 check --write --error-on-warnings --indent-style=space --line-width=100 recipe.ts
+- TypeScript in the repo uses strict mode with noUncheckedIndexedAccess (e.g. handle regex captures with \`match[1] ?? null\`
+  instead of assuming \`match[1]\` is defined). Keep functions under ~80 lines (extract small helpers).
 - Selectors without language where possible: roles without names, links and their href, data attributes, the JSON
   calls behind the page. Text only in the language of the country folder. The browser uses the language of the
   country in the ID (-de: German with Berlin time; no country: English en-US with the computer's time zone).
+- In isLoggedIn, check \`new URL(page.url()).pathname\` rather than \`page.url().includes(…)\` (avoids false positives on
+  login redirect query parameters). In listInvoices, respect \`since\` and avoid downloading every PDF during listing.
 - hosts: the domains the recipe calls (shown for the review).
 - If the recipe needs the portal's German page (German text in selectors, German date or amount formats, a German
   address such as /de/ or hl=de), the ID ends in -de, the name is the portal's name without the country (the
   catalog shows it) and the README is in German; otherwise in English.
   README: what the recipe fetches, where the invoices are in the portal, login, and at the end
   "Last checked: YYYY-MM-DD" or "Zuletzt geprüft: JJJJ-MM-TT".
-- Repairing a built-in recipe: save it with the same ID (it overrides the built-in one) and raise the version.`;
+- New recipes start at version "1.0.0". Repairing a built-in recipe: save it with the same ID (it overrides the
+  built-in one) and raise the version.`;
 
 /** Ergebnis von recipe_test als Hinweis für den Assistenten */
 const TEST_HINTS: Record<TestOutcome, string> = {

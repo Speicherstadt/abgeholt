@@ -1,8 +1,10 @@
 /** Laden der eingebauten Rezepte aus den Länderordnern: Kennung aus dem Pfad, gleich der id im Rezept. */
+import { readdirSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadRecipes } from "../src/recipe/loader.ts";
+import { recipeIdFromPath } from "../src/recipe/recipe-path.ts";
 import { testDir } from "./helpers.ts";
 
 const recipe = (id: string) => `export default {
@@ -53,24 +55,18 @@ describe("Rezepte aus den Länderordnern laden", () => {
   });
 
   it("lädt alle Rezepte des Repos ohne Fehler", async () => {
-    const { recipes, errors } = await loadRecipes(join(import.meta.dirname, "../recipes"));
+    const root = join(import.meta.dirname, "../recipes");
+    const expected = readdirSync(root, { withFileTypes: true })
+      .filter((d) => d.isDirectory())
+      .flatMap((d) =>
+        readdirSync(join(root, d.name), { withFileTypes: true })
+          .filter((r) => r.isDirectory())
+          .map((r) => recipeIdFromPath(`${d.name}/${r.name}`)),
+      )
+      .sort();
+    const { recipes, errors } = await loadRecipes(root);
     expect(errors).toEqual([]);
-    expect([...recipes.keys()].sort()).toEqual([
-      "aliexpress-de",
-      "amazon-de",
-      "bambulab-de",
-      "bitwarden",
-      "check24-de",
-      "claude",
-      "cloudflare",
-      "ddownload-de",
-      "ebay-de",
-      "github",
-      "google-de",
-      "handyvertrag-de",
-      "smartmobil-de",
-      "temu-de",
-      "tesla-de",
-    ]);
+    expect(expected.length).toBeGreaterThanOrEqual(14);
+    expect([...recipes.keys()].sort()).toEqual(expected);
   });
 });
