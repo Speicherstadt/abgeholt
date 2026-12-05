@@ -2,18 +2,24 @@
  * Zugang für KI-Assistenten (MCP unter /api/mcp) und Programme (REST mit Bearer-Token): ohne eingeschalteten Zugang
  * und gültiges Token nichts, Werkzeuge und Routen nur mit dem passenden Recht, jeder Aufruf im Protokoll.
  */
+import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import en from "../messages/en.json";
 import { requiredScope } from "../src/server/access-guard.ts";
 import { createApp } from "../src/server/app.ts";
+import { openDb } from "../src/server/db/index.ts";
+import { runs } from "../src/server/db/schema.ts";
 import { rateLimited } from "../src/server/mcp/server.ts";
 import { testDir } from "./helpers.ts";
 
 let app: Awaited<ReturnType<typeof createApp>>;
 let cleanup: () => Promise<void>;
+let dataDir: string;
 
 beforeAll(async () => {
   const t = await testDir("access");
   cleanup = t.cleanup;
+  dataDir = t.dir;
   app = await createApp({ dataDir: t.dir, recipesDir: "recipes", deliveryIntervalMs: 0 });
   await app.service.createAccount({
     recipeId: "cloudflare",
@@ -154,6 +160,28 @@ describe("Zugang mit API-Token", () => {
     expect((await withToken(created.token, "GET", "/api/v1/accounts")).status).toBe(200);
     expect((await uiRequest("DELETE", `/settings/access/tokens/${created.id}`)).status).toBe(204);
     expect((await withToken(created.token, "GET", "/api/v1/accounts")).status).toBe(401);
+  });
+
+  it("MCP: der nächste Schritt nennt den Knopf, wie er in der Oberfläche heißt", async () => {
+    const accountId = (await app.service.listAccounts())[0]!.id;
+    const db = openDb(join(dataDir, "abgeholt.db"));
+    db.insert(runs)
+      .values({
+        id: "run-login",
+        accountId,
+        recipeId: "cloudflare",
+        recipeVersion: "1",
+        status: "login_required",
+        since: "2026-01-01",
+      })
+      .run();
+    db.$client.close();
+
+    const readToken = await newToken(["read"]);
+    const overview = await mcpCall(readToken, "tools/call", { name: "overview", arguments: {} });
+    const data = JSON.parse(overview.json.result.content[0].text);
+    expect(data.accounts[0].lastRun).toBe("login_required");
+    expect(data.accounts[0].nextStep).toContain(`“${en.sign_in}”`);
   });
 
   it("begrenzt die Aufrufe je Token und Minute", () => {
