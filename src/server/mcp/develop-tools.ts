@@ -3,58 +3,68 @@
  * testen, Portal im sichtbaren Fenster öffnen und lesen. Ein Rezept ist Code, der mit den Rechten der App läuft.
  */
 import { z } from "zod";
-import { defineTool, findAccount, type McpTool } from "./tool.ts";
+import type { TestOutcome } from "../service/development.ts";
+import { defineTool, findAccount, type McpTool, stepErrorText } from "./tool.ts";
 
-/** Was ein Agent vor dem ersten Rezept wissen muss (Kurzfassung des Skills recipe-author) */
-const GUIDE = `So entsteht ein Rezept mit Abgeholt:
+/** Was ein Agent vor dem ersten Rezept wissen muss (Kurzfassung des Skills recipe-author), englisch wie das ganze MCP */
+const GUIDE = `How to build a recipe with Abgeholt:
 
-1. Kennung wählen: der Name des Portals in Kleinbuchstaben, Ziffern und -, für ein Land mit dessen Kürzel am Ende
-   (etwa stadtwerke-ulm-de, siehe unten); ohne Land endet sie nicht auf - und zwei Buchstaben. Gibt es eine API mit
-   Rechnungen als PDF und ein Token, wird es ein API-Rezept (defineApiRecipe, Token in secrets); sonst ein
-   Browser-Rezept (defineBrowserRecipe).
-2. Browser-Rezept: portal_open mit der Login-Seite. Der Mensch meldet sich SELBST an (Passwort, Captcha, zweiter
-   Faktor); du siehst und tippst keine Zugangsdaten und löst keine Captchas. Warte, bis er „fertig“ sagt.
-3. Mit portal_page und portal_network den Weg zur Rechnungsliste und zum PDF finden. Interne JSON-Endpunkte
-   (portal_response) sind stabiler als HTML; Selektoren über Rolle und Text, nie generierte Klassen.
-   Das Fenster meldet sich in der Sprache des Landes aus der Kennung, wie später der Abruf.
-4. recipe_save mit recipe.ts und README.md. Vorbilder: recipe_read tesla-de (Browser, JSON), github (Browser mit
-   Login), cloudflare (API). Der Vertrag steht unten.
-5. recipe_test, bis status ok ist und samples eine Datei zeigen; dabei Datum (JJJJ-MM-TT), Betrag in Cent und
-   stabile IDs prüfen. API-Rezept: Der Mensch legt in Abgeholt ein Konto mit dem Rezept an und trägt das Token ein,
-   dann recipe_test mit account.
-6. portal_close, wenn du fertig bist.
+1. Choose an ID: the portal's name in lowercase letters, digits and -, for one country with its code at the end
+   (such as stadtwerke-ulm-de, see below); without a country it does not end in - and two letters. If there is an
+   API with invoices as PDF and a token, it becomes an API recipe (defineApiRecipe, token in secrets); otherwise a
+   browser recipe (defineBrowserRecipe).
+2. Browser recipe: portal_open with the login page. The human logs in THEMSELVES (password, captcha, second
+   factor); you neither see nor type credentials and you do not solve captchas. Wait until they say they are done.
+3. Use portal_page and portal_network to find the way to the invoice list and the PDF. Internal JSON endpoints
+   (portal_response) are more stable than HTML; selectors by role and text, never generated classes.
+   The window uses the language of the country in the ID, as the fetch will later.
+4. recipe_save with recipe.ts and README.md. Examples: recipe_read tesla-de (browser, JSON), github (browser with
+   login), cloudflare (API). The contract is below.
+5. recipe_test until status is ok and samples show a file; check the date (YYYY-MM-DD), the amount in cents and
+   stable IDs. API recipe: the human creates an account with the recipe in Abgeholt and enters the token, then
+   recipe_test with account.
+6. portal_close when you are done.
 
-Regeln:
-- Keine persönlichen Daten ins Rezept oder die README: keine Namen, Kundennummern, Rechnungsnummern, Adressen,
-  Mitschnitte. Was du in Seite und Netzwerk siehst, ist privat.
-- Nur lesen: nichts bestellen, kündigen, bestätigen oder Einstellungen ändern; im Fenster nur navigieren.
-- Jeder Schritt mit Namen in der Sprache des Rezepts: await ctx.step("Open invoice list", () => …), in einem
-  Rezept mit Länderkürzel in der Sprache des Landes (-de: deutsch); ebenso Fehlermeldungen; Bezeichner englisch.
-- Imports nur: import { defineBrowserRecipe } from "../../src/recipe/contract.ts" (bzw. defineApiRecipe) und
-  import type … from "playwright". Alles andere gibt die App über ctx. Der Pfad gilt für eigene Rezepte im
-  Datenordner (recipe_read liefert auch eingebaute so); im Repo liegt ein Rezept eine Ebene tiefer unter
-  recipes/<land>/<name>/ bzw. recipes/global/<name>/, das Einreichen passt den Pfad an.
-- Format wie im Repo (Biome: 2 Leerzeichen, doppelte Anführungszeichen, Semikolons, höchstens 100 Zeichen je Zeile),
-  sonst scheitert der Pull Request am Lint. Mit einer Shell vor recipe_save, dann korrigieren, was es meldet:
+Rules:
+- No personal data in the recipe or the README: no names, customer numbers, invoice numbers, addresses,
+  recordings. What you see in the page and the network is private.
+- Read only: do not order, cancel, confirm or change settings; only navigate in the window.
+- Every step has a name in the recipe's language: await ctx.step("Open invoice list", () => …), in a recipe with
+  a country code in that country's language (-de: German); error messages too; identifiers in English.
+- Imports only: import { defineBrowserRecipe } from "../../src/recipe/contract.ts" (or defineApiRecipe) and
+  import type … from "playwright". The app provides everything else through ctx. The path is for own recipes in
+  the data folder (recipe_read returns built-in ones like that too); in the repo a recipe sits one level deeper
+  under recipes/<country>/<name>/ or recipes/global/<name>/, and submitting adjusts the path.
+- Format as in the repo (Biome: 2 spaces, double quotes, semicolons, at most 100 characters per line), otherwise
+  the pull request fails the lint. With a shell, before recipe_save, then fix what it reports:
   npx @biomejs/biome@2 check --write --error-on-warnings --indent-style=space --line-width=100 recipe.ts
-- Selektoren möglichst ohne Sprache: Rollen ohne Namen, Links und ihr href, data-Attribute, die JSON-Aufrufe hinter
-  der Seite. Text nur in der Sprache des Landesordners. Der Browser meldet sich in der Sprache des Landes aus der
-  Kennung (-de: Deutsch mit Berliner Zeit, ohne Land: Englisch en-US mit der Zeitzone des Rechners).
-- hosts: die Domains, die das Rezept aufruft (Angabe fürs Review).
-- Braucht das Rezept die deutsche Seite des Portals (deutsche Texte in Selektoren, deutsche Datums- oder Betragsformate,
-  eine deutsche Adresse wie /de/ oder hl=de), endet die Kennung auf -de, der Name ist der des Portals ohne Land (das zeigt
-  der Katalog) und die README ist deutsch, sonst englisch.
-  README: was das Rezept holt, wo die Rechnungen im Portal liegen, Anmeldung, am Ende „Last checked: YYYY-MM-DD“
-  bzw. „Zuletzt geprüft: JJJJ-MM-TT“.
-- Eingebautes Rezept reparieren: gleiche Kennung speichern (überdeckt das eingebaute), Version erhöhen.`;
+- Selectors without language where possible: roles without names, links and their href, data attributes, the JSON
+  calls behind the page. Text only in the language of the country folder. The browser uses the language of the
+  country in the ID (-de: German with Berlin time; no country: English en-US with the computer's time zone).
+- hosts: the domains the recipe calls (shown for the review).
+- If the recipe needs the portal's German page (German text in selectors, German date or amount formats, a German
+  address such as /de/ or hl=de), the ID ends in -de, the name is the portal's name without the country (the
+  catalog shows it) and the README is in German; otherwise in English.
+  README: what the recipe fetches, where the invoices are in the portal, login, and at the end
+  "Last checked: YYYY-MM-DD" or "Zuletzt geprüft: JJJJ-MM-TT".
+- Repairing a built-in recipe: save it with the same ID (it overrides the built-in one) and raise the version.`;
+
+/** Ergebnis von recipe_test als Hinweis für den Assistenten */
+const TEST_HINTS: Record<TestOutcome, string> = {
+  passed: "Passed: invoices found and downloaded as files",
+  login_required:
+    "Not logged in: portal_open with the login page, let the user log in, then test again",
+  no_invoice: "Ran through, but without an invoice to check; set since earlier or check the list",
+  failed: "Failed: step and message in errors",
+};
 
 export const DEVELOP_TOOLS: McpTool[] = [
   defineTool({
     name: "recipe_guide",
-    title: "Anleitung: Rezept entwickeln",
+    title: "Guide: develop a recipe",
     description:
-      "Zuerst lesen, bevor du ein Rezept baust oder reparierst: Ablauf, Regeln und der Vertrag (contract.ts), " +
-      "den ein Rezept erfüllt. Dazu die vorhandenen Rezepte.",
+      "Read first, before you build or repair a recipe: the steps, the rules and the contract (contract.ts) " +
+      "a recipe fulfils, plus the existing recipes.",
     scope: "develop",
     input: {},
     run: async (_args, { service }) => ({
@@ -67,104 +77,106 @@ export const DEVELOP_TOOLS: McpTool[] = [
   }),
   defineTool({
     name: "recipe_read",
-    title: "Rezept lesen",
+    title: "Read recipe",
     description:
-      "Quelltext (recipe.ts) und README eines Rezepts: eines eigenen oder eines eingebauten, als Vorbild oder zum Reparieren.",
+      "Source (recipe.ts) and README of a recipe, an own or a built-in one, as an example or to repair it.",
     scope: "develop",
-    input: { id: z.string().describe("Kennung des Rezepts, etwa tesla-de") },
+    input: { id: z.string().describe("ID of the recipe, for example tesla-de") },
     run: ({ id }, { service }) => service.getRecipeSource(id),
   }),
   defineTool({
     name: "recipe_save",
-    title: "Rezept speichern",
+    title: "Save recipe",
     description:
-      "Speichert ein eigenes Rezept (recipe.ts, optional README.md) im Datenordner und lädt es sofort; gleiche Kennung " +
-      "wie ein eingebautes überdeckt dieses. Antwortet mit dem Ladefehler, falls es nicht lädt. Danach recipe_test.",
+      "Saves an own recipe (recipe.ts, optionally README.md) in the data folder and loads it right away; the same ID " +
+      "as a built-in one overrides it. Answers with the load error if it does not load. Then recipe_test.",
     scope: "develop",
     writes: true,
     input: {
-      id: z.string().describe("Kennung, gleich der id im Rezept"),
-      source: z.string().min(1).describe("Inhalt von recipe.ts"),
-      readme: z.string().optional().describe("Inhalt von README.md"),
+      id: z.string().describe("ID, the same as the id in the recipe"),
+      source: z.string().min(1).describe("Content of recipe.ts"),
+      readme: z.string().optional().describe("Content of README.md"),
     },
     run: ({ id, source, readme }, { service }) => service.saveOwnRecipe({ id, source, readme }),
   }),
   defineTool({
     name: "recipe_test",
-    title: "Rezept testen",
+    title: "Test recipe",
     description:
-      "Testlauf: listet die Rechnungen und lädt bis zu zwei zur Probe, ohne etwas zu speichern. Browser-Rezepte nutzen " +
-      "die Sitzung aus portal_open; API-Rezepte brauchen account (ein Konto mit diesem Rezept, Token dort eingetragen).",
+      "Test run: lists the invoices and downloads up to two as samples, without saving anything. Browser recipes use " +
+      "the session from portal_open; API recipes need account (an account with this recipe and its token entered).",
     scope: "develop",
     writes: true,
     input: {
-      id: z.string().describe("Kennung des Rezepts"),
-      since: z.string().date().optional().describe("Rechnungen ab (JJJJ-MM-TT); Standard ein Jahr"),
-      account: z.string().optional().describe("Name oder ID eines Kontos mit diesem Rezept"),
+      id: z.string().describe("ID of the recipe"),
+      since: z.string().date().optional().describe("Invoices from (YYYY-MM-DD); default one year"),
+      account: z.string().optional().describe("Name or ID of an account with this recipe"),
     },
-    run: async ({ id, since, account }, { service }) =>
-      service.testRecipe(id, {
+    run: async ({ id, since, account }, { service }) => {
+      const { outcome, errors, ...result } = await service.testRecipe(id, {
         since,
         accountId: account ? (await findAccount(service, account)).id : null,
-      }),
+      });
+      return { ...result, hint: TEST_HINTS[outcome], errors: errors.map(stepErrorText) };
+    },
   }),
   defineTool({
     name: "portal_open",
-    title: "Portal im Fenster öffnen",
+    title: "Open portal in a window",
     description:
-      "Öffnet die Adresse in einem sichtbaren Fenster auf dem Rechner des Nutzers, mit eigener Sitzung je Rezept (oder " +
-      "geht im offenen Fenster dorthin). Anmelden, Captchas und Bestätigungen macht der Mensch selbst; frag ihn und warte.",
+      "Opens the address in a visible window on the user's computer, with its own session per recipe (or goes " +
+      "there in the open window). The human logs in, solves captchas and confirms; ask them and wait.",
     scope: "develop",
     writes: true,
     input: {
-      id: z.string().describe("Kennung des Rezepts, für das du entwickelst"),
-      url: z.string().url().describe("https-Adresse, etwa die Login-Seite oder die Rechnungsliste"),
+      id: z.string().describe("ID of the recipe you are developing"),
+      url: z.string().url().describe("https address, such as the login page or the invoice list"),
     },
     run: ({ id, url }, { service }) => service.openPortal(id, url),
   }),
   defineTool({
     name: "portal_page",
-    title: "Seite im Fenster lesen",
+    title: "Read page in the window",
     description:
-      "Adresse, Titel und Inhalt der Seite im Fenster als Barrierefreiheitsbaum (Überschriften, Texte, Links, Knöpfe, " +
-      "Felder mit Rollen und Namen): daraus Selektoren über Rolle und Text ableiten.",
+      "Address, title and content of the page in the window as an accessibility tree (headings, text, links, buttons, " +
+      "fields with roles and names): derive selectors by role and text from it.",
     scope: "develop",
-    input: { id: z.string().describe("Kennung des Rezepts") },
+    input: { id: z.string().describe("ID of the recipe") },
     run: ({ id }, { service }) => service.readPortalPage(id),
   }),
   defineTool({
     name: "portal_network",
-    title: "Netzwerk des Fensters",
+    title: "Network of the window",
     description:
-      "Die letzten Anfragen des Fensters mit Methode, Adresse, Status und Inhaltstyp; Vorgabe nur Daten (fetch, xhr) und " +
-      "Seiten. Hier finden sich interne JSON-Endpunkte der Rechnungsliste.",
+      "The window's latest requests with method, address, status and content type; by default only data (fetch, xhr) " +
+      "and pages. This is where the invoice list's internal JSON endpoints show up.",
     scope: "develop",
     input: {
-      id: z.string().describe("Kennung des Rezepts"),
-      filter: z.string().optional().describe("Nur Adressen, die das enthalten, etwa invoice"),
-      all: z.boolean().optional().describe("Auch Bilder, Skripte und Styles"),
+      id: z.string().describe("ID of the recipe"),
+      filter: z.string().optional().describe("Only addresses that contain this, such as invoice"),
+      all: z.boolean().optional().describe("Also images, scripts and styles"),
     },
     run: async ({ id, filter, all }, { service }) => service.readPortalNetwork(id, { filter, all }),
   }),
   defineTool({
     name: "portal_response",
-    title: "Antwort lesen",
+    title: "Read response",
     description:
-      "Inhalt einer Antwort aus portal_network (JSON, HTML, Text), gekürzt. Privat: nichts davon ins Rezept.",
+      "Content of a response from portal_network (JSON, HTML, text), shortened. Private: none of it goes into the recipe.",
     scope: "develop",
     input: {
-      id: z.string().describe("Kennung des Rezepts"),
-      url: z.string().describe("Adresse aus portal_network oder ein eindeutiger Teil davon"),
+      id: z.string().describe("ID of the recipe"),
+      url: z.string().describe("Address from portal_network or a unique part of it"),
     },
     run: ({ id, url }, { service }) => service.readPortalResponse(id, url),
   }),
   defineTool({
     name: "portal_close",
-    title: "Fenster schließen",
-    description: "Sichert die Sitzung für weitere Testläufe und schließt das Fenster.",
+    title: "Close window",
+    description: "Saves the session for further test runs and closes the window.",
     scope: "develop",
     writes: true,
-    input: { id: z.string().describe("Kennung des Rezepts") },
+    input: { id: z.string().describe("ID of the recipe") },
     run: ({ id }, { service }) => service.closePortal(id),
   }),
 ];

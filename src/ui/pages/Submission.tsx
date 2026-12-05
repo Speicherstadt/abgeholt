@@ -163,6 +163,14 @@ const SubmissionStatus = (props: { e: FlatSubmission; onRetry: () => void }) => 
   </div>
 );
 
+/** Ergebnis des Testlaufs in der Sprache der Oberfläche */
+const testOutcomeText: Record<RecipeTest["outcome"], () => string> = {
+  passed: m.submit_test_outcome_passed,
+  login_required: m.submit_test_outcome_login_required,
+  no_invoice: m.submit_test_outcome_no_invoice,
+  failed: m.submit_test_outcome_failed,
+};
+
 const TestRun = (props: { id: string; onTested: () => void }) => {
   const [test, setTest] = createSignal<RecipeTest | null>(null);
   const testAction = createAction();
@@ -188,9 +196,11 @@ const TestRun = (props: { id: string; onTested: () => void }) => {
             <p
               class={t().status === "ok" && t().samples.length > 0 ? "text-success" : "text-danger"}
             >
-              {t().hint}
+              {testOutcomeText[t().outcome]()}
             </p>
-            <For each={t().errors}>{(f) => <p class="text-danger">{f}</p>}</For>
+            <For each={t().errors}>
+              {(e) => <p class="text-danger">{m.submit_test_error(e)}</p>}
+            </For>
           </div>
         )}
       </Show>

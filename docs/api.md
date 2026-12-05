@@ -22,7 +22,7 @@ the complete description as OpenAPI 3.1 under `/api/v1/openapi.json`.
 | `GET /recipes` | List recipes (with load errors), with `origin` `builtin` or `own` |
 | `GET /recipes/{id}/source` | Source (`recipe.ts`) and README of a recipe |
 | `DELETE /recipes/{id}` | Delete your own recipe; an overridden built-in one then applies again |
-| `POST /recipes/{id}/test` | Test run: list and download up to two as samples, save nothing; for API recipes with `accountId` |
+| `POST /recipes/{id}/test` | Test run: list and download up to two as samples, save nothing; for API recipes with `accountId`. Answers with `outcome` (`passed`, `login_required`, `no_invoice`, `failed`) and `errors` as `{ step, message }` |
 | `GET /recipes/{id}/submission` | Submitting as a pull request: README, test run, personal data findings, state |
 | `POST /recipes/{id}/submission` | Start submitting (`findingsReviewed`); responds with the code for github.com/login/device |
 | `GET /accounts` | List accounts |

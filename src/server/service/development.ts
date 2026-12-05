@@ -9,7 +9,7 @@ import { eq } from "drizzle-orm";
 import type { BrowserContext, Page, Response } from "playwright";
 import { type OpenBrowser, openBrowser, type Session } from "../../recipe/browser.ts";
 import type { InvoiceRef, Recipe } from "../../recipe/contract.ts";
-import { executeRecipe } from "../../recipe/execute.ts";
+import { type ExecuteResult, executeRecipe } from "../../recipe/execute.ts";
 import { settings } from "../db/schema.ts";
 import { accountRow, loadSession, saveSession } from "./accounts.ts";
 import { type Ctx, ServiceError } from "./context.ts";
@@ -267,14 +267,7 @@ export async function testRecipe(
     await rememberTestRun(c, id, listed.length, samples.length);
   return {
     status: result.status,
-    hint:
-      result.status === "login_required"
-        ? "Nicht angemeldet: portal_open mit der Login-Seite, den Nutzer anmelden lassen, dann erneut testen"
-        : result.status === "ok" && listed.length > 0 && samples.length > 0
-          ? "Bestanden: Rechnungen gefunden und als Datei geladen"
-          : result.status === "ok"
-            ? "Lief durch, aber ohne Rechnung zum Prüfen; since früher setzen oder die Liste prüfen"
-            : "Gescheitert: Schritt und Meldung in errors",
+    outcome: testOutcome(result.status, listed.length > 0 && samples.length > 0),
     found: listed.length,
     invoices: listed.slice(0, 15).map((i) => ({
       id: i.id,
@@ -284,7 +277,19 @@ export async function testRecipe(
       title: i.title ?? null,
     })),
     samples,
-    errors: result.errors.map((e) => `Schritt „${e.step}“: ${e.message}`),
+    errors: result.errors.map(({ step, message }) => ({ step, message })),
     log: log.slice(-60),
   };
+}
+
+/**
+ * Ergebnis eines Testlaufs als Code; die Oberfläche und die MCP-Werkzeuge formulieren es je in ihrer Sprache.
+ * Bestanden heißt: durchgelaufen, mit mindestens einer Rechnung und einer Datei zur Probe.
+ */
+export type TestOutcome = "passed" | "login_required" | "no_invoice" | "failed";
+
+function testOutcome(status: ExecuteResult["status"], checked: boolean): TestOutcome {
+  if (status === "login_required") return "login_required";
+  if (status === "failed") return "failed";
+  return checked ? "passed" : "no_invoice";
 }

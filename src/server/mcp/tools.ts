@@ -7,7 +7,7 @@
  */
 import { z } from "zod";
 import { DEVELOP_TOOLS } from "./develop-tools.ts";
-import { type Account, defineTool, findAccount, type McpTool } from "./tool.ts";
+import { type Account, defineTool, findAccount, type McpTool, stepErrorText } from "./tool.ts";
 
 export type { McpTool, ToolContext } from "./tool.ts";
 
@@ -18,7 +18,7 @@ const limitSchema = z
   .min(1)
   .max(200)
   .default(50)
-  .describe("Höchstens so viele Einträge (Standard 50)");
+  .describe("At most this many entries (default 50)");
 
 function accountView(a: Account) {
   const run = a.lastRun;
@@ -34,7 +34,7 @@ function accountView(a: Account) {
       startedAt: run.startedAt,
       downloaded: run.downloaded,
       skipped: run.skipped,
-      errors: run.errors.map((e) => `Schritt „${e.step}“: ${e.message}`),
+      errors: run.errors.map(stepErrorText),
       waitingForCode: run.prompt?.label ?? null,
     },
   };
@@ -44,20 +44,19 @@ function accountView(a: Account) {
 function nextStep(a: Account): string | null {
   const status = a.lastRun?.status;
   if (status === "waiting")
-    return `Code eingeben: ${a.lastRun?.prompt?.label ?? "Code"} (Werkzeug „enter_code“)`;
-  if (status === "login_required") return "In Abgeholt unter Konten auf „Anmelden“ klicken";
-  if (status === "failed")
-    return "Erneut abrufen; scheitert es wieder, ist das Rezept zu reparieren";
+    return `Enter code: ${a.lastRun?.prompt?.label ?? "code"} (tool enter_code)`;
+  if (status === "login_required") return "In Abgeholt, under Accounts, click “Sign in”";
+  if (status === "failed") return "Fetch again; if it fails again, the recipe needs a repair";
   return null;
 }
 
 export const MCP_TOOLS: McpTool[] = [
   defineTool({
     name: "overview",
-    title: "Übersicht",
+    title: "Overview",
     description:
-      "Stand auf einen Blick: Konten mit letztem Abruf und was Handeln braucht (Anmeldung, Code, Fehler), " +
-      "Rechnungen gesamt und die neuesten, gescheiterte Zustellungen. Guter Einstieg vor jeder anderen Frage.",
+      "Status at a glance: accounts with their last fetch and what needs action (login, code, error), " +
+      "invoices in total and the latest ones, failed deliveries. A good start before any other question.",
     scope: "read",
     input: {},
     run: async (_args, { service, base }) => {
@@ -90,26 +89,29 @@ export const MCP_TOOLS: McpTool[] = [
   }),
   defineTool({
     name: "accounts",
-    title: "Konten",
+    title: "Accounts",
     description:
-      "Alle Konten (je Portal eins) mit Rezept, Anmeldung und dem letzten Abruf: Status, neu und übersprungen, " +
-      "Fehler mit dem Schritt des Rezepts, und ob der Abruf auf einen Code wartet.",
+      "All accounts (one per portal) with recipe, login and the last fetch: status, new and skipped, " +
+      "errors with the recipe's step, and whether the fetch is waiting for a code.",
     scope: "read",
     input: {},
     run: async (_args, { service }) => (await service.listAccounts()).map(accountView),
   }),
   defineTool({
     name: "invoices",
-    title: "Rechnungen",
+    title: "Invoices",
     description:
-      "Abgeholte Rechnungen, neueste zuerst, mit Datum, Konto, Nummer, Titel, Betrag in Euro bzw. Währung, Dateiart, " +
-      "Stand der Weitergabe und einem Link auf die Datei. Filter nach Konto, Zeitraum und Suchtext.",
+      "Fetched invoices, newest first, with date, account, number, title, amount in euros or the currency, file type, " +
+      "delivery status and a link to the file. Filter by account, period and search text.",
     scope: "read",
     input: {
-      account: z.string().optional().describe("Name oder ID des Kontos, etwa „Amazon privat“"),
-      from: z.string().date().optional().describe("Rechnungsdatum ab (JJJJ-MM-TT)"),
-      to: z.string().date().optional().describe("Rechnungsdatum bis (JJJJ-MM-TT)"),
-      search: z.string().optional().describe("Teil von Nummer oder Titel"),
+      account: z
+        .string()
+        .optional()
+        .describe("Name or ID of the account, for example “Amazon private”"),
+      from: z.string().date().optional().describe("Invoice date from (YYYY-MM-DD)"),
+      to: z.string().date().optional().describe("Invoice date to (YYYY-MM-DD)"),
+      search: z.string().optional().describe("Part of the number or title"),
       limit: limitSchema,
     },
     run: async ({ account, from, to, search, limit }, { service, base }) => {
@@ -149,15 +151,15 @@ export const MCP_TOOLS: McpTool[] = [
   }),
   defineTool({
     name: "deliveries",
-    title: "Zustellungen",
+    title: "Deliveries",
     description:
-      "Weitergabe der Rechnungen an die Ziele (etwa Haben): gescheiterte und wartende zuerst, mit Versuchen und letzter Antwort.",
+      "Forwarding of invoices to the destinations (such as Haben): failed and pending first, with attempts and the last response.",
     scope: "read",
     input: {
       status: z
         .enum(["pending", "sent", "failed"])
         .optional()
-        .describe("Nur wartend, zugestellt oder gescheitert"),
+        .describe("Only pending, sent or failed"),
       limit: limitSchema,
     },
     run: async ({ status, limit }, { service }) => {
@@ -182,26 +184,26 @@ export const MCP_TOOLS: McpTool[] = [
   }),
   defineTool({
     name: "fetch",
-    title: "Rechnungen abrufen",
+    title: "Fetch invoices",
     description:
-      "Holt neue Rechnungen: ohne Konto alle Konten nacheinander, sonst nur das genannte. Läuft im Hintergrund; " +
-      "den Stand zeigt danach „accounts“. Braucht ein Konto eine Anmeldung oder einen Code, sagt das Ergebnis dort, was zu tun ist.",
+      "Fetches new invoices: without an account all accounts one after another, otherwise only the one named. Runs in " +
+      "the background; accounts shows the status afterwards. If an account needs a login or a code, the result there says what to do.",
     scope: "fetch",
     writes: true,
     input: {
-      account: z.string().optional().describe("Name oder ID des Kontos; leer: alle"),
+      account: z.string().optional().describe("Name or ID of the account; empty: all"),
       since: z
         .string()
         .date()
         .optional()
-        .describe("Rechnungen ab diesem Datum (JJJJ-MM-TT); Standard wie in der App"),
+        .describe("Invoices from this date (YYYY-MM-DD); default as in the app"),
     },
     run: async ({ account, since }, { service }) => {
       if (!account) {
         const { queued } = service.startAllRuns();
         return {
           started: queued,
-          hint: "Alle Konten werden nacheinander abgerufen; Stand mit „accounts“ prüfen.",
+          hint: "All accounts are fetched one after another; check the status with accounts.",
         };
       }
       const a = await findAccount(service, account);
@@ -210,39 +212,38 @@ export const MCP_TOOLS: McpTool[] = [
         account: a.name,
         run: run.id,
         status: run.status,
-        hint: "Stand mit „accounts“ prüfen.",
+        hint: "Check the status with accounts.",
       };
     },
   }),
   defineTool({
     name: "enter_code",
-    title: "Code eingeben",
+    title: "Enter code",
     description:
-      "Beantwortet die Frage eines laufenden Abrufs nach einem Code (etwa aus einer E-Mail oder SMS). " +
-      "Nur mit einem Code, den der Nutzer gerade genannt hat; nie raten.",
+      "Answers a running fetch's request for a code (for example from an email or text message). " +
+      "Only with a code the user has just given you; never guess.",
     scope: "fetch",
     writes: true,
     input: {
-      account: z.string().describe("Name oder ID des Kontos, dessen Abruf wartet"),
-      code: z.string().min(1).describe("Der Code"),
+      account: z.string().describe("Name or ID of the account whose fetch is waiting"),
+      code: z.string().min(1).describe("The code"),
     },
     run: async ({ account, code }, { service }) => {
       const a = await findAccount(service, account);
       const run = a.lastRun;
       if (run?.status !== "waiting" || !run.prompt)
-        throw new Error(`Der Abruf von „${a.name}“ wartet auf keinen Code`);
+        throw new Error(`The fetch of “${a.name}” is not waiting for a code`);
       const after = service.answerPrompt(run.id, { promptId: run.prompt.id, code: code.trim() });
       return { account: a.name, status: after.status };
     },
   }),
   defineTool({
     name: "resend",
-    title: "Zustellung erneut senden",
-    description:
-      "Sendet eine gescheiterte oder wartende Zustellung sofort erneut (ID aus „deliveries“).",
+    title: "Resend delivery",
+    description: "Sends a failed or pending delivery again right away (ID from deliveries).",
     scope: "fetch",
     writes: true,
-    input: { delivery: z.string().describe("ID der Zustellung") },
+    input: { delivery: z.string().describe("ID of the delivery") },
     run: async ({ delivery }, { service }) => {
       const d = await service.retryDelivery(delivery);
       return { status: d.status, attempts: d.attempts, lastError: d.lastError };
