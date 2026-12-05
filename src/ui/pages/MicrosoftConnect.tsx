@@ -13,6 +13,9 @@ import { Input } from "../components/input.tsx";
 import { m } from "../paraglide/messages.js";
 import { createAction, ErrorMessage } from "./Shared.tsx";
 
+// i18n-ignore: Wert des Mandanten bei Microsoft, kein Text
+const DEFAULT_TENANT = "common";
+
 /** Verständlicher Satz zu einem beendeten Verbinden, das nicht geklappt hat */
 function failureText(status: MicrosoftStatus): string | null {
   if (status.status === "declined") return m.microsoft_declined();
@@ -66,10 +69,12 @@ const OwnApp = (props: { saved: MailSettings | null; builtIn: boolean }) => (
         spellcheck={false}
         autocapitalize="off"
         autocomplete="off"
-        placeholder="common"
+        placeholder={DEFAULT_TENANT}
         hint={m.microsoft_tenant_hint()}
         value={
-          props.saved?.microsoft?.tenant === "common" ? "" : (props.saved?.microsoft?.tenant ?? "")
+          props.saved?.microsoft?.tenant === DEFAULT_TENANT
+            ? ""
+            : (props.saved?.microsoft?.tenant ?? "")
         }
       />
     </div>

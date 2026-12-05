@@ -16,7 +16,7 @@
 export const MICROSOFT_CLIENT_ID = "";
 
 /** Delegierte Rechte: Postfach lesen (IMAP), senden (SMTP), Refresh-Token (offline_access) */
-export const MICROSOFT_SCOPE =
+const MICROSOFT_SCOPE =
   "https://outlook.office.com/IMAP.AccessAsUser.All https://outlook.office.com/SMTP.Send offline_access";
 
 export const DEFAULT_TENANT = "common";
@@ -69,7 +69,7 @@ const RECONNECT =
   "Die Verbindung zu Microsoft gilt nicht mehr (abgelaufen oder widerrufen). Verbinde das Konto unter Einstellungen → Abrufen → Postfach erneut";
 
 /** Fehlerantwort von Microsoft in einen Grund und einen verständlichen Satz übersetzen */
-export function microsoftFailure(body: { error?: unknown; error_codes?: unknown }): MicrosoftError {
+function microsoftFailure(body: { error?: unknown; error_codes?: unknown }): MicrosoftError {
   const error = typeof body.error === "string" ? body.error : "";
   const codes = Array.isArray(body.error_codes)
     ? body.error_codes.filter((c) => typeof c === "number")
