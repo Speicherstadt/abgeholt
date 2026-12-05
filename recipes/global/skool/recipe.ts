@@ -72,6 +72,9 @@ async function waitUntil(page: Page, ready: () => boolean, ms: number): Promise<
 /** Höchstzahl der Klicks auf „Mehr laden“ (je 20 Rechnungen) */
 const MAX_LOAD_MORE = 50;
 
+/** So lange wartet das Rezept nach einer Antwort, bis der Knopf „Mehr laden“ erscheint */
+const LOAD_MORE_WAIT_MS = 15_000;
+
 /** Beschriftungen von „Mehr laden“, falls die Übersetzungstabelle der Seite fehlt */
 const LOAD_MORE_LABELS = ["Load more", "Load More", "Mehr laden"];
 
@@ -149,9 +152,10 @@ async function loadInvoices(page: Page, since: string): Promise<SkoolInvoice[]> 
     if (clicks >= MAX_LOAD_MORE) {
       throw incomplete(`the recipe stops after ${MAX_LOAD_MORE} clicks on "Load more"`);
     }
-    // Die Liste baut sich nach der Antwort erst auf: kurz auf den Knopf warten
+    // Die Antwort ist schon da (beim Öffnen oder nach dem letzten Klick abgewartet); die Liste baut sich danach
+    // erst auf: bis zu LOAD_MORE_WAIT_MS auf den Knopf warten
     let index = -1;
-    for (let waited = 0; waited <= 5000 && index < 0; waited += 500) {
+    for (let waited = 0; waited <= LOAD_MORE_WAIT_MS && index < 0; waited += 500) {
       index = await page.evaluate(findLoadMore, LOAD_MORE_LABELS);
       if (index < 0) await page.waitForTimeout(500);
     }
