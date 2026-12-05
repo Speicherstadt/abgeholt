@@ -295,6 +295,28 @@ describe("Ziel E-Mail", () => {
     });
   });
 
+  it("ein ausgeschaltetes Ziel bekommt nichts, bis es wieder an ist", async () => {
+    await saveOwnSmtp();
+    const target = await service.createWebhook({
+      kind: "email",
+      name: "M",
+      to: "a@b.example",
+      subject: "x",
+      enabled: false,
+    });
+    // Neue Rechnungen werden für ein ausgeschaltetes Ziel gar nicht eingereiht
+    await fetchInvoices();
+    expect(service.listDeliveries({})).toEqual([]);
+    // „Vorhandene senden“ reiht ein, gesendet wird aber erst nach dem Einschalten
+    expect(service.sendExisting(target.id)).toEqual({ queued: 2 });
+    await service.processDueDeliveries();
+    expect(service.listDeliveries({}).map((d) => d.status)).toEqual(["pending", "pending"]);
+    expect(smtp.mails).toHaveLength(0);
+    await service.updateWebhook(target.id, { enabled: true });
+    await service.processDueDeliveries();
+    expect(service.listDeliveries({}).map((d) => d.status)).toEqual(["sent", "sent"]);
+  });
+
   it("zählt vor „Vorhandene senden“, wie viele Mails es würden", async () => {
     await fetchInvoices();
     const target = await service.createWebhook({

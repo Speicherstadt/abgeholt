@@ -104,6 +104,7 @@
   "field_parameters": "Parameters",
   "parameters_hint": "One form field per line, “name=value”.",
   "enabled": "Enabled",
+  "enabled_hint": "On: every new invoice goes to this destination. Off: the destination stays saved but gets nothing; send invoices from that time with “Send existing” after switching it back on.",
   "placeholders": "Placeholders",
   "placeholder_recipe": "Recipe ID, e.g. amazon-de",
   "placeholder_recipe_name": "Name of the recipe, e.g. Amazon.de",

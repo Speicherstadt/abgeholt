@@ -10,7 +10,7 @@ import { Input } from "../components/input.tsx";
 import { Textarea } from "../components/textarea.tsx";
 import { m } from "../paraglide/messages.js";
 import { ConfirmDialog, createAction, ErrorMessage } from "./Shared.tsx";
-import { PlaceholderList } from "./WebhookDialogs.tsx";
+import { EnabledField, PlaceholderList } from "./WebhookDialogs.tsx";
 
 /** Hinweis, solange kein Zugang zum Senden eingerichtet ist, mit Link in die Einstellungen */
 const SmtpMissing = () => {
@@ -74,15 +74,7 @@ const EmailFields = (props: { target: EmailTarget | null }) => (
       value={props.target?.from ?? ""}
       hint={m.email_from_hint()}
     />
-    <label class="flex min-h-9 items-center gap-2">
-      <input
-        type="checkbox"
-        name="enabled"
-        class="size-4 accent-primary"
-        checked={props.target?.enabled ?? true}
-      />
-      {m.enabled()}
-    </label>
+    <EnabledField checked={props.target?.enabled ?? true} />
   </>
 );
 

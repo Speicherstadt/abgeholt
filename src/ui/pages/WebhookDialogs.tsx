@@ -1,5 +1,5 @@
 /** Dialoge der Weitergabe: „Haben anbinden“ und „Belegt anbinden“ mit zwei Feldern und das allgemeine Ziel für jeden Datei-Webhook. */
-import { createSignal, For, Show } from "solid-js";
+import { createSignal, createUniqueId, For, Show } from "solid-js";
 import { api, type WebhookTarget } from "../api.ts";
 import { Button } from "../components/button.tsx";
 import { Dialog } from "../components/dialog.tsx";
@@ -167,6 +167,28 @@ export const draftFrom = (webhook: WebhookTarget): Draft => ({
     .join("\n"),
 });
 
+/** Kästchen „Eingeschaltet“ eines Ziels mit dem Hinweis, was es bewirkt (per aria-describedby verbunden) */
+export const EnabledField = (props: { checked: boolean }) => {
+  const id = createUniqueId();
+  return (
+    <div class="flex flex-col gap-1">
+      <label class="flex min-h-9 items-center gap-2">
+        <input
+          type="checkbox"
+          name="enabled"
+          class="size-4 accent-primary"
+          checked={props.checked}
+          aria-describedby={`${id}-hint`}
+        />
+        {m.enabled()}
+      </label>
+      <p id={`${id}-hint`} class="text-meta text-muted-foreground">
+        {m.enabled_hint()}
+      </p>
+    </div>
+  );
+};
+
 export const PlaceholderList = (props: { placeholders: Record<string, string> }) => (
   <details class="rounded-lg border border-border px-4 py-3">
     <summary class="cursor-pointer font-medium">{m.placeholders()}</summary>
@@ -271,15 +293,7 @@ export const WebhookForm = (props: {
           value={props.draft.params}
           hint={m.parameters_hint()}
         />
-        <label class="flex min-h-9 items-center gap-2">
-          <input
-            type="checkbox"
-            name="enabled"
-            class="size-4 accent-primary"
-            checked={props.webhook?.enabled ?? true}
-          />
-          {m.enabled()}
-        </label>
+        <EnabledField checked={props.webhook?.enabled ?? true} />
         <PlaceholderList placeholders={props.placeholders} />
       </form>
       <Show when={confirmDelete() && props.webhook}>

@@ -104,6 +104,7 @@
   "field_parameters": "Parameter",
   "parameters_hint": "Eine Zeile je Formularfeld, „name=wert“.",
   "enabled": "Eingeschaltet",
+  "enabled_hint": "An: Jede neue Rechnung geht an dieses Ziel. Aus: Das Ziel bleibt gespeichert, bekommt aber nichts; Rechnungen aus dieser Zeit schickst du nach dem Einschalten mit „Vorhandene senden“.",
   "placeholders": "Platzhalter",
   "placeholder_recipe": "Rezept-ID, z. B. amazon-de",
   "placeholder_recipe_name": "Name des Rezepts, z. B. Amazon.de",
