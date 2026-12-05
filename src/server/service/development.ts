@@ -10,6 +10,7 @@ import type { BrowserContext, Page, Response } from "playwright";
 import { type OpenBrowser, openBrowser, type Session } from "../../recipe/browser.ts";
 import type { InvoiceRef, Recipe } from "../../recipe/contract.ts";
 import { type ExecuteResult, executeRecipe } from "../../recipe/execute.ts";
+import { runTexts } from "../../recipe/run-texts.ts";
 import { settings } from "../db/schema.ts";
 import { accountRow, loadSession, saveSession } from "./accounts.ts";
 import { type Ctx, ServiceError } from "./context.ts";
@@ -258,7 +259,7 @@ export async function testRecipe(
         filename: file.filename ?? null,
       });
     },
-    mailCode: mailCodeFor(c, log),
+    mailCode: mailCodeFor(c, log, runTexts(id)),
     log: (line) => log.push(line),
     fetch: c.options.fetch,
   });

@@ -27,6 +27,7 @@ const de = {
   noTotpSecret: "Kein TOTP-Geheimnis am Konto hinterlegt",
   totpNotBase32: "TOTP-Geheimnis ist kein Base32",
   mailCodeRead: "Code aus dem Postfach gelesen",
+  mailbox: (message: string) => `Postfach: ${message}`,
 };
 
 export type RunTexts = typeof de;
@@ -53,6 +54,7 @@ const en: RunTexts = {
   noTotpSecret: "No TOTP secret stored on the account",
   totpNotBase32: "TOTP secret is not Base32",
   mailCodeRead: "Code read from the mailbox",
+  mailbox: (message) => `Mailbox: ${message}`,
 };
 
 /** Die Texte für ein Rezept, aus der Sprache, mit der sich sein Browser meldet */
