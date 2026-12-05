@@ -61,8 +61,9 @@ export function listDeliveries(
 export async function retryDelivery(c: Ctx, id: string) {
   const { db, iso } = c;
   const row = db.select().from(deliveries).where(eq(deliveries.id, id)).get();
-  if (!row) throw new ServiceError(404, "Zustellung nicht gefunden");
-  if (row.status === "sent") throw new ServiceError(409, "Schon zugestellt");
+  if (!row) throw new ServiceError(404, "delivery_not_found", "Zustellung nicht gefunden");
+  if (row.status === "sent")
+    throw new ServiceError(409, "delivery_already_sent", "Schon zugestellt");
   db.update(deliveries)
     .set({ status: "pending", nextAttemptAt: iso() })
     .where(eq(deliveries.id, id))

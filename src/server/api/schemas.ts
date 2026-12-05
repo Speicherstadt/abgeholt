@@ -2,7 +2,17 @@
 import { z } from "@hono/zod-openapi";
 
 const ErrorBody = z
-  .object({ error: z.object({ code: z.string(), message: z.string() }) })
+  .object({
+    error: z.object({
+      code: z.string(),
+      message: z.string(),
+      /** Code der Meldung, den die Oberfläche übersetzt (service/error-codes.ts) */
+      messageCode: z.string().optional(),
+      params: z.record(z.string(), z.union([z.string(), z.number()])).optional(),
+      /** Rohe Antwort eines fremden Systems */
+      detail: z.string().optional(),
+    }),
+  })
   .openapi("Error");
 
 const RunError = z.object({

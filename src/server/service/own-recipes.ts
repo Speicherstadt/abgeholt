@@ -45,7 +45,11 @@ export async function loadOwnRecipes(c: Ctx) {
 
 function checkId(id: string) {
   if (!ID_PATTERN.test(id))
-    throw new ServiceError(400, "Kennung: Kleinbuchstaben, Ziffern und -, etwa stadtwerke-ulm-de");
+    throw new ServiceError(
+      400,
+      "recipe_id_invalid",
+      "Kennung: Kleinbuchstaben, Ziffern und -, etwa stadtwerke-ulm-de",
+    );
 }
 
 /**
@@ -63,7 +67,10 @@ export async function getRecipeSource(c: Ctx, id: string) {
       readme: await readFile(join(folder, "README.md"), "utf8").catch(() => null),
     };
   }
-  if (!c.builtIn.has(id)) throw new ServiceError(404, `Kein Rezept „${id}“`);
+  if (!c.builtIn.has(id))
+    throw new ServiceError(404, "recipe_not_found", `Kein Rezept „${id}“`, {
+      params: { id },
+    });
   const embedded = getEmbedded()?.recipes.find((r) => r.id === id);
   const folder = resolve(c.options.recipesDir ?? "recipes", recipePathFromId(id));
   return {
@@ -85,7 +92,8 @@ export async function saveOwnRecipe(
   input: { id: string; source: string; readme?: string | null },
 ) {
   checkId(input.id);
-  if (input.source.length > 200_000) throw new ServiceError(400, "recipe.ts ist zu groß");
+  if (input.source.length > 200_000)
+    throw new ServiceError(400, "recipe_source_too_large", "recipe.ts ist zu groß");
   const folder = join(ownRecipesDir(c), input.id);
   const previous = await readFiles(folder);
   await mkdir(folder, { recursive: true });
@@ -121,7 +129,9 @@ async function restoreFiles(folder: string, previous: Awaited<ReturnType<typeof 
 export async function deleteOwnRecipe(c: Ctx, id: string) {
   checkId(id);
   if (!c.state.own.has(id) && !c.state.ownErrors.some((e) => e.id === id))
-    throw new ServiceError(404, `Kein eigenes Rezept „${id}“`);
+    throw new ServiceError(404, "own_recipe_not_found", `Kein eigenes Rezept „${id}“`, {
+      params: { id },
+    });
   await rm(join(ownRecipesDir(c), id), { recursive: true, force: true });
   await loadOwnRecipes(c);
 }

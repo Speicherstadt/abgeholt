@@ -49,7 +49,8 @@ function serverFor(stored: Stored, mailboxHost: string | undefined) {
 /** Der Zugang zum Senden mit Benutzer und Passwort; wirft, wenn er fehlt. */
 export async function resolveSmtp(c: Ctx): Promise<SmtpSettings> {
   const stored = await loadStored(c);
-  if (!stored) throw new ServiceError(400, "Versand per E-Mail ist nicht eingerichtet");
+  if (!stored)
+    throw new ServiceError(400, "smtp_not_configured", "Versand per E-Mail ist nicht eingerichtet");
   if (stored.source === "own") {
     const { host, port, user, password } = stored;
     return { host, port, user, password };
@@ -58,12 +59,17 @@ export async function resolveSmtp(c: Ctx): Promise<SmtpSettings> {
   if (!mailbox) {
     throw new ServiceError(
       400,
+      "smtp_mailbox_missing",
       "Der Versand nutzt den Zugang des Postfachs für Einmalcodes, aber es ist keins eingerichtet",
     );
   }
   const { host, port } = serverFor(stored, mailbox.host);
   if (!host || !port) {
-    throw new ServiceError(400, "Server zum Senden fehlt: Trag ihn unter Weitergabe ein");
+    throw new ServiceError(
+      400,
+      "smtp_server_missing",
+      "Server zum Senden fehlt: Trag ihn unter Weitergabe ein",
+    );
   }
   return { host, port, user: mailbox.user, password: mailbox.password };
 }
@@ -74,6 +80,7 @@ export function senderFor(smtp: SmtpSettings, from: string | null | undefined): 
   if (!isAddress(sender)) {
     throw new ServiceError(
       400,
+      "smtp_sender_missing",
       "Kein Absender: Der Benutzer des Zugangs ist keine E-Mail-Adresse; trag am Ziel einen Absender ein",
     );
   }
@@ -120,22 +127,28 @@ export async function saveSmtpSettings(c: Ctx, input: SmtpInput) {
   let value: Record<string, string>;
   if (input.source === "mailbox") {
     const mailbox = await loadMailSettings(c);
-    if (!mailbox) throw new ServiceError(400, "Erst das Postfach für Einmalcodes einrichten");
+    if (!mailbox)
+      throw new ServiceError(
+        400,
+        "smtp_mailbox_required",
+        "Erst das Postfach für Einmalcodes einrichten",
+      );
     // Mit Vorlage folgt der Server dem Postfach; ohne Vorlage braucht es einen eigenen
     if (!smtpPresetFor(mailbox.host) && (!base.host || !base.port)) {
       throw new ServiceError(
         400,
+        "smtp_server_port_missing",
         "Server zum Senden fehlt: Trag Server und Port deines Anbieters ein",
       );
     }
     value = base;
   } else {
     const user = input.user.trim();
-    if (!base.host) throw new ServiceError(400, "Server fehlt");
-    if (!user) throw new ServiceError(400, "Benutzer fehlt");
+    if (!base.host) throw new ServiceError(400, "smtp_host_missing", "Server fehlt");
+    if (!user) throw new ServiceError(400, "smtp_user_missing", "Benutzer fehlt");
     const current = await loadStored(c);
     const password = input.password || (current?.source === "own" ? current.password : "");
-    if (!password) throw new ServiceError(400, "Passwort fehlt");
+    if (!password) throw new ServiceError(400, "smtp_password_missing", "Passwort fehlt");
     value = { ...base, user, password };
   }
   const valueCiphertext = await cipher.encrypt(value);
@@ -161,6 +174,7 @@ export async function testSmtp(c: Ctx) {
     subject: "Abgeholt: Testmail / test email",
     text: "Der Versand per E-Mail funktioniert.\n\nSending by email works.\n",
   });
-  if (!result.ok) throw new ServiceError(400, result.error);
+  if (!result.ok)
+    throw new ServiceError(400, "smtp_test_failed", result.error, { detail: result.error });
   return { to };
 }

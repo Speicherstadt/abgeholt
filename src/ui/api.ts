@@ -1,5 +1,6 @@
 /** Aufrufe der eigenen REST-API; die Typen kommen aus dem Server, damit beide Seiten passen. */
 import type { Service } from "../server/service.ts";
+import type { ErrorText } from "./errors.ts";
 import { getLocale } from "./paraglide/runtime.js";
 
 export type Recipe = ReturnType<Service["listRecipes"]>[number];
@@ -25,7 +26,13 @@ export type SmtpSettings = NonNullable<Awaited<ReturnType<Service["getSmtpSettin
 /** Vorlage eines Anbieters: Server zum Abholen der Codes (IMAP) und zum Senden (SMTP) */
 export type MailPreset = { host: string; port: number; smtp: { host: string; port: number } };
 
-class ApiError extends Error {}
+/** Fehler einer Antwort der API; Code, Werte und rohe Antwort übersetzt errorText (errors.ts) */
+class ApiError extends Error {
+  constructor(body: { message: string } & ErrorText) {
+    super(body.message);
+    Object.assign(this, body);
+  }
+}
 
 /** Die Demo (Build mit VITE_DEMO=1) beantwortet die Aufrufe im Browser; main.tsx lädt sie vor dem Start */
 type Demo = typeof import("./demo/api.ts");
@@ -43,8 +50,14 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   if (response.status === 204) return undefined as T;
-  const data = (await response.json().catch(() => null)) as { error?: { message: string } } | null;
-  if (!response.ok) throw new ApiError(data?.error?.message ?? `HTTP ${response.status}`);
+  const data = (await response.json().catch(() => null)) as {
+    error?: { message: string } & ErrorText;
+  } | null;
+  if (!response.ok)
+    throw new ApiError({
+      ...data?.error,
+      message: data?.error?.message ?? `HTTP ${response.status}`,
+    });
   return data as T;
 }
 

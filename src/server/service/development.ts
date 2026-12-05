@@ -73,7 +73,11 @@ async function savePortalSession(c: Ctx, id: string, session: Session) {
 
 const checkId = (id: string) => {
   if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(id))
-    throw new ServiceError(400, "Kennung: Kleinbuchstaben, Ziffern und -, etwa stadtwerke-ulm-de");
+    throw new ServiceError(
+      400,
+      "recipe_id_invalid",
+      "Kennung: Kleinbuchstaben, Ziffern und -, etwa stadtwerke-ulm-de",
+    );
 };
 
 function portalOrThrow(c: Ctx, id: string): Portal {
@@ -81,7 +85,9 @@ function portalOrThrow(c: Ctx, id: string): Portal {
   if (!portal)
     throw new ServiceError(
       409,
+      "portal_not_open",
       `Kein Fenster für „${id}“ offen; zuerst portal_open (oder es wurde geschlossen)`,
+      { params: { id } },
     );
   return portal;
 }
@@ -89,7 +95,8 @@ function portalOrThrow(c: Ctx, id: string): Portal {
 /** Öffnet das Portal sichtbar (oder geht im offenen Fenster zur Adresse); anmelden tut sich der Mensch selbst */
 export async function openPortal(c: Ctx, id: string, url: string) {
   checkId(id);
-  if (!/^https:\/\//.test(url)) throw new ServiceError(400, "Adresse muss mit https:// beginnen");
+  if (!/^https:\/\//.test(url))
+    throw new ServiceError(400, "portal_url_not_https", "Adresse muss mit https:// beginnen");
   const existing = openPortals(c).get(id);
   if (existing && !existing.page.isClosed()) {
     await existing.page.goto(url).catch(() => {});
@@ -163,7 +170,11 @@ export async function readPortalResponse(c: Ctx, id: string, url: string) {
     portal.responses.get(url) ??
     [...portal.responses.entries()].reverse().find(([u]) => u.includes(url))?.[1];
   if (!response)
-    throw new ServiceError(404, "Keine solche Antwort; portal_network zeigt die Adressen");
+    throw new ServiceError(
+      404,
+      "portal_response_not_found",
+      "Keine solche Antwort; portal_network zeigt die Adressen",
+    );
   const contentType = response.headers()["content-type"] ?? "";
   const base = { url: response.url(), status: response.status(), contentType };
   if (!/json|text|html|xml|javascript/.test(contentType))
@@ -203,20 +214,27 @@ export async function testRecipe(
   const loaded = c.recipes.get(id);
   if (!loaded) {
     const loadError = c.state.ownErrors.find((e) => e.id === id);
-    throw new ServiceError(
-      400,
-      loadError
-        ? `Rezept lädt nicht: ${loadError.message}`
-        : `Kein Rezept „${id}“; zuerst recipe_save`,
-    );
+    if (loadError)
+      throw new ServiceError(400, "recipe_load_failed", `Rezept lädt nicht: ${loadError.message}`, {
+        detail: loadError.message,
+      });
+    throw new ServiceError(400, "recipe_not_saved", `Kein Rezept „${id}“; zuerst recipe_save`, {
+      params: { id },
+    });
   }
   const recipe = loaded.recipe;
   const account = input.accountId ? accountRow(c, input.accountId) : null;
   if (account && account.recipeId !== id)
-    throw new ServiceError(400, `Das Konto nutzt das Rezept „${account.recipeId}“, nicht „${id}“`);
+    throw new ServiceError(
+      400,
+      "recipe_account_mismatch",
+      `Das Konto nutzt das Rezept „${account.recipeId}“, nicht „${id}“`,
+      { params: { accountRecipe: account.recipeId, id } },
+    );
   if (!account && (recipe.secrets ?? []).length > 0)
     throw new ServiceError(
       400,
+      "recipe_needs_account_secrets",
       "Das Rezept braucht Geheimnisse (Token …): in Abgeholt ein Konto damit anlegen, die Werte dort eintragen und den Test mit diesem Konto wiederholen",
     );
 

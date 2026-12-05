@@ -109,7 +109,10 @@ async function loadTestRun(c: Ctx, id: string): Promise<TestRun | null> {
 
 /** Was vor dem Einreichen zu sehen ist: Funde, Testlauf des aktuellen Stands, Titel, laufende Einreichung */
 export async function getSubmission(c: Ctx, id: string) {
-  if (!c.state.own.has(id)) throw new ServiceError(404, `Kein eigenes Rezept „${id}“`);
+  if (!c.state.own.has(id))
+    throw new ServiceError(404, "own_recipe_not_found", `Kein eigenes Rezept „${id}“`, {
+      params: { id },
+    });
   const { source, readme } = await getRecipeSource(c, id);
   const numbers = c.db
     .select({ n: invoices.invoiceId })
@@ -146,20 +149,26 @@ function titleFor(c: Ctx, id: string) {
 export async function startSubmission(c: Ctx, id: string, input: { findingsReviewed: boolean }) {
   const overview = await getSubmission(c, id);
   if (!overview.readme)
-    throw new ServiceError(400, "Zum Einreichen braucht das Rezept eine README.md");
+    throw new ServiceError(
+      400,
+      "submission_readme_missing",
+      "Zum Einreichen braucht das Rezept eine README.md",
+    );
   if (!overview.testRun)
     throw new ServiceError(
       400,
+      "submission_test_missing",
       "Erst testen: Der aktuelle Stand des Rezepts hat keinen bestandenen Testlauf",
     );
   if (overview.findings.length > 0 && !input.findingsReviewed)
     throw new ServiceError(
       400,
+      "submission_findings_unconfirmed",
       "Erst die Funde prüfen und bestätigen, dass es keine persönlichen Daten sind",
     );
   const pending = overview.state;
   if (pending && (pending.status === "code" || pending.status === "running"))
-    throw new ServiceError(409, "Das Rezept wird schon eingereicht");
+    throw new ServiceError(409, "submission_running", "Das Rezept wird schon eingereicht");
 
   const f = c.options.fetch ?? fetch;
   const response = await f("https://github.com/login/device/code", {
@@ -175,7 +184,12 @@ export async function startSubmission(c: Ctx, id: string, input: { findingsRevie
     interval?: number;
   } | null;
   if (!response.ok || !device?.device_code || !device.user_code)
-    throw new ServiceError(400, `GitHub hat keinen Code geliefert (HTTP ${response.status})`);
+    throw new ServiceError(
+      400,
+      "submission_github_no_code",
+      `GitHub hat keinen Code geliefert (HTTP ${response.status})`,
+      { params: { status: response.status } },
+    );
   const expiresAt = new Date(c.now().getTime() + (device.expires_in ?? 900) * 1000);
   submissions(c).set(id, {
     status: "code",

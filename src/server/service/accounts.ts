@@ -51,7 +51,7 @@ export async function listAccounts(c: Ctx) {
 export function accountRow(c: Ctx, id: string) {
   const { db } = c;
   const row = db.select().from(accounts).where(eq(accounts.id, id)).get();
-  if (!row) throw new ServiceError(404, "Konto nicht gefunden");
+  if (!row) throw new ServiceError(404, "account_not_found", "Konto nicht gefunden");
   return row;
 }
 
@@ -116,15 +116,17 @@ export async function updateAccount(
 export function deleteAccount(c: Ctx, id: string) {
   const { db } = c;
   const { running, logins } = c.state;
-  if (running.has(id)) throw new ServiceError(409, "Für dieses Konto läuft gerade ein Abruf");
+  if (running.has(id))
+    throw new ServiceError(409, "run_in_progress", "Für dieses Konto läuft gerade ein Abruf");
   if (logins.get(id)?.status === "open")
-    throw new ServiceError(409, "Das Login-Fenster ist noch offen");
+    throw new ServiceError(409, "login_window_open", "Das Login-Fenster ist noch offen");
   const deleted = db
     .delete(accounts)
     .where(eq(accounts.id, id))
     .returning({ id: accounts.id })
     .all();
-  if (deleted.length === 0) throw new ServiceError(404, "Konto nicht gefunden");
+  if (deleted.length === 0)
+    throw new ServiceError(404, "account_not_found", "Konto nicht gefunden");
 }
 
 export async function saveSession(c: Ctx, accountId: string, session: Session) {
@@ -153,7 +155,7 @@ export async function importSession(c: Ctx, accountId: string, session: Session)
   const { recipeOrThrow } = c;
   const row = accountRow(c, accountId);
   if (recipeOrThrow(row.recipeId).kind !== "browser") {
-    throw new ServiceError(400, "Nur Browser-Rezepte haben eine Sitzung");
+    throw new ServiceError(400, "session_browser_only", "Nur Browser-Rezepte haben eine Sitzung");
   }
   await saveSession(c, accountId, session);
   return getAccount(c, accountId);
@@ -177,11 +179,15 @@ export async function startLogin(c: Ctx, accountId: string) {
   const row = accountRow(c, accountId);
   const recipe = recipeOrThrow(row.recipeId);
   if (recipe.kind !== "browser")
-    throw new ServiceError(400, "Nur Browser-Rezepte brauchen eine Anmeldung");
+    throw new ServiceError(
+      400,
+      "login_browser_only",
+      "Nur Browser-Rezepte brauchen eine Anmeldung",
+    );
   if (logins.get(accountId)?.status === "open")
-    throw new ServiceError(409, "Das Login-Fenster ist schon offen");
+    throw new ServiceError(409, "login_window_already_open", "Das Login-Fenster ist schon offen");
   if (running.has(accountId))
-    throw new ServiceError(409, "Für dieses Konto läuft gerade ein Abruf");
+    throw new ServiceError(409, "run_in_progress", "Für dieses Konto läuft gerade ein Abruf");
   const entry = { status: "open" as const, message: null, done: Promise.resolve() } as {
     status: "open" | "ok" | "cancelled" | "timeout" | "failed";
     message: string | null;
@@ -224,6 +230,7 @@ function validateTotp(secrets: Record<string, string>) {
   } catch {
     throw new ServiceError(
       400,
+      "totp_secret_invalid",
       "TOTP-Geheimnis ist ungültig (Base32 oder otpauth://-Link erwartet)",
     );
   }

@@ -1,7 +1,7 @@
 /** Postfach für Einmalcodes (verschlüsselt). Teil von createService (../service.ts). */
 import { eq } from "drizzle-orm";
 import { settings } from "../db/schema.ts";
-import { type MailSettings, testMailbox } from "../mail.ts";
+import { isMailboxAuthRefused, type MailSettings, testMailbox } from "../mail.ts";
 import { type Ctx, ServiceError } from "./context.ts";
 
 export async function loadMailSettings(c: Ctx): Promise<MailSettings | null> {
@@ -39,7 +39,7 @@ export async function saveMailSettings(
   const { db, cipher, iso } = c;
   const current = await loadMailSettings(c);
   const password = input.password || current?.password || "";
-  if (!password) throw new ServiceError(400, "Passwort fehlt");
+  if (!password) throw new ServiceError(400, "mailbox_password_missing", "Passwort fehlt");
   const value = {
     host: input.host.trim(),
     port: String(input.port),
@@ -65,10 +65,13 @@ export function deleteMailSettings(c: Ctx) {
 export async function testMail(c: Ctx) {
   const { options } = c;
   const mail = await loadMailSettings(c);
-  if (!mail) throw new ServiceError(400, "Kein Postfach hinterlegt");
+  if (!mail) throw new ServiceError(400, "mailbox_missing", "Kein Postfach hinterlegt");
   try {
     return await (options.testMailbox ?? testMailbox)(mail);
   } catch (error) {
-    throw new ServiceError(400, error instanceof Error ? error.message : String(error));
+    if (isMailboxAuthRefused(error))
+      throw new ServiceError(400, "mailbox_auth_refused", (error as Error).message);
+    const message = error instanceof Error ? error.message : String(error);
+    throw new ServiceError(400, "mailbox_test_failed", message, { detail: message });
   }
 }

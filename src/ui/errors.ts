@@ -1,0 +1,89 @@
+/**
+ * Fehlermeldungen in der Sprache der Oberfläche (Issue #80): Ein Fehler des Servers bringt neben der deutschen
+ * `message` einen Code (`messageCode`), die eingesetzten Werte (`params`) und die rohe Antwort eines fremden Systems
+ * (`detail`). Der Code wird über Paraglide übersetzt, `detail` steht unverändert dahinter. Ohne Code oder mit
+ * unbekanntem Code bleibt `message`.
+ */
+import type { ServiceErrorCode } from "../server/service/error-codes.ts";
+import { m } from "./paraglide/messages.js";
+import type { Locale } from "./paraglide/runtime.js";
+
+/** Was die API neben `code` und `message` zu einem Fehler aus Abgeholt liefert */
+export interface ErrorText {
+  messageCode?: string;
+  params?: Record<string, string | number>;
+  detail?: string;
+}
+
+type Translate = (params: never, options?: { locale?: Locale }) => string;
+
+const texts: Record<ServiceErrorCode, Translate> = {
+  account_not_found: m.error_account_not_found,
+  delivery_already_sent: m.error_delivery_already_sent,
+  delivery_not_found: m.error_delivery_not_found,
+  email_from_invalid: m.error_email_from_invalid,
+  email_subject_missing: m.error_email_subject_missing,
+  email_to_invalid: m.error_email_to_invalid,
+  fetch_all_running: m.error_fetch_all_running,
+  invoice_not_found: m.error_invoice_not_found,
+  login_browser_only: m.error_login_browser_only,
+  login_window_already_open: m.error_login_window_already_open,
+  login_window_open: m.error_login_window_open,
+  mailbox_auth_refused: m.error_mailbox_auth_refused,
+  mailbox_missing: m.error_mailbox_missing,
+  mailbox_password_missing: m.error_mailbox_password_missing,
+  mailbox_test_failed: m.error_mailbox_test_failed,
+  own_recipe_not_found: m.error_own_recipe_not_found,
+  portal_not_open: m.error_portal_not_open,
+  portal_response_not_found: m.error_portal_response_not_found,
+  portal_url_not_https: m.error_portal_url_not_https,
+  prompt_closed: m.error_prompt_closed,
+  recipe_account_mismatch: m.error_recipe_account_mismatch,
+  recipe_id_invalid: m.error_recipe_id_invalid,
+  recipe_load_failed: m.error_recipe_load_failed,
+  recipe_needs_account_secrets: m.error_recipe_needs_account_secrets,
+  recipe_not_found: m.error_recipe_not_found,
+  recipe_not_saved: m.error_recipe_not_saved,
+  recipe_source_too_large: m.error_recipe_source_too_large,
+  recipe_unknown: m.error_recipe_unknown,
+  run_in_progress: m.error_run_in_progress,
+  run_not_found: m.error_run_not_found,
+  session_browser_only: m.error_session_browser_only,
+  smtp_host_missing: m.error_smtp_host_missing,
+  smtp_mailbox_missing: m.error_smtp_mailbox_missing,
+  smtp_mailbox_required: m.error_smtp_mailbox_required,
+  smtp_not_configured: m.error_smtp_not_configured,
+  smtp_password_missing: m.error_smtp_password_missing,
+  smtp_sender_missing: m.error_smtp_sender_missing,
+  smtp_server_missing: m.error_smtp_server_missing,
+  smtp_server_port_missing: m.error_smtp_server_port_missing,
+  smtp_test_failed: m.error_smtp_test_failed,
+  smtp_user_missing: m.error_smtp_user_missing,
+  submission_findings_unconfirmed: m.error_submission_findings_unconfirmed,
+  submission_github_no_code: m.error_submission_github_no_code,
+  submission_readme_missing: m.error_submission_readme_missing,
+  submission_running: m.error_submission_running,
+  submission_test_missing: m.error_submission_test_missing,
+  target_field_not_applicable: m.error_target_field_not_applicable,
+  target_not_found: m.error_target_not_found,
+  token_name_missing: m.error_token_name_missing,
+  token_not_found: m.error_token_not_found,
+  token_scope_missing: m.error_token_scope_missing,
+  totp_secret_invalid: m.error_totp_secret_invalid,
+  webhook_unknown_placeholders: m.error_webhook_unknown_placeholders,
+  webhook_url_invalid: m.error_webhook_url_invalid,
+  webhook_url_protocol: m.error_webhook_url_protocol,
+};
+
+/** Text eines Fehlers für die Anzeige; `locale` nur für Tests, sonst die Sprache der Oberfläche */
+export function errorText(error: unknown, locale?: Locale): string {
+  if (!(error instanceof Error)) return String(error);
+  const { messageCode, params, detail } = error as Error & ErrorText;
+  if (!messageCode || !Object.hasOwn(texts, messageCode)) return error.message;
+  const translate = texts[messageCode as ServiceErrorCode] as (
+    params: Record<string, string | number>,
+    options?: { locale?: Locale },
+  ) => string;
+  const text = translate(params ?? {}, locale ? { locale } : {});
+  return detail ? `${text}: ${detail}` : text;
+}

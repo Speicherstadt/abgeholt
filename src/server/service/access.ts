@@ -93,9 +93,10 @@ export async function setAccessEnabled(c: Ctx, enabled: boolean) {
 /** Neues Token; der Klartext steht nur in dieser Antwort */
 export async function createAccessToken(c: Ctx, input: { name: string; scopes: TokenScope[] }) {
   const name = input.name.trim();
-  if (!name) throw new ServiceError(400, "Name fehlt");
+  if (!name) throw new ServiceError(400, "token_name_missing", "Name fehlt");
   const scopes = TOKEN_SCOPES.filter((s) => input.scopes.includes(s));
-  if (scopes.length === 0) throw new ServiceError(400, "Mindestens ein Recht wählen");
+  if (scopes.length === 0)
+    throw new ServiceError(400, "token_scope_missing", "Mindestens ein Recht wählen");
   const token = `${TOKEN_PREFIX}${randomBytes(32).toString("base64url")}`;
   const entry: Token = {
     id: crypto.randomUUID(),
@@ -115,7 +116,7 @@ export async function createAccessToken(c: Ctx, input: { name: string; scopes: T
 export async function revokeAccessToken(c: Ctx, id: string) {
   const z = await load(c);
   const t = z.tokens.find((x) => x.id === id);
-  if (!t) throw new ServiceError(404, "Token nicht gefunden");
+  if (!t) throw new ServiceError(404, "token_not_found", "Token nicht gefunden");
   t.revokedAt ??= c.iso();
   await save(c, z);
 }

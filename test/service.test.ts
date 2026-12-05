@@ -6,8 +6,9 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { defineApiRecipe } from "../src/recipe/contract.ts";
 import { openDb } from "../src/server/db/index.ts";
+import { mailboxAuthRefused } from "../src/server/mail.ts";
 import { loadCipher } from "../src/server/secrets.ts";
-import { createService, retryDelaysMs, type Service } from "../src/server/service.ts";
+import { createService, retryDelaysMs, type Service, ServiceError } from "../src/server/service.ts";
 import { testDir, until } from "./helpers.ts";
 
 const pdf = (text: string) => new TextEncoder().encode(`%PDF-1.4\n% ${text}\n%%EOF\n`);
@@ -442,6 +443,34 @@ describe("Abruf und Weitergabe", () => {
       secrets: { token: "t", "login.username": "u", "login.password": "p" },
     });
     expect(account.secretNames).toEqual(["token"]);
+  });
+
+  it("Postfach-Test: abgelehnte Anmeldung mit eigenem Code, ohne Postfach mit Code", async () => {
+    await expect(service.testMail()).rejects.toMatchObject({
+      messageCode: "mailbox_missing",
+      message: "Kein Postfach hinterlegt",
+    });
+    const t = await testDir("mail-test");
+    const db = openDb(`${t.dir}/a.db`);
+    const svc = createService({
+      db,
+      dataDir: t.dir,
+      recipes: new Map(),
+      cipher: await loadCipher(t.dir),
+      testMailbox: () => Promise.reject(mailboxAuthRefused()),
+    });
+    await svc.saveMailSettings({ host: "imap.example", port: 993, user: "u", password: "p" });
+    const refused = await svc.testMail().catch((error) => error);
+    expect(refused).toBeInstanceOf(ServiceError);
+    expect(refused).toMatchObject({
+      status: 400,
+      messageCode: "mailbox_auth_refused",
+      message: "Anmeldung am Postfach abgelehnt",
+      params: {},
+      detail: undefined,
+    });
+    db.$client.close();
+    await t.cleanup();
   });
 
   it("weist unbekannte Platzhalter und ungültige URLs zurück", async () => {

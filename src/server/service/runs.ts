@@ -55,9 +55,10 @@ export async function startRun(c: Ctx, accountId: string, input: { since?: strin
   const { db, iso, recipeOrThrow } = c;
   const { running, logins } = c.state;
   const account = accountRow(c, accountId);
-  if (running.has(accountId)) throw new ServiceError(409, "Für dieses Konto läuft schon ein Abruf");
+  if (running.has(accountId))
+    throw new ServiceError(409, "run_in_progress", "Für dieses Konto läuft schon ein Abruf");
   if (logins.get(accountId)?.status === "open")
-    throw new ServiceError(409, "Das Login-Fenster ist noch offen");
+    throw new ServiceError(409, "login_window_open", "Das Login-Fenster ist noch offen");
   const recipe = recipeOrThrow(account.recipeId);
   const id = crypto.randomUUID();
   const since = input.since ?? defaultSince(c, account);
@@ -289,7 +290,7 @@ export function answerPrompt(c: Ctx, runId: string, input: { promptId: string; c
   const { prompts } = c.state;
   const prompt = prompts.get(runId);
   if (!prompt || prompt.id !== input.promptId)
-    throw new ServiceError(409, "Diese Frage ist nicht mehr offen");
+    throw new ServiceError(409, "prompt_closed", "Diese Frage ist nicht mehr offen");
   prompt.answer(input.code.trim());
   return getRun(c, runId);
 }
@@ -297,7 +298,7 @@ export function answerPrompt(c: Ctx, runId: string, input: { promptId: string; c
 export function getRun(c: Ctx, id: string) {
   const { db } = c;
   const row = db.select().from(runs).where(eq(runs.id, id)).get();
-  if (!row) throw new ServiceError(404, "Abruf nicht gefunden");
+  if (!row) throw new ServiceError(404, "run_not_found", "Abruf nicht gefunden");
   return runView(c, row);
 }
 
@@ -319,7 +320,7 @@ export function listRuns(c: Ctx, filter: { accountId?: string; limit?: number } 
  * gerade läuft oder ein offenes Login-Fenster hat. Gibt sofort zurück, wie viele Konten eingereiht sind.
  */
 export function startAllRuns(c: Ctx) {
-  if (c.state.batch) throw new ServiceError(409, "„Alle abrufen“ läuft schon");
+  if (c.state.batch) throw new ServiceError(409, "fetch_all_running", "„Alle abrufen“ läuft schon");
   const { running, logins } = c.state;
   const ids = c.db
     .select({ id: accounts.id })
