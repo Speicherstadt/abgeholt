@@ -475,6 +475,43 @@ describe("Zugang wie das Postfach: Server aus der Vorlage des Postfachs", () => 
         user: "ich@eigener-server.example",
         password: PASSWORD,
       });
+      // Gespeicherter Server ohne Port nach Wechsel auf Postfach ohne Vorlage: Fehler statt Port 0
+      await service.saveMailSettings({
+        host: "imap.gmail.com",
+        port: 993,
+        user: "ich@gmail.example",
+        password: PASSWORD,
+      });
+      await service.saveSmtpSettings({
+        source: "mailbox",
+        host: "smtp.eigener-server.example",
+      });
+      await service.saveMailSettings({
+        host: "imap.eigener-server.example",
+        port: 993,
+        user: "ich@eigener-server.example",
+      });
+      await expect(service.testSmtp()).rejects.toThrow("Server zum Senden fehlt");
+
+      // Eigener Zugang lehnt reine Leerzeichen in Server und Benutzer ab
+      await expect(
+        service.saveSmtpSettings({
+          source: "own",
+          host: "   ",
+          port: 587,
+          user: "ich@eigener-server.example",
+          password: PASSWORD,
+        }),
+      ).rejects.toThrow("Server fehlt");
+      await expect(
+        service.saveSmtpSettings({
+          source: "own",
+          host: "smtp.eigener-server.example",
+          port: 587,
+          user: "   ",
+          password: PASSWORD,
+        }),
+      ).rejects.toThrow("Benutzer fehlt");
     } finally {
       db.$client.close();
       await t.cleanup();

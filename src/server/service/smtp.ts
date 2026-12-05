@@ -62,7 +62,7 @@ export async function resolveSmtp(c: Ctx): Promise<SmtpSettings> {
     );
   }
   const { host, port } = serverFor(stored, mailbox.host);
-  if (!host) {
+  if (!host || !port) {
     throw new ServiceError(400, "Server zum Senden fehlt: Trag ihn unter Weitergabe ein");
   }
   return { host, port, user: mailbox.user, password: mailbox.password };
@@ -130,10 +130,13 @@ export async function saveSmtpSettings(c: Ctx, input: SmtpInput) {
     }
     value = base;
   } else {
+    const user = input.user.trim();
+    if (!base.host) throw new ServiceError(400, "Server fehlt");
+    if (!user) throw new ServiceError(400, "Benutzer fehlt");
     const current = await loadStored(c);
     const password = input.password || (current?.source === "own" ? current.password : "");
     if (!password) throw new ServiceError(400, "Passwort fehlt");
-    value = { ...base, user: input.user.trim(), password };
+    value = { ...base, user, password };
   }
   const valueCiphertext = await cipher.encrypt(value);
   db.insert(settings)
