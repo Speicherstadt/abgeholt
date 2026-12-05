@@ -1,5 +1,5 @@
 ---
-description: The recipes of Abgeholt – Cloudflare and Bitwarden via API, GitHub, Amazon.de, eBay.de, smartmobil.de, Google, Claude, AliExpress, Temu, Bambu Lab, Tesla, CHECK24 and ddownload in the browser – with requirements.
+description: The recipes of Abgeholt – Cloudflare and Bitwarden via API, GitHub, Skool, Amazon.de, eBay.de, smartmobil.de, Google, Claude, AliExpress, Temu, Bambu Lab, Tesla, CHECK24 and ddownload in the browser – with requirements.
 ---
 
 # Recipes
@@ -32,6 +32,7 @@ For accounts from any country: these recipes don't depend on the language of the
 | [Cloudflare](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/global/cloudflare) | API | Invoices of all accounts the token can see | API token with “Read billing info” (Account › Billing › Read) |
 | [GitHub](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/global/github) | Browser | Invoices from the payment history, the receipt for refunds | Login window or automatically with password and TOTP |
 | [Claude](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/global/claude) | Browser | Invoices of the Claude subscription (Pro, Max), PDF from Stripe | Login window |
+| [Skool](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/global/skool) | Browser | Invoices of paid community memberships from the payment history, printed as PDF | Login window |
 | [Bitwarden](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/global/bitwarden) | API | Invoices of the subscription | Personal API key (client_id, client_secret), no master password |
 
 ## Germany { #de }

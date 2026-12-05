@@ -12,23 +12,30 @@ import { processDueDeliveries } from "./deliveries.ts";
 import { loadMailSettings } from "./mail.ts";
 import { enqueueDeliveries } from "./webhooks.ts";
 
-function defaultSince(c: Ctx, accountId: string): string {
+type AccountRow = ReturnType<typeof accountRow>;
+
+/**
+ * Beginn eines Abrufs ohne ausdrückliches `since`: beim ersten Abruf das Startdatum des Kontos (ohne Startdatum ein
+ * Jahr zurück), danach 31 Tage vor dem letzten erfolgreichen Abruf, aber nie vor dem Startdatum.
+ */
+function defaultSince(c: Ctx, account: AccountRow): string {
   const { db, now } = c;
   const lastOk = db
     .select({ startedAt: runs.startedAt })
     .from(runs)
-    .where(and(eq(runs.accountId, accountId), eq(runs.status, "ok")))
+    .where(and(eq(runs.accountId, account.id), eq(runs.status, "ok")))
     .orderBy(desc(runs.startedAt))
     .limit(1)
     .get();
+  if (!lastOk && account.startDate) return account.startDate;
   const d = new Date(lastOk ? lastOk.startedAt : now());
   // Nach einem erfolgreichen Abruf 31 Tage zurück (Rechnungen erscheinen manchmal verspätet),
   // beim ersten Abruf ein Jahr; schon Abgeholtes überspringt der Abruf ohnehin
   d.setUTCDate(d.getUTCDate() - (lastOk ? 31 : 365));
-  return d.toISOString().slice(0, 10);
+  const since = d.toISOString().slice(0, 10);
+  return account.startDate && account.startDate > since ? account.startDate : since;
 }
 
-type AccountRow = ReturnType<typeof accountRow>;
 type Recipe = ReturnType<Ctx["recipeOrThrow"]>;
 type ExecuteOptions = Parameters<typeof executeRecipe>[0];
 type ExecuteResult = Awaited<ReturnType<typeof executeRecipe>>;
@@ -53,7 +60,7 @@ export async function startRun(c: Ctx, accountId: string, input: { since?: strin
     throw new ServiceError(409, "Das Login-Fenster ist noch offen");
   const recipe = recipeOrThrow(account.recipeId);
   const id = crypto.randomUUID();
-  const since = input.since ?? defaultSince(c, accountId);
+  const since = input.since ?? defaultSince(c, account);
   db.insert(runs)
     .values({
       id,

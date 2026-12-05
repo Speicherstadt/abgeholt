@@ -203,6 +203,7 @@ export function initialState(): DemoState {
       // Die Sitzung des Handyvertrags ist älter als der Abruf: nächster Schritt „Anmelden“
       sessionSavedAt:
         sample.recipe === "cloudflare" ? null : daysAgo(sample.recipe === "smartmobil-de" ? 40 : 2),
+      startDate: isoDaysAgo(425),
       login: null,
       createdAt: daysAgo(60),
       lastRunId: runId,

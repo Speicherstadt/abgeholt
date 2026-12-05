@@ -7,7 +7,7 @@
  */
 import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
-import { recipePathFromId, toRepoRecipeSource } from "../../recipe/recipe-path.ts";
+import { countryOfRecipe, recipePathFromId, toRepoRecipeSource } from "../../recipe/recipe-path.ts";
 import { invoices, settings } from "../db/schema.ts";
 import { type Ctx, ServiceError } from "./context.ts";
 import { getRecipeSource } from "./own-recipes.ts";
@@ -283,6 +283,7 @@ async function submit(c: Ctx, id: string, token: string) {
   });
   setStep("Rezept hochladen");
   const folder = `recipes/${recipePathFromId(id)}`;
+  const checkedDate = (overview.testRun?.at ?? c.iso()).slice(0, 10);
   const tree = await gh<{ sha: string }>("POST", `/repos/${fork}/git/trees`, {
     base_tree: baseCommit.tree.sha,
     tree: [
@@ -290,9 +291,14 @@ async function submit(c: Ctx, id: string, token: string) {
         path: `${folder}/recipe.ts`,
         mode: "100644",
         type: "blob",
-        content: toRepoRecipeSource(source),
+        content: ensureTrailingNewline(toRepoRecipeSource(source)),
       },
-      { path: `${folder}/README.md`, mode: "100644", type: "blob", content: readme ?? "" },
+      {
+        path: `${folder}/README.md`,
+        mode: "100644",
+        type: "blob",
+        content: prepareReadmeForRepo(readme ?? "", id, checkedDate),
+      },
     ],
   });
   const commit = await gh<{ sha: string }>("POST", `/repos/${fork}/git/commits`, {
@@ -310,6 +316,28 @@ async function submit(c: Ctx, id: string, token: string) {
     maintainer_can_modify: true,
   });
   submissions(c).set(id, { status: "done", pr: pr.html_url });
+}
+
+const ensureTrailingNewline = (text: string) => (text.endsWith("\n") ? text : `${text}\n`);
+
+/** Pflichtzeile am Ende der README je Land (wie test/recipe-readmes.test.ts) */
+const CHECKED_LABEL: Record<string, { label: string; pattern: RegExp }> = {
+  de: { label: "Zuletzt geprüft", pattern: /^Zuletzt geprüft: \d{4}-\d{2}-\d{2}$/ },
+  global: { label: "Last checked", pattern: /^Last checked: \d{4}-\d{2}-\d{2}$/ },
+};
+
+/**
+ * Ergänzt die README für das Repo um die „Zuletzt geprüft:“- bzw. „Last checked:“-Zeile (falls sie für das Land fehlt)
+ * und einen abschließenden Zeilenumbruch.
+ */
+export function prepareReadmeForRepo(readme: string, id: string, date: string): string {
+  const trimmed = readme.trimEnd();
+  const group = countryOfRecipe(id) ?? "global";
+  const spec = CHECKED_LABEL[group];
+  if (!spec) return ensureTrailingNewline(trimmed);
+  const lastLine = trimmed.split("\n").at(-1) ?? "";
+  if (spec.pattern.test(lastLine)) return ensureTrailingNewline(trimmed);
+  return `${trimmed}\n\n${spec.label}: ${date}\n`;
 }
 
 function prBody(overview: Awaited<ReturnType<typeof getSubmission>>) {

@@ -1,0 +1,1 @@
+ALTER TABLE `accounts` ADD `start_date` text;

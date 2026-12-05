@@ -61,6 +61,12 @@ export const Account = z
     name: z.string(),
     secretNames: z.array(z.string()),
     sessionSavedAt: z.string().nullable(),
+    startDate: z
+      .string()
+      .nullable()
+      .describe(
+        "Erster Tag, ab dem Abrufe ohne since Rechnungen holen (YYYY-MM-DD); null: ein Jahr vor dem ersten Abruf",
+      ),
     login: z
       .object({
         status: z.enum(["open", "ok", "cancelled", "timeout", "failed"]),
@@ -84,6 +90,13 @@ export const AccountCreate = z
     recipeId: z.string(),
     name: z.string().min(1).max(100),
     secrets,
+    startDate: z
+      .string()
+      .date()
+      .optional()
+      .describe(
+        "Erster Tag, ab dem Rechnungen geholt werden (YYYY-MM-DD); später nicht änderbar. Ohne: ein Jahr vor dem ersten Abruf",
+      ),
   })
   .strict()
   .openapi("AccountCreate");

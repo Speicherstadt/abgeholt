@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "2de3a104-b367-48c9-9907-50659ebf389f",
+  "id": "1f2bcef2-f55c-4750-b86c-007d6cea8e5d",
   "prevId": "16a19c16-848a-4fb1-b485-4d24cf816720",
   "tables": {
     "accounts": {
@@ -44,6 +44,13 @@
         },
         "session_saved_at": {
           "name": "session_saved_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "start_date": {
+          "name": "start_date",
           "type": "text",
           "primaryKey": false,
           "notNull": false,
@@ -517,14 +524,6 @@
           "notNull": true,
           "autoincrement": false
         },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "'webhook'"
-        },
         "url": {
           "name": "url",
           "type": "text",
@@ -554,34 +553,6 @@
           "notNull": true,
           "autoincrement": false,
           "default": "'{}'"
-        },
-        "email_to": {
-          "name": "email_to",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "email_subject": {
-          "name": "email_subject",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "email_text": {
-          "name": "email_text",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "email_from": {
-          "name": "email_from",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
         },
         "enabled": {
           "name": "enabled",

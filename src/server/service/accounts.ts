@@ -34,6 +34,8 @@ async function accountView(c: Ctx, row: typeof accounts.$inferSelect) {
     secretNames: Object.keys(secrets).filter((k) => secrets[k]),
     /** Browser-Rezepte: gespeicherte Sitzung und wann */
     sessionSavedAt: row.sessionSavedAt,
+    /** Erster Tag, ab dem Rechnungen geholt werden; null bei älteren Konten (dann ein Jahr zurück) */
+    startDate: row.startDate,
     login: login ? { status: login.status, message: login.message } : null,
     createdAt: row.createdAt,
     lastRun: lastRun ? runView(c, lastRun) : null,
@@ -63,6 +65,8 @@ export async function createAccount(
     recipeId: string;
     name: string;
     secrets?: Record<string, string>;
+    /** YYYY-MM-DD; lässt sich danach nicht mehr ändern */
+    startDate?: string;
   },
 ) {
   const { db, cipher, recipeOrThrow } = c;
@@ -76,6 +80,7 @@ export async function createAccount(
       recipeId: recipe.id,
       name: input.name,
       secretsCiphertext: await cipher.encrypt(secrets),
+      startDate: input.startDate ?? null,
     })
     .run();
   return getAccount(c, id);
