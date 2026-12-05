@@ -8,6 +8,7 @@ import type { runs } from "../db/schema.ts";
 import type { MailSettings } from "../mail.ts";
 import type { Cipher } from "../secrets.ts";
 import type { sendMail } from "../smtp.ts";
+import type { ServiceErrorCode } from "./error-codes.ts";
 
 /** Wartezeit vor dem n-ten Wiederholungsversuch; danach gilt die Zustellung als gescheitert. */
 export const retryDelaysMs = [
@@ -19,12 +20,22 @@ export const retryDelaysMs = [
   24 * 3600_000,
 ];
 
+/**
+ * Fehler eines Ablaufs mit HTTP-Status, Code (Liste in error-codes.ts) und deutscher Meldung. `params` sind die in
+ * die Meldung eingesetzten Werte, `detail` die rohe Antwort eines fremden Systems; die Oberfläche übersetzt den Code.
+ */
 export class ServiceError extends Error {
+  readonly params: Record<string, string | number>;
+  readonly detail: string | undefined;
   constructor(
     readonly status: 400 | 404 | 409,
+    readonly messageCode: ServiceErrorCode,
     message: string,
+    extra: { params?: Record<string, string | number>; detail?: string } = {},
   ) {
     super(message);
+    this.params = extra.params ?? {};
+    this.detail = extra.detail;
   }
 }
 
@@ -97,7 +108,10 @@ export function createContext(options: ServiceOptions) {
     },
     recipeOrThrow(id: string) {
       const loaded = recipes.get(id);
-      if (!loaded) throw new ServiceError(400, `Unbekanntes Rezept „${id}“`);
+      if (!loaded)
+        throw new ServiceError(400, "recipe_unknown", `Unbekanntes Rezept „${id}“`, {
+          params: { id },
+        });
       return loaded.recipe;
     },
   };

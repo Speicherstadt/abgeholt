@@ -28,7 +28,8 @@ export function createApi(service: Service) {
   api.onError((error, c) => {
     if (error instanceof ServiceError) {
       const code = { 400: "validation_failed", 404: "not_found", 409: "conflict" }[error.status];
-      return c.json({ error: { code, message: error.message } }, error.status);
+      const { message, messageCode, params, detail } = error;
+      return c.json({ error: { code, message, messageCode, params, detail } }, error.status);
     }
     if (error instanceof SyntaxError) {
       return c.json({ error: { code: "invalid_json", message: "Kein gültiges JSON" } }, 400);

@@ -31,9 +31,12 @@ const EMAIL_FIELDS = ["to", "subject", "text", "from"] as const;
 function rejectPlaceholders(texts: string[]) {
   const unknown = [...new Set(texts.flatMap(unknownPlaceholders))];
   if (unknown.length > 0) {
+    const placeholders = unknown.map((u) => `{{${u}}}`).join(", ");
     throw new ServiceError(
       400,
-      `Unbekannte Platzhalter: ${unknown.map((u) => `{{${u}}}`).join(", ")}`,
+      "webhook_unknown_placeholders",
+      `Unbekannte Platzhalter: ${placeholders}`,
+      { params: { placeholders } },
     );
   }
 }
@@ -43,7 +46,15 @@ function rejectForeign(kind: "webhook" | "email", input: object) {
   const foreign = (kind === "email" ? WEBHOOK_FIELDS : EMAIL_FIELDS).filter((f) => f in input);
   if (foreign.length > 0) {
     const label = kind === "email" ? "E-Mail-Ziel" : "Webhook";
-    throw new ServiceError(400, `Gilt nicht für ein ${label}: ${foreign.join(", ")}`);
+    const fields = foreign.join(", ");
+    throw new ServiceError(
+      400,
+      "target_field_not_applicable",
+      `Gilt nicht für ein ${label}: ${fields}`,
+      {
+        params: { kind, fields },
+      },
+    );
   }
 }
 
@@ -58,23 +69,27 @@ function validateWebhook(input: Partial<WebhookFields>) {
     try {
       parsed = new URL(input.url.replace(/\{\{[^}]*\}\}/g, "x"));
     } catch {
-      throw new ServiceError(400, "URL ist ungültig");
+      throw new ServiceError(400, "webhook_url_invalid", "URL ist ungültig");
     }
     if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
-      throw new ServiceError(400, "URL muss mit http:// oder https:// beginnen");
+      throw new ServiceError(
+        400,
+        "webhook_url_protocol",
+        "URL muss mit http:// oder https:// beginnen",
+      );
     }
   }
 }
 
 function validateEmail(input: Partial<EmailFields>) {
   if (input.to !== undefined && !isAddress(input.to.trim())) {
-    throw new ServiceError(400, "Empfänger ist keine E-Mail-Adresse");
+    throw new ServiceError(400, "email_to_invalid", "Empfänger ist keine E-Mail-Adresse");
   }
   if (input.subject !== undefined && !input.subject.trim()) {
-    throw new ServiceError(400, "Betreff fehlt");
+    throw new ServiceError(400, "email_subject_missing", "Betreff fehlt");
   }
   if (input.from?.trim() && !isAddress(input.from.trim())) {
-    throw new ServiceError(400, "Absender ist keine E-Mail-Adresse");
+    throw new ServiceError(400, "email_from_invalid", "Absender ist keine E-Mail-Adresse");
   }
   rejectPlaceholders([input.subject ?? "", input.text ?? ""]);
 }
@@ -136,7 +151,7 @@ export async function listWebhooks(c: Ctx) {
 
 function rowOrThrow(c: Ctx, id: string) {
   const row = c.db.select().from(webhooks).where(eq(webhooks.id, id)).get();
-  if (!row) throw new ServiceError(404, "Ziel nicht gefunden");
+  if (!row) throw new ServiceError(404, "target_not_found", "Ziel nicht gefunden");
   return row;
 }
 
@@ -217,7 +232,7 @@ export function deleteWebhook(c: Ctx, id: string) {
     .where(eq(webhooks.id, id))
     .returning({ id: webhooks.id })
     .all();
-  if (deleted.length === 0) throw new ServiceError(404, "Ziel nicht gefunden");
+  if (deleted.length === 0) throw new ServiceError(404, "target_not_found", "Ziel nicht gefunden");
 }
 
 /** Neue Rechnung: eine Zustellung je eingeschaltetem Ziel, gleich welcher Art. */

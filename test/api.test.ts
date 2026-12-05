@@ -95,6 +95,82 @@ describe("REST", () => {
     expect((await call("POST", "/accounts", { recipeId: "cloudflare" })).status).toBe(400);
   });
 
+  it("Fehler aus Abgeholt mit Code, Werten und roher Antwort neben der deutschen Meldung", async () => {
+    expect(await call("GET", "/accounts/unbekannt")).toEqual({
+      status: 404,
+      json: {
+        error: {
+          code: "not_found",
+          message: "Konto nicht gefunden",
+          messageCode: "account_not_found",
+          params: {},
+        },
+      },
+    });
+    expect(await call("POST", "/webhooks", { name: "F", url: "ftp://beispiel.de" })).toEqual({
+      status: 400,
+      json: {
+        error: {
+          code: "validation_failed",
+          message: "URL muss mit http:// oder https:// beginnen",
+          messageCode: "webhook_url_protocol",
+          params: {},
+        },
+      },
+    });
+    expect((await call("POST", "/recipes/gibtsnicht/test", {})).json.error).toEqual({
+      code: "validation_failed",
+      message: "Kein Rezept „gibtsnicht“; zuerst recipe_save",
+      messageCode: "recipe_not_saved",
+      params: { id: "gibtsnicht" },
+    });
+    const mailTarget = await call("POST", "/webhooks", {
+      kind: "email",
+      name: "M",
+      to: "a@example.invalid",
+      subject: "Rechnung",
+    });
+    expect(
+      (await call("PATCH", `/webhooks/${mailTarget.json.id}`, { url: "https://x" })).json.error,
+    ).toEqual({
+      code: "validation_failed",
+      message: "Gilt nicht für ein E-Mail-Ziel: url",
+      messageCode: "target_field_not_applicable",
+      params: { kind: "email", fields: "url" },
+    });
+    expect((await call("DELETE", `/webhooks/${mailTarget.json.id}`)).status).toBe(204);
+    expect((await call("DELETE", "/webhooks/unbekannt")).json.error).toEqual({
+      code: "not_found",
+      message: "Ziel nicht gefunden",
+      messageCode: "target_not_found",
+      params: {},
+    });
+    expect((await call("POST", "/settings/smtp/test")).json.error).toMatchObject({
+      message: "Versand per E-Mail ist nicht eingerichtet",
+      messageCode: "smtp_not_configured",
+    });
+    // Prüffehler der Eingabe (Zod) bleiben ohne Code
+    expect(
+      (await call("POST", "/accounts", { recipeId: "cloudflare" })).json.error,
+    ).not.toHaveProperty("messageCode");
+  });
+
+  it("Postfach-Test: andere Fehler mit allgemeinem Code und der Meldung der Bibliothek dahinter", async () => {
+    // Ein Port, an dem niemand lauscht: die Verbindung wird abgelehnt
+    const server = Bun.listen({ hostname: "127.0.0.1", port: 0, socket: { data() {} } });
+    const port = server.port;
+    server.stop(true);
+    await call("PUT", "/settings/mail", { host: "127.0.0.1", port, user: "u", password: "p" });
+    const tested = await call("POST", "/settings/mail/test");
+    expect(tested.status).toBe(400);
+    const { error } = tested.json;
+    expect(error).toMatchObject({ code: "validation_failed", messageCode: "mailbox_test_failed" });
+    expect(error.detail).toContain("ECONNREFUSED");
+    // Die Meldung bleibt die der Bibliothek, wie bisher
+    expect(error.message).toBe(error.detail);
+    expect((await call("DELETE", "/settings/mail")).status).toBe(204);
+  });
+
   it("Rechnungen, Abrufe und Zustellungen auflisten", async () => {
     expect((await call("GET", "/invoices")).json).toMatchObject({ data: [], total: 0 });
     expect((await call("GET", "/runs?limit=5")).status).toBe(200);

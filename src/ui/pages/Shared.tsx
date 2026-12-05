@@ -6,6 +6,7 @@ import { Badge } from "../components/badge.tsx";
 import { Button } from "../components/button.tsx";
 import { Dialog } from "../components/dialog.tsx";
 import { Icon } from "../components/icon.tsx";
+import { errorText } from "../errors.ts";
 import { m } from "../paraglide/messages.js";
 
 /** Fehler einer Aktion; role=alert, damit Screenreader ihn sofort ansagen */
@@ -90,9 +91,6 @@ export const DeliveryBadge = (props: { status: keyof typeof deliveryStatus }) =>
   <Badge tone={deliveryStatus[props.status].tone}>{deliveryStatus[props.status].text()}</Badge>
 );
 
-/** Nachricht eines Fehlers für die Anzeige */
-const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
-
 /**
  * Eine Aktion mit Fehler und „läuft“: Solange sie läuft, ist der Knopf gesperrt (kein Doppelklick);
  * ein Fehler steht danach in `error`. Gibt zurück, ob sie geklappt hat.
@@ -108,7 +106,7 @@ export function createAction() {
       await fn();
       return true;
     } catch (caught) {
-      setError(messageOf(caught));
+      setError(errorText(caught));
       return false;
     } finally {
       setRunning(false);

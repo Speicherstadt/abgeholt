@@ -20,6 +20,14 @@ const NEWEST = 20;
 /** Größere Mails sind keine Code-Mails */
 const MAX_BYTES = 512 * 1024;
 
+/** Fehler, wenn das Postfach die Anmeldung ablehnt; der Test des Postfachs gibt ihm einen eigenen Code. */
+export const mailboxAuthRefused = () =>
+  Object.assign(new Error("Anmeldung am Postfach abgelehnt"), { authenticationFailed: true });
+
+export const isMailboxAuthRefused = (error: unknown) =>
+  error instanceof Error &&
+  (error as { authenticationFailed?: boolean }).authenticationFailed === true;
+
 async function connect(settings: MailSettings): Promise<ImapFlow> {
   const client = new ImapFlow({
     host: settings.host,
@@ -34,8 +42,9 @@ async function connect(settings: MailSettings): Promise<ImapFlow> {
   try {
     await client.connect();
   } catch (error) {
-    const refused = Boolean((error as { authenticationFailed?: boolean }).authenticationFailed);
-    throw new Error(refused ? "Anmeldung am Postfach abgelehnt" : (error as Error).message);
+    if ((error as { authenticationFailed?: boolean }).authenticationFailed)
+      throw mailboxAuthRefused();
+    throw new Error((error as Error).message);
   }
   return client;
 }

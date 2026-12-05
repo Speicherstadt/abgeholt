@@ -55,7 +55,7 @@ export function listInvoices(
 export function getInvoiceRow(c: Ctx, id: string) {
   const { db } = c;
   const row = db.select().from(invoices).where(eq(invoices.id, id)).get();
-  if (!row) throw new ServiceError(404, "Rechnung nicht gefunden");
+  if (!row) throw new ServiceError(404, "invoice_not_found", "Rechnung nicht gefunden");
   return row;
 }
 
