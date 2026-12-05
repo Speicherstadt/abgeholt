@@ -62,7 +62,7 @@ export async function attemptDelivery(
   }
   const body = (await response.text().catch(() => "")).slice(0, 500);
   const { status } = response;
-  // 409: Das Ziel hat die Datei schon (Haben: dieselbe Datei unter anderer Referenz).
+  // 409: Das Ziel hat die Datei schon (manche melden so dieselbe Datei unter anderer Referenz).
   // Erneutes Senden änderte nichts, die Zustellung ist damit erledigt.
   if ((status >= 200 && status < 300) || status === 409) return { outcome: "sent", status };
   const error = `HTTP ${status}${body ? `: ${body}` : ""}`;

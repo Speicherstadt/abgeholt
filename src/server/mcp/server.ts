@@ -9,7 +9,7 @@ import type { Access, Service } from "../service.ts";
 import { MCP_TOOLS } from "./tools.ts";
 
 const INSTRUCTIONS = [
-  "Abgeholt fetches invoices from online portals (Amazon, Google, Cloudflare …) and forwards them, for example to the document archive Belegt or the bookkeeping app Haben.",
+  "Abgeholt fetches invoices from online portals (Amazon, Google, Cloudflare …) and forwards them to destinations: a bookkeeping app, a document archive or an e-mail address.",
   "Start with the overview tool. Amounts are in euros or the currency given, dates are YYYY-MM-DD.",
   "The user logs in to portals, solves captchas and confirms passkeys in Abgeholt; in that case point to the link in the result.",
   "Only enter a code the user has just given you.",

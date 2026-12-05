@@ -153,7 +153,7 @@ export const MCP_TOOLS: McpTool[] = [
     name: "deliveries",
     title: "Deliveries",
     description:
-      "Forwarding of invoices to the destinations (such as Haben): failed and pending first, with attempts and the last response.",
+      "Forwarding of invoices to the destinations (webhook or e-mail): failed and pending first, with attempts and the last response.",
     scope: "read",
     input: {
       status: z

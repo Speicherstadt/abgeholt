@@ -12,6 +12,7 @@ import { createApp } from "../src/server/app.ts";
 import { openDb } from "../src/server/db/index.ts";
 import { deliveries, invoices, runs } from "../src/server/db/schema.ts";
 import { storeInvoiceFile } from "../src/server/storage.ts";
+import { exampleValues, targetFromTemplate } from "../src/ui/target-template.ts";
 
 // Englische Oberfläche wie die Doku, mit deutschen Beispieldaten; die Beschriftungen kommen aus messages/en.json
 const root = join(import.meta.dirname, "..");
@@ -23,6 +24,7 @@ await mkdir(outDir, { recursive: true });
 const { app, service, close } = await createApp({
   dataDir,
   recipesDir: join(root, "recipes"),
+  targetsDir: join(root, "targets"),
   uiDir: join(root, "dist"),
   deliveryIntervalMs: 0,
 });
@@ -72,20 +74,13 @@ const beispiel = [
   },
 ] as const;
 
-const belegt = await service.createWebhook({
-  name: "Belegt",
-  url: "https://belegt.example/api/dokumente",
-  headers: { Authorization: "Bearer belegt_beispiel" },
-  fileField: "datei",
-  params: {},
-});
-const haben = await service.createWebhook({
-  name: "Haben",
-  url: "https://haben.example/api/v1/belege",
-  headers: { Authorization: "Bearer hb_beispiel" },
-  fileField: "datei",
-  params: { externalSource: "abgeholt", externalId: "{{recipe}}:{{invoice_id}}" },
-});
+// Ein Ziel je Vorlage mit eigener Adresse (wie die Demo, src/ui/demo/data.ts), mit den Beispielwerten der Vorlage
+const ziele = await Promise.all(
+  service
+    .listTargetTemplates()
+    .filter((t) => t.fields.some((f) => f.type === "url"))
+    .map((t) => service.createWebhook(targetFromTemplate(t, exampleValues(t)))),
+);
 
 for (const [i, konto] of beispiel.entries()) {
   const account = await service.createAccount({
@@ -146,29 +141,21 @@ for (const [i, konto] of beispiel.entries()) {
         fetchedAt: tage(alter > 10 ? alter - 1 : 0.1),
       })
       .run();
-    db.insert(deliveries)
-      .values({
-        id: crypto.randomUUID(),
-        webhookId: haben.id,
-        invoiceId: id,
-        status: alter < 2 ? "pending" : "sent",
-        attempts: 1,
-        responseStatus: alter < 2 ? null : 201,
-        deliveredAt: alter < 2 ? null : tage(alter - 0.5),
-      })
-      .run();
-    // Ins Archiv kommt jede Rechnung gleich an
-    db.insert(deliveries)
-      .values({
-        id: crypto.randomUUID(),
-        webhookId: belegt.id,
-        invoiceId: id,
-        status: "sent",
-        attempts: 1,
-        responseStatus: 201,
-        deliveredAt: tage(alter > 10 ? alter - 1 : 0.1),
-      })
-      .run();
+    // An das letzte Ziel warten die jüngsten noch, bei den anderen kommt jede Rechnung gleich an
+    for (const [n, ziel] of ziele.entries()) {
+      const wartet = n === ziele.length - 1 && alter < 2;
+      db.insert(deliveries)
+        .values({
+          id: crypto.randomUUID(),
+          webhookId: ziel.id,
+          invoiceId: id,
+          status: wartet ? "pending" : "sent",
+          attempts: 1,
+          responseStatus: wartet ? null : 201,
+          deliveredAt: wartet ? null : tage(alter > 10 ? alter - 1 : 0.1),
+        })
+        .run();
+    }
   }
 }
 
