@@ -11,7 +11,7 @@ import {
 import { MICROSOFT_CLIENT_ID } from "../microsoft.ts";
 import { type Ctx, ServiceError } from "./context.ts";
 import { deleteStoredMail, loadMailSettings, writeMailSettings } from "./mail-store.ts";
-import { microsoftAccessToken } from "./microsoft.ts";
+import { cancelMicrosoft, microsoftAccessToken } from "./microsoft.ts";
 
 /**
  * Das Postfach zum Anmelden: bei Microsoft mit gültigem Access-Token (bei Bedarf erneuert), sonst mit Passwort.
@@ -86,7 +86,9 @@ export async function saveMailSettings(
   return getMailSettings(c);
 }
 
+/** Entfernt das Postfach; ein laufendes „Mit Microsoft verbinden“ endet mit, damit es danach nicht wiederkommt */
 export function deleteMailSettings(c: Ctx) {
+  cancelMicrosoft(c);
   deleteStoredMail(c);
 }
 
