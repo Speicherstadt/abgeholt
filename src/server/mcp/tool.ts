@@ -35,8 +35,12 @@ export async function findAccount(service: Service, nameOrId: string): Promise<A
     accounts.find((a) => a.recipeId === k);
   if (!match) {
     throw new Error(
-      `Kein Konto „${nameOrId}“. Vorhanden: ${accounts.map((a) => a.name).join(", ") || "keins"}`,
+      `No account “${nameOrId}”. Available: ${accounts.map((a) => a.name).join(", ") || "none"}`,
     );
   }
   return match;
 }
+
+/** Fehler eines Schritts für Assistenten; der Schritt heißt in der Sprache des Rezepts */
+export const stepErrorText = (e: { step: string; message: string }) =>
+  `step “${e.step}”: ${e.message}`;

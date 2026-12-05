@@ -111,7 +111,7 @@ const postTestRoute = createRoute({
       z
         .object({
           status: z.string(),
-          hint: z.string(),
+          outcome: z.enum(["passed", "login_required", "no_invoice", "failed"]),
           found: z.number().int(),
           invoices: z.array(
             z
@@ -134,7 +134,7 @@ const postTestRoute = createRoute({
               })
               .passthrough(),
           ),
-          errors: z.array(z.string()),
+          errors: z.array(z.object({ step: z.string(), message: z.string() })),
           log: z.array(z.string()),
         })
         .passthrough()

@@ -28,6 +28,9 @@ Other clients connect via Streamable HTTP to `http://localhost:4317/api/mcp` and
 
 ## Tools { #werkzeuge }
 
+Descriptions, hints and messages of the tools are in English. Step names in errors stay in the recipe's language,
+for example German for `amazon-de`.
+
 | Tool | Permission | What it does |
 |---|---|---|
 | `overview` | Read | Accounts with last fetch and what needs action, invoice total and the newest ones, failed deliveries |

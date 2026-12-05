@@ -118,11 +118,18 @@ describe("Zugang mit API-Token", () => {
       clientInfo: { name: "test", version: "1" },
     });
     expect(init.json.result.serverInfo.name).toBe("abgeholt");
+    expect(init.json.result.instructions).toContain("Start with the overview tool");
 
     const toolNames = async (token: string) =>
       (await mcpCall(token, "tools/list")).json.result.tools.map((t: { name: string }) => t.name);
     expect(await toolNames(readToken)).toEqual(["overview", "accounts", "invoices", "deliveries"]);
     expect(await toolNames(bothToken)).toContain("fetch");
+
+    // Die Schnittstelle für Assistenten ist englisch, wie die Namen der Werkzeuge
+    const developToken = await newToken(["read", "fetch", "develop"]);
+    const tools = (await mcpCall(developToken, "tools/list")).json.result.tools;
+    expect(tools).toHaveLength(16);
+    expect(JSON.stringify(tools)).not.toMatch(/[äöüßÄÖÜ„]/);
 
     const overview = await mcpCall(readToken, "tools/call", { name: "overview", arguments: {} });
     const data = JSON.parse(overview.json.result.content[0].text);
@@ -133,7 +140,7 @@ describe("Zugang mit API-Token", () => {
       arguments: { account: "Cloudflare", code: "1" },
     });
     expect(missing.json.result.isError).toBe(true);
-    expect(missing.json.result.content[0].text).toContain("wartet auf keinen Code");
+    expect(missing.json.result.content[0].text).toContain("is not waiting for a code");
 
     const calls = (await uiRequest("GET", "/settings/access")).json.calls;
     expect(calls[0]).toMatchObject({ action: "enter_code", ok: false });

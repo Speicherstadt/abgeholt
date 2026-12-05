@@ -109,6 +109,10 @@ describe("Eigene Rezepte", () => {
   it("Testlauf listet und lädt zwei zur Probe, speichert aber nichts", async () => {
     const testRun = await app.service.testRecipe("probe");
     expect(testRun.status).toBe("ok");
+    // Das Ergebnis als Code: Oberfläche und MCP formulieren es je in ihrer Sprache
+    expect(testRun.outcome).toBe("passed");
+    expect(testRun.errors).toEqual([]);
+    expect(testRun).not.toHaveProperty("hint");
     expect(testRun.found).toBe(3);
     expect(testRun.invoices[0]).toMatchObject({ id: "P-3", date: "2026-11-01", amount: 4.99 });
     expect(testRun.samples).toHaveLength(2);
@@ -255,7 +259,17 @@ describe("Zugang zu Entwicklung", () => {
     });
     const content = JSON.parse(guide.json.result.content[0].text);
     expect(content.contractTs).toContain("defineBrowserRecipe");
-    expect(content.guide).toContain("Captcha");
+    expect(content.guide).toContain("captcha");
+    expect(content.guide).toContain("How to build a recipe with Abgeholt");
+
+    const tested = await request("POST", "/api/mcp", developToken, {
+      jsonrpc: "2.0",
+      id: 3,
+      method: "tools/call",
+      params: { name: "recipe_test", arguments: { id: "probe" } },
+    });
+    const testRun = JSON.parse(tested.json.result.content[0].text);
+    expect(testRun.hint).toBe("Passed: invoices found and downloaded as files");
 
     expect((await request("GET", "/api/v1/recipes/probe/source", readToken)).json.source).toContain(
       "defineApiRecipe",
