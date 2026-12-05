@@ -102,7 +102,7 @@ describe("Texte des Abrufs in der Sprache des Rezepts (Review)", () => {
     const result = await executeRecipe({
       recipe: totpRecipe,
       secrets: {},
-      credentials: { totpSecret: "kein base32!" },
+      credentials: { username: "", password: "", totpSecret: "kein base32!" },
       since: "2026-01-01",
       isKnown: () => false,
       onInvoice: async () => {},
