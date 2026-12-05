@@ -1,7 +1,7 @@
-/** Startwerte „Server zum Senden“ in den Einstellungen (src/ui/smtp-server.ts) */
+/** Startwerte „Server zum Senden“ in den Einstellungen (src/ui/smtp-form.ts) */
 import { describe, expect, it } from "vitest";
 import type { MailPreset, SmtpSettings } from "../src/ui/api.ts";
-import { presetOf, serverStart } from "../src/ui/smtp-server.ts";
+import { presetOf, serverStart } from "../src/ui/smtp-form.ts";
 
 const presets: Record<string, MailPreset> = {
   gmail: { host: "imap.gmail.com", port: 993, smtp: { host: "smtp.gmail.com", port: 465 } },

@@ -9,7 +9,7 @@ import { createSignal, For, Show } from "solid-js";
 import { api, type MailPreset, type MailSettings, type SmtpSettings } from "../api.ts";
 import { Input } from "../components/input.tsx";
 import { m } from "../paraglide/messages.js";
-import { presetOf, serverStart } from "../smtp-server.ts";
+import { presetOf, serverStart } from "../smtp-form.ts";
 import { PROVIDER_NAMES, ServerFields } from "./ServerFields.tsx";
 import { createAction, ErrorMessage, SettingsActions, StatusMessage } from "./Shared.tsx";
 
