@@ -95,3 +95,56 @@ describe("Rezept skool: Knopf „Mehr laden“", () => {
     await page.close();
   });
 });
+
+describe("Rezept skool: Knopf „Mehr laden“ neben anderen Knöpfen der Seite", () => {
+  it("klickt nur „Mehr laden“, auch wenn vor der Liste ein Knopf im Shadow DOM steht", async () => {
+    // Ein Widget (etwa Chat oder Hilfe) mit Shadow DOM vor der Liste; Zeilen und Knopf stehen nebeneinander
+    const page = await browser.newPage();
+    const invoices = Array.from({ length: 45 }, (_, i) => fakeInvoice(i + 1));
+    await page.route("https://api2.skool.com/**", (route) => {
+      const offset = Number(new URL(route.request().url()).searchParams.get("o") ?? 0);
+      return route.fulfill({
+        contentType: "application/json",
+        headers: { "access-control-allow-origin": "*" },
+        body: JSON.stringify({
+          invoices: invoices.slice(offset, offset + 20),
+          has_more: offset + 20 < invoices.length,
+        }),
+      });
+    });
+    await page.route("https://www.skool.com/**", (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        body: `<!doctype html><x-widget></x-widget><main><div id="list"><span id="more"></span></div></main>
+<script>
+  window.clicked = [];
+  const root = document.querySelector("x-widget").attachShadow({ mode: "open" });
+  root.innerHTML = "<button>Cancel membership</button>";
+  root.querySelector("button").onclick = () => clicked.push("Cancel membership");
+  let offset = 0;
+  function load() {
+    fetch("https://api2.skool.com/self/invoices?o=" + offset).then((r) => r.json()).then((page) => {
+      for (const i of page.invoices) {
+        const a = document.createElement("a");
+        a.href = "/" + i.group.name + "/--/inv/" + i.invoice_id;
+        a.textContent = i.invoice_number;
+        document.getElementById("list").insertBefore(a, document.getElementById("more"));
+      }
+      offset += 20;
+      const more = document.getElementById("more");
+      more.innerHTML = page.has_more ? '<button type="button">Load more</button>' : "";
+      const button = more.querySelector("button");
+      if (button) button.onclick = () => { clicked.push("Load more"); load(); };
+    });
+  }
+  load();
+</script>`,
+      }),
+    );
+    await listInvoices(page).catch(() => {});
+    expect(await page.evaluate(() => (window as unknown as { clicked: string[] }).clicked)).toEqual(
+      ["Load more", "Load more"],
+    );
+    await page.close();
+  });
+});
