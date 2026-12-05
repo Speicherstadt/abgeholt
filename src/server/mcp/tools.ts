@@ -45,7 +45,7 @@ function nextStep(a: Account): string | null {
   const status = a.lastRun?.status;
   if (status === "waiting")
     return `Enter code: ${a.lastRun?.prompt?.label ?? "code"} (tool enter_code)`;
-  if (status === "login_required") return "In Abgeholt, under Accounts, click “Log in”";
+  if (status === "login_required") return "In Abgeholt, under Accounts, click “Sign in”";
   if (status === "failed") return "Fetch again; if it fails again, the recipe needs a repair";
   return null;
 }
