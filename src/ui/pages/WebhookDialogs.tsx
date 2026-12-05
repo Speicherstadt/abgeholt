@@ -1,6 +1,6 @@
 /** Dialoge der Weitergabe: „Haben anbinden“ und „Belegt anbinden“ mit zwei Feldern und das allgemeine Ziel für jeden Datei-Webhook. */
-import { createSignal, For, Show } from "solid-js";
-import { api, type Webhook } from "../api.ts";
+import { createSignal, createUniqueId, For, Show } from "solid-js";
+import { api, type WebhookTarget } from "../api.ts";
 import { Button } from "../components/button.tsx";
 import { Dialog } from "../components/dialog.tsx";
 import { Input } from "../components/input.tsx";
@@ -157,7 +157,7 @@ export const emptyDraft = (): Draft => ({
 });
 
 /** Ein vorhandenes Ziel als Entwurf; Header-Werte gibt die API nicht heraus, leer heißt unverändert */
-export const draftFrom = (webhook: Webhook): Draft => ({
+export const draftFrom = (webhook: WebhookTarget): Draft => ({
   name: webhook.name,
   url: webhook.url,
   headers: webhook.headerNames.map((n) => `${n}: `).join("\n"),
@@ -167,7 +167,29 @@ export const draftFrom = (webhook: Webhook): Draft => ({
     .join("\n"),
 });
 
-const PlaceholderList = (props: { placeholders: Record<string, string> }) => (
+/** Kästchen „Eingeschaltet“ eines Ziels mit dem Hinweis, was es bewirkt (per aria-describedby verbunden) */
+export const EnabledField = (props: { checked: boolean }) => {
+  const id = createUniqueId();
+  return (
+    <div class="flex flex-col gap-1">
+      <label class="flex min-h-9 items-center gap-2">
+        <input
+          type="checkbox"
+          name="enabled"
+          class="size-4 accent-primary"
+          checked={props.checked}
+          aria-describedby={`${id}-hint`}
+        />
+        {m.enabled()}
+      </label>
+      <p id={`${id}-hint`} class="text-meta text-muted-foreground">
+        {m.enabled_hint()}
+      </p>
+    </div>
+  );
+};
+
+export const PlaceholderList = (props: { placeholders: Record<string, string> }) => (
   <details class="rounded-lg border border-border px-4 py-3">
     <summary class="cursor-pointer font-medium">{m.placeholders()}</summary>
     <dl class="mt-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-muted-foreground">
@@ -184,7 +206,7 @@ const PlaceholderList = (props: { placeholders: Record<string, string> }) => (
 );
 
 export const WebhookForm = (props: {
-  webhook: Webhook | null;
+  webhook: WebhookTarget | null;
   draft: Draft;
   placeholders: Record<string, string>;
   onDone: () => void;
@@ -212,7 +234,7 @@ export const WebhookForm = (props: {
   return (
     <Dialog
       open
-      title={props.webhook ? m.target_edit() : m.target_add()}
+      title={props.webhook ? m.target_edit() : m.other_target()}
       onClose={props.onDone}
       actions={
         <>
@@ -271,15 +293,7 @@ export const WebhookForm = (props: {
           value={props.draft.params}
           hint={m.parameters_hint()}
         />
-        <label class="flex min-h-9 items-center gap-2">
-          <input
-            type="checkbox"
-            name="enabled"
-            class="size-4 accent-primary"
-            checked={props.webhook?.enabled ?? true}
-          />
-          {m.enabled()}
-        </label>
+        <EnabledField checked={props.webhook?.enabled ?? true} />
         <PlaceholderList placeholders={props.placeholders} />
       </form>
       <Show when={confirmDelete() && props.webhook}>

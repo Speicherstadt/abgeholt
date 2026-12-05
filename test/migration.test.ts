@@ -129,3 +129,38 @@ describe("Migration account_start_date: Startdatum am Konto", () => {
     }
   });
 });
+
+describe("Migration 0005: Ziele mit Art (Webhook oder E-Mail)", () => {
+  it("vorhandene Ziele werden Webhooks und behalten ihre Angaben", async () => {
+    const { dir, cleanup } = await testDir("migration-0005");
+    try {
+      const file = join(dir, "abgeholt.db");
+      await migrationsUpTo(join(dir, "alt"), 4);
+      openDb(file, join(dir, "alt"));
+      const db = new Database(file, { strict: true });
+      db.run(
+        "INSERT INTO webhooks (id, name, url, file_field) VALUES ('w1', 'Haben', 'https://haben.example/api/v1/belege', 'datei')",
+      );
+      db.close();
+      openDb(file);
+      const reopened = new Database(file, { strict: true });
+      expect(
+        reopened
+          .query("SELECT kind, url, file_field, email_to, email_subject, email_from FROM webhooks")
+          .all(),
+      ).toEqual([
+        {
+          kind: "webhook",
+          url: "https://haben.example/api/v1/belege",
+          file_field: "datei",
+          email_to: null,
+          email_subject: null,
+          email_from: null,
+        },
+      ]);
+      reopened.close();
+    } finally {
+      await cleanup();
+    }
+  });
+});

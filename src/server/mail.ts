@@ -90,11 +90,29 @@ export async function testMailbox(settings: MailSettings): Promise<{ messages: n
   }
 }
 
-/** Vorbelegte Server bekannter Anbieter (wie in Haben); Gmail, GMX und web.de brauchen ein App-Passwort bzw. freigeschaltetes IMAP */
+/**
+ * Vorbelegte Server bekannter Anbieter (wie in Haben), zum Abholen der Codes (IMAP) und zum Senden (`smtp`);
+ * Gmail, GMX und web.de brauchen ein App-Passwort bzw. freigeschaltetes IMAP. SMTP nach den Hilfeseiten der Anbieter
+ * (Stand 12/2026): Gmail knowledge.workspace.google.com/admin/gmail/send-email-from-a-printer-scanner-or-app,
+ * GMX hilfe.gmx.net/pop-imap/imap/imap-serverdaten.html, web.de hilfe.web.de/pop-imap/imap/imap-serverdaten.html,
+ * Posteo posteo.de/en/help/how-do-i-set-up-posteo-in-an-email-client-pop3-imap-and-smtp,
+ * mailbox.org kb.mailbox.org/en/private/e-mail/e-mail-configuration/. Wo die Seite 587 mit STARTTLS als Vorgabe
+ * nennt, steht 587, sonst 465 (TLS von Anfang an).
+ */
 export const mailPresets = {
-  gmail: { host: "imap.gmail.com", port: 993 },
-  gmx: { host: "imap.gmx.net", port: 993 },
-  webde: { host: "imap.web.de", port: 993 },
-  posteo: { host: "posteo.de", port: 993 },
-  mailboxorg: { host: "imap.mailbox.org", port: 993 },
+  gmail: { host: "imap.gmail.com", port: 993, smtp: { host: "smtp.gmail.com", port: 465 } },
+  gmx: { host: "imap.gmx.net", port: 993, smtp: { host: "mail.gmx.net", port: 587 } },
+  webde: { host: "imap.web.de", port: 993, smtp: { host: "smtp.web.de", port: 587 } },
+  posteo: { host: "posteo.de", port: 993, smtp: { host: "posteo.de", port: 465 } },
+  mailboxorg: {
+    host: "imap.mailbox.org",
+    port: 993,
+    smtp: { host: "smtp.mailbox.org", port: 465 },
+  },
 } as const;
+
+/** SMTP-Server der Vorlage, deren IMAP-Server das Postfach nutzt; ohne passende Vorlage nichts (nicht raten) */
+export function smtpPresetFor(imapHost: string): { host: string; port: number } | undefined {
+  const host = imapHost.trim().toLowerCase();
+  return Object.values(mailPresets).find((p) => p.host === host)?.smtp;
+}

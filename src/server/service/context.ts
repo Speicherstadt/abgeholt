@@ -7,6 +7,7 @@ import type { Db } from "../db/index.ts";
 import type { runs } from "../db/schema.ts";
 import type { MailSettings } from "../mail.ts";
 import type { Cipher } from "../secrets.ts";
+import type { sendMail } from "../smtp.ts";
 
 /** Wartezeit vor dem n-ten Wiederholungsversuch; danach gilt die Zustellung als gescheitert. */
 export const retryDelaysMs = [
@@ -45,6 +46,8 @@ export interface ServiceOptions {
   /** Postfach für Einmalcodes; in Tests ersetzbar */
   mailSource?: (settings: MailSettings) => MailSource;
   testMailbox?: (settings: MailSettings) => Promise<{ messages: number }>;
+  /** Versand per SMTP für E-Mail-Ziele und die Testmail; in Tests ersetzbar */
+  sendMail?: typeof sendMail;
   /** Meldung am Desktop, wenn ein Konto dich braucht (Anmeldung, Code, Fehler); in der App als eine Datei an */
   notify?: (title: string, text: string) => void;
 }

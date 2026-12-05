@@ -75,10 +75,15 @@ export const invoices = sqliteTable(
   ],
 );
 
-/** Ziel des Datei-Webhooks (wie die Webhook-Aktion von Paperless-ngx). */
+/**
+ * Ziel der Weitergabe, zwei Arten: Datei-Webhook (wie die Webhook-Aktion von Paperless-ngx) oder E-Mail an eine
+ * Adresse. Die Felder der jeweils anderen Art bleiben leer; den SMTP-Zugang hält die Einstellung `smtp`, nie das Ziel.
+ */
 export const webhooks = sqliteTable("webhooks", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
+  kind: text("kind").$type<"webhook" | "email">().notNull().default("webhook"),
+  /** Webhook: Adresse mit Platzhaltern; bei E-Mail leer */
   url: text("url").notNull(),
   /** JSON: { Name: Wert } mit Platzhaltern; als Chiffrat, da oft ein Token darin steht */
   headersCiphertext: text("headers_ciphertext"),
@@ -86,11 +91,18 @@ export const webhooks = sqliteTable("webhooks", {
   fileField: text("file_field").notNull().default("file"),
   /** JSON: { Name: Wert } mit Platzhaltern */
   params: text("params").notNull().default("{}"),
+  /** E-Mail: Empfängeradresse */
+  emailTo: text("email_to"),
+  /** E-Mail: Betreff und Text mit Platzhaltern */
+  emailSubject: text("email_subject"),
+  emailText: text("email_text"),
+  /** E-Mail: abweichender Absender; leer heißt die Adresse des SMTP-Zugangs */
+  emailFrom: text("email_from"),
   enabled: integer("enabled", { mode: "boolean" }).notNull().default(true),
   createdAt: text("created_at").notNull().default(now),
 });
 
-/** Zustellung einer Rechnung an ein Ziel, mit Wiederholung. */
+/** Zustellung einer Rechnung an ein Ziel (Webhook oder E-Mail), mit Wiederholung. */
 export const deliveries = sqliteTable(
   "deliveries",
   {
@@ -104,6 +116,7 @@ export const deliveries = sqliteTable(
     status: text("status").$type<"pending" | "sent" | "failed">().notNull().default("pending"),
     attempts: integer("attempts").notNull().default(0),
     nextAttemptAt: text("next_attempt_at").notNull().default(now),
+    /** HTTP-Status beim Webhook, SMTP-Antwortcode bei E-Mail */
     responseStatus: integer("response_status"),
     lastError: text("last_error"),
     createdAt: text("created_at").notNull().default(now),

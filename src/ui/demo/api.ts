@@ -6,6 +6,8 @@
 import type { Account, Delivery, Run } from "../api.ts";
 import { type DemoState, daysAgo, initialState, recipes } from "./data.ts";
 import { samplePdf } from "./pdf.ts";
+import { type Body, DemoError, type Route } from "./route.ts";
+import { resetSettings, settingsRoutes } from "./settings.ts";
 
 let state: DemoState = initialState();
 let codeAsked = false;
@@ -13,8 +15,6 @@ let fetchingAll = false;
 
 const now = () => new Date().toISOString();
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
-class DemoError extends Error {}
 
 const placeholders: Record<string, string> = {
   recipe: "Rezept-ID",
@@ -26,14 +26,7 @@ const placeholders: Record<string, string> = {
   filename: "Dateiname",
 };
 
-// i18n-ignore: Hostnamen der Anbieter
-const presets = {
-  gmail: { host: "imap.gmail.com", port: 993 },
-  gmx: { host: "imap.gmx.net", port: 993 },
-  webde: { host: "imap.web.de", port: 993 },
-  posteo: { host: "posteo.de", port: 993 },
-  mailboxorg: { host: "imap.mailbox.org", port: 993 },
-};
+type DemoTarget = DemoState["webhooks"][number];
 
 const run = (id: string | null) => state.runs.find((r) => r.id === id) ?? null;
 
@@ -69,7 +62,7 @@ function delivery(d: DemoState["deliveries"][number]): Delivery {
   };
 }
 
-const webhook = (w: DemoState["webhooks"][number]) => {
+const webhook = (w: DemoTarget) => {
   const counts: Record<string, number> = {};
   for (const d of state.deliveries.filter((x) => x.webhookId === w.id))
     counts[d.status] = (counts[d.status] ?? 0) + 1;
@@ -197,6 +190,13 @@ function deliver(d: DemoState["deliveries"][number]) {
   );
 }
 
+function countExisting(webhookId: string) {
+  const count = state.invoices.filter(
+    (i) => !state.deliveries.some((d) => d.webhookId === webhookId && d.invoiceId === i.id),
+  ).length;
+  return { count };
+}
+
 function sendExisting(webhookId: string) {
   let queued = 0;
   for (const i of state.invoices) {
@@ -219,9 +219,6 @@ function sendExisting(webhookId: string) {
   }
   return { queued };
 }
-
-type Body = Record<string, unknown>;
-type Route = [string, RegExp, (m: RegExpMatchArray, body: Body) => unknown];
 
 const routes: Route[] = [
   ["GET", /^\/recipes$/, () => ({ data: recipes, errors: [] })],
@@ -257,55 +254,11 @@ const routes: Route[] = [
   ["POST", /^\/webhooks$/, (_, b) => saveWebhook(null, b)],
   ["PATCH", /^\/webhooks\/([^/]+)$/, (m, b) => saveWebhook(m[1] ?? "", b)],
   ["DELETE", /^\/webhooks\/([^/]+)$/, (m) => deleteWebhook(m[1] ?? "")],
+  ["GET", /^\/webhooks\/([^/]+)\/send-existing$/, (m) => countExisting(m[1] ?? "")],
   ["POST", /^\/webhooks\/([^/]+)\/send-existing$/, (m) => sendExisting(m[1] ?? "")],
   ["GET", /^\/deliveries/, () => ({ data: [...state.deliveries].reverse().map(delivery) })],
   ["POST", /^\/deliveries\/([^/]+)\/retry$/, (m) => retry(m[1] ?? "")],
-  ["GET", /^\/settings\/mail$/, () => ({ data: state.mail, presets })],
-  [
-    "PUT",
-    /^\/settings\/mail$/,
-    (_, b) =>
-      (state.mail = {
-        host: String(b.host),
-        port: Number(b.port),
-        user: String(b.user),
-        folder: String(b.folder || "INBOX"),
-        hasPassword: true,
-      }),
-  ],
-  ["DELETE", /^\/settings\/mail$/, () => deleteMailSettings()],
-  ["POST", /^\/settings\/mail\/test$/, () => ({ messages: 42 })],
-  ["GET", /^\/settings\/window$/, () => ({ open: "app", browser: null, local: true })],
-  [
-    "PUT",
-    /^\/settings\/window$/,
-    () => {
-      throw new DemoError("In der Demo öffnet sich die Oberfläche im Browser");
-    },
-  ],
-  ["GET", /^\/settings\/schedule$/, () => ({ enabled: false, time: "07:00", lastRun: null })],
-  [
-    "PUT",
-    /^\/settings\/schedule$/,
-    () => {
-      throw new DemoError("In der Demo läuft nichts automatisch");
-    },
-  ],
-  ["GET", /^\/settings\/access$/, () => ({ enabled: false, tokens: [], calls: [] })],
-  [
-    "PUT",
-    /^\/settings\/access$/,
-    () => {
-      throw new DemoError("In der Demo gibt es keinen Zugang für KI-Assistenten");
-    },
-  ],
-  [
-    "POST",
-    /^\/settings\/access\/tokens$/,
-    () => {
-      throw new DemoError("In der Demo gibt es keine API-Tokens");
-    },
-  ],
+  ...settingsRoutes,
 ];
 
 function createAccount(b: Body) {
@@ -328,10 +281,6 @@ function deleteAccount(id: string) {
   state.accounts = state.accounts.filter((a) => a.id !== id);
 }
 
-function deleteMailSettings() {
-  state.mail = null;
-}
-
 function updateAccount(id: string, b: Body) {
   const a = state.accounts.find((x) => x.id === id);
   if (!a) throw new DemoError("Konto nicht gefunden");
@@ -339,21 +288,49 @@ function updateAccount(id: string, b: Body) {
   return account(id);
 }
 
-function saveWebhook(id: string | null, b: Body) {
+/** Ein Ziel anlegen oder ändern; die Art bleibt beim Ändern */
+function targetData(kind: "webhook" | "email", b: Body) {
+  const common = { name: String(b.name), enabled: b.enabled !== false };
+  if (kind === "email") {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(b.to)))
+      throw new DemoError("Empfänger ist keine E-Mail-Adresse");
+    return {
+      ...common,
+      kind,
+      to: String(b.to),
+      subject: String(b.subject),
+      text: String(b.text ?? ""),
+      from: String(b.from ?? ""),
+    };
+  }
   if (!/^https?:\/\//.test(String(b.url)))
     throw new DemoError("Die URL muss mit http:// oder https:// beginnen");
-  const data = {
-    name: String(b.name),
+  return {
+    ...common,
+    kind,
     url: String(b.url),
     headerNames: Object.keys((b.headers ?? {}) as object),
     fileField: String(b.fileField),
     params: (b.params ?? {}) as Record<string, string>,
-    enabled: b.enabled !== false,
   };
-  const existing = state.webhooks.find((w) => w.id === id);
-  if (existing) Object.assign(existing, data);
-  else state.webhooks.push({ id: `ziel-${crypto.randomUUID()}`, createdAt: now(), ...data });
-  return webhook(existing ?? (state.webhooks.at(-1) as DemoState["webhooks"][number]));
+}
+
+function saveWebhook(id: string | null, b: Body) {
+  const index = state.webhooks.findIndex((w) => w.id === id);
+  const existing = state.webhooks[index];
+  if (existing) {
+    const merged = { ...existing, ...b } as Body;
+    state.webhooks[index] = { ...existing, ...targetData(existing.kind, merged) } as DemoTarget;
+    return webhook(state.webhooks[index]!);
+  }
+  const kind = b.kind === "email" ? "email" : "webhook";
+  const created = {
+    id: `ziel-${crypto.randomUUID()}`,
+    createdAt: now(),
+    ...targetData(kind, b),
+  } as DemoTarget;
+  state.webhooks.push(created);
+  return webhook(created);
 }
 
 function deleteWebhook(id: string) {
@@ -395,6 +372,7 @@ export function demoFileUrl(invoiceId: string) {
 /** Für Tests: zurück auf den Anfang */
 export function resetDemo() {
   state = initialState();
+  resetSettings();
   codeAsked = false;
   fetchingAll = false;
 }
