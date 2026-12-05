@@ -46,6 +46,8 @@ const appArgs = (url: string, profile: string) => [
   "--no-first-run",
   "--no-default-browser-check",
   "--window-size=1280,860",
+  // Chrome for Testing (das Chromium von Playwright) zeigt sonst oben die Leiste „nur für automatisierte Tests“
+  "--disable-infobars",
 ];
 
 /**
