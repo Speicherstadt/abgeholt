@@ -57,14 +57,10 @@ const ProviderHelp = (props: { provider: string }) => (
   </Show>
 );
 
-/** Anbieter-Vorlage, Server und Port; eine Vorlage füllt Server und Port aus */
-export const ServerFields = (props: {
+/** Auswahl der Anbieter-Vorlage mit Hinweis; eine Vorlage füllt Server und Port aus */
+const ProviderChoice = (props: {
   presets: Record<string, { host: string; port: number }>;
   host: string;
-  port: string;
-  /** Beschriftung des Servers (IMAP oder SMTP) und Hinweis zum Port */
-  label: string;
-  portHint: string;
   onHost: (host: string) => void;
   onPort: (port: string) => void;
 }) => {
@@ -94,6 +90,34 @@ export const ServerFields = (props: {
         </For>
       </Select>
       <ProviderHelp provider={provider()} />
+    </>
+  );
+};
+
+/** Anbieter-Vorlage (wenn Vorlagen übergeben werden), Server und Port */
+export const ServerFields = (props: {
+  /** Ohne Vorlagen keine Anbieter-Auswahl, nur Server und Port (etwa Versand bei einem Postfach ohne Vorlage) */
+  presets?: Record<string, { host: string; port: number }>;
+  host: string;
+  port: string;
+  /** Beschriftung des Servers (IMAP oder SMTP) und Hinweis zum Port */
+  label: string;
+  portHint: string;
+  onHost: (host: string) => void;
+  onPort: (port: string) => void;
+}) => {
+  return (
+    <>
+      <Show when={props.presets}>
+        {(presets) => (
+          <ProviderChoice
+            presets={presets()}
+            host={props.host}
+            onHost={props.onHost}
+            onPort={props.onPort}
+          />
+        )}
+      </Show>
       <div class="grid grid-cols-[minmax(0,1fr)_7rem] gap-3">
         <Input
           label={props.label}

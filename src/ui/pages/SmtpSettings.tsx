@@ -10,17 +10,11 @@ import { api, type MailPreset, type MailSettings, type SmtpSettings } from "../a
 import { Button } from "../components/button.tsx";
 import { Input } from "../components/input.tsx";
 import { m } from "../paraglide/messages.js";
+import { presetOf, serverStart } from "../smtp-server.ts";
 import { PROVIDER_NAMES, ServerFields } from "./ServerFields.tsx";
 import { ConfirmDialog, createAction, ErrorMessage, StatusMessage } from "./Shared.tsx";
 
 type Source = SmtpSettings["source"];
-
-/** Vorlage, deren IMAP-Server im Postfach steht, mit ihrem Schlüssel (wie smtpPresetFor auf dem Server) */
-const presetOf = (presets: Record<string, MailPreset>, imapHost: string | undefined) => {
-  const host = imapHost?.trim().toLowerCase();
-  const entry = Object.entries(presets).find(([, p]) => p.host === host);
-  return entry ? { key: entry[0], ...entry[1].smtp } : undefined;
-};
 
 const SOURCES: { id: Source; label: () => string }[] = [
   { id: "mailbox", label: m.smtp_source_mailbox },
@@ -144,7 +138,7 @@ const ServerGroup = (props: {
               <p class="text-meta text-muted-foreground">{m.smtp_server_custom_hint()}</p>
             </Show>
             <ServerFields
-              presets={smtpPresets()}
+              presets={props.mailboxMode ? undefined : smtpPresets()}
               host={props.host}
               port={props.port}
               label={m.smtp_server()}
@@ -160,6 +154,19 @@ const ServerGroup = (props: {
     </Group>
   );
 };
+
+/**
+ * Server und Port je Zugang getrennt (eigener Zugang, Postfach ohne Vorlage), damit beim Umschalten nichts vom einen
+ * ins andere rutscht; Startwerte aus serverStart.
+ */
+function createServerState(source: () => Source, saved: () => SmtpSettings | null) {
+  const [own, setOwn] = createSignal(() => serverStart("own", saved()));
+  const [box, setBox] = createSignal(() => serverStart("mailbox", saved()));
+  const server = () => (source() === "own" ? own() : box());
+  const setServer = (patch: Partial<{ host: string; port: string }>) =>
+    source() === "own" ? setOwn({ ...own(), ...patch }) : setBox({ ...box(), ...patch });
+  return [server, setServer] as const;
+}
 
 /** „Zugang entfernen“ mit Rückfrage */
 const RemoveAccount = (props: { onRemoved: () => void }) => {
@@ -235,8 +242,7 @@ export const SmtpForm = (props: {
   const [source, setSource] = createSignal<Source>(
     () => props.saved?.source ?? (props.mailbox ? "mailbox" : "own"),
   );
-  const [host, setHost] = createSignal(() => props.saved?.host ?? "");
-  const [port, setPort] = createSignal(() => String(props.saved?.port || 465));
+  const [server, setServer] = createServerState(source, () => props.saved);
   const [notice, setNotice] = createSignal<string | null>(null);
   const save = createAction();
   const test = createAction();
@@ -245,8 +251,8 @@ export const SmtpForm = (props: {
     event.preventDefault();
     setNotice(null);
     const form = new FormData(event.currentTarget as HTMLFormElement);
-    const server = { host: host().trim(), port: Number(port()) };
-    const body = smtpBody(source(), form, server, Boolean(fromMailbox()));
+    const current = { host: server().host.trim(), port: Number(server().port) };
+    const body = smtpBody(source(), form, current, Boolean(fromMailbox()));
     const ok = await save.run(() => api.saveSmtpSettings(body));
     if (ok) {
       setNotice(m.mailbox_saved());
@@ -282,10 +288,10 @@ export const SmtpForm = (props: {
         mailboxMode={source() === "mailbox"}
         preset={fromMailbox()}
         presets={props.presets}
-        host={host()}
-        port={port()}
-        onHost={setHost}
-        onPort={setPort}
+        host={server().host}
+        port={server().port}
+        onHost={(host) => setServer({ host })}
+        onPort={(port) => setServer({ port })}
       />
       <p class="text-meta text-muted-foreground">{m.smtp_sender_hint()}</p>
       <SmtpActions
