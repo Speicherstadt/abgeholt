@@ -47,11 +47,8 @@ const LINKS = [
   { name: m.about_license, url: "https://github.com/Speicherstadt/abgeholt/blob/main/LICENSE" },
 ];
 
-/** Einstellungen in Tabs; der Tab steht im Anker (#settings/ai), damit Links und Zurück dorthin führen */
-export const Settings = () => {
-  const mail = createMemo(() => api.mailSettings());
-  const smtp = createMemo(() => api.smtpSettings());
-  const activeTab = (): Tab => TABS.find((t) => t.id === part())?.id ?? "fetching";
+/** Die Tableiste; Pfeiltasten wechseln den Tab, der Tab steht im Anker */
+const TabList = (props: { active: Tab }) => {
   const tabs: HTMLButtonElement[] = [];
   const switchTab = (index: number) => {
     const t = TABS[(index + TABS.length) % TABS.length]!;
@@ -59,39 +56,77 @@ export const Settings = () => {
     tabs[TABS.indexOf(t)]?.focus();
   };
   return (
-    <>
-      <PageHeader title={m.tab_settings()} />
-      <div
-        role="tablist"
-        aria-label={m.tab_settings()}
-        class="flex gap-1 overflow-x-auto border-b border-border"
-      >
-        <For each={TABS}>
-          {(t, i) => (
-            <button
-              type="button"
-              role="tab"
-              id={`tab-${t.id}`}
-              aria-controls={`tabpanel-${t.id}`}
-              aria-selected={activeTab() === t.id ? "true" : "false"}
-              tabindex={activeTab() === t.id ? 0 : -1}
-              ref={(el) => {
-                tabs[i()] = el;
-              }}
-              onClick={() => goTo("settings", t.id)}
-              onKeyDown={(e) => {
-                if (e.key === "ArrowRight") switchTab(i() + 1);
-                else if (e.key === "ArrowLeft") switchTab(i() - 1);
-                else return;
-                e.preventDefault();
-              }}
-              class="-mb-px whitespace-nowrap border-b-2 px-3 py-2 font-medium transition-colors focus-visible:outline-2 focus-visible:outline-foreground aria-selected:border-foreground aria-selected:text-foreground border-transparent text-muted-foreground hover:text-foreground max-md:py-3"
-            >
-              {t.name()}
-            </button>
+    <div
+      role="tablist"
+      aria-label={m.tab_settings()}
+      class="flex gap-1 overflow-x-auto border-b border-border"
+    >
+      <For each={TABS}>
+        {(t, i) => (
+          <button
+            type="button"
+            role="tab"
+            id={`tab-${t.id}`}
+            aria-controls={`tabpanel-${t.id}`}
+            aria-selected={props.active === t.id ? "true" : "false"}
+            tabindex={props.active === t.id ? 0 : -1}
+            ref={(el) => {
+              tabs[i()] = el;
+            }}
+            onClick={() => goTo("settings", t.id)}
+            onKeyDown={(e) => {
+              if (e.key === "ArrowRight") switchTab(i() + 1);
+              else if (e.key === "ArrowLeft") switchTab(i() - 1);
+              else return;
+              e.preventDefault();
+            }}
+            class="-mb-px whitespace-nowrap border-b-2 px-3 py-2 font-medium transition-colors focus-visible:outline-2 focus-visible:outline-foreground aria-selected:border-foreground aria-selected:text-foreground border-transparent text-muted-foreground hover:text-foreground max-md:py-3"
+          >
+            {t.name()}
+          </button>
+        )}
+      </For>
+    </div>
+  );
+};
+
+/** Tab „Über Abgeholt“: Fenster oder Browser, Version, Links */
+const AboutPanel = () => (
+  <SettingsSection title={m.about_title()} text={m.about_intro()}>
+    <div class="flex max-w-xs flex-col gap-4">
+      <WindowPicker />
+      <p class="tabular-nums" translate="no">
+        {m.version({ version: __APP_VERSION__ })}
+      </p>
+      <ul class="flex flex-col gap-1.5">
+        <For each={LINKS}>
+          {(l) => (
+            <li>
+              <a
+                href={l.url}
+                target="_blank"
+                rel="noopener"
+                class="underline underline-offset-4 hover:text-muted-foreground"
+              >
+                {l.name()}
+              </a>
+            </li>
           )}
         </For>
-      </div>
+      </ul>
+    </div>
+  </SettingsSection>
+);
+
+/** Einstellungen in Tabs; der Tab steht im Anker (#settings/ai), damit Links und Zurück dorthin führen */
+export const Settings = () => {
+  const mail = createMemo(() => api.mailSettings());
+  const smtp = createMemo(() => api.smtpSettings());
+  const activeTab = (): Tab => TABS.find((t) => t.id === part())?.id ?? "fetching";
+  return (
+    <>
+      <PageHeader title={m.tab_settings()} />
+      <TabList active={activeTab()} />
       <div
         role="tabpanel"
         id={`tabpanel-${activeTab()}`}
@@ -130,30 +165,7 @@ export const Settings = () => {
           </SettingsSection>
         </Show>
         <Show when={activeTab() === "about"}>
-          <SettingsSection title={m.about_title()} text={m.about_intro()}>
-            <div class="flex max-w-xs flex-col gap-4">
-              <WindowPicker />
-              <p class="tabular-nums" translate="no">
-                {m.version({ version: __APP_VERSION__ })}
-              </p>
-              <ul class="flex flex-col gap-1.5">
-                <For each={LINKS}>
-                  {(l) => (
-                    <li>
-                      <a
-                        href={l.url}
-                        target="_blank"
-                        rel="noopener"
-                        class="underline underline-offset-4 hover:text-muted-foreground"
-                      >
-                        {l.name()}
-                      </a>
-                    </li>
-                  )}
-                </For>
-              </ul>
-            </div>
-          </SettingsSection>
+          <AboutPanel />
         </Show>
         {/* Am Handy fehlt die Seitenleiste mit Farben und Sprache: dort stehen sie hier, unter jedem Tab */}
         <div class="md:hidden">

@@ -122,6 +122,109 @@ const PresetServer = (props: { preset: { key: string; host: string; port: number
   </p>
 );
 
+/** Server zum Senden: fest aus der Vorlage des Postfachs oder als Felder (eigener Zugang, Postfach ohne Vorlage) */
+const ServerGroup = (props: {
+  mailboxMode: boolean;
+  preset: ReturnType<typeof presetOf>;
+  presets: Record<string, MailPreset>;
+  host: string;
+  port: string;
+  onHost: (host: string) => void;
+  onPort: (port: string) => void;
+}) => {
+  const smtpPresets = () =>
+    Object.fromEntries(Object.entries(props.presets).map(([key, p]) => [key, p.smtp]));
+  return (
+    <Group title={m.smtp_server_title()}>
+      <Show
+        when={props.mailboxMode && props.preset}
+        fallback={
+          <>
+            <Show when={props.mailboxMode}>
+              <p class="text-meta text-muted-foreground">{m.smtp_server_custom_hint()}</p>
+            </Show>
+            <ServerFields
+              presets={smtpPresets()}
+              host={props.host}
+              port={props.port}
+              label={m.smtp_server()}
+              portHint={m.smtp_port_hint()}
+              onHost={props.onHost}
+              onPort={props.onPort}
+            />
+          </>
+        }
+      >
+        {(preset) => <PresetServer preset={preset()} />}
+      </Show>
+    </Group>
+  );
+};
+
+/** „Zugang entfernen“ mit Rückfrage */
+const RemoveAccount = (props: { onRemoved: () => void }) => {
+  const [confirm, setConfirm] = createSignal(false);
+  return (
+    <>
+      <Button variant="ghost" class="text-danger sm:ms-auto" onClick={() => setConfirm(true)}>
+        {m.smtp_remove()}
+      </Button>
+      <Show when={confirm()}>
+        <ConfirmDialog
+          title={m.smtp_remove()}
+          text={m.smtp_remove_question()}
+          confirmLabel={m.remove()}
+          onCancel={() => setConfirm(false)}
+          onConfirm={async () => {
+            await api.deleteSmtpSettings();
+            setConfirm(false);
+            props.onRemoved();
+          }}
+        />
+      </Show>
+    </>
+  );
+};
+
+/** Speichern, und für einen gespeicherten Zugang „Testmail senden“ und „Zugang entfernen“ */
+const SmtpActions = (props: {
+  saved: boolean;
+  saving: boolean;
+  testing: boolean;
+  onTest: () => void;
+  onRemoved: () => void;
+}) => (
+  <div class="flex flex-wrap gap-2 pt-1">
+    <Button type="submit" disabled={props.saving}>
+      {m.save()}
+    </Button>
+    <Show when={props.saved}>
+      <Button variant="outline" disabled={props.testing} onClick={props.onTest}>
+        {props.testing ? m.smtp_testing() : m.smtp_test()}
+      </Button>
+      <RemoveAccount onRemoved={props.onRemoved} />
+    </Show>
+  </div>
+);
+
+/** Was gespeichert wird: mit Vorlage des Postfachs ohne Server, der Server nimmt den der Vorlage */
+function smtpBody(
+  source: Source,
+  form: FormData,
+  server: { host: string; port: number },
+  presetFromMailbox: boolean,
+) {
+  if (source === "own") {
+    return {
+      source,
+      ...server,
+      user: String(form.get("user") ?? "").trim(),
+      password: String(form.get("password") ?? ""),
+    };
+  }
+  return presetFromMailbox ? { source } : { source, ...server };
+}
+
 export const SmtpForm = (props: {
   saved: SmtpSettings | null;
   mailbox: MailSettings | null;
@@ -135,28 +238,15 @@ export const SmtpForm = (props: {
   const [host, setHost] = createSignal(() => props.saved?.host ?? "");
   const [port, setPort] = createSignal(() => String(props.saved?.port || 465));
   const [notice, setNotice] = createSignal<string | null>(null);
-  const [confirmRemove, setConfirmRemove] = createSignal(false);
   const save = createAction();
   const test = createAction();
-  const smtpPresets = () =>
-    Object.fromEntries(Object.entries(props.presets).map(([key, p]) => [key, p.smtp]));
 
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
     setNotice(null);
     const form = new FormData(event.currentTarget as HTMLFormElement);
     const server = { host: host().trim(), port: Number(port()) };
-    const own = {
-      user: String(form.get("user") ?? "").trim(),
-      password: String(form.get("password") ?? ""),
-    };
-    // Mit Vorlage des Postfachs schickt die Oberfläche keinen Server; der Server nimmt den der Vorlage
-    const body =
-      source() === "own"
-        ? { source: "own", ...server, ...own }
-        : fromMailbox()
-          ? { source: "mailbox" }
-          : { source: "mailbox", ...server };
+    const body = smtpBody(source(), form, server, Boolean(fromMailbox()));
     const ok = await save.run(() => api.saveSmtpSettings(body));
     if (ok) {
       setNotice(m.mailbox_saved());
@@ -188,61 +278,26 @@ export const SmtpForm = (props: {
           <OwnLogin saved={props.saved} />
         </Show>
       </Group>
-      <Group title={m.smtp_server_title()}>
-        <Show
-          when={source() === "mailbox" && fromMailbox()}
-          fallback={
-            <>
-              <Show when={source() === "mailbox"}>
-                <p class="text-meta text-muted-foreground">{m.smtp_server_custom_hint()}</p>
-              </Show>
-              <ServerFields
-                presets={smtpPresets()}
-                host={host()}
-                port={port()}
-                label={m.smtp_server()}
-                portHint={m.smtp_port_hint()}
-                onHost={setHost}
-                onPort={setPort}
-              />
-            </>
-          }
-        >
-          {(preset) => <PresetServer preset={preset()} />}
-        </Show>
-      </Group>
+      <ServerGroup
+        mailboxMode={source() === "mailbox"}
+        preset={fromMailbox()}
+        presets={props.presets}
+        host={host()}
+        port={port()}
+        onHost={setHost}
+        onPort={setPort}
+      />
       <p class="text-meta text-muted-foreground">{m.smtp_sender_hint()}</p>
-      <div class="flex flex-wrap gap-2 pt-1">
-        <Button type="submit" disabled={save.running()}>
-          {m.save()}
-        </Button>
-        <Show when={props.saved}>
-          <Button variant="outline" disabled={test.running()} onClick={sendTest}>
-            {test.running() ? m.smtp_testing() : m.smtp_test()}
-          </Button>
-          <Button
-            variant="ghost"
-            class="text-danger sm:ms-auto"
-            onClick={() => setConfirmRemove(true)}
-          >
-            {m.smtp_remove()}
-          </Button>
-        </Show>
-      </div>
-      <Show when={confirmRemove()}>
-        <ConfirmDialog
-          title={m.smtp_remove()}
-          text={m.smtp_remove_question()}
-          confirmLabel={m.remove()}
-          onCancel={() => setConfirmRemove(false)}
-          onConfirm={async () => {
-            await api.deleteSmtpSettings();
-            setConfirmRemove(false);
-            setNotice(null);
-            props.onChanged();
-          }}
-        />
-      </Show>
+      <SmtpActions
+        saved={Boolean(props.saved)}
+        saving={save.running()}
+        testing={test.running()}
+        onTest={sendTest}
+        onRemoved={() => {
+          setNotice(null);
+          props.onChanged();
+        }}
+      />
     </form>
   );
 };
