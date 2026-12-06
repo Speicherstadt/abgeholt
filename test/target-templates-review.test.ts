@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { parseTargetTemplate } from "../src/server/targets.ts";
+import { invalidFields, targetFromTemplate, templateUrl } from "../src/ui/target-template.ts";
 
 const template = (url: string, fieldName = "address") => ({
   name: "Beispiel",
@@ -22,5 +23,16 @@ describe("Prüfung einer Vorlage: Namen aus Object.prototype", () => {
   it("nimmt ein Feld namens „constructor“ nicht als Platzhalter der Rechnung", () => {
     const json = JSON.stringify(template("{{constructor}}/upload", "constructor"));
     expect(() => parseTargetTemplate("beispiel", json, null)).not.toThrow();
+  });
+
+  it("stürzt bei Feldnamen „constructor“ und leerer Eingabe in target-template.ts nicht ab", () => {
+    const parsed = parseTargetTemplate(
+      "beispiel",
+      JSON.stringify(template("{{constructor}}/upload", "constructor")),
+      null,
+    );
+    expect(templateUrl(parsed, {})).toBe("{{constructor}}/upload");
+    expect(invalidFields(parsed, {}).map((f) => f.name)).toEqual(["constructor"]);
+    expect(targetFromTemplate(parsed, {}).url).toBe("/upload");
   });
 });
