@@ -77,6 +77,17 @@ describe("Prüfung einer Vorlage: Sicherheit der Webhook-URL", () => {
     ).not.toThrow();
   });
 
+  it("erlaubt ein Textfeld (kein Rechnungs-Platzhalter) im Host der Vorlagen-URL", () => {
+    const tenantField = { name: "tenant", type: "text", label: { de: "Mandant", en: "Tenant" } };
+    expect(() =>
+      parseTargetTemplate(
+        "tenant-host",
+        withToken("https://{{tenant}}.service.example/upload", [tenantField]),
+        null,
+      ),
+    ).not.toThrow();
+  });
+
   it("weist Userinfo (@) in der Vorlagen-URL ab, damit keine Zieladresse vorgetäuscht wird", () => {
     const addressField = { name: "address", type: "url", label: { de: "Adresse", en: "Address" } };
     expect(() =>
@@ -93,8 +104,13 @@ describe("Prüfung einer Vorlage: Sicherheit der Webhook-URL", () => {
         null,
       ),
     ).toThrow(/@/);
-    expect(() =>
-      parseTargetTemplate("userinfo-empty", withToken("https://@attacker.example/v1/files"), null),
-    ).toThrow(/@/);
+    for (const url of [
+      "https://@attacker.example/v1/files",
+      " https://@attacker.example/v1/files",
+      " https://:@attacker.example/v1/files",
+      "ht\ttps://@attacker.example/v1/files",
+    ]) {
+      expect(() => parseTargetTemplate("userinfo-empty", withToken(url), null)).toThrow(/@/);
+    }
   });
 });
