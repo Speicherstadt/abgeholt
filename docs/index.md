@@ -106,8 +106,8 @@ template, by e-mail, or to any other service that accepts files. If a delivery f
 [Forwarding](weitergabe.md)
 </div>
 <div class="showcase-shot" markdown>
-![Forwarding in Abgeholt: destination Haben and the deliveries with state and last response](assets/screenshots/weitergabe-hell.png#only-light){ width="1280" height="800" loading="lazy" }
-![Forwarding in Abgeholt: destination Haben and the deliveries with state and last response](assets/screenshots/weitergabe-dunkel.png#only-dark){ width="1280" height="800" loading="lazy" }
+![Forwarding in Abgeholt: destinations Belegt and Haben and the deliveries with state and last response](assets/screenshots/weitergabe-hell.png#only-light){ width="1280" height="800" loading="lazy" }
+![Forwarding in Abgeholt: destinations Belegt and Haben and the deliveries with state and last response](assets/screenshots/weitergabe-dunkel.png#only-dark){ width="1280" height="800" loading="lazy" }
 </div>
 </div>
 

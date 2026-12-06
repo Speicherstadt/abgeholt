@@ -63,12 +63,12 @@ Abgeholt fills in the fields (`{{address}}`, `{{token}}`) once when the destinat
 - a field is named like a placeholder of the invoice, or a placeholder is neither a field nor a placeholder of the
   invoice;
 - a field does not appear in the webhook, or a `secret` field appears anywhere but in a header;
-- the URL does not start with `http://` or `https://`, a text is missing a language, or there is an unknown key.
+- the URL (with `url` fields filled in) does not start with `http://` or `https://`, contains credentials (`@`) or
+  puts a placeholder of the invoice in the host, a text is missing a language, or there is an unknown key.
 
 A template describes exactly one upload per invoice, without scripts, follow-up requests or reading the response, and
 never contains credentials. In the review of a new template, its URL must follow from the fields or be the documented
-endpoint of the provider. A token belongs in a field of type `secret` and only in a header, and the host of the URL
-contains no placeholder of the invoice.
+endpoint of the provider, and any token belongs in a field of type `secret` (which may only appear in a header).
 
 ## Other destination (webhook) { #ein-ziel-anlegen }
 
@@ -178,7 +178,7 @@ these fields; an extra parameter leads to `400` (see [Haben's REST API](https://
 **Add destination › Lexware Office** asks only for the API key; the address is fixed, the documented
 [files endpoint](https://developers.lexware.io/docs/#files-endpoint) of Lexware Office. Create the key at
 [app.lexware.de/addons/public-api](https://app.lexware.de/addons/public-api): choose a key with individual permissions
-(„Schlüssel mit individuellen Berechtigungen“) and tick only „Belegbilder hochladen“ (upload voucher images); that is
+(“Schlüssel mit individuellen Berechtigungen”) and tick only “Belegbilder hochladen” (upload voucher images); that is
 all the template needs. Revoke the key there when you no longer need it.
 
 | Setting | Value |
@@ -188,7 +188,7 @@ all the template needs. Revoke the key there when you no longer need it.
 | File field | `file` |
 | `type` | `voucher` |
 
-The invoices appear in Lexware Office under **Belege** as to review („Zu prüfen“). Limits of the endpoint:
+The invoices appear in Lexware Office under **Belege** as “Zu prüfen” (to review). Limits of the endpoint:
 
 - at most 5 MB per file, only pdf, jpg, png and xml;
 - at most 2 requests per second; a `429` is retried later like every [temporary error](#wiederholung);

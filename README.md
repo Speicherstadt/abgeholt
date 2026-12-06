@@ -92,7 +92,7 @@ Your portal is missing? Under **Recipes › Create recipe** your agent builds it
     <td width="50%"><a href="docs/assets/screenshots/rezept-erstellen-hell.png?raw=true"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/rezept-erstellen-dunkel.png"><img src="docs/assets/screenshots/rezept-erstellen-hell.png" alt="Create recipe in Abgeholt: enter the portal and hand the task to your own agent"></picture></a><br><sub><b>Create recipe</b>: your agent builds the recipe for a missing portal</sub></td>
   </tr>
   <tr>
-    <td width="50%"><a href="docs/assets/screenshots/weitergabe-hell.png?raw=true"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/weitergabe-dunkel.png"><img src="docs/assets/screenshots/weitergabe-hell.png" alt="Forwarding in Abgeholt: target Haben and the deliveries with status and last response"></picture></a><br><sub><b>Forwarding</b>: connect Haben, keep an eye on deliveries</sub></td>
+    <td width="50%"><a href="docs/assets/screenshots/weitergabe-hell.png?raw=true"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/weitergabe-dunkel.png"><img src="docs/assets/screenshots/weitergabe-hell.png" alt="Forwarding in Abgeholt: destinations Belegt and Haben and the deliveries with state and last response"></picture></a><br><sub><b>Forwarding</b>: forward to Belegt, Haben or other apps, keep an eye on deliveries</sub></td>
     <td width="50%"><a href="docs/assets/screenshots/rezepte-hell.png?raw=true"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/rezepte-dunkel.png"><img src="docs/assets/screenshots/rezepte-hell.png" alt="Recipes in Abgeholt as a catalog: search, filter and one card per portal"></picture></a><br><sub><b>Recipes</b>: catalog with search and filter</sub></td>
   </tr>
 </table>
@@ -285,6 +285,7 @@ bun run browser            # developer browser profile with debug port 9223 for 
 | `src/server` | Hono with REST and OpenAPI (`api/`), flows per area (`service/`), SQLite with Drizzle, file webhook, mailbox |
 | `src/ui` | Interface in Solid 2 with its own components, in German and English (`messages/`) |
 | `recipes` | one folder per portal |
+| `targets` | one folder per destination template (`target.json`, `README.md`) |
 | `.agents/skills` | `recipe-author`, `browser-profile`, `checks` and the shared skills of the Werkbank |
 
 Rules for agents in [`AGENTS.md`](AGENTS.md), design in [`DESIGN.md`](DESIGN.md), for Solid code the reference in

@@ -145,7 +145,7 @@ GetMyInvoices went the same way and offers a desktop app next to the cloud that 
 finished invoices. With us they go via file webhook to Haben, wherever Haben runs.
 
 **Form:** no desktop framework, but one executable file per system (`bun run app`, in the release for Linux,
-Windows, macOS). It contains server, interface, recipes and migrations.
+Windows, macOS). It contains server, interface, recipes, destination templates and migrations.
 - `abgeholt install` copies it to a fixed location and sets up the start at login (systemd user service,
   Run key, LaunchAgent) as well as a start menu entry (`abgeholt open`: interface as a window in Chromium's app mode or as a tab, configurable); `abgeholt uninstall` removes that, the data stays.
 - The interface opens in its own window (`--app`, own profile in the data folder) or as a tab, configurable.
