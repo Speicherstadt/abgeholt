@@ -156,6 +156,20 @@ describe("Prüfung einer Vorlage", () => {
       /nur in einem Header/,
     ],
     [
+      "Geheimnis in den Parametern",
+      (t: ReturnType<typeof valid>) => {
+        t.webhook.params = { ref: "{{token}}" };
+      },
+      /nur in einem Header/,
+    ],
+    [
+      "doppelte Feldnamen",
+      (t: ReturnType<typeof valid>) => {
+        t.fields.push({ name: "token", type: "text", label: { de: "Zweites", en: "Second" } });
+      },
+      /Feldnamen doppelt/,
+    ],
+    [
       "Adresse ohne http(s)",
       (t: ReturnType<typeof valid>) => {
         t.webhook.url = "ftp://example.org/{{address}}";
