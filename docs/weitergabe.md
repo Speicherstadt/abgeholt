@@ -40,11 +40,11 @@ The account for sending is set once under **Settings › Forwarding › Sending 
 destinations: either the same account as the [mailbox for one-time codes](anmelden.md#codes-wahrend-eines-abrufs) (user and password are read
 from there, so a new password is entered only once; the SMTP server follows the provider template of the mailbox,
 and only a mailbox without a template needs its own server for sending) or an own
-SMTP account. That own server for sending applies only while the mailbox stays on the same IMAP server: if the
-mailbox moves to another server, Abgeholt sends nothing until you enter the server for sending again; a new user or
-password on the same IMAP server changes nothing. Port 465 uses TLS from the start, every other port requires STARTTLS. **Send test e-mail** sends a
-message to the account's own address. User and password are stored encrypted like the mailbox and never come back
-through the interface or the API.
+SMTP account. The server entered for a mailbox without a template applies only while the mailbox stays on the same
+IMAP server: if the mailbox moves to another server, Abgeholt sends nothing until you enter the server for sending
+again; a new user or password on the same IMAP server changes nothing. Port 465 uses TLS from the start, every other
+port requires STARTTLS. **Send test e-mail** sends a message to the account's own address. User and password are
+stored encrypted like the mailbox and never come back through the interface or the API.
 
 Many providers reject a sender other than the account's address or rewrite it (Gmail, for example). Enter a
 different sender only if your provider allows it for your account.
