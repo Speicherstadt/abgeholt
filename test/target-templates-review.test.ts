@@ -36,3 +36,65 @@ describe("Prüfung einer Vorlage: Namen aus Object.prototype", () => {
     expect(targetFromTemplate(parsed, {}).url).toBe("/upload");
   });
 });
+
+describe("Prüfung einer Vorlage: Sicherheit der Webhook-URL", () => {
+  const withToken = (url: string, extraFields: unknown[] = []) =>
+    JSON.stringify({
+      name: "Beispiel",
+      kind: "webhook",
+      description: { de: "Legt jede Rechnung an.", en: "Files every invoice." },
+      fields: [
+        ...extraFields,
+        { name: "token", type: "secret", label: { de: "Token", en: "Token" } },
+      ],
+      webhook: {
+        url,
+        headers: { Authorization: "Bearer {{token}}" },
+        fileField: "file",
+      },
+    });
+
+  it("weist einen Rechnungs-Platzhalter im Host der Vorlagen-URL ab", () => {
+    expect(() =>
+      parseTargetTemplate("portal-host", withToken("https://{{invoice_id}}/upload"), null),
+    ).toThrow(/Host/);
+    expect(() =>
+      parseTargetTemplate(
+        "portal-subdomain",
+        withToken("https://{{title}}.service.example/upload"),
+        null,
+      ),
+    ).toThrow(/Host/);
+  });
+
+  it("erlaubt einen Rechnungs-Platzhalter im Pfad oder Query der Vorlagen-URL", () => {
+    expect(() =>
+      parseTargetTemplate(
+        "portal-path",
+        withToken("https://api.example.org/upload/{{invoice_id}}?ref={{title}}"),
+        null,
+      ),
+    ).not.toThrow();
+  });
+
+  it("weist Userinfo (@) in der Vorlagen-URL ab, damit keine Zieladresse vorgetäuscht wird", () => {
+    const addressField = { name: "address", type: "url", label: { de: "Adresse", en: "Address" } };
+    expect(() =>
+      parseTargetTemplate(
+        "userinfo-field",
+        withToken("{{address}}@attacker.example/upload", [addressField]),
+        null,
+      ),
+    ).toThrow(/@/);
+    expect(() =>
+      parseTargetTemplate(
+        "userinfo-fixed",
+        withToken("https://api.lexware.io@attacker.example/v1/files"),
+        null,
+      ),
+    ).toThrow(/@/);
+    expect(() =>
+      parseTargetTemplate("userinfo-empty", withToken("https://@attacker.example/v1/files"), null),
+    ).toThrow(/@/);
+  });
+});
