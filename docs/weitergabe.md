@@ -191,8 +191,11 @@ The invoices appear in Lexware Office under **Belege** as unchecked. Limits of t
 
 - at most 5 MB per file, only pdf, jpg, png and xml;
 - at most 2 requests per second; a `429` is retried later like every [temporary error](#wiederholung);
-- **no duplicate detection:** every upload creates a new voucher, so **Send existing** or **Send now** for an
-  invoice that has already arrived creates it a second time.
+- **duplicates by checksum:** Lexware Office calculates a checksum of every uploaded file; for an identical file it
+  returns the existing file and voucher and discards the upload
+  ([upload a file](https://developers.lexware.io/docs/#files-endpoint-upload-a-file)). **Send existing** or
+  **Send now** for an invoice that has already arrived therefore creates no second voucher; only a file with
+  different content, for example one the portal generated anew, becomes a new voucher.
 
 ## To sevDesk { #an-sevdesk }
 
