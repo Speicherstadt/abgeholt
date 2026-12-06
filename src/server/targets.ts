@@ -55,9 +55,40 @@ const PLACEHOLDER = /\{\{\s*([a-z0-9_]+)\s*\}\}/g;
 const names = (value: string) => [...value.matchAll(PLACEHOLDER)].map((m) => m[1] ?? "");
 
 /**
+ * Prüft die Webhook-Adresse einer Vorlage: http(s), keine Zugangsdaten (@) zum Vortäuschen des Hosts und kein
+ * Platzhalter der Rechnung im Host (sonst könnte ein Portal Token und Rechnung umlenken).
+ */
+function checkUrl(url: string, fields: Map<string, z.infer<typeof fieldSchema>>) {
+  const sample = (invoiceValue: string) =>
+    url.replace(PLACEHOLDER, (_, name: string) => {
+      if (fields.get(name)?.type === "url") return "https://example.org";
+      return Object.hasOwn(placeholders, name) ? invoiceValue : "x";
+    });
+  const sampleA = sample("a");
+  const sampleB = sample("b");
+  let parsedA: URL;
+  let parsedB: URL;
+  try {
+    parsedA = new URL(sampleA);
+    parsedB = new URL(sampleB);
+  } catch {
+    throw new Error("Adresse des Webhooks ist ungültig");
+  }
+  if (parsedA.protocol !== "https:" && parsedA.protocol !== "http:")
+    throw new Error("Adresse des Webhooks muss mit http:// oder https:// beginnen");
+  const authority =
+    sampleA.slice(parsedA.protocol.length).replace(/^\/+/, "").split(/[/?#]/)[0] ?? "";
+  if (parsedA.username || parsedA.password || authority.includes("@"))
+    throw new Error("Adresse des Webhooks darf keine Zugangsdaten (@) enthalten");
+  if (parsedA.origin !== parsedB.origin)
+    throw new Error("Host der Webhook-Adresse darf keinen Platzhalter der Rechnung enthalten");
+}
+
+/**
  * Regeln über das Schema hinaus: Ein Feld heißt nicht wie ein Platzhalter der Rechnung und kommt im Webhook vor;
  * jeder Platzhalter im Webhook ist ein Feld oder ein Platzhalter der Rechnung; ein Geheimnis steht nur in einem
- * Header (nie in der Adresse, die im Protokoll und in der Oberfläche erscheint); die Adresse ist http(s).
+ * Header (nie in der Adresse, die im Protokoll und in der Oberfläche erscheint); die Adresse ist http(s), ohne
+ * Userinfo (@) und ohne Rechnungs-Platzhalter im Host.
  */
 function checkRules(t: z.infer<typeof templateSchema>) {
   const fields = new Map(t.fields.map((f) => [f.name, f]));
@@ -79,17 +110,7 @@ function checkRules(t: z.infer<typeof templateSchema>) {
     if (f.type === "secret" && outsideHeaders.includes(f.name))
       throw new Error(`Geheimnis „${f.name}“ darf nur in einem Header stehen`);
   }
-  const sample = url.replace(PLACEHOLDER, (_, name: string) =>
-    fields.get(name)?.type === "url" ? "https://example.org" : "x",
-  );
-  let parsed: URL;
-  try {
-    parsed = new URL(sample);
-  } catch {
-    throw new Error("Adresse des Webhooks ist ungültig");
-  }
-  if (parsed.protocol !== "https:" && parsed.protocol !== "http:")
-    throw new Error("Adresse des Webhooks muss mit http:// oder https:// beginnen");
+  checkUrl(url, fields);
 }
 
 /** Prüft den Inhalt einer target.json; wirft mit einer lesbaren Meldung. */
