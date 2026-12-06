@@ -14,8 +14,8 @@
         "en": "API key"
       },
       "hint": {
-        "de": "In Lexware Office unter app.lexware.de/addons/public-api erzeugen. Verschlüsselt gespeichert.",
-        "en": "Create it in Lexware Office at app.lexware.de/addons/public-api. Stored encrypted."
+        "de": "In Lexware Office unter app.lexware.de/addons/public-api erzeugen, mit individuellen Berechtigungen und nur „Belegbilder hochladen“. Verschlüsselt gespeichert.",
+        "en": "Create it in Lexware Office at app.lexware.de/addons/public-api, with individual permissions and only „Belegbilder hochladen“ (upload voucher images). Stored encrypted."
       }
     }
   ],
