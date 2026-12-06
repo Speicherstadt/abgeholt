@@ -1,21 +1,40 @@
 /**
  * Prüfung #93 in der Oberfläche: Zieht das Postfach im Tab „Abrufen“ auf einen anderen IMAP-Server um, darf der Tab
- * „Weitergabe“ den alten Sendeserver danach nicht mehr als eingetragen zeigen (Auftrag Punkt 3). Echte Oberfläche aus
- * dist/ (vorher `bun run build`), echter Server, Chromium von Playwright. Alle Server erfunden (.test).
+ * „Weitergabe“ den alten Sendeserver danach nicht mehr als eingetragen zeigen (Auftrag Punkt 3). Echte Oberfläche, die
+ * der Test selbst baut (damit er auch ohne `bun run build` läuft, etwa in der CI), echter Server, Chromium von
+ * Playwright. Alle Server erfunden (.test).
  */
-import { existsSync } from "node:fs";
 import { type Browser, chromium } from "playwright";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { build } from "vite";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../src/server/app.ts";
 import { testDir } from "./helpers.ts";
 
-const uiBuilt = existsSync("dist/index.html");
-
-describe.runIf(uiBuilt)("Einstellungen nach dem Umzug des Postfachs (Oberfläche)", () => {
+describe("Einstellungen nach dem Umzug des Postfachs (Oberfläche)", () => {
+  let uiDir: string;
+  let removeUi: () => Promise<void>;
   let app: Awaited<ReturnType<typeof createApp>>;
   let server: ReturnType<typeof Bun.serve>;
   let browser: Browser;
   let cleanup: () => Promise<void>;
+
+  beforeAll(async () => {
+    const t = await testDir("smtp-umzug-ui-dist");
+    removeUi = t.cleanup;
+    uiDir = `${t.dir}/dist`;
+    // Vitest setzt NODE_ENV=test, Vite baute damit wie für die Entwicklung; gebaut wird wie mit `bun run build`
+    const nodeEnv = process.env.NODE_ENV;
+    process.env.NODE_ENV = "production";
+    try {
+      await build({ logLevel: "error", build: { outDir: uiDir, emptyOutDir: true } });
+    } finally {
+      process.env.NODE_ENV = nodeEnv;
+    }
+  });
+
+  afterAll(async () => {
+    await removeUi();
+  });
 
   beforeEach(async () => {
     const t = await testDir("smtp-umzug-ui");
@@ -23,7 +42,7 @@ describe.runIf(uiBuilt)("Einstellungen nach dem Umzug des Postfachs (Oberfläche
     app = await createApp({
       dataDir: t.dir,
       recipesDir: "recipes",
-      uiDir: "dist",
+      uiDir,
       deliveryIntervalMs: 0,
     });
     server = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: app.app.fetch });
