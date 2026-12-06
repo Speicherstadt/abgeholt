@@ -2,6 +2,7 @@
 import type { Service } from "../server/service.ts";
 import type { ErrorText } from "./errors.ts";
 import { getLocale } from "./paraglide/runtime.js";
+import type { TargetTemplate } from "./target-template.ts";
 
 export type Recipe = ReturnType<Service["listRecipes"]>[number];
 export type Account = Awaited<ReturnType<Service["listAccounts"]>>[number];
@@ -105,6 +106,7 @@ export const api = {
     call<{ data: Invoice[]; total: number }>("GET", `/invoices?limit=${INVOICE_LIMIT}`),
   webhooks: () =>
     call<{ data: Webhook[]; placeholders: Record<string, string> }>("GET", "/webhooks"),
+  targetTemplates: () => call<{ data: TargetTemplate[] }>("GET", "/target-templates"),
   createWebhook: (body: unknown) => call<Webhook>("POST", "/webhooks", body),
   updateWebhook: (id: string, body: unknown) => call<Webhook>("PATCH", `/webhooks/${id}`, body),
   deleteWebhook: (id: string) => call<void>("DELETE", `/webhooks/${id}`),

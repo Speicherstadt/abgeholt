@@ -100,10 +100,10 @@ agent, the same every month.
 ## Straight to the archive and the books { #direkt-ins-archiv-und-in-die-buchhaltung }
 
 Every new invoice goes to your destinations as a file: audit-proof into the document archive [Belegt](https://belegt.store/)
-and as a receipt into the bookkeeping app [Haben](https://haben.app/), both with a ready-made template, or to any other
-service that accepts files. If a delivery fails, Abgeholt tries again later.
+and as a receipt into the bookkeeping app [Haben](https://haben.app/) or Lexware Office, each with a ready-made
+template, by e-mail, or to any other service that accepts files. If a delivery fails, Abgeholt tries again later.
 
-[Forwarding to Belegt and Haben](weitergabe.md)
+[Forwarding](weitergabe.md)
 </div>
 <div class="showcase-shot" markdown>
 ![Forwarding in Abgeholt: destination Haben and the deliveries with state and last response](assets/screenshots/weitergabe-hell.png#only-light){ width="1280" height="800" loading="lazy" }
@@ -166,7 +166,7 @@ For Linux, Windows and macOS: install once, starts when you log in, opens like a
 <div markdown>
 **🧩 Open on all sides**
 
-[REST API](api.md) with OpenAPI, [file webhooks](weitergabe.md) with templates for Belegt and Haben, and [MCP](ki-assistenten.md) for assistants.
+[REST API](api.md) with OpenAPI, [file webhooks](weitergabe.md) with templates for Belegt, Haben and Lexware Office, and [MCP](ki-assistenten.md) for assistants.
 </div>
 </div>
 

@@ -1,0 +1,33 @@
+{
+  "name": "Lexware Office",
+  "kind": "webhook",
+  "description": {
+    "de": "Buchhaltung: legt jede Rechnung als ungeprüften Beleg an.",
+    "en": "Bookkeeping: files every invoice as an unchecked receipt."
+  },
+  "fields": [
+    {
+      "name": "api_key",
+      "type": "secret",
+      "label": {
+        "de": "API-Schlüssel",
+        "en": "API key"
+      },
+      "hint": {
+        "de": "In Lexware Office unter app.lexware.de/addons/public-api erzeugen, mit individuellen Berechtigungen und nur „Belegbilder hochladen“. Verschlüsselt gespeichert.",
+        "en": "Create it in Lexware Office at app.lexware.de/addons/public-api, with individual permissions and only „Belegbilder hochladen“ (upload voucher images). Stored encrypted."
+      }
+    }
+  ],
+  "webhook": {
+    "url": "https://api.lexware.io/v1/files",
+    "headers": {
+      "Authorization": "Bearer {{api_key}}",
+      "Accept": "application/json"
+    },
+    "fileField": "file",
+    "params": {
+      "type": "voucher"
+    }
+  }
+}

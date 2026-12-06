@@ -13,6 +13,7 @@ import type {
   Run,
   WebhookTarget,
 } from "../api.ts";
+import { exampleValues, type TargetTemplate, targetFromTemplate } from "../target-template.ts";
 
 export const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
 const isoDaysAgo = (days: number) => daysAgo(days).slice(0, 10);
@@ -103,65 +104,66 @@ export type DemoState = {
   deliveries: Omit<Delivery, "recipeId" | "externalInvoiceId" | "date" | "accountName">[];
 };
 
-/** Der Anfangszustand; jedes Neuladen der Seite beginnt wieder hier */
-/** Belegt als Archiv und Haben als Buchhaltung, wie nach „Belegt anbinden“ und „Haben anbinden“ */
-const sampleWebhooks = (): DemoState["webhooks"] => [
-  {
-    id: "belegt",
-    name: "Belegt",
-    kind: "webhook",
-    url: "https://belegt.example/api/dokumente",
-    headerNames: ["Authorization"],
-    fileField: "datei",
-    params: {},
-    enabled: true,
-    createdAt: daysAgo(40),
-  },
-  {
-    id: "haben",
-    name: "Haben",
-    kind: "webhook",
-    url: "https://haben.example/api/v1/belege",
-    headerNames: ["Authorization"],
-    fileField: "datei",
-    params: { externalSource: "abgeholt", externalId: "{{recipe}}:{{invoice_id}}" },
-    enabled: true,
-    createdAt: daysAgo(40),
-  },
-];
+// Die Ziel-Vorlagen des Repos (targets/), wie GET /target-templates sie liefert; ungeprüft, der Server prüft sie
+const templateFiles = import.meta.glob<string>("../../../targets/*/target.json", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+});
+const templateReadmes = import.meta.glob<string>("../../../targets/*/README.md", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+});
 
-/** Zustellungen einer Rechnung: an Haben (die jüngsten warten noch), ins Archiv Belegt sofort */
+export const targetTemplates: TargetTemplate[] = Object.entries(templateFiles)
+  .map(([path, json]) => ({
+    ...(JSON.parse(json) as Omit<TargetTemplate, "id" | "readme">),
+    id: path.split("/").at(-2) ?? "",
+    readme: templateReadmes[path.replace(/target\.json$/, "README.md")] ?? null,
+  }))
+  .sort((a, b) => a.name.localeCompare(b.name, "de"));
+
+/**
+ * Ein Ziel je Vorlage mit eigener Adresse, wie nach „Ziel hinzufügen“ mit den Beispielwerten der Vorlage. Das letzte
+ * steht für eine Buchhaltung, die gerade nicht erreichbar ist (Zustellungen warten noch).
+ */
+const demoTemplates = targetTemplates.filter((t) => t.fields.some((f) => f.type === "url"));
+const sampleWebhooks = (): DemoState["webhooks"] =>
+  demoTemplates.map((t) => {
+    const { headers, ...target } = targetFromTemplate(t, exampleValues(t));
+    return {
+      ...target,
+      id: t.id,
+      kind: "webhook",
+      headerNames: Object.keys(headers),
+      createdAt: daysAgo(40),
+    };
+  });
+
+/** Zustellungen einer Rechnung an jedes Ziel; an das letzte warten die jüngsten noch */
 const sampleDeliveries = (
   invoiceNumber: string,
   id: string,
   age: number,
-): DemoState["deliveries"] => [
-  {
-    id: `zustellung-${invoiceNumber}`,
-    webhookId: "haben",
-    invoiceId: id,
-    status: age < 2 ? "pending" : "sent",
-    attempts: 1,
-    nextAttemptAt: daysAgo(-0.01),
-    responseStatus: age < 2 ? null : 201,
-    lastError: age < 2 ? "Haben nicht erreichbar (Zeitüberschreitung)" : null,
-    createdAt: daysAgo(age),
-    deliveredAt: age < 2 ? null : daysAgo(age - 0.5),
-  },
-  {
-    id: `archiv-${invoiceNumber}`,
-    webhookId: "belegt",
-    invoiceId: id,
-    status: "sent",
-    attempts: 1,
-    nextAttemptAt: daysAgo(-0.01),
-    responseStatus: 201,
-    lastError: null,
-    createdAt: daysAgo(age),
-    deliveredAt: daysAgo(age > 10 ? age - 1 : 0.1),
-  },
-];
+): DemoState["deliveries"] =>
+  demoTemplates.map((t, i) => {
+    const waiting = i === demoTemplates.length - 1 && age < 2;
+    return {
+      id: `zustellung-${t.id}-${invoiceNumber}`,
+      webhookId: t.id,
+      invoiceId: id,
+      status: waiting ? "pending" : "sent",
+      attempts: 1,
+      nextAttemptAt: daysAgo(-0.01),
+      responseStatus: waiting ? null : 201,
+      lastError: waiting ? "Nicht erreichbar (Zeitüberschreitung)" : null,
+      createdAt: daysAgo(age),
+      deliveredAt: waiting ? null : daysAgo(age - 0.5),
+    };
+  });
 
+/** Der Anfangszustand; jedes Neuladen der Seite beginnt wieder hier */
 export function initialState(): DemoState {
   const state: DemoState = {
     accounts: [],

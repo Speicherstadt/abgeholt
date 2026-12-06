@@ -99,6 +99,7 @@ Back up the data folder as a whole; without `secret.key` the stored logins are l
 |---|---|---|
 | `ABGEHOLT_DATA` | `./data`, as an app the system's folder | Data folder |
 | `ABGEHOLT_RECIPES` | `./recipes` | From source only: folder with the built-in recipes (your own are in the data folder) |
+| `ABGEHOLT_TARGETS` | `./targets` | From source only: folder with the [destination templates](weitergabe.md#vorlagen) |
 | `ABGEHOLT_PORT` | `4317` | Port |
 | `ABGEHOLT_HOST` | `127.0.0.1` | Address; from outside only with an [API token](ki-assistenten.md#rest-mit-token), without a token only from localhost |
 | `ABGEHOLT_BROWSER` | – | Path to Chrome or Brave instead of Playwright's Chromium |

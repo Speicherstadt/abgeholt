@@ -1,20 +1,78 @@
 ---
-description: Forward invoices via file webhook or e-mail – to the document archive Belegt, the bookkeeping app Haben, any app with an upload or any e-mail address, with placeholders and retries.
+description: Forward invoices via file webhook or e-mail – from templates for Belegt, Haben and Lexware Office, to sevDesk by e-mail, to any app with an upload or any e-mail address, with placeholders and retries.
 ---
 
-# Forwarding to Belegt and Haben
+# Forwarding
 
 For every new invoice, Abgeholt sends the file to every enabled destination: a `multipart/form-data` POST, or an
-[e-mail](#per-e-mail) with the file attached. For the two Speicherstadt apps there are ready-made templates,
-[Belegt](#an-belegt) as a document archive and [Haben](#an-haben) for bookkeeping; any other app with an upload
-interface, such as Paperless-ngx, can be supplied the same way via **Add webhook**.
+[e-mail](#per-e-mail) with the file attached. **Forwarding › Add destination** lists every way to add one:
 
-![Forwarding in Abgeholt: destination Haben and the deliveries with state and last response](assets/screenshots/weitergabe-hell.png#only-light)
+- the [templates](#vorlagen): [Belegt](#an-belegt), [Haben](#an-haben) and [Lexware Office](#an-lexware-office);
+- **Other destination (webhook)** for any app with an upload interface, such as Paperless-ngx, with all
+  [fields](#ein-ziel-anlegen);
+- **E-mail**, one e-mail per invoice to an address, for example the sevDesk [Autobox](#an-sevdesk).
+
+![Forwarding in Abgeholt: destinations and the deliveries with state and last response](assets/screenshots/weitergabe-hell.png#only-light)
 ![Forwarding in Abgeholt, dark theme](assets/screenshots/weitergabe-dunkel.png#only-dark)
 
-## Adding a destination { #ein-ziel-anlegen }
+**Send existing** sends all invoices fetched so far to a new destination. For an e-mail destination it first asks
+with the number of e-mails.
 
-Under **Forwarding › Add webhook**:
+## From a template { #vorlagen }
+
+A template asks only for its own fields, usually the address and a token. **Before saving, the dialog shows the
+finished address** that invoices and token go to. The result is an ordinary destination you can change freely
+afterwards; it only remembers which template it came from (`template` in the [API](api.md)), and a later change to the
+template leaves it as it is.
+
+Each template is a folder `targets/<name>/` in the repository with `target.json` (plain JSON, no code) and a
+`README.md` (where to get the token, “Last checked”). Abgeholt reads the folder at start, checks every file and skips a
+broken template with a message in the log. `GET /api/v1/target-templates` lists them, for the interface and for AI
+assistants.
+
+```json
+{
+  "name": "Haben",
+  "kind": "webhook",
+  "description": { "de": "Buchhaltung: legt jede Rechnung als Beleg an. …", "en": "Bookkeeping: files every invoice as a receipt. …" },
+  "fields": [
+    { "name": "address", "type": "url", "label": { "de": "Adresse von Haben", "en": "Address of Haben" },
+      "hint": { "de": "So, wie du Haben im Browser öffnest.", "en": "As you open Haben in the browser." },
+      "example": "https://haben.example.de" },
+    { "name": "token", "type": "secret", "label": { "de": "API-Token", "en": "API token" } }
+  ],
+  "webhook": {
+    "url": "{{address}}/api/v1/belege",
+    "headers": { "Authorization": "Bearer {{token}}" },
+    "fileField": "datei",
+    "params": { "externalSource": "abgeholt", "externalId": "{{recipe}}:{{invoice_id}}" }
+  }
+}
+```
+
+| Key | Meaning |
+|---|---|
+| `kind` | `webhook`; e-mail templates are planned |
+| `description`, `label`, `hint` | Texts in German and English, shown in the list and the dialog |
+| `fields` | What the dialog asks for; `type` is `url`, `secret` (entered hidden, stored encrypted) or `text` |
+| `webhook` | URL, headers, file field and parameters as for [another destination](#ein-ziel-anlegen) |
+
+Abgeholt fills in the fields (`{{address}}`, `{{token}}`) once when the destination is added; the
+[placeholders](#platzhalter) of the invoice stay and are replaced per invoice. When loading, it rejects a template if:
+
+- a field is named like a placeholder of the invoice, or a placeholder is neither a field nor a placeholder of the
+  invoice;
+- a field does not appear in the webhook, or a `secret` field appears anywhere but in a header;
+- the URL does not start with `http://` or `https://`, a text is missing a language, or there is an unknown key.
+
+A template describes exactly one upload per invoice, without scripts, follow-up requests or reading the response, and
+never contains credentials. In the review of a new template, its URL must follow from the fields or be the documented
+endpoint of the provider. A token belongs in a field of type `secret` and only in a header, and the host of the URL
+contains no placeholder of the invoice.
+
+## Other destination (webhook) { #ein-ziel-anlegen }
+
+Under **Add destination › Other destination (webhook)**:
 
 | Field | Meaning |
 |---|---|
@@ -23,12 +81,9 @@ Under **Forwarding › Add webhook**:
 | File field | Name of the form field with the file, for example `datei` or `file` |
 | Parameters | More form fields, one field per line, `name=value` |
 
-**Send existing** sends all invoices fetched so far to a new destination. For an e-mail destination it first asks
-with the number of e-mails.
-
 ## By e-mail { #per-e-mail }
 
-Under **Forwarding › Add e-mail target** Abgeholt sends every invoice as its own e-mail to one address, the file attached:
+Under **Add destination › E-mail** Abgeholt sends every invoice as its own e-mail to one address, the file attached:
 
 | Field | Meaning |
 |---|---|
@@ -49,9 +104,8 @@ stored encrypted like the mailbox and never come back through the interface or t
 Many providers reject a sender other than the account's address or rewrite it (Gmail, for example). Enter a
 different sender only if your provider allows it for your account.
 
-Example: some accounting apps take receipts by e-mail at a personal address and only accept messages from a sender you
-registered there; the sevDesk Autobox works this way. Use that address as the recipient and, if it differs from your
-account, the registered address as the different sender.
+Some accounting apps take receipts by e-mail at a personal address and only accept messages from a sender you
+registered there, like the [sevDesk Autobox](#an-sevdesk).
 
 ## Placeholders { #platzhalter }
 
@@ -85,7 +139,7 @@ right away.
 
 ## To Belegt { #an-belegt }
 
-**Forwarding › Connect Belegt** fills everything in; you only enter the address and token. [Belegt](https://belegt.store/)
+**Add destination › Belegt** fills everything in; you only enter the address and token. [Belegt](https://belegt.store/)
 is the Speicherstadt document archive: audit-proof with retention periods under GoBD (German bookkeeping rules), text
 recognition, search and auditor access. In Belegt, create an API token with the “schreiben” (write) permission under
 **Quellen › Schnittstelle** for this.
@@ -102,9 +156,9 @@ sending again is safe (see [Belegt's REST API](https://belegt.store/api.html)).
 
 ## To Haben { #an-haben }
 
-**Forwarding › Connect Haben** fills everything in; you only enter the address and token. In Haben, create a token
-under **Einstellungen › KI-Assistenten und API** with only the “Belege anlegen” permission (`belege:anlegen`) for
-this.
+**Add destination › Haben** fills everything in; you only enter the address and token. In Haben, create a token
+under **Einstellungen › KI-Assistenten und API** with only the permission “Belege lesen und hochladen”
+(`belege:anlegen`) for this.
 
 | Setting | Value |
 | --- | --- |
@@ -118,3 +172,116 @@ this.
 The invoices land in Haben under **Belege** as “Zu prüfen” (to review); Haben reads e-invoices directly, PDFs with
 AI if you want. Haben creates every file and every reference only once – sending again is safe. Haben only accepts
 these fields; an extra parameter leads to `400` (see [Haben's REST API](https://haben.app/api.html#belege)).
+
+## To Lexware Office { #an-lexware-office }
+
+**Add destination › Lexware Office** asks only for the API key; the address is fixed, the documented
+[files endpoint](https://developers.lexware.io/docs/#files-endpoint) of Lexware Office. Create the key at
+[app.lexware.de/addons/public-api](https://app.lexware.de/addons/public-api): choose a key with individual permissions
+(„Schlüssel mit individuellen Berechtigungen“) and tick only „Belegbilder hochladen“ (upload voucher images); that is
+all the template needs. Revoke the key there when you no longer need it.
+
+| Setting | Value |
+| --- | --- |
+| URL | `https://api.lexware.io/v1/files` |
+| Headers | `Authorization: Bearer <API key>`, `Accept: application/json` |
+| File field | `file` |
+| `type` | `voucher` |
+
+The invoices appear in Lexware Office under **Belege** as to review („Zu prüfen“). Limits of the endpoint:
+
+- at most 5 MB per file, only pdf, jpg, png and xml;
+- at most 2 requests per second; a `429` is retried later like every [temporary error](#wiederholung);
+- **duplicates by checksum:** Abgeholt sends every invoice to a destination once; **Send existing** skips invoices
+  that already have a delivery there, and an invoice that has arrived can't be sent again. If the same file still
+  reaches Lexware Office a second time, for example from a second installation, Lexware Office recognizes it by its
+  checksum, returns the existing file and voucher and discards the upload
+  ([upload a file](https://developers.lexware.io/docs/#files-endpoint-upload-a-file)). Only a file with different
+  content becomes a new voucher.
+
+## To sevDesk { #an-sevdesk }
+
+sevDesk has no endpoint that takes a file and creates the voucher in one request (it takes two:
+`Voucher/Factory/uploadTempFile`, then `Voucher/Factory/saveVoucher`), so there is no template for it.
+
+**Recommended: by e-mail to the Autobox.** Add an [e-mail destination](#per-e-mail) with your Autobox address
+from sevDesk as the recipient. sevDesk only accepts e-mails from a sender registered there: if the address of your
+account for sending is not registered, enter the registered one as the different sender, if your provider allows it.
+No intermediate step, no code.
+
+**Only if e-mail does not work: an intermediate step** outside Abgeholt that makes the two requests, for example
+[n8n](https://n8n.io/) (any tool with a webhook will do). The workflow below takes the invoice from Abgeholt, uploads
+the file and creates a draft voucher (status `50`) that you complete in sevDesk; nothing is read from the invoice.
+
+1. In n8n, import the workflow (**Import from File** or paste) and create two **Header Auth** credentials: one for
+   the webhook (name `Authorization`, a long random value), one with your sevDesk API token (name `Authorization`,
+   value the token without `Bearer`). Select them in the three nodes.
+2. Activate the workflow and copy the production URL of the node **Invoice from Abgeholt**.
+3. In Abgeholt, add an **Other destination (webhook)** with that URL, the header `Authorization: <value from step 1>`,
+   file field `file` and the parameter `date={{date}}`.
+
+The tax rule `9` in **Create draft voucher** stands for deductible expenses; change it if your vouchers need
+another. If sevDesk rejects the voucher, n8n answers with an error and Abgeholt tries again, so the file can be
+uploaded a second time. This example has not been tested against a real sevDesk account.
+
+```json
+{
+  "name": "Abgeholt to sevDesk",
+  "nodes": [
+    {
+      "name": "Invoice from Abgeholt",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [0, 0],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "abgeholt-sevdesk",
+        "authentication": "headerAuth",
+        "responseMode": "lastNode",
+        "options": {}
+      }
+    },
+    {
+      "name": "Upload file",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [220, 0],
+      "parameters": {
+        "method": "POST",
+        "url": "https://my.sevdesk.de/api/v1/Voucher/Factory/uploadTempFile",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [{ "parameterType": "formBinaryData", "name": "file", "inputDataFieldName": "file" }]
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "Create draft voucher",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [440, 0],
+      "parameters": {
+        "method": "POST",
+        "url": "https://my.sevdesk.de/api/v1/Voucher/Factory/saveVoucher",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ voucher: { objectName: 'Voucher', mapAll: true, voucherDate: $('Invoice from Abgeholt').item.json.body.date, status: 50, creditDebit: 'C', voucherType: 'VOU', taxRule: { id: 9, objectName: 'TaxRule' } }, filename: $json.objects.filename }) }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Invoice from Abgeholt": { "main": [[{ "node": "Upload file", "type": "main", "index": 0 }]] },
+    "Upload file": { "main": [[{ "node": "Create draft voucher", "type": "main", "index": 0 }]] }
+  }
+}
+```
+
+Sources: [sevDesk API](https://api.sevdesk.de/#tag/Voucher/operation/voucherFactorySaveVoucher) (`saveVoucher`,
+`uploadTempFile`, status `50` for a draft).

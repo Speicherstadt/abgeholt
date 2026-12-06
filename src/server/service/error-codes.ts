@@ -53,6 +53,7 @@ export const serviceErrorCodes = [
   "submission_test_missing",
   "target_field_not_applicable",
   "target_not_found",
+  "target_template_unknown",
   "token_name_missing",
   "token_not_found",
   "token_scope_missing",

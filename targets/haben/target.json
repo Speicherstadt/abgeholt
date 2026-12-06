@@ -1,0 +1,39 @@
+{
+  "name": "Haben",
+  "kind": "webhook",
+  "description": {
+    "de": "Buchhaltung: legt jede Rechnung als Beleg an. Doppelte erkennt Haben selbst.",
+    "en": "Bookkeeping: files every invoice as a receipt. It recognises duplicates by itself."
+  },
+  "fields": [
+    {
+      "name": "address",
+      "type": "url",
+      "label": { "de": "Adresse von Haben", "en": "Address of Haben" },
+      "hint": {
+        "de": "So, wie du Haben im Browser öffnest.",
+        "en": "As you open Haben in the browser."
+      },
+      "example": "https://haben.example.de"
+    },
+    {
+      "name": "token",
+      "type": "secret",
+      "label": { "de": "API-Token", "en": "API token" },
+      "hint": {
+        "de": "In Haben unter Einstellungen › KI-Assistenten und API › API-Tokens mit dem Recht „Belege lesen und hochladen“ erstellen. Verschlüsselt gespeichert.",
+        "en": "Create it in Haben under Einstellungen › KI-Assistenten und API › API-Tokens with the right “Belege lesen und hochladen”. Stored encrypted."
+      }
+    }
+  ],
+  "webhook": {
+    "url": "{{address}}/api/v1/belege",
+    "headers": { "Authorization": "Bearer {{token}}" },
+    "fileField": "datei",
+    "params": {
+      "externalSource": "abgeholt",
+      "externalId": "{{recipe}}:{{invoice_id}}",
+      "dateiname": "{{recipe}} {{date}} {{invoice_id}}"
+    }
+  }
+}

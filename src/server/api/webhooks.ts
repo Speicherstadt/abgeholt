@@ -1,4 +1,4 @@
-/** REST: Ziele der Weitergabe (Webhook, E-Mail) und Zustellungen. Teil von createApi (../api.ts). */
+/** REST: Ziele der Weitergabe (Webhook, E-Mail), Ziel-Vorlagen und Zustellungen. Teil von createApi (../api.ts). */
 import { createRoute, type OpenAPIHono, z } from "@hono/zod-openapi";
 import type { Service } from "../service.ts";
 import { placeholders } from "../webhook/template.ts";
@@ -8,6 +8,7 @@ import {
   errors,
   idParam,
   json,
+  TargetTemplate,
   Webhook,
   WebhookCreate,
   WebhookUpdate,
@@ -69,6 +70,15 @@ const getWebhooksIdExisting = createRoute({
   responses: { 200: json(z.object({ count: z.number().int() })), ...errors },
 });
 
+const getTargetTemplates = createRoute({
+  method: "get",
+  path: "/target-templates",
+  tags: ["Forwarding"],
+  summary:
+    "Ziel-Vorlagen (targets/<id>/): Felder, die man eingibt, und der Webhook mit {{feld}}; ohne Zugangsdaten",
+  responses: { 200: json(z.object({ data: z.array(TargetTemplate) })) },
+});
+
 const getDeliveries = createRoute({
   method: "get",
   path: "/deliveries",
@@ -98,6 +108,7 @@ export function registerWebhooks(api: OpenAPIHono, service: Service) {
   api.openapi(getWebhooks, async (c) =>
     c.json({ data: await service.listWebhooks(), placeholders }, 200),
   );
+  api.openapi(getTargetTemplates, (c) => c.json({ data: service.listTargetTemplates() }, 200));
   api.openapi(postWebhooks, async (c) =>
     c.json(await service.createWebhook(c.req.valid("json")), 201),
   );

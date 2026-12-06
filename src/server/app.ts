@@ -10,6 +10,7 @@ import { createApi, localGuard } from "./api.ts";
 import { openDb } from "./db/index.ts";
 import { loadCipher } from "./secrets.ts";
 import { createService } from "./service.ts";
+import { loadTargetTemplates, type TargetTemplate, type TargetTemplateError } from "./targets.ts";
 import { upgradeSettings } from "./upgrade.ts";
 
 export interface AppConfig {
@@ -19,6 +20,10 @@ export interface AppConfig {
   uiDir?: string;
   /** Statt uiDir: Dateien der UI nach Pfad (/index.html → Datei), in der App als eine Datei eingebettet */
   uiFiles?: Map<string, string>;
+  /** Ordner der Ziel-Vorlagen (targets/ im Repo); fehlt er, gibt es keine */
+  targetsDir?: string;
+  /** Statt targetsDir: schon geprüfte Ziel-Vorlagen (in der App eingebettet) */
+  targets?: { templates: TargetTemplate[]; errors: TargetTemplateError[] };
   /** Statt recipesDir: schon geladene Rezepte (eingebaut) */
   recipes?: { recipes: Map<string, LoadedRecipe>; errors: RecipeLoadError[] };
   /** Ordner der Migrationen, falls nicht drizzle/ im Repo */
@@ -41,12 +46,19 @@ export async function createApp(config: AppConfig) {
   await upgradeSettings(db, cipher);
   const { recipes, errors } = config.recipes ?? (await loadRecipes(resolve(config.recipesDir)));
   for (const e of errors) console.warn(`Rezept ${e.id} nicht geladen: ${e.message}`);
+  const targets =
+    config.targets ??
+    (config.targetsDir
+      ? await loadTargetTemplates(resolve(config.targetsDir))
+      : { templates: [], errors: [] });
+  for (const e of targets.errors) console.warn(`Ziel-Vorlage ${e.id} nicht geladen: ${e.message}`);
   const service = createService({
     db,
     dataDir,
     recipes,
     recipeErrors: errors,
     recipesDir: config.recipesDir ? resolve(config.recipesDir) : undefined,
+    targetTemplates: targets.templates,
     cipher,
     browser: config.browser,
     fetch: config.fetch,
