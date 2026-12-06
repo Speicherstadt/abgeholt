@@ -177,8 +177,9 @@ these fields; an extra parameter leads to `400` (see [Haben's REST API](https://
 
 **Add destination › Lexware Office** asks only for the API key; the address is fixed, the documented
 [files endpoint](https://developers.lexware.io/docs/#files-endpoint) of Lexware Office. Create the key at
-[app.lexware.de/addons/public-api](https://app.lexware.de/addons/public-api); it has the rights of your user, so revoke
-it there when you no longer need it.
+[app.lexware.de/addons/public-api](https://app.lexware.de/addons/public-api): choose a key with individual permissions
+(„Schlüssel mit individuellen Berechtigungen“) and tick only „Belegbilder hochladen“ (upload voucher images); that is
+all the template needs. Revoke the key there when you no longer need it.
 
 | Setting | Value |
 | --- | --- |
@@ -187,15 +188,16 @@ it there when you no longer need it.
 | File field | `file` |
 | `type` | `voucher` |
 
-The invoices appear in Lexware Office under **Belege** as unchecked. Limits of the endpoint:
+The invoices appear in Lexware Office under **Belege** as to review („Zu prüfen“). Limits of the endpoint:
 
 - at most 5 MB per file, only pdf, jpg, png and xml;
 - at most 2 requests per second; a `429` is retried later like every [temporary error](#wiederholung);
-- **duplicates by checksum:** Lexware Office calculates a checksum of every uploaded file; for an identical file it
-  returns the existing file and voucher and discards the upload
-  ([upload a file](https://developers.lexware.io/docs/#files-endpoint-upload-a-file)). **Send existing** or
-  **Send now** for an invoice that has already arrived therefore creates no second voucher; only a file with
-  different content, for example one the portal generated anew, becomes a new voucher.
+- **duplicates by checksum:** Abgeholt sends every invoice to a destination once; **Send existing** skips invoices
+  that already have a delivery there, and an invoice that has arrived can't be sent again. If the same file still
+  reaches Lexware Office a second time, for example from a second installation, Lexware Office recognizes it by its
+  checksum, returns the existing file and voucher and discards the upload
+  ([upload a file](https://developers.lexware.io/docs/#files-endpoint-upload-a-file)). Only a file with different
+  content becomes a new voucher.
 
 ## To sevDesk { #an-sevdesk }
 
