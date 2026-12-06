@@ -25,8 +25,11 @@ const fill = (text: string, values: Record<string, string>) =>
 const fillMap = (map: Record<string, string> | undefined, values: Record<string, string>) =>
   Object.fromEntries(Object.entries(map ?? {}).map(([k, v]) => [k, fill(v, values)]));
 
+const own = (values: Record<string, string>, name: string) =>
+  Object.hasOwn(values, name) ? (values[name] ?? "") : "";
+
 const cleaned = (template: TargetTemplate, values: Record<string, string>) =>
-  Object.fromEntries(template.fields.map((f) => [f.name, cleanValue(f, values[f.name] ?? "")]));
+  Object.fromEntries(template.fields.map((f) => [f.name, cleanValue(f, own(values, f.name))]));
 
 /**
  * Die fertige Adresse, an die Rechnungen und Token gehen: für die Vorschau im Dialog vor dem Speichern. Ein noch
@@ -58,7 +61,7 @@ export const targetFromTemplate = (template: TargetTemplate, values: Record<stri
  */
 export const invalidFields = (template: TargetTemplate, values: Record<string, string>) =>
   template.fields.filter((f) => {
-    const value = cleanValue(f, values[f.name] ?? "");
+    const value = cleanValue(f, own(values, f.name));
     if (!value || /<[^>]*>/.test(value)) return true;
     if (f.type !== "url") return false;
     try {
