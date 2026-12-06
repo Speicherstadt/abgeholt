@@ -2,7 +2,8 @@
  * Zugang zum Senden per E-Mail (SMTP), eine Einstellung für alle E-Mail-Ziele, verschlüsselt wie das Postfach für
  * Einmalcodes. Mit „mailbox“ gelten Benutzer und Passwort des Postfachs (gelesen, nicht kopiert: ein neues Passwort
  * trägt man nur dort ein). Der Server zum Senden folgt dann der Anbieter-Vorlage des Postfachs (mailPresets); nur bei
- * einem Postfach ohne Vorlage gilt der hier gespeicherte Server. Teil von createService (../service.ts).
+ * einem Postfach ohne Vorlage gilt der hier gespeicherte Server, und nur, solange das Postfach auf dem IMAP-Server
+ * liegt, für den er eingetragen wurde (`mailboxHost`, #93). Teil von createService (../service.ts).
  */
 import { eq } from "drizzle-orm";
 import { settings } from "../db/schema.ts";
@@ -29,10 +30,24 @@ async function loadStored(c: Ctx) {
     port: Number(v.port),
     user: v.user ?? "",
     password: v.password ?? "",
+    // IMAP-Server des Postfachs beim Speichern; fehlt bei Zugängen aus der Zeit vor #93 und zählt dann wie ein Umzug
+    mailboxHost: v.mailboxHost ?? "",
   };
 }
 
 type Stored = NonNullable<Awaited<ReturnType<typeof loadStored>>>;
+
+/**
+ * Der gespeicherte Server zum Senden, solange das Postfach noch auf dem IMAP-Server liegt, für den er eingetragen wurde
+ * (#93); sonst keiner. Ohne gemerkten IMAP-Server (Zugänge aus der Zeit vor #93) zählt es wie ein Umzug.
+ */
+function storedServer(stored: Stored, mailboxHost: string | undefined) {
+  const same =
+    mailboxHost !== undefined &&
+    stored.mailboxHost !== "" &&
+    stored.mailboxHost.trim().toLowerCase() === mailboxHost.trim().toLowerCase();
+  return same ? { host: stored.host, port: stored.port } : { host: "", port: 0 };
+}
 
 /**
  * Der Server, über den beim Zugang des Postfachs gesendet wird: der SMTP-Server der Vorlage des Postfachs, sonst der
@@ -43,7 +58,7 @@ function serverFor(stored: Stored, mailboxHost: string | undefined) {
   const preset = mailboxHost === undefined ? undefined : smtpPresetFor(mailboxHost);
   return preset
     ? { ...preset, fromPreset: true }
-    : { host: stored.host, port: stored.port, fromPreset: false };
+    : { ...storedServer(stored, mailboxHost), fromPreset: false };
 }
 
 /** Der Zugang zum Senden mit Benutzer und Passwort; wirft, wenn er fehlt. */
@@ -68,7 +83,7 @@ export async function resolveSmtp(c: Ctx): Promise<SmtpSettings> {
     throw new ServiceError(
       400,
       "smtp_server_missing",
-      "Server zum Senden fehlt: Trag ihn unter Weitergabe ein",
+      "Server zum Senden fehlt: Trag ihn unter Einstellungen › Weitergabe ein",
     );
   }
   return { host, port, user: mailbox.user, password: mailbox.password };
@@ -141,7 +156,7 @@ export async function saveSmtpSettings(c: Ctx, input: SmtpInput) {
         "Server zum Senden fehlt: Trag Server und Port deines Anbieters ein",
       );
     }
-    value = base;
+    value = { ...base, mailboxHost: mailbox.host };
   } else {
     const user = input.user.trim();
     if (!base.host) throw new ServiceError(400, "smtp_host_missing", "Server fehlt");

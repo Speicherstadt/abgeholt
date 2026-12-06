@@ -141,7 +141,11 @@ export const Settings = () => {
               <MailboxForm
                 saved={mail().data}
                 presets={mail().presets}
-                onChanged={() => refresh(mail)}
+                onChanged={() => {
+                  refresh(mail);
+                  // Der Server zum Senden hängt am IMAP-Server des Postfachs (#93)
+                  refresh(smtp);
+                }}
               />
             </Loading>
           </SettingsSection>
