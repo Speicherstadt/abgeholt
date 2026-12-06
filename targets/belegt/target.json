@@ -1,0 +1,34 @@
+{
+  "name": "Belegt",
+  "kind": "webhook",
+  "description": {
+    "de": "Dokumentenarchiv: legt jede Rechnung revisionssicher ab, mit Texterkennung und Aufbewahrungsfrist.",
+    "en": "Document archive: files every invoice audit-proof, with text recognition and retention period."
+  },
+  "fields": [
+    {
+      "name": "address",
+      "type": "url",
+      "label": { "de": "Adresse von Belegt", "en": "Belegt address" },
+      "hint": {
+        "de": "So, wie du Belegt im Browser öffnest.",
+        "en": "As you open Belegt in the browser."
+      },
+      "example": "https://belegt.example.de"
+    },
+    {
+      "name": "token",
+      "type": "secret",
+      "label": { "de": "API-Token", "en": "API token" },
+      "hint": {
+        "de": "In Belegt unter Quellen › Schnittstelle ein API-Token mit dem Recht „schreiben“ anlegen. Verschlüsselt gespeichert.",
+        "en": "In Belegt under Quellen › Schnittstelle, create an API token with the “schreiben” (write) permission. Stored encrypted."
+      }
+    }
+  ],
+  "webhook": {
+    "url": "{{address}}/api/dokumente",
+    "headers": { "Authorization": "Bearer {{token}}" },
+    "fileField": "datei"
+  }
+}

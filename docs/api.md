@@ -49,12 +49,13 @@ the complete description as OpenAPI 3.1 under `/api/v1/openapi.json`.
 | `GET /invoices` | List invoices, newest first |
 | `GET /invoices/{id}` | Read an invoice, with the state of its deliveries |
 | `GET /invoices/{id}/file` | The invoice's file (PDF or XML); `?download=1` as an attachment |
-| `GET /webhooks` | List destinations (`kind`: `webhook` or `email`), with placeholders |
-| `POST /webhooks` | Add a destination: a webhook, or with `kind: "email"` one e-mail per invoice (`to`, `subject`, `text`, `from`) |
+| `GET /webhooks` | List destinations (`kind`: `webhook` or `email`, `template`: the template it came from), with placeholders |
+| `POST /webhooks` | Add a destination: a webhook, or with `kind: "email"` one e-mail per invoice (`to`, `subject`, `text`, `from`); optionally `template` with the ID of the [template](weitergabe.md#vorlagen) it was filled from |
 | `PATCH /webhooks/{id}` | Change a destination (empty header values stay unchanged; the kind stays) |
 | `DELETE /webhooks/{id}` | Delete a destination |
 | `GET /webhooks/{id}/send-existing` | How many invoices fetched so far `send-existing` would send (`count`) |
 | `POST /webhooks/{id}/send-existing` | Send all invoices fetched so far to this destination |
+| `GET /target-templates` | [Destination templates](weitergabe.md#vorlagen): fields to enter and the webhook with `{{field}}`, never credentials |
 | `GET /deliveries` | List deliveries |
 | `POST /deliveries/{id}/retry` | Retry a delivery right away |
 | `GET /settings/access` | Access for MCP and REST: switch, tokens (without plain text), recent calls |

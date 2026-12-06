@@ -154,6 +154,10 @@ const targetCommon = {
   enabled: z.boolean(),
   createdAt: z.string(),
   deliveries: z.record(z.string(), z.number().int()),
+  template: z
+    .string()
+    .nullable()
+    .describe("Kennung der Ziel-Vorlage, aus der das Ziel entstand; nur zur Auskunft"),
 };
 /** Ziel der Weitergabe: Datei-Webhook oder E-Mail an eine Adresse (Feld `kind`) */
 export const Webhook = z
@@ -190,15 +194,24 @@ const emailFields = {
   from: z.string().max(320).optional(),
 };
 const createCommon = { name: z.string().min(1).max(100), enabled: z.boolean().optional() };
+/** Nur beim Anlegen: aus welcher Ziel-Vorlage das Ziel entstand (GET /target-templates) */
+const fromTemplate = {
+  template: z.string().max(100).optional().describe("Kennung einer Ziel-Vorlage gleicher Art"),
+};
 /** Ohne `kind` ein Webhook (wie vor dem E-Mail-Ziel) */
 export const WebhookCreate = z
   .union([
     z
-      .object({ ...createCommon, kind: z.literal("email"), ...emailFields })
+      .object({ ...createCommon, ...fromTemplate, kind: z.literal("email"), ...emailFields })
       .strict()
       .openapi("EmailTargetCreate"),
     z
-      .object({ ...createCommon, kind: z.literal("webhook").optional(), ...webhookFields })
+      .object({
+        ...createCommon,
+        ...fromTemplate,
+        kind: z.literal("webhook").optional(),
+        ...webhookFields,
+      })
       .strict()
       .openapi("WebhookTargetCreate"),
   ])
@@ -209,6 +222,33 @@ export const WebhookUpdate = z
   .partial()
   .strict()
   .openapi("WebhookUpdate");
+
+const localized = z.object({ de: z.string(), en: z.string() });
+/** Ziel-Vorlage aus targets/<id>/target.json; enthält nie Zugangsdaten, nur die Felder, die man eingibt */
+export const TargetTemplate = z
+  .object({
+    id: z.string(),
+    name: z.string(),
+    kind: z.enum(["webhook"]),
+    description: localized,
+    fields: z.array(
+      z.object({
+        name: z.string(),
+        type: z.enum(["url", "secret", "text"]),
+        label: localized,
+        hint: localized.optional(),
+        example: z.string().optional(),
+      }),
+    ),
+    webhook: z.object({
+      url: z.string(),
+      headers: z.record(z.string(), z.string()).optional(),
+      fileField: z.string(),
+      params: z.record(z.string(), z.string()).optional(),
+    }),
+    readme: z.string().nullable(),
+  })
+  .openapi("TargetTemplate");
 
 export const DeliveryListItem = Delivery.extend({
   invoiceId: z.string(),

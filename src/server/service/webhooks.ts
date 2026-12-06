@@ -18,7 +18,7 @@ type WebhookFields = {
 };
 type EmailFields = { to: string; subject: string; text?: string; from?: string };
 
-export type TargetInput = { name: string; enabled?: boolean } & (
+export type TargetInput = { name: string; enabled?: boolean; template?: string } & (
   | ({ kind?: "webhook" } & WebhookFields)
   | ({ kind: "email" } & EmailFields)
 );
@@ -94,6 +94,21 @@ function validateEmail(input: Partial<EmailFields>) {
   rejectPlaceholders([input.subject ?? "", input.text ?? ""]);
 }
 
+/** Die Vorlage, aus der ein Ziel entsteht, muss es geben und von derselben Art sein. */
+function checkTemplate(c: Ctx, kind: "webhook" | "email", id: string | undefined) {
+  if (id === undefined) return null;
+  const template = (c.options.targetTemplates ?? []).find((t) => t.id === id);
+  if (!template || template.kind !== kind)
+    throw new ServiceError(400, "target_template_unknown", `Unbekannte Ziel-Vorlage: ${id}`, {
+      params: { id },
+    });
+  return id;
+}
+
+export function listTargetTemplates(c: Ctx) {
+  return c.options.targetTemplates ?? [];
+}
+
 function validate(kind: "webhook" | "email", input: TargetUpdate) {
   rejectForeign(kind, input);
   if (kind === "email") validateEmail(input);
@@ -112,6 +127,7 @@ async function webhookView(c: Ctx, row: typeof webhooks.$inferSelect) {
     id: row.id,
     name: row.name,
     enabled: row.enabled,
+    template: row.template,
     createdAt: row.createdAt,
     deliveries: Object.fromEntries(counts.map((c) => [c.status, c.n])) as Record<string, number>,
   };
@@ -162,10 +178,16 @@ export async function getWebhook(c: Ctx, id: string) {
 export async function createWebhook(c: Ctx, input: TargetInput) {
   const { db, cipher } = c;
   const kind = input.kind ?? "webhook";
-  const { kind: _, name, enabled, ...fields } = input;
+  const { kind: _, name, enabled, template, ...fields } = input;
   validate(kind, fields);
   const id = crypto.randomUUID();
-  const common = { id, name, kind, enabled: enabled ?? true };
+  const common = {
+    id,
+    name,
+    kind,
+    enabled: enabled ?? true,
+    template: checkTemplate(c, kind, template),
+  };
   if (input.kind === "email") {
     db.insert(webhooks)
       .values({

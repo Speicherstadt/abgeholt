@@ -1,4 +1,4 @@
-import { Archive, Mail, Pencil, Plus, RefreshCw, Send } from "lucide";
+import { Pencil, Plus, RefreshCw } from "lucide";
 import { createMemo, createSignal, For, Loading, refresh, Show } from "solid-js";
 import {
   api,
@@ -15,6 +15,7 @@ import { Icon } from "../components/icon.tsx";
 import { Table, Tbody, Td, Th, Thead, Tr } from "../components/table.tsx";
 import { refreshOverview } from "../overview.ts";
 import { m } from "../paraglide/messages.js";
+import type { TargetTemplate } from "../target-template.ts";
 import { EmailTargetForm } from "./EmailDialogs.tsx";
 import {
   ConfirmDialog,
@@ -28,14 +29,8 @@ import {
   Section,
   StatusMessage,
 } from "./Shared.tsx";
-import {
-  type Draft,
-  draftFrom,
-  emptyDraft,
-  type Template,
-  TemplateDialog,
-  WebhookForm,
-} from "./WebhookDialogs.tsx";
+import { AddTargetDialog, type TargetChoice, TemplateDialog } from "./TargetDialogs.tsx";
+import { type Draft, draftFrom, emptyDraft, WebhookForm } from "./WebhookDialogs.tsx";
 
 /** Was Handeln braucht zuerst (gescheitert, wartend), dann die neuesten */
 const RANK = { failed: 0, pending: 1, sent: 2 } as const;
@@ -45,7 +40,8 @@ const sorted = (list: Delivery[]) =>
   );
 
 type FormState =
-  | { kind: "template"; template: Template }
+  | { kind: "add" }
+  | { kind: "template"; template: TargetTemplate }
   | { kind: "target"; webhook: WebhookTarget | null; draft: Draft }
   | { kind: "email"; target: EmailTarget | null };
 
@@ -95,7 +91,12 @@ export const Forwarding = () => {
       <PageHeader
         title={m.forwarding_title()}
         description={m.forwarding_intro()}
-        actions={<HeaderActions onForm={setForm} />}
+        actions={
+          <Button onClick={() => setForm({ kind: "add" })}>
+            <Icon icon={Plus} />
+            {m.target_add()}
+          </Button>
+        }
       />
       <ErrorMessage text={action.error()} />
       <StatusMessage text={notice()} />
@@ -158,7 +159,10 @@ export const Forwarding = () => {
             </div>
           </Show>
         </Section>
-        <Show when={form()}>{(f) => formDialog(f(), webhooks().placeholders, done)}</Show>
+        {/* keyed: der Wechsel von der Liste der Wege zum gewählten Formular baut den Dialog neu */}
+        <Show when={form()} keyed>
+          {(f) => formDialog(f, webhooks().placeholders, setForm, done)}
+        </Show>
         <Show when={confirmSend()}>
           {(c) => (
             <ConfirmDialog
@@ -180,36 +184,28 @@ export const Forwarding = () => {
   );
 };
 
-/** Neue Ziele: anderes Ziel, per E-Mail, Belegt und als Hauptaktion Haben */
-const HeaderActions = (props: { onForm: (form: FormState) => void }) => (
-  <>
-    <Button
-      variant="outline"
-      onClick={() => props.onForm({ kind: "target", webhook: null, draft: emptyDraft() })}
-    >
-      <Icon icon={Plus} />
-      {m.other_target()}
-    </Button>
-    <Button variant="outline" onClick={() => props.onForm({ kind: "email", target: null })}>
-      <Icon icon={Mail} />
-      {m.email_target_add()}
-    </Button>
-    <Button
-      variant="outline"
-      onClick={() => props.onForm({ kind: "template", template: "belegt" })}
-    >
-      <Icon icon={Archive} />
-      {m.belegt_connect()}
-    </Button>
-    <Button onClick={() => props.onForm({ kind: "template", template: "haben" })}>
-      <Icon icon={Send} />
-      {m.haben_connect()}
-    </Button>
-  </>
-);
+/** Gewählter Weg aus „Ziel hinzufügen“ → das Formular dazu */
+const formFor = (choice: TargetChoice): FormState => {
+  if (choice.kind === "template") return choice;
+  if (choice.kind === "email") return { kind: "email", target: null };
+  return { kind: "target", webhook: null, draft: emptyDraft() };
+};
 
-/** Der Dialog zum offenen Formular: Vorlage, Webhook oder E-Mail */
-const formDialog = (form: FormState, placeholders: Record<string, string>, onDone: () => void) => {
+/** Der Dialog zum offenen Formular: Liste der Wege, Vorlage, Webhook oder E-Mail */
+const formDialog = (
+  form: FormState,
+  placeholders: Record<string, string>,
+  onForm: (form: FormState | null) => void,
+  onDone: () => void,
+) => {
+  if (form.kind === "add") {
+    return (
+      <AddTargetDialog
+        onChoose={(choice) => onForm(formFor(choice))}
+        onClose={() => onForm(null)}
+      />
+    );
+  }
   if (form.kind === "email") {
     return <EmailTargetForm target={form.target} placeholders={placeholders} onDone={onDone} />;
   }

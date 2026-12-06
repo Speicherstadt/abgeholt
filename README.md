@@ -66,7 +66,7 @@ login, in the menu “Account › Billing › Receipts › Download”.
 | 📥 **Fetch** | One click fetches everything new; the first time one year back, after that from the last successful fetch with one month of overlap. Anything already fetched is never downloaded twice. If you like, daily on its own, with a desktop notification when an account needs you |
 | 💻 **App** | One file for Linux, Windows and macOS: run `install` once, then Abgeholt starts when you log in; the interface opens as its own window or in the browser |
 | 🧾 **Invoices** | List with date, amount and portal, preview of PDF and e-invoice XML, download |
-| 📤 **Forwarding** | File webhook for every new invoice (`multipart/form-data`) with ready-made templates for Belegt and Haben, with placeholders, several targets and retries from 1 minute to 24 hours ([docs](https://speicherstadt.org/abgeholt/weitergabe.html)) |
+| 📤 **Forwarding** | File webhook for every new invoice (`multipart/form-data`) with ready-made templates for Belegt, Haben and Lexware Office, with placeholders, several targets and retries from 1 minute to 24 hours ([docs](https://speicherstadt.org/abgeholt/weitergabe.html)) |
 | 🩺 **Error report** | If a recipe breaks, the fetch names recipe, version and step – exactly what the agent needs for the repair |
 | 🤖 **AI assistants** | MCP server at `/api/mcp`: “Fetch all new invoices” from Claude Code or Claude Desktop, with API tokens and permissions ([docs](https://speicherstadt.org/abgeholt/ki-assistenten.html)) |
 | 🧪 **Your own recipes** | If a portal is missing, your agent builds the recipe with you from the app: open a window, you sign in, it writes and tests ([docs](https://speicherstadt.org/abgeholt/rezepte-entwickeln.html#aus-der-app)) |
@@ -92,7 +92,7 @@ Your portal is missing? Under **Recipes › Create recipe** your agent builds it
     <td width="50%"><a href="docs/assets/screenshots/rezept-erstellen-hell.png?raw=true"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/rezept-erstellen-dunkel.png"><img src="docs/assets/screenshots/rezept-erstellen-hell.png" alt="Create recipe in Abgeholt: enter the portal and hand the task to your own agent"></picture></a><br><sub><b>Create recipe</b>: your agent builds the recipe for a missing portal</sub></td>
   </tr>
   <tr>
-    <td width="50%"><a href="docs/assets/screenshots/weitergabe-hell.png?raw=true"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/weitergabe-dunkel.png"><img src="docs/assets/screenshots/weitergabe-hell.png" alt="Forwarding in Abgeholt: target Haben and the deliveries with status and last response"></picture></a><br><sub><b>Forwarding</b>: connect Haben, keep an eye on deliveries</sub></td>
+    <td width="50%"><a href="docs/assets/screenshots/weitergabe-hell.png?raw=true"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/weitergabe-dunkel.png"><img src="docs/assets/screenshots/weitergabe-hell.png" alt="Forwarding in Abgeholt: destinations Belegt and Haben and the deliveries with state and last response"></picture></a><br><sub><b>Forwarding</b>: forward to Belegt, Haben or other apps, keep an eye on deliveries</sub></td>
     <td width="50%"><a href="docs/assets/screenshots/rezepte-hell.png?raw=true"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/rezepte-dunkel.png"><img src="docs/assets/screenshots/rezepte-hell.png" alt="Recipes in Abgeholt as a catalog: search, filter and one card per portal"></picture></a><br><sub><b>Recipes</b>: catalog with search and filter</sub></td>
   </tr>
 </table>
@@ -259,7 +259,7 @@ More questions, such as the cost or whether you need Haben: [FAQ](https://speich
 ## Documentation
 
 Everything in detail: **https://speicherstadt.org/abgeholt/**. To get started, [Quick start](https://speicherstadt.org/abgeholt/schnellstart.html)
-and [Signing in](https://speicherstadt.org/abgeholt/anmelden.html); for forwarding, [Forwarding to Belegt and Haben](https://speicherstadt.org/abgeholt/weitergabe.html);
+and [Signing in](https://speicherstadt.org/abgeholt/anmelden.html); for forwarding, [Forwarding](https://speicherstadt.org/abgeholt/weitergabe.html);
 for your own recipes, [Developing recipes](https://speicherstadt.org/abgeholt/rezepte-entwickeln.html); plus the
 [REST API](https://speicherstadt.org/abgeholt/api.html) and the [plan](https://speicherstadt.org/abgeholt/plan.html).
 
@@ -285,6 +285,7 @@ bun run browser            # developer browser profile with debug port 9223 for 
 | `src/server` | Hono with REST and OpenAPI (`api/`), flows per area (`service/`), SQLite with Drizzle, file webhook, mailbox |
 | `src/ui` | Interface in Solid 2 with its own components, in German and English (`messages/`) |
 | `recipes` | one folder per portal |
+| `targets` | one folder per destination template (`target.json`, `README.md`) |
 | `.agents/skills` | `recipe-author`, `browser-profile`, `checks` and the shared skills of the Werkbank |
 
 Rules for agents in [`AGENTS.md`](AGENTS.md), design in [`DESIGN.md`](DESIGN.md), for Solid code the reference in

@@ -4,7 +4,7 @@
  * Pausen; GitHub fragt beim ersten Abruf einen Code ab, damit man den Dialog sieht. Neuladen setzt alles zurück.
  */
 import type { Account, Delivery, Run } from "../api.ts";
-import { type DemoState, daysAgo, initialState, recipes } from "./data.ts";
+import { type DemoState, daysAgo, initialState, recipes, targetTemplates } from "./data.ts";
 import { samplePdf } from "./pdf.ts";
 import { type Body, DemoError, type Route } from "./route.ts";
 import { resetSettings, settingsRoutes } from "./settings.ts";
@@ -251,6 +251,7 @@ const routes: Route[] = [
     }),
   ],
   ["GET", /^\/webhooks$/, () => ({ data: state.webhooks.map(webhook), placeholders })],
+  ["GET", /^\/target-templates$/, () => ({ data: targetTemplates })],
   ["POST", /^\/webhooks$/, (_, b) => saveWebhook(null, b)],
   ["PATCH", /^\/webhooks\/([^/]+)$/, (m, b) => saveWebhook(m[1] ?? "", b)],
   ["DELETE", /^\/webhooks\/([^/]+)$/, (m) => deleteWebhook(m[1] ?? "")],
@@ -327,6 +328,7 @@ function saveWebhook(id: string | null, b: Body) {
   const created = {
     id: `ziel-${crypto.randomUUID()}`,
     createdAt: now(),
+    template: typeof b.template === "string" ? b.template : null,
     ...targetData(kind, b),
   } as DemoTarget;
   state.webhooks.push(created);
