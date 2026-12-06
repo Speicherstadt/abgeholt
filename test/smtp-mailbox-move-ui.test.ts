@@ -90,9 +90,13 @@ describe.runIf(uiBuilt)("Einstellungen nach dem Umzug des Postfachs (Oberfläche
   it("macht den alten Sendeserver nicht wieder gültig, wenn man unter „Weitergabe“ nur auf Speichern drückt", async () => {
     const { page, smtpField } = await moveInSettings();
     const smtpForm = page.locator("form").filter({ has: smtpField });
-    const saved = page.waitForResponse(
-      (r) => r.url().endsWith("/settings/smtp") && r.request().method() === "PUT",
-    );
+    // Mit leerem Pflichtfeld schickt der Browser gar nichts ab; dann kommt keine Antwort
+    const saved = page
+      .waitForResponse(
+        (r) => r.url().endsWith("/settings/smtp") && r.request().method() === "PUT",
+        { timeout: 3000 },
+      )
+      .catch(() => null);
     await smtpForm.getByRole("button", { name: "Speichern" }).click();
     await saved;
     expect((await app.service.getSmtpSettings())?.host).not.toBe("smtp.beispiel-a.test");
