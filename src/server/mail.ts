@@ -26,8 +26,12 @@ const NEWEST = 20;
 const MAX_BYTES = 512 * 1024;
 
 /** Fehler, wenn das Postfach die Anmeldung ablehnt; der Test des Postfachs gibt ihm einen eigenen Code. */
-export const mailboxAuthRefused = () =>
-  Object.assign(new Error("Anmeldung am Postfach abgelehnt"), { authenticationFailed: true });
+export const mailboxAuthRefused = (message = "Anmeldung am Postfach abgelehnt") =>
+  Object.assign(new Error(message), { authenticationFailed: true });
+
+/** Microsoft lehnt das Access-Token am Postfach ab (#85) */
+export const MICROSOFT_MAILBOX_REFUSED =
+  "Microsoft hat die Anmeldung am Postfach abgelehnt. Bei Outlook.com muss IMAP eingeschaltet sein (outlook.com → Einstellungen → E-Mail → Weiterleitung und IMAP); sonst verbinde das Konto erneut";
 
 export const isMailboxAuthRefused = (error: unknown) =>
   error instanceof Error &&
@@ -52,14 +56,10 @@ async function connect(settings: MailSettings): Promise<ImapFlow> {
   try {
     await client.connect();
   } catch (error) {
-    if ((error as { authenticationFailed?: boolean } | null | undefined)?.authenticationFailed) {
-      if (settings.accessToken) {
-        throw new Error(
-          "Microsoft hat die Anmeldung am Postfach abgelehnt. Bei Outlook.com muss IMAP eingeschaltet sein (outlook.com → Einstellungen → E-Mail → Weiterleitung und IMAP); sonst verbinde das Konto erneut",
-        );
-      }
-      throw mailboxAuthRefused();
-    }
+    if ((error as { authenticationFailed?: boolean } | null | undefined)?.authenticationFailed)
+      throw settings.accessToken
+        ? mailboxAuthRefused(MICROSOFT_MAILBOX_REFUSED)
+        : mailboxAuthRefused();
     throw new Error(errorText(error));
   }
   return client;

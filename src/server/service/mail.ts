@@ -6,6 +6,7 @@ import {
   isMailboxAuthRefused,
   isMicrosoftHost,
   type MailSettings,
+  MICROSOFT_MAILBOX_REFUSED,
   testMailbox,
 } from "../mail.ts";
 import { MICROSOFT_CLIENT_ID } from "../microsoft.ts";
@@ -64,11 +65,16 @@ export async function saveMailSettings(
     if (input.password) {
       throw new ServiceError(
         400,
+        "microsoft_password_not_allowed",
         "Bei Microsoft gibt es kein Passwort: Nutz „Mit Microsoft verbinden“",
       );
     }
     if (!current?.microsoft) {
-      throw new ServiceError(400, "Erst „Mit Microsoft verbinden“, dann speichern");
+      throw new ServiceError(
+        400,
+        "microsoft_connect_first",
+        "Erst „Mit Microsoft verbinden“, dann speichern",
+      );
     }
     // Die Tokens frisch aus dem gespeicherten Stand: eine Erneuerung kann sie inzwischen ersetzt haben
     await updateMailSettings(c, (latest) =>
@@ -102,6 +108,9 @@ export async function testMail(c: Ctx) {
   try {
     return await (options.testMailbox ?? testMailbox)(mail);
   } catch (error) {
+    // Mit Microsoft verbunden: eigener Code, der Hinweis auf IMAP bei Outlook.com und erneutes Verbinden (#85)
+    if (isMailboxAuthRefused(error) && mail.accessToken)
+      throw new ServiceError(400, "microsoft_mailbox_refused", MICROSOFT_MAILBOX_REFUSED);
     if (isMailboxAuthRefused(error))
       throw new ServiceError(400, "mailbox_auth_refused", (error as Error).message);
     const message = error instanceof Error ? error.message : String(error);

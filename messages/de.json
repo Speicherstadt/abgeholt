@@ -444,5 +444,16 @@
   "microsoft_imap_link": "Anleitung von Microsoft",
   "smtp_mailbox_login": "Anmeldung",
   "smtp_mailbox_microsoft": "mit Microsoft verbunden",
-  "smtp_mailbox_microsoft_hint": "Verbinden und erneut verbinden geht nur beim Postfach für Einmalcodes."
+  "smtp_mailbox_microsoft_hint": "Verbinden und erneut verbinden geht nur beim Postfach für Einmalcodes.",
+  "error_microsoft_app_unknown": "Microsoft kennt die Client-ID oder den Mandanten nicht, oder die App erlaubt keinen Gerätecode („Öffentliche Clientflows zulassen“)",
+  "error_microsoft_client_id_missing": "Abgeholt bringt noch keine Client-ID für Microsoft mit: Trag unter „Eigene App“ die Client-ID deiner App ein",
+  "error_microsoft_connect_first": "Erst „Mit Microsoft verbinden“, dann speichern",
+  "error_microsoft_consent_missing": "Microsoft verlangt eine Zustimmung, die fehlt: Bei Konten einer Firma muss oft ein Administrator Abgeholt einmal freigeben. Frag deine IT und verbinde danach erneut",
+  "error_microsoft_mailbox_refused": "Microsoft hat die Anmeldung am Postfach abgelehnt. Bei Outlook.com muss IMAP eingeschaltet sein (outlook.com → Einstellungen → E-Mail → Weiterleitung und IMAP); sonst verbinde das Konto erneut",
+  "error_microsoft_no_token": "Microsoft hat kein Access-Token geschickt",
+  "error_microsoft_not_connected": "Das Postfach ist nicht mit Microsoft verbunden",
+  "error_microsoft_password_not_allowed": "Bei Microsoft gibt es kein Passwort: Nutz „Mit Microsoft verbinden“",
+  "error_microsoft_reconnect": "Die Verbindung zu Microsoft gilt nicht mehr (abgelaufen oder widerrufen). Verbinde das Konto unter Einstellungen → Abrufen → Postfach erneut",
+  "error_microsoft_refused": "Microsoft hat die Anmeldung abgelehnt",
+  "error_microsoft_unreachable": "Microsoft nicht erreichbar"
 }

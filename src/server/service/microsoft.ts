@@ -8,6 +8,7 @@ import { mailPresets } from "../mail.ts";
 import {
   DEFAULT_TENANT,
   type DeviceCode,
+  type FailureReason,
   MICROSOFT_CLIENT_ID,
   type MicrosoftApp,
   MicrosoftError,
@@ -17,6 +18,7 @@ import {
   type Tokens,
 } from "../microsoft.ts";
 import { type Ctx, ServiceError } from "./context.ts";
+import type { ServiceErrorCode } from "./error-codes.ts";
 import { type StoredMail, updateMailSettings } from "./mail-store.ts";
 
 /** Stand des Verbindens für die Oberfläche */
@@ -40,6 +42,33 @@ export interface MicrosoftInput {
   tenant?: string;
 }
 
+/** Code der Meldung je Grund (#80); was Microsoft sonst ablehnt, ist „microsoft_refused“ mit der Antwort dahinter */
+const ERROR_CODES: Partial<Record<FailureReason, ServiceErrorCode>> = {
+  revoked: "microsoft_reconnect",
+  consent: "microsoft_consent_missing",
+  client: "microsoft_app_unknown",
+  unreachable: "microsoft_unreachable",
+  no_token: "microsoft_no_token",
+};
+
+/** Fehler beim Gerätecode oder bei der Erneuerung als Meldung mit Code */
+function microsoftServiceError(error: unknown): ServiceError {
+  if (!(error instanceof MicrosoftError)) {
+    const detail = error instanceof Error ? error.message : String(error);
+    return new ServiceError(
+      400,
+      "microsoft_refused",
+      `Microsoft hat die Anmeldung abgelehnt: ${detail}`,
+      {
+        detail,
+      },
+    );
+  }
+  return new ServiceError(400, ERROR_CODES[error.reason] ?? "microsoft_refused", error.message, {
+    ...(error.detail ? { detail: error.detail } : {}),
+  });
+}
+
 /** So lange vor dem Ablauf holt Abgeholt ein neues Access-Token (ein Abruf wartet bis zu einigen Minuten auf Codes) */
 const RENEW_BEFORE_MS = 5 * 60_000;
 
@@ -56,6 +85,7 @@ export async function startMicrosoft(c: Ctx, input: MicrosoftInput) {
   if (!app.clientId) {
     throw new ServiceError(
       400,
+      "microsoft_client_id_missing",
       "Abgeholt bringt noch keine Client-ID für Microsoft mit: Trag unter „Eigene App“ die Client-ID deiner App ein",
     );
   }
@@ -64,7 +94,7 @@ export async function startMicrosoft(c: Ctx, input: MicrosoftInput) {
   try {
     code = await requestDeviceCode(fetcher(c), app);
   } catch (error) {
-    throw new ServiceError(400, (error as Error).message);
+    throw microsoftServiceError(error);
   }
   const flow: MicrosoftFlow = {
     status: "pending",
@@ -191,7 +221,12 @@ export function cancelMicrosoft(c: Ctx) {
  */
 export async function microsoftAccessToken(c: Ctx, stored: StoredMail): Promise<string> {
   const ms = stored.microsoft;
-  if (!ms) throw new ServiceError(400, "Das Postfach ist nicht mit Microsoft verbunden");
+  if (!ms)
+    throw new ServiceError(
+      400,
+      "microsoft_not_connected",
+      "Das Postfach ist nicht mit Microsoft verbunden",
+    );
   if (ms.accessToken && Date.parse(ms.accessExpires) - RENEW_BEFORE_MS > c.now().getTime()) {
     return ms.accessToken;
   }
@@ -218,7 +253,7 @@ async function renew(c: Ctx, ms: NonNullable<StoredMail["microsoft"]>) {
     ) {
       await updateLogin(c, ms.refreshToken, { needsReconnect: true });
     }
-    throw new ServiceError(400, (error as Error).message);
+    throw microsoftServiceError(error);
   }
   await updateLogin(c, ms.refreshToken, {
     accessToken: tokens.accessToken,

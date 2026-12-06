@@ -54,14 +54,18 @@ export type FailureReason =
   | "consent"
   | "client"
   | "revoked"
+  | "unreachable"
+  | "no_token"
   | "other";
 
+/** `detail`: was Microsoft (oder die Verbindung) wörtlich gemeldet hat; steht in der Meldung hinter dem Satz */
 export class MicrosoftError extends Error {
   constructor(
     readonly reason: FailureReason,
     message: string,
+    readonly detail?: string,
   ) {
-    super(message);
+    super(detail ? `${message}: ${detail}` : message);
   }
 }
 
@@ -108,7 +112,8 @@ function microsoftFailure(body: { error?: unknown; error_codes?: unknown }): Mic
   const code = codes.length > 0 ? ` (AADSTS${codes[0]})` : "";
   return new MicrosoftError(
     "other",
-    `Microsoft hat die Anmeldung abgelehnt: ${error || "unbekannter Fehler"}${code}`,
+    "Microsoft hat die Anmeldung abgelehnt",
+    `${error || "unbekannter Fehler"}${code}`,
   );
 }
 
@@ -125,7 +130,7 @@ async function post(fetcher: typeof fetch, url: string, form: Record<string, str
       signal: AbortSignal.timeout(30_000),
     });
   } catch (error) {
-    throw new MicrosoftError("other", `Microsoft nicht erreichbar: ${(error as Error).name}`);
+    throw new MicrosoftError("unreachable", "Microsoft nicht erreichbar", (error as Error).name);
   }
   const body = (await response.json().catch(() => ({}))) as Record<string, unknown>;
   if (!response.ok) throw microsoftFailure(body);
@@ -152,7 +157,7 @@ export async function requestDeviceCode(
 
 function tokens(body: Record<string, unknown>): Tokens {
   if (typeof body.access_token !== "string" || body.access_token === "") {
-    throw new MicrosoftError("other", "Microsoft hat kein Access-Token geschickt");
+    throw new MicrosoftError("no_token", "Microsoft hat kein Access-Token geschickt");
   }
   return {
     accessToken: body.access_token,
