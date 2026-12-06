@@ -408,7 +408,7 @@
   "error_smtp_not_configured": "Sending by e-mail is not set up",
   "error_smtp_password_missing": "Password missing",
   "error_smtp_sender_missing": "No sender: the user name of the access is not an e-mail address; enter a sender at the destination",
-  "error_smtp_server_missing": "Server for sending missing: enter it under Forwarding",
+  "error_smtp_server_missing": "Server for sending missing: enter it under Settings › Forwarding",
   "error_smtp_server_port_missing": "Server for sending missing: enter your provider’s server and port",
   "error_smtp_test_failed": "The test e-mail was not sent",
   "error_smtp_user_missing": "User name missing",

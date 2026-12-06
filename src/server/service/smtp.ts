@@ -83,7 +83,7 @@ export async function resolveSmtp(c: Ctx): Promise<SmtpSettings> {
     throw new ServiceError(
       400,
       "smtp_server_missing",
-      "Server zum Senden fehlt: Trag ihn unter Weitergabe ein",
+      "Server zum Senden fehlt: Trag ihn unter Einstellungen › Weitergabe ein",
     );
   }
   return { host, port, user: mailbox.user, password: mailbox.password };

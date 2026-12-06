@@ -408,7 +408,7 @@
   "error_smtp_not_configured": "Versand per E-Mail ist nicht eingerichtet",
   "error_smtp_password_missing": "Passwort fehlt",
   "error_smtp_sender_missing": "Kein Absender: Der Benutzer des Zugangs ist keine E-Mail-Adresse; trag am Ziel einen Absender ein",
-  "error_smtp_server_missing": "Server zum Senden fehlt: Trag ihn unter Weitergabe ein",
+  "error_smtp_server_missing": "Server zum Senden fehlt: Trag ihn unter Einstellungen › Weitergabe ein",
   "error_smtp_server_port_missing": "Server zum Senden fehlt: Trag Server und Port deines Anbieters ein",
   "error_smtp_test_failed": "Testmail nicht gesendet",
   "error_smtp_user_missing": "Benutzer fehlt",

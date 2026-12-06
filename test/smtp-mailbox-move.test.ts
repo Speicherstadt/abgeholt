@@ -11,6 +11,7 @@ import { settings } from "../src/server/db/schema.ts";
 import { type Cipher, loadCipher } from "../src/server/secrets.ts";
 import { createService, retryDelaysMs, type Service } from "../src/server/service.ts";
 import type { SmtpSettings } from "../src/server/smtp.ts";
+import { errorText } from "../src/ui/errors.ts";
 import { testDir } from "./helpers.ts";
 
 const PASSWORD = "Pw-postfach-7q2m";
@@ -86,7 +87,18 @@ describe("Sendeserver gilt nur für den IMAP-Server des Postfachs", () => {
     expect(sent.map((s) => s.host)).toEqual(["smtp.beispiel-a.test"]);
 
     await service.saveMailSettings(mailboxOn("imap.beispiel-b.test"));
-    await expect(service.testSmtp()).rejects.toThrow("Server zum Senden fehlt");
+    const error = await service.testSmtp().catch((e: unknown) => e);
+    // Die Meldung nennt den Ort eindeutig, auch aus der Liste der Zustellungen heraus
+    expect(error).toMatchObject({
+      messageCode: "smtp_server_missing",
+      message: "Server zum Senden fehlt: Trag ihn unter Einstellungen › Weitergabe ein",
+    });
+    expect(errorText(error as Error, "de")).toBe(
+      "Server zum Senden fehlt: Trag ihn unter Einstellungen › Weitergabe ein",
+    );
+    expect(errorText(error as Error, "en")).toBe(
+      "Server for sending missing: enter it under Settings › Forwarding",
+    );
     // Die Einstellungen zeigen den alten Server nicht mehr als gültig
     expect(await service.getSmtpSettings()).toEqual({
       source: "mailbox",
