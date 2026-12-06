@@ -5,10 +5,10 @@
  * Playwright. Alle Server erfunden (.test).
  */
 import { type Browser, chromium } from "playwright";
-import { build } from "vite";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../src/server/app.ts";
 import { testDir } from "./helpers.ts";
+import { buildUi } from "./ui-build.ts";
 
 describe("Einstellungen nach dem Umzug des Postfachs (Oberfläche)", () => {
   let uiDir: string;
@@ -22,14 +22,7 @@ describe("Einstellungen nach dem Umzug des Postfachs (Oberfläche)", () => {
     const t = await testDir("smtp-umzug-ui-dist");
     removeUi = t.cleanup;
     uiDir = `${t.dir}/dist`;
-    // Vitest setzt NODE_ENV=test, Vite baute damit wie für die Entwicklung; gebaut wird wie mit `bun run build`
-    const nodeEnv = process.env.NODE_ENV;
-    process.env.NODE_ENV = "production";
-    try {
-      await build({ logLevel: "error", build: { outDir: uiDir, emptyOutDir: true } });
-    } finally {
-      process.env.NODE_ENV = nodeEnv;
-    }
+    await buildUi(uiDir);
   });
 
   afterAll(async () => {
