@@ -54,6 +54,15 @@ export interface TargetTemplateError {
 const PLACEHOLDER = /\{\{\s*([a-z0-9_]+)\s*\}\}/g;
 const names = (value: string) => [...value.matchAll(PLACEHOLDER)].map((m) => m[1] ?? "");
 
+/** Entfernt wie der WHATWG-URL-Parser führende/nachgestellte C0-/Leerzeichen sowie Tab, CR und LF. */
+function stripUrlNoise(value: string) {
+  let start = 0;
+  let end = value.length;
+  while (start < end && value.charCodeAt(start) <= 0x20) start++;
+  while (end > start && value.charCodeAt(end - 1) <= 0x20) end--;
+  return value.slice(start, end).replace(/[\t\n\r]/g, "");
+}
+
 /**
  * Prüft die Webhook-Adresse einer Vorlage: http(s), keine Zugangsdaten (@) zum Vortäuschen des Hosts und kein
  * Platzhalter der Rechnung im Host (sonst könnte ein Portal Token und Rechnung umlenken).
@@ -76,8 +85,12 @@ function checkUrl(url: string, fields: Map<string, z.infer<typeof fieldSchema>>)
   }
   if (parsedA.protocol !== "https:" && parsedA.protocol !== "http:")
     throw new Error("Adresse des Webhooks muss mit http:// oder https:// beginnen");
+  const normalized = stripUrlNoise(sampleA);
   const authority =
-    sampleA.slice(parsedA.protocol.length).replace(/^\/+/, "").split(/[/?#]/)[0] ?? "";
+    normalized
+      .slice(parsedA.protocol.length)
+      .replace(/^[/\\]+/, "")
+      .split(/[/?#\\]/)[0] ?? "";
   if (parsedA.username || parsedA.password || authority.includes("@"))
     throw new Error("Adresse des Webhooks darf keine Zugangsdaten (@) enthalten");
   if (parsedA.origin !== parsedB.origin)
