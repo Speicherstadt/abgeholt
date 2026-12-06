@@ -287,6 +287,10 @@ describe("REST: Vorlagen und Ziele daraus", () => {
       template: "gibt-es-nicht",
     });
     expect(unknown.status).toBe(400);
+    expect(unknown.json.error).toMatchObject({
+      messageCode: "target_template_unknown",
+      params: { id: "gibt-es-nicht" },
+    });
     const wrongKind = await call("POST", "/webhooks", {
       kind: "email",
       name: "X",

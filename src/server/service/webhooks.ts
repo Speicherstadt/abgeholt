@@ -99,7 +99,9 @@ function checkTemplate(c: Ctx, kind: "webhook" | "email", id: string | undefined
   if (id === undefined) return null;
   const template = (c.options.targetTemplates ?? []).find((t) => t.id === id);
   if (!template || template.kind !== kind)
-    throw new ServiceError(400, `Unbekannte Ziel-Vorlage: ${id}`);
+    throw new ServiceError(400, "target_template_unknown", `Unbekannte Ziel-Vorlage: ${id}`, {
+      params: { id },
+    });
   return id;
 }
 

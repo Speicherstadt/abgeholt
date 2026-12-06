@@ -67,6 +67,7 @@ const texts: Record<ServiceErrorCode, Translate> = {
   submission_test_missing: m.error_submission_test_missing,
   target_field_not_applicable: m.error_target_field_not_applicable,
   target_not_found: m.error_target_not_found,
+  target_template_unknown: m.error_target_template_unknown,
   token_name_missing: m.error_token_name_missing,
   token_not_found: m.error_token_not_found,
   token_scope_missing: m.error_token_scope_missing,

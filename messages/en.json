@@ -407,6 +407,7 @@
   "error_smtp_test_failed": "The test e-mail was not sent",
   "error_smtp_user_missing": "User name missing",
   "error_target_not_found": "Destination not found",
+  "error_target_template_unknown": "Unknown destination template: {id}",
   "error_target_field_not_applicable": [
     {
       "declarations": ["input kind", "input fields"],

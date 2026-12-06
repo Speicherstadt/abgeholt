@@ -407,6 +407,7 @@
   "error_smtp_test_failed": "Testmail nicht gesendet",
   "error_smtp_user_missing": "Benutzer fehlt",
   "error_target_not_found": "Ziel nicht gefunden",
+  "error_target_template_unknown": "Unbekannte Ziel-Vorlage: {id}",
   "error_target_field_not_applicable": [
     {
       "declarations": ["input kind", "input fields"],
