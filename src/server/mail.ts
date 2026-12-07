@@ -30,9 +30,9 @@ export const isMailboxAuthRefused = (error: unknown) =>
   error instanceof Error &&
   (error as { authenticationFailed?: boolean }).authenticationFailed === true;
 
-async function connect(settings: MailSettings): Promise<ImapFlow> {
-  const client = new ImapFlow({
-    // 993: TLS von Anfang an; sonst STARTTLS, und ohne STARTTLS keine Verbindung
+/** Verbindungsoptionen für ImapFlow: 993 mit TLS von Anfang an, sonst verbindliches STARTTLS */
+export function imapClientOptions(settings: MailSettings) {
+  return {
     ...imapOptions({
       host: settings.host,
       port: settings.port,
@@ -41,11 +41,15 @@ async function connect(settings: MailSettings): Promise<ImapFlow> {
       password: settings.password,
     }),
     emitLogs: false,
-  });
+  };
+}
+
+async function connect(settings: MailSettings): Promise<ImapFlow> {
+  const client = new ImapFlow(imapClientOptions(settings));
   try {
     await client.connect();
   } catch (error) {
-    if ((error as { authenticationFailed?: boolean }).authenticationFailed)
+    if ((error as { authenticationFailed?: boolean } | null | undefined)?.authenticationFailed)
       throw mailboxAuthRefused();
     throw new Error(errorText(error));
   }

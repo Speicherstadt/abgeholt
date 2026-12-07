@@ -70,14 +70,9 @@ function failure(error: unknown): SendResult {
   return { ok: false, code: null, error: `${kind}${e.message ?? String(error)}`.slice(0, 500) };
 }
 
-/** Schickt eine Mail; wirft nicht, sondern meldet den Fehler im Ergebnis. */
-export async function sendMail(
-  settings: SmtpSettings,
-  mail: OutgoingMail,
-  options: TransportOptions = {},
-): Promise<SendResult> {
-  const transport = createTransport({
-    // 465: TLS von Anfang an; sonst STARTTLS, und ohne STARTTLS keine Verbindung (wie beim Postfach)
+/** Transportoptionen für nodemailer: 465 mit TLS von Anfang an, sonst verbindliches STARTTLS (plain nur in Tests) */
+export function smtpTransportOptions(settings: SmtpSettings, options: TransportOptions = {}) {
+  return {
     ...smtpOptions(
       {
         host: settings.host,
@@ -96,7 +91,16 @@ export async function sendMail(
     // Anhänge kommen nur als Bytes; keine Datei- oder URL-Zugriffe über Felder der Mail
     disableFileAccess: true,
     disableUrlAccess: true,
-  });
+  };
+}
+
+/** Schickt eine Mail; wirft nicht, sondern meldet den Fehler im Ergebnis. */
+export async function sendMail(
+  settings: SmtpSettings,
+  mail: OutgoingMail,
+  options: TransportOptions = {},
+): Promise<SendResult> {
+  const transport = createTransport(smtpTransportOptions(settings, options));
   try {
     await transport.sendMail({
       from: mail.from,
