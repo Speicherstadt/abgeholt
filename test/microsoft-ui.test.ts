@@ -65,7 +65,7 @@ describe("Mit Microsoft verbinden in der Oberfläche", () => {
   });
 
   /** Server und englische Oberfläche, Microsoft gewählt, Adresse und Client-ID eingetragen */
-  async function open(tokenReplies: Reply[], prepare?: (page: Page) => Promise<void>) {
+  async function open(tokenReplies: Reply[], prepare?: (page: Page) => Promise<unknown>) {
     const t = await testDir("ms-ui");
     const app = await createApp({
       dataDir: t.dir,

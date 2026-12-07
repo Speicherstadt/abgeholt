@@ -301,7 +301,10 @@ const MailboxForm = (props: {
 
   return (
     <form class="flex flex-col gap-4" onSubmit={submit}>
-      <ErrorMessage text={save.error() ?? test.error()} />
+      {/* Gilt die Verbindung zu Microsoft nicht mehr, sagt das der Alarm darunter; kein zweiter roter Kasten */}
+      <ErrorMessage
+        text={save.error() ?? (props.saved?.microsoft?.needsReconnect ? null : test.error())}
+      />
       <StatusMessage text={notice()} />
       <Show when={!props.saved}>
         <p class="text-muted-foreground">{m.mailbox_none()}</p>
