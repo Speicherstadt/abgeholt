@@ -263,6 +263,26 @@ const MailboxActions = (props: {
   />
 );
 
+/** „Verbindung testen“ mit dem Code des letzten Fehlers; `onFailed` lädt bei Microsoft neu */
+function createMailboxTest(setNotice: (text: string | null) => void, onFailed: () => void) {
+  const action = createAction();
+  // „microsoft_reconnect“ sagt der Alarm des Postfachs schon (#85)
+  const [code, setCode] = createSignal<string | undefined>();
+  const start = async () => {
+    setNotice(null);
+    setCode(undefined);
+    const ok = await action.run(async () => {
+      const { messages } = await api.testMail().catch((caught: unknown) => {
+        setCode((caught as { messageCode?: string }).messageCode);
+        throw caught;
+      });
+      setNotice(m.mailbox_ok({ count: messages }));
+    });
+    if (!ok) onFailed();
+  };
+  return { ...action, code, start };
+}
+
 const MailboxForm = (props: {
   saved: MailSettings | null;
   presets: Record<string, MailPreset>;
@@ -273,7 +293,8 @@ const MailboxForm = (props: {
   const [port, setPort] = createSignal(String(props.saved?.port ?? 993));
   const [notice, setNotice] = createSignal<string | null>(null);
   const save = createAction();
-  const test = createAction();
+  // Bei Microsoft zeigt das Neuladen nach einem Fehler, ob die Verbindung nicht mehr gilt („erneut verbinden“)
+  const test = createMailboxTest(setNotice, () => props.saved?.microsoft && props.onChanged());
   // Microsoft meldet sich nur mit „Mit Microsoft verbinden“ an, nie mit Passwort (#85)
   const microsoft = () =>
     host().trim().toLowerCase() === props.presets.microsoft?.host.toLowerCase();
@@ -289,21 +310,16 @@ const MailboxForm = (props: {
     }
   };
 
-  const testConnection = async () => {
-    setNotice(null);
-    const ok = await test.run(async () => {
-      const { messages } = await api.testMail();
-      setNotice(m.mailbox_ok({ count: messages }));
-    });
-    // Bei Microsoft zeigt das Neuladen, ob die Verbindung nicht mehr gilt („erneut verbinden“)
-    if (!ok && props.saved?.microsoft) props.onChanged();
-  };
-
   return (
     <form class="flex flex-col gap-4" onSubmit={submit}>
-      {/* Gilt die Verbindung zu Microsoft nicht mehr, sagt das der Alarm darunter; kein zweiter roter Kasten */}
+      {/* „Verbindung gilt nicht mehr“ sagt der Alarm darunter; kein zweiter roter Kasten, andere Fehler bleiben */}
       <ErrorMessage
-        text={save.error() ?? (props.saved?.microsoft?.needsReconnect ? null : test.error())}
+        text={
+          save.error() ??
+          (test.code() === "microsoft_reconnect" && props.saved?.microsoft?.needsReconnect
+            ? null
+            : test.error())
+        }
       />
       <StatusMessage text={notice()} />
       <Show when={!props.saved}>
@@ -324,6 +340,8 @@ const MailboxForm = (props: {
         saved={props.saved}
         builtInClientId={props.builtInClientId}
         onConnected={(user) => {
+          // Der Fehler des letzten Tests gilt für die alte Verbindung
+          test.setError(null);
           setNotice(m.microsoft_connected({ user }));
           props.onChanged();
         }}
@@ -334,7 +352,7 @@ const MailboxForm = (props: {
           saved={Boolean(props.saved)}
           saving={save.running()}
           testing={test.running()}
-          onTest={testConnection}
+          onTest={test.start}
           onRemoved={() => {
             setNotice(null);
             props.onChanged();
