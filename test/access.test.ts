@@ -3,7 +3,7 @@
  * und gültiges Token nichts, Werkzeuge und Routen nur mit dem passenden Recht, jeder Aufruf im Protokoll.
  */
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import en from "../messages/en.json";
 import { requiredScope } from "../src/server/access-guard.ts";
 import { createApp } from "../src/server/app.ts";
@@ -189,5 +189,100 @@ describe("Zugang mit API-Token", () => {
     expect(rateLimited("t-limit", now, 120)).toBe(false);
     expect(rateLimited("t-limit", now + 1)).toBe(true);
     expect(rateLimited("t-limit", now + 60_001)).toBe(false);
+  });
+
+  it("Angriff: lehnt Browser-Aufrufe an /api/mcp mit Origin-Header ab (DNS-Rebinding)", async () => {
+    const readToken = await newToken(["read"]);
+    for (const origin of ["https://evil.example", "http://localhost:4317", "null"]) {
+      const response = await app.app.request("http://localhost/api/mcp", {
+        method: "POST",
+        headers: {
+          host: "localhost",
+          origin,
+          authorization: `Bearer ${readToken}`,
+          "content-type": "application/json",
+          accept: "application/json, text/event-stream",
+        },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} }),
+      });
+      expect(response.status).toBe(403);
+    }
+  });
+
+  it("MCP: spricht Protokoll 2026-07-28 als JSON und lehnt GET älterer Clients mit 405 ab", async () => {
+    const readToken = await newToken(["read"]);
+    const call = await app.app.request("http://localhost/api/mcp", {
+      method: "POST",
+      headers: {
+        host: "localhost",
+        authorization: `Bearer ${readToken}`,
+        "content-type": "application/json",
+        accept: "application/json, text/event-stream",
+        "mcp-protocol-version": "2026-07-28",
+        "mcp-method": "tools/call",
+        "mcp-name": "overview",
+      },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 2,
+        method: "tools/call",
+        params: {
+          name: "overview",
+          arguments: {},
+          _meta: {
+            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+            "io.modelcontextprotocol/clientInfo": { name: "test", version: "1" },
+            "io.modelcontextprotocol/clientCapabilities": {},
+          },
+        },
+      }),
+    });
+    expect(call.status).toBe(200);
+    expect(call.headers.get("content-type")).toContain("application/json");
+    const callJson = await call.json();
+    expect(callJson.result.structuredContent.accounts[0].name).toBe("Cloudflare");
+
+    const legacyGet = await app.app.request("http://localhost/api/mcp", {
+      method: "GET",
+      headers: { host: "localhost", authorization: `Bearer ${readToken}` },
+    });
+    expect(legacyGet.status).toBe(405);
+    expect(legacyGet.headers.get("allow")).toBe("POST");
+  });
+
+  it("MCP: gibt toolError und ServiceError ans Modell weiter, aber maskiert interne Fehler", async () => {
+    const bothToken = await newToken(["read", "fetch"]);
+
+    const unknownAccount = await mcpCall(bothToken, "tools/call", {
+      name: "invoices",
+      arguments: { account: "Unbekannt" },
+    });
+    expect(unknownAccount.json.result.isError).toBe(true);
+    expect(unknownAccount.json.result.content[0].text).toContain("No account");
+
+    const unknownDelivery = await mcpCall(bothToken, "tools/call", {
+      name: "resend",
+      arguments: { delivery: "gibt-es-nicht" },
+    });
+    expect(unknownDelivery.json.result.isError).toBe(true);
+    expect(unknownDelivery.json.result.content[0].text).toContain("Zustellung nicht gefunden");
+
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const overviewSpy = vi.spyOn(app.service, "overview").mockImplementationOnce(() => {
+      throw new Error("SQLITE_BUSY: /intern/geheim/abgeholt.db");
+    });
+    try {
+      const internal = await mcpCall(bothToken, "tools/call", { name: "overview", arguments: {} });
+      expect(internal.json.result.isError).toBe(true);
+      expect(internal.json.result.content[0].text).toBe("Internal error");
+      expect(internal.json.result.content[0].text).not.toContain("SQLITE_BUSY");
+      expect(errSpy).toHaveBeenCalled();
+
+      const calls = (await uiRequest("GET", "/settings/access")).json.calls;
+      expect(calls[0]).toMatchObject({ action: "overview", ok: false });
+    } finally {
+      overviewSpy.mockRestore();
+      errSpy.mockRestore();
+    }
   });
 });

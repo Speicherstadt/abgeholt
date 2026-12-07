@@ -3,9 +3,10 @@
  * als Bearer-Header, nur wenn der Zugang unter Einstellungen eingeschaltet ist. Jedes Werkzeug verlangt ein Recht
  * des Tokens („read“, „fetch“, „develop“), jeder Aufruf kommt ins Protokoll, höchstens 120 Nachrichten je Token und Minute.
  */
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
-import type { Access, Service } from "../service.ts";
+import { McpServer } from "@modelcontextprotocol/server";
+import { createMcpEndpoint, type McpEndpoint, runTool, toolError } from "@speicherstadt/mcp";
+import { z } from "zod";
+import { type Access, type Service, ServiceError } from "../service.ts";
 import { MCP_TOOLS } from "./tools.ts";
 
 const INSTRUCTIONS = [
@@ -19,6 +20,7 @@ const INSTRUCTIONS = [
 /** JSON-RPC-Nachrichten je Token und Minute; ein Batch zählt mit jeder Nachricht */
 const RATE_LIMIT = 120;
 const WINDOW_MS = 60_000;
+const MAX_BODY_BYTES = 4 * 1024 * 1024;
 const hits = new Map<string, number[]>();
 
 /** Gleitendes Fenster je Token, im Speicher (ein Prozess) */
@@ -32,6 +34,9 @@ export function rateLimited(tokenId: string, now = Date.now(), messages = 1): bo
 
 /** Anzahl der JSON-RPC-Nachrichten im Body; was sich nicht lesen lässt, zählt als eine und lehnt der Transport ab */
 async function messageCount(request: Request): Promise<number> {
+  if (request.method !== "POST") return 1;
+  const declared = Number(request.headers.get("content-length") ?? 0);
+  if (declared > MAX_BODY_BYTES) return 1;
   try {
     const body: unknown = await request.clone().json();
     return Array.isArray(body) ? Math.max(1, body.length) : 1;
@@ -61,7 +66,7 @@ function createServer(service: Service, access: Access, base: string): McpServer
       {
         title: tool.title,
         description: tool.description,
-        inputSchema: tool.input,
+        inputSchema: z.object(tool.input),
         annotations: {
           title: tool.title,
           readOnlyHint: !tool.writes,
@@ -71,16 +76,20 @@ function createServer(service: Service, access: Access, base: string): McpServer
           openWorldHint: Boolean(tool.writes),
         },
       },
-      async (args: Record<string, unknown>) => {
+      async (args) => {
         const started = performance.now();
         let ok = false;
         try {
-          const result = await tool.run(args as never, { service, base });
-          ok = true;
-          return { content: [{ type: "text" as const, text: JSON.stringify(result) }] };
-        } catch (error) {
-          const message = error instanceof Error ? error.message : String(error);
-          return { isError: true, content: [{ type: "text" as const, text: message }] };
+          const result = await runTool(async () => {
+            try {
+              return await tool.run(args as never, { service, base });
+            } catch (error) {
+              if (error instanceof ServiceError) throw toolError(error.message);
+              throw error;
+            }
+          });
+          ok = !("isError" in result && result.isError);
+          return result;
         } finally {
           await service
             .recordCall(access, tool.name, ok, performance.now() - started)
@@ -90,6 +99,27 @@ function createServer(service: Service, access: Access, base: string): McpServer
     );
   }
   return server;
+}
+
+let cachedEndpoint: McpEndpoint | null = null;
+
+/**
+ * Zustandsloser MCP-Endpunkt (Protokoll 2026-07-28 und ältere Versionen als JSON).
+ * Kein Browser-Origin erlaubt: die Oberfläche nutzt /api/v1, /api/mcp ist nur für MCP-Clients (DNS-Rebinding-Schutz).
+ */
+function getEndpoint(): McpEndpoint {
+  cachedEndpoint ??= createMcpEndpoint({
+    allowedOrigins: [],
+    maxRequestBodySize: MAX_BODY_BYTES,
+    server: ({ authInfo }) => {
+      const extra = authInfo?.extra as
+        | { service: Service; access: Access; base: string }
+        | undefined;
+      if (!extra) throw new Error("MCP-Aufruf ohne Kontext");
+      return createServer(extra.service, extra.access, extra.base);
+    },
+  });
+  return cachedEndpoint;
 }
 
 export async function handleMcpRequest(service: Service, request: Request): Promise<Response> {
@@ -102,16 +132,12 @@ export async function handleMcpRequest(service: Service, request: Request): Prom
   if (rateLimited(access.tokenId, Date.now(), await messageCount(request))) {
     return jsonError(429, "Too many calls; please wait a moment", { "Retry-After": "60" });
   }
-  const server = createServer(service, access, new URL(request.url).origin);
-  // Zustandslos: je Anfrage ein Server und ein Transport, JSON statt Stream
-  const transport = new WebStandardStreamableHTTPServerTransport({
-    sessionIdGenerator: undefined,
-    enableJsonResponse: true,
+  return getEndpoint()(request, {
+    authInfo: {
+      token: access.tokenId,
+      clientId: access.tokenId,
+      scopes: [...access.scopes],
+      extra: { service, access, base: new URL(request.url).origin },
+    },
   });
-  await server.connect(transport);
-  try {
-    return await transport.handleRequest(request);
-  } finally {
-    void server.close();
-  }
 }
