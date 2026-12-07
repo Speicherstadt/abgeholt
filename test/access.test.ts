@@ -191,7 +191,7 @@ describe("Zugang mit API-Token", () => {
     expect(rateLimited("t-limit", now + 60_001)).toBe(false);
   });
 
-  it("Angriff: lehnt Browser-Aufrufe an /api/mcp mit Origin-Header ab (DNS-Rebinding)", async () => {
+  it("Angriff: lehnt Browser-Aufrufe an /api/mcp mit Origin-Header vor Auth und Rate-Limit ab (DNS-Rebinding)", async () => {
     const readToken = await newToken(["read"]);
     for (const origin of ["https://evil.example", "http://localhost:4317", "null"]) {
       const response = await app.app.request("http://localhost/api/mcp", {
@@ -207,9 +207,96 @@ describe("Zugang mit API-Token", () => {
       });
       expect(response.status).toBe(403);
     }
+
+    // Auch ohne gültiges Token sofort 403 (kein 401/403-Orakel)
+    const noAuth = await app.app.request("http://localhost/api/mcp", {
+      method: "POST",
+      headers: {
+        host: "localhost",
+        origin: "https://evil.example",
+        authorization: "Bearer abg_falsch",
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} }),
+    });
+    expect(noAuth.status).toBe(403);
+
+    // Ein 120er-Batch mit fremdem Origin verbraucht kein Rate-Limit des Tokens
+    const batch = Array.from({ length: 120 }, (_, i) => ({
+      jsonrpc: "2.0",
+      id: i + 1,
+      method: "tools/list",
+      params: {},
+    }));
+    const evilBatch = await app.app.request("http://localhost/api/mcp", {
+      method: "POST",
+      headers: {
+        host: "localhost",
+        origin: "https://evil.example",
+        authorization: `Bearer ${readToken}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify(batch),
+    });
+    expect(evilBatch.status).toBe(403);
+    expect((await mcpCall(readToken, "tools/list")).status).toBe(200);
   });
 
-  it("MCP: spricht Protokoll 2026-07-28 als JSON und lehnt GET älterer Clients mit 405 ab", async () => {
+  it("Angriff: bricht gestreamte Bodys über 4 MiB ohne Content-Length vor dem Parsen mit 413 ab", async () => {
+    const readToken = await newToken(["read"]);
+    let chunksRead = 0;
+    const chunk = new Uint8Array(512 * 1024).fill(97);
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        if (chunksRead >= 16) {
+          controller.close();
+          return;
+        }
+        chunksRead++;
+        controller.enqueue(chunk);
+      },
+    });
+    const streamed = await app.app.request("http://localhost/api/mcp", {
+      method: "POST",
+      headers: {
+        host: "localhost",
+        authorization: `Bearer ${readToken}`,
+        "content-type": "application/json",
+        accept: "application/json, text/event-stream",
+      },
+      body: stream,
+    });
+    expect(streamed.status).toBe(413);
+    expect(chunksRead).toBeLessThanOrEqual(10);
+
+    // Übergroßer 121er-Batch liefert 413 statt 429 und verbraucht kein Rate-Limit
+    const item = JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "tools/list",
+      params: { pad: "x".repeat(40_000) },
+    });
+    const oversizedBatch = `[${Array.from({ length: 121 }, () => item).join(",")}]`;
+    const batchStream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode(oversizedBatch));
+        controller.close();
+      },
+    });
+    const tooLargeBatch = await app.app.request("http://localhost/api/mcp", {
+      method: "POST",
+      headers: {
+        host: "localhost",
+        authorization: `Bearer ${readToken}`,
+        "content-type": "application/json",
+      },
+      body: batchStream,
+    });
+    expect(tooLargeBatch.status).toBe(413);
+    expect((await mcpCall(readToken, "tools/list")).status).toBe(200);
+  });
+
+  it("MCP: spricht Protokoll 2026-07-28 als JSON und lehnt GET/DELETE älterer Clients mit 405 ab", async () => {
     const readToken = await newToken(["read"]);
     const call = await app.app.request("http://localhost/api/mcp", {
       method: "POST",
@@ -242,12 +329,14 @@ describe("Zugang mit API-Token", () => {
     const callJson = await call.json();
     expect(callJson.result.structuredContent.accounts[0].name).toBe("Cloudflare");
 
-    const legacyGet = await app.app.request("http://localhost/api/mcp", {
-      method: "GET",
-      headers: { host: "localhost", authorization: `Bearer ${readToken}` },
-    });
-    expect(legacyGet.status).toBe(405);
-    expect(legacyGet.headers.get("allow")).toBe("POST");
+    for (const method of ["GET", "DELETE"]) {
+      const legacy = await app.app.request("http://localhost/api/mcp", {
+        method,
+        headers: { host: "localhost", authorization: `Bearer ${readToken}` },
+      });
+      expect(legacy.status).toBe(405);
+      expect(legacy.headers.get("allow")).toBe("POST");
+    }
   });
 
   it("MCP: gibt toolError und ServiceError ans Modell weiter, aber maskiert interne Fehler", async () => {

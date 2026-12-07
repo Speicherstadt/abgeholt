@@ -32,14 +32,48 @@ export function rateLimited(tokenId: string, now = Date.now(), messages = 1): bo
   return limited;
 }
 
-/** Anzahl der JSON-RPC-Nachrichten im Body; was sich nicht lesen lässt, zählt als eine und lehnt der Transport ab */
-async function messageCount(request: Request): Promise<number> {
-  if (request.method !== "POST") return 1;
+/** Liest den Body einer POST-Anfrage höchstens bis `limit` Bytes, auch ohne Content-Length (Chunked-Stream). */
+async function readBodyWithinLimit(
+  request: Request,
+  limit: number,
+): Promise<Uint8Array<ArrayBuffer> | null | "too_large"> {
+  if (request.method !== "POST") return null;
   const declared = Number(request.headers.get("content-length") ?? 0);
-  if (declared > MAX_BODY_BYTES) return 1;
+  if (declared > limit) return "too_large";
+  if (!request.body) return null;
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
   try {
-    const body: unknown = await request.clone().json();
-    return Array.isArray(body) ? Math.max(1, body.length) : 1;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > limit) {
+        await reader.cancel().catch(() => {});
+        return "too_large";
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const out = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return out;
+}
+
+/** Anzahl der JSON-RPC-Nachrichten im gelesenen Body; was kein JSON ist, zählt als eine und lehnt der Transport ab */
+function messageCount(request: Request, body: Uint8Array | null): number {
+  if (!body || body.byteLength === 0) return 1;
+  if (!/^application\/json\b/i.test(request.headers.get("content-type") ?? "")) return 1;
+  try {
+    const parsed: unknown = JSON.parse(new TextDecoder().decode(body));
+    return Array.isArray(parsed) ? Math.max(1, parsed.length) : 1;
   } catch {
     return 1;
   }
@@ -123,16 +157,32 @@ function getEndpoint(): McpEndpoint {
 }
 
 export async function handleMcpRequest(service: Service, request: Request): Promise<Response> {
+  // Vor Auth, Body-Lesen und Rate-Limit: Browser-Anfragen an /api/mcp sofort ablehnen (kein 401/403-Orakel, kein Kontingentverbrauch)
+  if (request.headers.get("origin") !== null) {
+    return jsonError(403, "Forbidden: Origin not allowed");
+  }
   const access = await service.authenticate(request.headers.get("authorization") ?? undefined);
   if (!access) {
     return jsonError(401, "API token missing or invalid, or access is turned off", {
       "WWW-Authenticate": 'Bearer realm="abgeholt"',
     });
   }
-  if (rateLimited(access.tokenId, Date.now(), await messageCount(request))) {
+  const body = await readBodyWithinLimit(request, MAX_BODY_BYTES);
+  if (body === "too_large") {
+    return jsonError(413, "Payload Too Large");
+  }
+  if (rateLimited(access.tokenId, Date.now(), messageCount(request, body))) {
     return jsonError(429, "Too many calls; please wait a moment", { "Retry-After": "60" });
   }
-  return getEndpoint()(request, {
+  const forward =
+    body === null
+      ? request
+      : new Request(request.url, {
+          method: request.method,
+          headers: request.headers,
+          body,
+        });
+  return getEndpoint()(forward, {
     authInfo: {
       token: access.tokenId,
       clientId: access.tokenId,
