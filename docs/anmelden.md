@@ -44,10 +44,10 @@ stored encrypted like the other logins. Ideally, use a mailbox or a folder that 
 Microsoft (Outlook.com, Hotmail, Microsoft 365) rejects signing in with a password, so there is no password field
 for it. Abgeholt does not yet ship its own app at Microsoft, so for now you register one yourself first.
 
-**Step 0, once: register your own app** in the
-[Microsoft Entra admin center](https://learn.microsoft.com/en-us/entra/identity-platform/quickstart-register-app).
-You need a directory (tenant) there; with a personal account such as Outlook.com, create a free Azure account
-first.
+**Step 0, once: register your own app** in the [Microsoft Entra admin center](https://entra.microsoft.com)
+([Microsoft's guide](https://learn.microsoft.com/en-us/entra/identity-platform/quickstart-register-app)). You need a
+directory (tenant) and at least the role Application Developer; if your company blocks registering apps, ask your
+IT. With a personal account such as Outlook.com, create a free Azure account first.
 
 - Under **Entra ID › App registrations**, choose **New registration**.
 - Name: for example **Abgeholt**. Microsoft shows this name when you approve the access later.
