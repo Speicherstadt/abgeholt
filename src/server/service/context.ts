@@ -114,6 +114,8 @@ export function createContext(options: ServiceOptions) {
       mailWrites: Promise.resolve() as Promise<void>,
       /** Zählt „Postfach entfernt“, damit eine laufende Änderung danach nichts mehr schreibt */
       mailGeneration: 0,
+      /** Zählt „Speichern“ des Postfachs durch die Person; erneutes Verbinden erkennt so einen gespeicherten Ordner */
+      mailSaves: 0,
       /** Laufende Erneuerung des Access-Tokens von Microsoft, geteilt von allen, die es für dieselbe Verbindung brauchen */
       refreshing: null as { refreshToken: string; done: Promise<string> } | null,
       /** Eigene Rezepte im Datenordner (Kennungen) und ihre Ladefehler */

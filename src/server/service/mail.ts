@@ -77,6 +77,7 @@ export async function saveMailSettings(
       );
     }
     // Die Tokens frisch aus dem gespeicherten Stand: eine Erneuerung kann sie inzwischen ersetzt haben
+    c.state.mailSaves += 1;
     await updateMailSettings(c, (latest) =>
       latest?.microsoft ? { ...latest, user: input.user, folder } : null,
     );
@@ -87,6 +88,7 @@ export async function saveMailSettings(
   if (!password) throw new ServiceError(400, "mailbox_password_missing", "Passwort fehlt");
   // Ein anderes Postfach ersetzt ein laufendes „Mit Microsoft verbinden“: eine späte Bestätigung schreibt nichts mehr
   cancelMicrosoft(c);
+  c.state.mailSaves += 1;
   await updateMailSettings(c, () => ({
     host: input.host,
     port: input.port,
