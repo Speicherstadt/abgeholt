@@ -9,7 +9,7 @@
 import { eq } from "drizzle-orm";
 import { settings } from "../db/schema.ts";
 import { smtpPresetFor } from "../mail.ts";
-import { isAddress, type SmtpSettings, sendMail } from "../smtp.ts";
+import { isAddress, MICROSOFT_SMTP_REFUSED, type SmtpSettings, sendMail } from "../smtp.ts";
 import { type Ctx, ServiceError } from "./context.ts";
 import { mailboxForUse } from "./mail.ts";
 import { loadMailSettings } from "./mail-store.ts";
@@ -192,6 +192,14 @@ export async function testSmtp(c: Ctx) {
     subject: "Abgeholt: Testmail / test email",
     text: "Der Versand per E-Mail funktioniert.\n\nSending by email works.\n",
   });
+  if (!result.ok && result.microsoftRefused) {
+    throw new ServiceError(
+      400,
+      "microsoft_smtp_refused",
+      `${MICROSOFT_SMTP_REFUSED}: ${result.microsoftRefused}`,
+      { detail: result.microsoftRefused },
+    );
+  }
   if (!result.ok)
     throw new ServiceError(400, "smtp_test_failed", result.error, { detail: result.error });
   return { to };

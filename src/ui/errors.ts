@@ -42,6 +42,7 @@ const texts: Record<ServiceErrorCode, Translate> = {
   microsoft_not_connected: m.error_microsoft_not_connected,
   microsoft_password_not_allowed: m.error_microsoft_password_not_allowed,
   microsoft_reconnect: m.error_microsoft_reconnect,
+  microsoft_smtp_refused: m.error_microsoft_smtp_refused,
   microsoft_refused: m.error_microsoft_refused,
   microsoft_unreachable: m.error_microsoft_unreachable,
   own_recipe_not_found: m.error_own_recipe_not_found,

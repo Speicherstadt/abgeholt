@@ -452,6 +452,7 @@
   "error_microsoft_not_connected": "The mailbox is not connected with Microsoft",
   "error_microsoft_password_not_allowed": "Microsoft has no password here: use “Connect with Microsoft”",
   "error_microsoft_reconnect": "The connection to Microsoft is no longer valid (expired or revoked). Reconnect the account under Settings → Fetching → Mailbox",
+  "error_microsoft_smtp_refused": "Microsoft refused the sign-in for sending. Reconnect the account under Settings → Fetching → Mailbox; if that does not help, sending by SMTP is turned off for this mailbox at Microsoft",
   "error_microsoft_refused": "Microsoft refused the sign-in",
   "error_microsoft_unreachable": "Microsoft cannot be reached"
 }

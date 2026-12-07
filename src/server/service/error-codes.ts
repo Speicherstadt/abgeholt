@@ -28,6 +28,7 @@ export const serviceErrorCodes = [
   "microsoft_not_connected",
   "microsoft_password_not_allowed",
   "microsoft_reconnect",
+  "microsoft_smtp_refused",
   "microsoft_refused",
   "microsoft_unreachable",
   "own_recipe_not_found",

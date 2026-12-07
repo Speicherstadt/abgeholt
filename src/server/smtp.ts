@@ -25,7 +25,19 @@ export interface OutgoingMail {
 }
 
 /** Ergebnis eines Versands: bei einem Fehler der SMTP-Antwortcode (null bei Netz- oder TLS-Fehlern) und die Meldung */
-export type SendResult = { ok: true } | { ok: false; code: number | null; error: string };
+export type SendResult =
+  | { ok: true }
+  | {
+      ok: false;
+      code: number | null;
+      error: string;
+      /** Microsoft hat das Token abgelehnt (535 mit OAuth, #85): die rohe Antwort des Servers, für einen eigenen Code */
+      microsoftRefused?: string;
+    };
+
+/** Satz zu 535 bei einem mit Microsoft verbundenen Konto: Token abgelehnt oder SMTP AUTH für das Postfach aus (5.7.139) */
+export const MICROSOFT_SMTP_REFUSED =
+  "Microsoft hat die Anmeldung zum Senden abgelehnt. Bitte das Konto unter Einstellungen → Abrufen → Postfach erneut verbinden; hilft das nicht, ist das Senden per SMTP für dieses Postfach bei Microsoft abgeschaltet";
 
 /** Nur für Tests: ohne TLS an einen lokalen Testserver */
 interface TransportOptions {
@@ -34,14 +46,9 @@ interface TransportOptions {
 
 /**
  * Ein verständlicher Satz vor Antworten, bei denen die Person selbst etwas ändern muss (RFC 4954, Abschnitt 6):
- * 534 5.7.9 will ein App-Passwort (etwa Gmail mit Bestätigung in zwei Schritten), 535 lehnt die Anmeldung ab. Bei
- * einem mit Microsoft verbundenen Konto (`oauth`) heißt 535: Token abgelehnt oder SMTP AUTH für das Postfach aus
- * (5.7.139, learn.microsoft.com/en-us/exchange/clients-and-mobile-in-exchange-online/authenticated-client-smtp-submission).
+ * 534 5.7.9 will ein App-Passwort (etwa Gmail mit Bestätigung in zwei Schritten), 535 lehnt die Anmeldung ab.
  */
-function explain(code: number, response: string, oauth: boolean): string | null {
-  if (code === 535 && oauth) {
-    return "Microsoft hat die Anmeldung zum Senden abgelehnt. Bitte das Konto unter Einstellungen → Postfach erneut verbinden; hilft das nicht, ist das Senden per SMTP für dieses Postfach bei Microsoft abgeschaltet";
-  }
+function explain(code: number, response: string): string | null {
   if (code === 534 && /5\.7\.9|application-specific password/i.test(response)) {
     return "Der Anbieter verlangt ein App-Passwort statt deines normalen Passworts. Leg es in deinem Konto beim Anbieter an und trag es hier ein";
   }
@@ -67,7 +74,17 @@ function failure(error: unknown, oauth: boolean): SendResult {
   }
   if (hasCode) {
     const raw = `SMTP ${response || e.responseCode}`;
-    const explanation = explain(e.responseCode as number, response, oauth);
+    // Mit Microsoft verbunden (#85): Token abgelehnt oder SMTP AUTH aus (5.7.139, learn.microsoft.com/en-us/exchange/
+    // clients-and-mobile-in-exchange-online/authenticated-client-smtp-submission); eigener Code für die Oberfläche
+    if (e.responseCode === 535 && oauth) {
+      return {
+        ok: false,
+        code: 535,
+        error: `${MICROSOFT_SMTP_REFUSED} (${raw})`,
+        microsoftRefused: raw,
+      };
+    }
+    const explanation = explain(e.responseCode as number, response);
     return {
       ok: false,
       code: e.responseCode as number,

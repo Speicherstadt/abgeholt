@@ -452,6 +452,7 @@
   "error_microsoft_not_connected": "Das Postfach ist nicht mit Microsoft verbunden",
   "error_microsoft_password_not_allowed": "Bei Microsoft gibt es kein Passwort: Nutz „Mit Microsoft verbinden“",
   "error_microsoft_reconnect": "Die Verbindung zu Microsoft gilt nicht mehr (abgelaufen oder widerrufen). Verbinde das Konto unter Einstellungen → Abrufen → Postfach erneut",
+  "error_microsoft_smtp_refused": "Microsoft hat die Anmeldung zum Senden abgelehnt. Bitte das Konto unter Einstellungen → Abrufen → Postfach erneut verbinden; hilft das nicht, ist das Senden per SMTP für dieses Postfach bei Microsoft abgeschaltet",
   "error_microsoft_refused": "Microsoft hat die Anmeldung abgelehnt",
   "error_microsoft_unreachable": "Microsoft nicht erreichbar"
 }
