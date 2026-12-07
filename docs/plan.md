@@ -119,7 +119,7 @@ Haben reads e-invoices and (with AI) PDFs and creates every file and every
 | Docs | Zensical as in Haben (`mkdocs.yml`, `requirements-docs.txt`, `.github/workflows/docs.yml`) |
 | CI, release | Workflows from `firsttris/workflows`; tests in the official Playwright image |
 | App on the computer | a single file from `bun build --compile` (`scripts/app.ts`), interface in its own window in the app mode of an installed Chromium (also Flatpak) or as a tab; no desktop framework (see “As an app on the computer”) |
-| AI assistants | MCP server with `@modelcontextprotocol/sdk` as in Haben, API tokens also for REST |
+| AI assistants | MCP server with `@speicherstadt/mcp` (`@modelcontextprotocol/server`) as in Haben, API tokens also for REST |
 
 ## Phases { #phasen }
 

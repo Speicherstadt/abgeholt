@@ -5,6 +5,7 @@
  *
  * Kein Werkzeug gibt Sitzungen, Tokens, Passwörter oder Header von Webhook-Zielen aus.
  */
+import { toolError } from "@speicherstadt/mcp";
 import { z } from "zod";
 import { DEVELOP_TOOLS } from "./develop-tools.ts";
 import { type Account, defineTool, findAccount, type McpTool, stepErrorText } from "./tool.ts";
@@ -232,7 +233,7 @@ export const MCP_TOOLS: McpTool[] = [
       const a = await findAccount(service, account);
       const run = a.lastRun;
       if (run?.status !== "waiting" || !run.prompt)
-        throw new Error(`The fetch of “${a.name}” is not waiting for a code`);
+        throw toolError(`The fetch of “${a.name}” is not waiting for a code`);
       const after = service.answerPrompt(run.id, { promptId: run.prompt.id, code: code.trim() });
       return { account: a.name, status: after.status };
     },

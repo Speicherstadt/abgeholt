@@ -65,6 +65,7 @@ The same tokens work for the [REST API](api.md), also from another computer if A
 - **Revoking** takes effect immediately.
 - **Log:** The last 50 calls are listed under Settings, with token, tool or path, and result.
 - **Limit:** at most 120 MCP messages per token per minute.
+- **No browser access:** Requests to `/api/mcp` with an `Origin` header are rejected (403, protection against DNS rebinding).
 - **Developing recipes means running code:** your own recipe runs with Abgeholt's permissions, there is no sandbox.
   That's why the permission is never preselected, and every own recipe is listed in the catalog under “Own” with
   source and delete. Deleting and submitting as a pull request only work in the interface, never with a token.

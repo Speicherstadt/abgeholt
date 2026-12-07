@@ -1,4 +1,5 @@
 /** Bausteine der MCP-Werkzeuge (tools.ts, develop-tools.ts): Form eines Werkzeugs und Konto nach Name finden. */
+import { toolError } from "@speicherstadt/mcp";
 import type { z } from "zod";
 import type { Service, TokenScope } from "../service.ts";
 
@@ -34,7 +35,7 @@ export async function findAccount(service: Service, nameOrId: string): Promise<A
     accounts.find((a) => a.name.toLowerCase() === k) ??
     accounts.find((a) => a.recipeId === k);
   if (!match) {
-    throw new Error(
+    throw toolError(
       `No account “${nameOrId}”. Available: ${accounts.map((a) => a.name).join(", ") || "none"}`,
     );
   }
