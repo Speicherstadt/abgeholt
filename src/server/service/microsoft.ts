@@ -19,7 +19,7 @@ import {
 } from "../microsoft.ts";
 import { type Ctx, ServiceError } from "./context.ts";
 import type { ServiceErrorCode } from "./error-codes.ts";
-import { type StoredMail, updateMailSettings } from "./mail-store.ts";
+import { loadMailSettings, type StoredMail, updateMailSettings } from "./mail-store.ts";
 
 /** Stand des Verbindens für die Oberfläche */
 export type MicrosoftStatus = "idle" | "pending" | "connected" | "declined" | "expired" | "failed";
@@ -36,6 +36,8 @@ export interface MicrosoftFlow {
   messageCode: ServiceErrorCode | null;
   detail: string | null;
   cancelled: boolean;
+  /** Ordner des gespeicherten Postfachs beim Start; nur für saveConnection, geht nicht nach außen */
+  savedFolder: string | null;
 }
 
 export interface MicrosoftInput {
@@ -95,6 +97,7 @@ export async function startMicrosoft(c: Ctx, input: MicrosoftInput) {
   cancelMicrosoft(c);
   // Vor dem Warten auf Microsoft gemerkt: Entfernen oder Speichern eines anderen Postfachs bricht auch diesen Start ab
   const generation = c.state.microsoftGeneration;
+  const savedFolder = (await loadMailSettings(c))?.folder ?? null;
   let code: DeviceCode;
   try {
     code = await requestDeviceCode(fetcher(c), app);
@@ -111,6 +114,7 @@ export async function startMicrosoft(c: Ctx, input: MicrosoftInput) {
     messageCode: null,
     detail: null,
     cancelled: generation !== c.state.microsoftGeneration,
+    savedFolder,
   };
   // Abgebrochen, während der Gerätecode geholt wurde: nicht warten, der Stand bleibt „idle“
   if (!flow.cancelled) {
@@ -192,11 +196,11 @@ async function saveConnection(
           port: mailPresets.microsoft.port,
           user: input.user.trim(),
           password: "",
-          // Erneutes Verbinden: der Ordner aus dem gespeicherten Stand, nicht vom Start (er kann inzwischen gespeichert
-          // worden sein); beim ersten Verbinden der aus dem Formular
-          folder: current?.microsoft
-            ? current.folder
-            : input.folder?.trim() || current?.folder || "INBOX",
+          // Der Ordner aus dem Formular, außer jemand hat seit dem Start einen anderen gespeichert: dann gilt der
+          folder:
+            current?.microsoft && current.folder !== flow.savedFolder
+              ? current.folder
+              : input.folder?.trim() || current?.folder || "INBOX",
           microsoft: {
             clientId: input.clientId?.trim() ?? "",
             tenant: app.tenant,
