@@ -49,9 +49,9 @@ for it. Abgeholt does not yet ship its own app at Microsoft, so for now you regi
 
 **Step 0, once: register your own app** in the [Microsoft Entra admin center](https://entra.microsoft.com)
 ([Microsoft's guide to registering an app](https://learn.microsoft.com/en-us/entra/identity-platform/quickstart-register-app)).
-According to that guide you need an Azure account with an active subscription (it can be created for free), a
-directory (tenant) and at least the role Application Developer there. In a company tenant without that role, someone
-who has it registers the app.
+You need an Azure account with an active subscription (it can be created for free) and a directory (tenant). Members
+of a tenant may register apps by default; if your company has turned off app registration for users, ask your IT
+([default user permissions](https://learn.microsoft.com/en-us/entra/fundamentals/users-default-permissions)).
 
 - Under **Entra ID › App registrations**, choose **New registration**.
 - Name: for example **Abgeholt**. Microsoft shows this name when you approve the access later.
