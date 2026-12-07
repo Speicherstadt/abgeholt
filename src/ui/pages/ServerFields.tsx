@@ -69,6 +69,8 @@ const ProviderHelp = (props: { provider: string }) => (
 const ProviderChoice = (props: {
   presets: Record<string, { host: string; port: number }>;
   host: string;
+  /** Server steht fest (Microsoft): „Anderer Server“ leert ihn, damit die Felder erscheinen */
+  fixed?: boolean;
   onHost: (host: string) => void;
   onPort: (port: string) => void;
 }) => {
@@ -83,7 +85,7 @@ const ProviderChoice = (props: {
           if (preset) {
             props.onHost(preset.host);
             props.onPort(String(preset.port));
-          }
+          } else if (props.fixed) props.onHost("");
         }}
       >
         <option value="" selected={provider() === ""}>
@@ -123,6 +125,7 @@ export const ServerFields = (props: {
           <ProviderChoice
             presets={presets()}
             host={props.host}
+            fixed={props.fixed}
             onHost={props.onHost}
             onPort={props.onPort}
           />
