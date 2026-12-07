@@ -85,6 +85,8 @@ export async function saveMailSettings(
   // Ein Wechsel weg von Microsoft braucht ein Passwort; die Tokens fallen weg
   const password = input.password || (current?.microsoft ? "" : current?.password) || "";
   if (!password) throw new ServiceError(400, "mailbox_password_missing", "Passwort fehlt");
+  // Ein anderes Postfach ersetzt ein laufendes „Mit Microsoft verbinden“: eine späte Bestätigung schreibt nichts mehr
+  cancelMicrosoft(c);
   await updateMailSettings(c, () => ({
     host: input.host,
     port: input.port,
