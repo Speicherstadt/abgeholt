@@ -263,6 +263,21 @@ const MailboxActions = (props: {
   />
 );
 
+/**
+ * Server des Postfachs. Microsoft meldet sich nur mit „Mit Microsoft verbinden“ an, nie mit Passwort (#85); wer weg
+ * von Microsoft wechselt, beendet ein laufendes Verbinden (ein Tabwechsel dagegen bricht nichts ab).
+ */
+function createMailboxHost(initial: string, microsoftHost: () => string | undefined) {
+  const [host, setHost] = createSignal(initial);
+  const isMicrosoft = (value: string) => value.trim().toLowerCase() === microsoftHost();
+  const microsoft = () => isMicrosoft(host());
+  const changeHost = (value: string) => {
+    if (microsoft() && !isMicrosoft(value)) void api.cancelMicrosoft().catch(() => {});
+    setHost(value);
+  };
+  return { host, changeHost, microsoft };
+}
+
 /** „Verbindung testen“ mit dem Code des letzten Fehlers; `onFailed` lädt bei Microsoft neu */
 function createMailboxTest(setNotice: (text: string | null) => void, onFailed: () => void) {
   const action = createAction();
@@ -289,15 +304,14 @@ const MailboxForm = (props: {
   builtInClientId: boolean;
   onChanged: () => void;
 }) => {
-  const [host, setHost] = createSignal(props.saved?.host ?? "");
+  const { host, changeHost, microsoft } = createMailboxHost(props.saved?.host ?? "", () =>
+    props.presets.microsoft?.host.toLowerCase(),
+  );
   const [port, setPort] = createSignal(String(props.saved?.port ?? 993));
   const [notice, setNotice] = createSignal<string | null>(null);
   const save = createAction();
   // Bei Microsoft zeigt das Neuladen nach einem Fehler, ob die Verbindung nicht mehr gilt („erneut verbinden“)
   const test = createMailboxTest(setNotice, () => props.saved?.microsoft && props.onChanged());
-  // Microsoft meldet sich nur mit „Mit Microsoft verbinden“ an, nie mit Passwort (#85)
-  const microsoft = () =>
-    host().trim().toLowerCase() === props.presets.microsoft?.host.toLowerCase();
 
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
@@ -332,7 +346,7 @@ const MailboxForm = (props: {
         label={m.mailbox_server()}
         portHint={m.mailbox_port_hint()}
         fixed={microsoft()}
-        onHost={setHost}
+        onHost={changeHost}
         onPort={setPort}
       />
       <MailboxLogin

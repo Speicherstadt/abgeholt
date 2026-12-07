@@ -7,7 +7,7 @@
 
 import type { JSX } from "@solidjs/web";
 import { Copy } from "lucide";
-import { createSignal, onCleanup, onSettled, Show } from "solid-js";
+import { createSignal, onSettled, Show } from "solid-js";
 import { api, type MailSettings, type MicrosoftStatus } from "../api.ts";
 import { Badge } from "../components/badge.tsx";
 import { Button, buttonClasses } from "../components/button.tsx";
@@ -263,10 +263,6 @@ export const MicrosoftConnect = (props: {
     await api.cancelMicrosoft().catch(() => {});
     setPending(null);
   };
-  // Anderer Anbieter gewählt (die Felder verschwinden): ein laufendes Verbinden endet mit
-  onCleanup(() => {
-    if (pending()) void api.cancelMicrosoft().catch(() => {});
-  });
 
   const button = () => (
     <ConnectButton connected={connected()} running={start.running()} onClick={connect} />
