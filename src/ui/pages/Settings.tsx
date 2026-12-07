@@ -1,5 +1,5 @@
 import type { JSX } from "@solidjs/web";
-import { createMemo, createSignal, For, Loading, refresh, Show } from "solid-js";
+import { createMemo, createSignal, For, Loading, onSettled, refresh, Show } from "solid-js";
 import { api, type MailPreset, type MailSettings } from "../api.ts";
 import { Input } from "../components/input.tsx";
 import { LanguagePicker } from "../language-picker.tsx";
@@ -7,7 +7,7 @@ import { goTo, part } from "../navigation.ts";
 import { m } from "../paraglide/messages.js";
 import { ThemePicker } from "../theme-picker.tsx";
 import { Access } from "./Access.tsx";
-import { MicrosoftConnect } from "./MicrosoftConnect.tsx";
+import { askMicrosoftStatus, MicrosoftConnect } from "./MicrosoftConnect.tsx";
 import { ScheduleSettings } from "./ScheduleSettings.tsx";
 import { ServerFields } from "./ServerFields.tsx";
 import {
@@ -275,6 +275,13 @@ function createMailboxHost(initial: string, microsoftHost: () => string | undefi
     if (microsoft() && !isMicrosoft(value)) void api.cancelMicrosoft().catch(() => {});
     setHost(value);
   };
+  // Wartet „Mit Microsoft verbinden“ noch (zurück nach einem Tabwechsel), steht wieder Microsoft da
+  onSettled(() => {
+    void askMicrosoftStatus().then((status) => {
+      const target = microsoftHost();
+      if (status?.status === "pending" && target && !microsoft()) setHost(target);
+    });
+  });
   return { host, changeHost, microsoft };
 }
 

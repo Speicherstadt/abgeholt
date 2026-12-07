@@ -93,7 +93,12 @@ const OwnApp = (props: { saved: MailSettings | null; builtIn: boolean }) => (
 );
 
 /** Code zum Eintippen und Link zu Microsoft, solange das Verbinden läuft */
-type Pending = { userCode: string; verificationUri: string };
+type Pending = {
+  userCode: string;
+  verificationUri: string;
+  /** Seit wann (Date.now()); eine Abfrage, die vorher begann, sagt über dieses Verbinden nichts */
+  since: number;
+};
 
 /** Code und Link, solange Microsoft auf deine Bestätigung wartet */
 const PendingCode = (props: { pending: Pending; onCancel: () => void }) => {
@@ -163,21 +168,60 @@ const PendingCode = (props: { pending: Pending; onCancel: () => void }) => {
   );
 };
 
+let asking: { at: number; done: Promise<MicrosoftStatus | null> } | null = null;
+
+/**
+ * Stand von „Mit Microsoft verbinden“; nie zwei Abfragen gleichzeitig. Eine laufende teilen alle, die nach ihrem
+ * Beginn nichts Neueres brauchen (`after`); sonst kommt nach ihr eine neue.
+ */
+export function askMicrosoftStatus(after = 0): Promise<MicrosoftStatus | null> {
+  if (asking && asking.at >= after) return asking.done;
+  if (asking) return asking.done.then(() => askMicrosoftStatus(after));
+  const current = {
+    at: Date.now(),
+    done: api
+      .microsoftStatus()
+      .catch(() => null)
+      .finally(() => {
+        if (asking === current) asking = null;
+      }),
+  };
+  asking = current;
+  return current.done;
+}
+
 /**
  * Solange Microsoft wartet, alle zwei Sekunden nach dem Stand fragen, nie zwei Abfragen gleichzeitig; `onDone`
  * bekommt das Ende
  */
 function watchStatus(pending: () => Pending | null, onDone: (status: MicrosoftStatus) => void) {
   onSettled(() => {
-    let asking = false;
+    let waiting = false;
     const timer = setInterval(async () => {
-      if (!pending() || asking) return;
-      asking = true;
-      const next = await api.microsoftStatus().catch(() => null);
-      asking = false;
+      if (!pending() || waiting) return;
+      waiting = true;
+      const next = await askMicrosoftStatus(pending()?.since);
+      waiting = false;
       if (next && next.status !== "pending" && pending()) onDone(next);
     }, 2000);
     return () => clearInterval(timer);
+  });
+}
+
+/**
+ * Beim Anzeigen einmal nach dem Stand fragen: Wartet der Server noch (etwa nach einem Tabwechsel), erscheinen Code und
+ * Link wieder, und `watchStatus` fragt weiter. Ein inzwischen verbundenes Konto zeigt schon das neu geladene Postfach.
+ */
+function resumeStatus(setPending: (pending: Pending) => void) {
+  onSettled(() => {
+    void askMicrosoftStatus().then((status) => {
+      if (status?.status === "pending" && status.userCode && status.verificationUri)
+        setPending({
+          userCode: status.userCode,
+          verificationUri: status.verificationUri,
+          since: 0,
+        });
+    });
   });
 }
 
@@ -237,6 +281,7 @@ export const MicrosoftConnect = (props: {
   const start = createAction();
   const connected = () => Boolean(props.saved?.microsoft);
 
+  resumeStatus(setPending);
   watchStatus(pending, (next) => {
     setPending(null);
     if (next.status === "connected") props.onConnected(next.user ?? "");
@@ -255,7 +300,11 @@ export const MicrosoftConnect = (props: {
         clientId: String(data.get("clientId") ?? "").trim(),
         tenant: String(data.get("tenant") ?? "").trim(),
       });
-      setPending({ userCode: started.userCode, verificationUri: started.verificationUri });
+      setPending({
+        userCode: started.userCode,
+        verificationUri: started.verificationUri,
+        since: Date.now(),
+      });
     });
   };
 
