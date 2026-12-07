@@ -7,7 +7,7 @@ import { goTo, part } from "../navigation.ts";
 import { m } from "../paraglide/messages.js";
 import { ThemePicker } from "../theme-picker.tsx";
 import { Access } from "./Access.tsx";
-import { askMicrosoftStatus, MicrosoftConnect } from "./MicrosoftConnect.tsx";
+import { type AskStatus, createStatusAsker, MicrosoftConnect } from "./MicrosoftConnect.tsx";
 import { ScheduleSettings } from "./ScheduleSettings.tsx";
 import { ServerFields } from "./ServerFields.tsx";
 import {
@@ -221,12 +221,14 @@ const MailboxLogin = (props: {
   microsoft: boolean;
   saved: MailSettings | null;
   builtInClientId: boolean;
+  askStatus: AskStatus;
   onConnected: (user: string) => void;
 }) => (
   <Show when={props.microsoft} fallback={<MailboxCredentials saved={props.saved} />}>
     <MicrosoftConnect
       saved={props.saved?.microsoft ? props.saved : null}
       builtInClientId={props.builtInClientId}
+      askStatus={props.askStatus}
       onConnected={props.onConnected}
     />
   </Show>
@@ -269,6 +271,8 @@ const MailboxActions = (props: {
  */
 function createMailboxHost(initial: string, microsoftHost: () => string | undefined) {
   const [host, setHost] = createSignal(initial);
+  // Abfragen des Stands gehören zu diesem Formular (auch für MicrosoftConnect)
+  const askStatus = createStatusAsker();
   const isMicrosoft = (value: string) => value.trim().toLowerCase() === microsoftHost();
   const microsoft = () => isMicrosoft(host());
   const changeHost = (value: string) => {
@@ -277,12 +281,12 @@ function createMailboxHost(initial: string, microsoftHost: () => string | undefi
   };
   // Wartet „Mit Microsoft verbinden“ noch (zurück nach einem Tabwechsel), steht wieder Microsoft da
   onSettled(() => {
-    void askMicrosoftStatus().then((status) => {
+    void askStatus().then((status) => {
       const target = microsoftHost();
       if (status?.status === "pending" && target && !microsoft()) setHost(target);
     });
   });
-  return { host, changeHost, microsoft };
+  return { host, changeHost, microsoft, askStatus };
 }
 
 /** „Verbindung testen“ mit dem Code des letzten Fehlers; `onFailed` lädt bei Microsoft neu */
@@ -311,8 +315,9 @@ const MailboxForm = (props: {
   builtInClientId: boolean;
   onChanged: () => void;
 }) => {
-  const { host, changeHost, microsoft } = createMailboxHost(props.saved?.host ?? "", () =>
-    props.presets.microsoft?.host.toLowerCase(),
+  const { host, changeHost, microsoft, askStatus } = createMailboxHost(
+    props.saved?.host ?? "",
+    () => props.presets.microsoft?.host.toLowerCase(),
   );
   const [port, setPort] = createSignal(String(props.saved?.port ?? 993));
   const [notice, setNotice] = createSignal<string | null>(null);
@@ -360,6 +365,7 @@ const MailboxForm = (props: {
         microsoft={microsoft()}
         saved={props.saved}
         builtInClientId={props.builtInClientId}
+        askStatus={askStatus}
         onConnected={(user) => {
           // Der Fehler des letzten Tests gilt für die alte Verbindung
           test.setError(null);

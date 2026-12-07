@@ -168,39 +168,52 @@ const PendingCode = (props: { pending: Pending; onCancel: () => void }) => {
   );
 };
 
-let asking: { at: number; done: Promise<MicrosoftStatus | null> } | null = null;
+/** So lange darf eine Abfrage des Stands dauern; danach gilt sie als gescheitert, und eine neue darf starten */
+const STATUS_TIMEOUT_MS = 10_000;
 
 /**
- * Stand von „Mit Microsoft verbinden“; nie zwei Abfragen gleichzeitig. Eine laufende teilen alle, die nach ihrem
- * Beginn nichts Neueres brauchen (`after`); sonst kommt nach ihr eine neue.
+ * Abfragen des Stands von „Mit Microsoft verbinden“ für ein Formular: nie zwei gleichzeitig. Eine laufende teilen alle,
+ * die nach ihrem Beginn nichts Neueres brauchen (`after`); sonst kommt nach ihr eine neue. Jede Abfrage endet nach
+ * STATUS_TIMEOUT_MS, eine späte Antwort zählt dann nicht mehr. Gehört zum Formular, nicht zum Modul: nach einem
+ * Tabwechsel fängt das neue Formular frisch an.
  */
-export function askMicrosoftStatus(after = 0): Promise<MicrosoftStatus | null> {
-  if (asking && asking.at >= after) return asking.done;
-  if (asking) return asking.done.then(() => askMicrosoftStatus(after));
-  const current = {
-    at: Date.now(),
-    done: api
-      .microsoftStatus()
-      .catch(() => null)
-      .finally(() => {
-        if (asking === current) asking = null;
-      }),
+export function createStatusAsker() {
+  let asking: { at: number; done: Promise<MicrosoftStatus | null> } | null = null;
+  const ask = (after = 0): Promise<MicrosoftStatus | null> => {
+    if (asking && asking.at >= after) return asking.done;
+    if (asking) return asking.done.then(() => ask(after));
+    const current = {
+      at: Date.now(),
+      done: api
+        .microsoftStatus(AbortSignal.timeout(STATUS_TIMEOUT_MS))
+        .catch(() => null)
+        .finally(() => {
+          if (asking === current) asking = null;
+        }),
+    };
+    asking = current;
+    return current.done;
   };
-  asking = current;
-  return current.done;
+  return ask;
 }
+
+export type AskStatus = ReturnType<typeof createStatusAsker>;
 
 /**
  * Solange Microsoft wartet, alle zwei Sekunden nach dem Stand fragen, nie zwei Abfragen gleichzeitig; `onDone`
  * bekommt das Ende
  */
-function watchStatus(pending: () => Pending | null, onDone: (status: MicrosoftStatus) => void) {
+function watchStatus(
+  ask: AskStatus,
+  pending: () => Pending | null,
+  onDone: (status: MicrosoftStatus) => void,
+) {
   onSettled(() => {
     let waiting = false;
     const timer = setInterval(async () => {
       if (!pending() || waiting) return;
       waiting = true;
-      const next = await askMicrosoftStatus(pending()?.since);
+      const next = await ask(pending()?.since);
       waiting = false;
       if (next && next.status !== "pending" && pending()) onDone(next);
     }, 2000);
@@ -212,9 +225,15 @@ function watchStatus(pending: () => Pending | null, onDone: (status: MicrosoftSt
  * Beim Anzeigen einmal nach dem Stand fragen: Wartet der Server noch (etwa nach einem Tabwechsel), erscheinen Code und
  * Link wieder, und `watchStatus` fragt weiter. Ein inzwischen verbundenes Konto zeigt schon das neu geladene Postfach.
  */
-function resumeStatus(setPending: (pending: Pending) => void) {
+function resumeStatus(
+  ask: AskStatus,
+  pending: () => Pending | null,
+  setPending: (p: Pending) => void,
+) {
   onSettled(() => {
-    void askMicrosoftStatus().then((status) => {
+    void ask().then((status) => {
+      // Hat inzwischen ein eigenes Verbinden begonnen, gilt dessen Code, nicht die späte Antwort
+      if (pending()) return;
       if (status?.status === "pending" && status.userCode && status.verificationUri)
         setPending({
           userCode: status.userCode,
@@ -274,6 +293,7 @@ const AccountFields = (props: { saved: MailSettings | null }) => (
 export const MicrosoftConnect = (props: {
   saved: MailSettings | null;
   builtInClientId: boolean;
+  askStatus: AskStatus;
   onConnected: (user: string) => void;
 }) => {
   const [pending, setPending] = createSignal<Pending | null>(null);
@@ -281,8 +301,8 @@ export const MicrosoftConnect = (props: {
   const start = createAction();
   const connected = () => Boolean(props.saved?.microsoft);
 
-  resumeStatus(setPending);
-  watchStatus(pending, (next) => {
+  resumeStatus(props.askStatus, pending, setPending);
+  watchStatus(props.askStatus, pending, (next) => {
     setPending(null);
     if (next.status === "connected") props.onConnected(next.user ?? "");
     else setFailure(failureText(next));

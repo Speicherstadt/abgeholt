@@ -45,10 +45,16 @@ export const startDemo = (mod: Demo) => {
 };
 export const isDemo = () => demo !== null;
 
-async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+async function call<T>(
+  method: string,
+  path: string,
+  body?: unknown,
+  signal?: AbortSignal,
+): Promise<T> {
   if (demo) return demo.demoResponse<T>(method, path, body);
   const response = await fetch(`/api/v1${path}`, {
     method,
+    signal,
     headers: body === undefined ? {} : { "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
@@ -129,7 +135,8 @@ export const api = {
       "/settings/mail/microsoft",
       body,
     ),
-  microsoftStatus: () => call<MicrosoftStatus>("GET", "/settings/mail/microsoft"),
+  microsoftStatus: (signal?: AbortSignal) =>
+    call<MicrosoftStatus>("GET", "/settings/mail/microsoft", undefined, signal),
   cancelMicrosoft: () => call<void>("DELETE", "/settings/mail/microsoft"),
   smtpSettings: () =>
     call<{ data: SmtpSettings | null }>("GET", "/settings/smtp").then((r) => r.data),
