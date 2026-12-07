@@ -160,6 +160,25 @@ describe("Mit Microsoft verbinden in der Oberfläche", () => {
     expect(status.status).toBe("idle");
   });
 
+  it("Tabwechsel während des Verbindens: sonst speichert die Bestätigung nichts", async () => {
+    const replies: Reply[] = [];
+    const { page, base } = await open(replies);
+    await connect(page);
+    await page.getByText("ABCD-1234").waitFor();
+    // Kurz zur Weitergabe, dann bestätigt die Person bei Microsoft
+    await page.goto(`${base}/#settings/forwarding`);
+    await page.waitForTimeout(300);
+    replies.push({
+      token_type: "Bearer",
+      expires_in: 3600,
+      access_token: "at-1",
+      refresh_token: "rt-1",
+    });
+    await page.waitForTimeout(500);
+    const mail = await (await page.request.get(`${base}/api/v1/settings/mail`)).json();
+    expect(mail.data?.microsoft).toBeTruthy();
+  });
+
   it("Verbindung gilt nicht mehr: ohne „Erneut verbinden“ im Alarm sieht man nicht, wie es weitergeht", async () => {
     // Verbunden mit einem Token, das sofort abläuft; die Erneuerung lehnt Microsoft ab
     const replies: Reply[] = [
