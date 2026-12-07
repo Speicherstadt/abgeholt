@@ -42,12 +42,25 @@ stored encrypted like the other logins. Ideally, use a mailbox or a folder that 
 ### Microsoft mailboxes { #microsoft }
 
 Microsoft (Outlook.com, Hotmail, Microsoft 365) rejects signing in with a password, so there is no password field
-for it. Choose **Microsoft** as provider, enter your address and click **Connect with Microsoft**:
+for it. Abgeholt does not yet ship its own app at Microsoft, so for now you register one yourself first (step 0).
+**Step 0, once: register your own app** in
+[Microsoft Entra](https://learn.microsoft.com/en-us/entra/identity-platform/quickstart-register-app):
 
-1. Abgeholt shows a code and a link to Microsoft (`microsoft.com/devicelogin`).
-2. Open the link, enter the code and sign in with your Microsoft account. Microsoft asks whether Abgeholt may read
+- Supported account types: **Accounts in any organizational directory and personal Microsoft accounts**. With
+  “single tenant only”, Microsoft rejects personal accounts such as Outlook.com.
+- Under **Authentication**, turn on **Allow public client flows**.
+- Under **API permissions**, add the delegated permissions `IMAP.AccessAsUser.All`, `SMTP.Send` and
+  `offline_access`. No client secret.
+- Copy the **Application (client) ID** into **Your own app at Microsoft**. Leave the tenant empty (`common`, personal
+  and company accounts) or enter your company's tenant ID or domain.
+
+Then choose **Microsoft** as provider, enter your address and the client ID of your app, and click **Connect with
+Microsoft**:
+
+1. Abgeholt shows a code and the address of the Microsoft page (`microsoft.com/devicelogin`).
+2. Open the page, enter the code and sign in with your Microsoft account. Microsoft asks whether Abgeholt may read
    your mail (IMAP) and send mail (SMTP); confirm.
-3. Back in Abgeholt the mailbox shows **Connected to …**. **Test connection** checks it.
+3. Back in Abgeholt the mailbox shows **Connected**. **Test connection** checks it.
 
 The connection also works for [sending by e-mail](weitergabe.md#per-e-mail), you connect only once. Abgeholt never sees
 your password; it keeps only the tokens from Microsoft, encrypted like the other logins, and never shows them in the
@@ -58,11 +71,6 @@ interface, the API, the MCP server or a log.
 - **Company accounts (Microsoft 365):** if your company does not let users approve apps themselves, Microsoft says
   that an administrator has to approve Abgeholt. Ask your IT; afterwards connect again. Your company can also block
   IMAP or SMTP for your mailbox; then sign-in fails even with approval.
-- **Your own app (optional):** under **Your own app at Microsoft** you can enter the client ID of an app you
-  registered in [Microsoft Entra](https://learn.microsoft.com/en-us/entra/identity-platform/quickstart-register-app)
-  yourself, and a tenant (empty means `common`, personal and company accounts). The app needs “Allow public client
-  flows” and the delegated permissions `IMAP.AccessAsUser.All`, `SMTP.Send` and `offline_access`, no client secret.
-  As long as Abgeholt does not ship its own client ID, this field is required.
 - **No longer valid:** if the connection expires or you remove Abgeholt's access in your Microsoft account, the test
   and the fetch say so, and the mailbox offers **Reconnect**.
 

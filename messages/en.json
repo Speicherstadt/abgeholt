@@ -446,7 +446,7 @@
   "smtp_mailbox_microsoft": "connected with Microsoft",
   "smtp_mailbox_microsoft_hint": "You connect and reconnect only at the mailbox for one-time codes.",
   "error_microsoft_app_unknown": "Microsoft does not know the client ID or the tenant, or the app does not allow the device code (“Allow public client flows”)",
-  "error_microsoft_client_id_missing": "Abgeholt does not yet ship a client ID for Microsoft: enter the client ID of your app under “Your own app”",
+  "error_microsoft_client_id_missing": "Abgeholt does not yet ship a client ID for Microsoft: enter the client ID of your app under “Your own app at Microsoft”",
   "error_microsoft_connect_first": "First “Connect with Microsoft”, then save",
   "error_microsoft_consent_missing": "Microsoft requires a consent that is missing: for company accounts an administrator often has to approve Abgeholt once. Ask your IT and reconnect afterwards",
   "error_microsoft_mailbox_refused": "Microsoft refused the sign-in to the mailbox. For Outlook.com, IMAP must be turned on (outlook.com → Settings → Mail → Forwarding and IMAP); otherwise reconnect the account",

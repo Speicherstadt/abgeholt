@@ -89,7 +89,7 @@ export async function startMicrosoft(c: Ctx, input: MicrosoftInput) {
     throw new ServiceError(
       400,
       "microsoft_client_id_missing",
-      "Abgeholt bringt noch keine Client-ID für Microsoft mit: Trag unter „Eigene App“ die Client-ID deiner App ein",
+      "Abgeholt bringt noch keine Client-ID für Microsoft mit: Trag unter „Eigene App bei Microsoft“ die Client-ID deiner App ein",
     );
   }
   cancelMicrosoft(c);

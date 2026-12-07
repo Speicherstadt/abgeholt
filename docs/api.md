@@ -63,12 +63,12 @@ the complete description as OpenAPI 3.1 under `/api/v1/openapi.json`.
 | `PUT /settings/access` | Switch access on or off |
 | `POST /settings/access/tokens` | Create a token with permissions (`read`, `fetch`, `develop`); the plain text is only in this response |
 | `DELETE /settings/access/tokens/{id}` | Revoke a token |
-| `GET /settings/mail` | Mailbox for one-time codes (without password) and templates for known providers |
-| `PUT /settings/mail` | Save the mailbox (an empty password keeps the stored one) |
+| `GET /settings/mail` | Mailbox for one-time codes (without password) and templates for known providers; for a mailbox connected with Microsoft also `data.microsoft` (`clientId`, `tenant`, `needsReconnect`), and `microsoft.builtInClientId` (whether Abgeholt ships its own client ID) |
+| `PUT /settings/mail` | Save the mailbox (an empty password keeps the stored one); for Microsoft (`outlook.office365.com`) no password, and only after connecting, then only address and folder change |
 | `DELETE /settings/mail` | Remove the mailbox |
 | `POST /settings/mail/test` | Sign in to the mailbox and open the folder |
-| `POST /settings/mail/microsoft` | Connect with Microsoft (device code): `user`, optionally `folder`, `clientId`, `tenant`; returns `userCode` and `verificationUri` |
-| `GET /settings/mail/microsoft` | State of connecting: `idle`, `pending`, `connected`, `declined`, `expired` or `failed` (with `reason` `consent` or `client`) |
+| `POST /settings/mail/microsoft` | Connect with Microsoft (device code): `user`, optionally `folder`, `clientId`, `tenant`; returns `userCode`, `verificationUri` and `expiresIn` (seconds) |
+| `GET /settings/mail/microsoft` | State of connecting: `idle`, `pending`, `connected`, `declined`, `expired` or `failed` (with `reason` `consent`, `client` or `null`, and like an error `messageCode` and `detail`) |
 | `DELETE /settings/mail/microsoft` | Cancel connecting |
 | `GET /settings/smtp` | Account for sending e-mail destinations (without password) |
 | `PUT /settings/smtp` | Save it: `source` `mailbox` (user and password of the mailbox; `host` and `port` only if the mailbox uses no provider template) or `own` (an empty password keeps the stored one) |
