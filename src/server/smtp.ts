@@ -88,6 +88,8 @@ export function smtpTransportOptions(settings: SmtpSettings, options: TransportO
         security: options.plain ? "none" : settings.port === 465 ? "tls" : "starttls",
         user: settings.user,
         password: settings.password,
+        // Mit Microsoft verbunden (#85): das Paket setzt OAuth2 mit dem Token, ohne Passwort
+        ...(settings.accessToken ? { accessToken: settings.accessToken } : {}),
       },
       { connectMs: 30_000, socketMs: 60_000 },
     ),

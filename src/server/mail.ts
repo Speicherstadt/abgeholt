@@ -46,6 +46,8 @@ export function imapClientOptions(settings: MailSettings) {
       security: settings.port === 993 ? "tls" : "starttls",
       user: settings.user,
       password: settings.password,
+      // Mit Microsoft verbunden (#85): das Paket meldet sich mit dem Token per OAuth an, ohne Passwort
+      ...(settings.accessToken ? { accessToken: settings.accessToken } : {}),
     }),
     emitLogs: false,
   };
