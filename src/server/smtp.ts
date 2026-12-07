@@ -3,6 +3,7 @@
  * Debug: Befehle, Antworten und Zugangsdaten landen in keinem Protokoll. Ein Fehler trägt nur den Antwortcode und
  * den Antworttext des Servers (oder die Art des Netzfehlers), nie Benutzer oder Passwort.
  */
+import { smtpOptions } from "@speicherstadt/mail/smtp";
 import { createTransport } from "nodemailer";
 
 export interface SmtpSettings {
@@ -69,33 +70,37 @@ function failure(error: unknown): SendResult {
   return { ok: false, code: null, error: `${kind}${e.message ?? String(error)}`.slice(0, 500) };
 }
 
+/** Transportoptionen für nodemailer: 465 mit TLS von Anfang an, sonst verbindliches STARTTLS (plain nur in Tests) */
+export function smtpTransportOptions(settings: SmtpSettings, options: TransportOptions = {}) {
+  return {
+    ...smtpOptions(
+      {
+        host: settings.host,
+        port: settings.port,
+        security: options.plain ? "none" : settings.port === 465 ? "tls" : "starttls",
+        user: settings.user,
+        password: settings.password,
+      },
+      { connectMs: 30_000, socketMs: 60_000 },
+    ),
+    // Gruß (EHLO) ohne Rechnernamen: der Anbieter schreibt ihn in den Received-Header, die Empfängerin sähe ihn.
+    // Wie Thunderbird (mail.smtpserver.default.hello_argument) mit der Adressangabe nach RFC 5321, Abschnitt 4.1.3
+    name: "[127.0.0.1]",
+    debug: false,
+    transactionLog: false,
+    // Anhänge kommen nur als Bytes; keine Datei- oder URL-Zugriffe über Felder der Mail
+    disableFileAccess: true,
+    disableUrlAccess: true,
+  };
+}
+
 /** Schickt eine Mail; wirft nicht, sondern meldet den Fehler im Ergebnis. */
 export async function sendMail(
   settings: SmtpSettings,
   mail: OutgoingMail,
   options: TransportOptions = {},
 ): Promise<SendResult> {
-  const transport = createTransport({
-    host: settings.host,
-    port: settings.port,
-    // Gruß (EHLO) ohne Rechnernamen: der Anbieter schreibt ihn in den Received-Header, die Empfängerin sähe ihn.
-    // Wie Thunderbird (mail.smtpserver.default.hello_argument) mit der Adressangabe nach RFC 5321, Abschnitt 4.1.3
-    name: "[127.0.0.1]",
-    // 465: TLS von Anfang an; sonst STARTTLS, und ohne STARTTLS keine Verbindung (wie beim Postfach)
-    secure: !options.plain && settings.port === 465,
-    requireTLS: !options.plain && settings.port !== 465,
-    ignoreTLS: options.plain,
-    auth: { user: settings.user, pass: settings.password },
-    logger: false,
-    debug: false,
-    transactionLog: false,
-    // Anhänge kommen nur als Bytes; keine Datei- oder URL-Zugriffe über Felder der Mail
-    disableFileAccess: true,
-    disableUrlAccess: true,
-    connectionTimeout: 30_000,
-    greetingTimeout: 30_000,
-    socketTimeout: 60_000,
-  });
+  const transport = createTransport(smtpTransportOptions(settings, options));
   try {
     await transport.sendMail({
       from: mail.from,

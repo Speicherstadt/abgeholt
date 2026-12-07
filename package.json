@@ -29,6 +29,7 @@
     "@hono/zod-openapi": "^1.6.3",
     "@modelcontextprotocol/sdk": "1.32.2",
     "@solidjs/web": "^2.0.4",
+    "@speicherstadt/mail": "https://github.com/Speicherstadt/bausteine/releases/download/mail-v0.2.13/mail.tgz",
     "drizzle-orm": "^0.45.4",
     "hono": "^4.13.23",
     "imapflow": "^2.12.2",

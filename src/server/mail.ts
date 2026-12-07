@@ -2,6 +2,8 @@
  * Postfach für Einmalcodes per IMAP (imapflow). Öffnet den Ordner nur lesend, liest nur die
  * neuesten Mails und ändert nichts (keine Flags, nichts löschen).
  */
+import { errorText } from "@speicherstadt/mail";
+import { imapOptions } from "@speicherstadt/mail/imap";
 import { ImapFlow } from "imapflow";
 import PostalMime from "postal-mime";
 import type { MailMessage, MailSource } from "../recipe/mail-code.ts";
@@ -28,23 +30,28 @@ export const isMailboxAuthRefused = (error: unknown) =>
   error instanceof Error &&
   (error as { authenticationFailed?: boolean }).authenticationFailed === true;
 
-async function connect(settings: MailSettings): Promise<ImapFlow> {
-  const client = new ImapFlow({
-    host: settings.host,
-    port: settings.port,
-    // 993: TLS von Anfang an; sonst STARTTLS, und ohne STARTTLS keine Verbindung
-    secure: settings.port === 993,
-    doSTARTTLS: settings.port === 993 ? undefined : true,
-    auth: { user: settings.user, pass: settings.password },
-    logger: false,
+/** Verbindungsoptionen für ImapFlow: 993 mit TLS von Anfang an, sonst verbindliches STARTTLS */
+export function imapClientOptions(settings: MailSettings) {
+  return {
+    ...imapOptions({
+      host: settings.host,
+      port: settings.port,
+      security: settings.port === 993 ? "tls" : "starttls",
+      user: settings.user,
+      password: settings.password,
+    }),
     emitLogs: false,
-  });
+  };
+}
+
+async function connect(settings: MailSettings): Promise<ImapFlow> {
+  const client = new ImapFlow(imapClientOptions(settings));
   try {
     await client.connect();
   } catch (error) {
-    if ((error as { authenticationFailed?: boolean }).authenticationFailed)
+    if ((error as { authenticationFailed?: boolean } | null | undefined)?.authenticationFailed)
       throw mailboxAuthRefused();
-    throw new Error((error as Error).message);
+    throw new Error(errorText(error));
   }
   return client;
 }
