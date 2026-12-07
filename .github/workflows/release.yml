@@ -94,3 +94,15 @@ jobs:
         Unter Linux geht auch das AppImage (`abgeholt-x86_64.AppImage`, `abgeholt-aarch64.AppImage`): starten oder
         ebenso mit `install` einrichten.
         Anleitung: https://speicherstadt.org/abgeholt/schnellstart.html
+
+  # Eine fertige Version schließt die Issues, die seit der vorigen mit `Umgesetzt #…` gemergt wurden (Werkbank)
+  issues-schliessen:
+    needs: release
+    if: ${{ !cancelled() && needs.release.result == 'success' }}
+    uses: Speicherstadt/werkbank/.github/workflows/issues-schliessen.yml@main
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+    with:
+      tag: ${{ github.ref_name }}
