@@ -39,15 +39,19 @@ portal sends a code by e-mail when signing in, Abgeholt waits up to two minutes 
 the code from it. It opens the folder read-only, reads only the newest mails and changes nothing. The password is
 stored encrypted like the other logins. Ideally, use a mailbox or a folder that only receives such mails.
 
+**By SMS, or without a mailbox:** The fetch shows **“waiting for you”** and the app opens a dialog. It waits up
+to 10 minutes, then the fetch ends with “input needed”.
+
 ### Microsoft mailboxes { #microsoft }
 
 Microsoft (Outlook.com, Hotmail, Microsoft 365) rejects signing in with a password, so there is no password field
 for it. Abgeholt does not yet ship its own app at Microsoft, so for now you register one yourself first.
 
 **Step 0, once: register your own app** in the [Microsoft Entra admin center](https://entra.microsoft.com)
-([Microsoft's guide](https://learn.microsoft.com/en-us/entra/identity-platform/quickstart-register-app)). You need a
-directory (tenant) and at least the role Application Developer; if your company blocks registering apps, ask your
-IT. With a personal account such as Outlook.com, create a free Azure account first.
+([Microsoft's guide to registering an app](https://learn.microsoft.com/en-us/entra/identity-platform/quickstart-register-app)).
+According to that guide you need an Azure account with an active subscription (it can be created for free), a
+directory (tenant) and at least the role Application Developer there. In a company tenant without that role, someone
+who has it registers the app.
 
 - Under **Entra ID › App registrations**, choose **New registration**.
 - Name: for example **Abgeholt**. Microsoft shows this name when you approve the access later.
@@ -72,15 +76,12 @@ your password; it keeps only the tokens from Microsoft, encrypted like the other
 interface, the API, the MCP server or a log.
 
 - **Outlook.com:** turn on IMAP first: on outlook.com under **Settings › Mail › Forwarding and IMAP**, switch on
-  “Let devices and apps use IMAP” ([Microsoft's guide](https://support.microsoft.com/en-us/office/pop-imap-and-smtp-settings-for-outlook-com-d088b986-291d-42b8-9564-9c414e2aa040)).
+  “Let devices and apps use IMAP” ([Microsoft's guide to IMAP for Outlook.com](https://support.microsoft.com/en-us/office/pop-imap-and-smtp-settings-for-outlook-com-d088b986-291d-42b8-9564-9c414e2aa040)).
 - **Company accounts (Microsoft 365):** if your company does not let users approve apps themselves, Microsoft says
   that an administrator has to approve Abgeholt. Ask your IT; afterwards connect again. Your company can also block
   IMAP or SMTP for your mailbox; then sign-in fails even with approval.
 - **No longer valid:** if the connection expires or you remove Abgeholt's access in your Microsoft account, the test
   and the fetch say so, and the mailbox offers **Reconnect**.
-
-**By SMS, or without a mailbox:** The fetch shows **“waiting for you”** and the app opens a dialog. It waits up
-to 10 minutes, then the fetch ends with “input needed”.
 
 ## On a server { #auf-einem-server }
 
