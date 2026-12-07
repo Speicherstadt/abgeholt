@@ -15,10 +15,10 @@ import { createApp } from "../src/server/app.ts";
 import { openDb } from "../src/server/db/index.ts";
 import { settings } from "../src/server/db/schema.ts";
 import type { MailSettings } from "../src/server/mail.ts";
-import { imapAuth, microsoftSmtpServer } from "../src/server/mail.ts";
+import { imapClientOptions, microsoftSmtpServer } from "../src/server/mail.ts";
 import { loadCipher } from "../src/server/secrets.ts";
 import { createService } from "../src/server/service.ts";
-import { type SmtpSettings, sendMail } from "../src/server/smtp.ts";
+import { type SmtpSettings, sendMail, smtpTransportOptions } from "../src/server/smtp.ts";
 import type { MailPreset } from "../src/ui/api.ts";
 import { presetOf } from "../src/ui/smtp-form.ts";
 import { testDir, until } from "./helpers.ts";
@@ -552,13 +552,40 @@ describe("XOAUTH2 auf der Leitung", () => {
     }
   });
 
-  it("IMAP: mit Access-Token meldet sich imapflow per OAuth an, sonst mit Passwort", () => {
-    const base = { host: "h", port: 993, user: USER, folder: "INBOX" };
-    expect(imapAuth({ ...base, password: "", accessToken: "at-1-Geheim" })).toEqual({
+  it("IMAP und SMTP: mit Access-Token über @speicherstadt/mail per OAuth, ohne Passwort", () => {
+    const token = "at-1-Geheim";
+    const imap = imapClientOptions({
+      host: "outlook.office365.com",
+      port: 993,
       user: USER,
-      accessToken: "at-1-Geheim",
+      password: "",
+      folder: "INBOX",
+      accessToken: token,
     });
-    expect(imapAuth({ ...base, password: "pw" })).toEqual({ user: USER, pass: "pw" });
+    // imapflow meldet sich mit accessToken per XOAUTH2 (oder OAUTHBEARER) an; kein pass
+    expect(imap.auth).toEqual({ user: USER, accessToken: token });
+    expect(imap).toMatchObject({ secure: true, logger: false, emitLogs: false });
+    const smtp = smtpTransportOptions({
+      host: "smtp-mail.outlook.com",
+      port: 587,
+      user: USER,
+      password: "",
+      accessToken: token,
+    });
+    expect(smtp.auth).toEqual({ type: "OAuth2", user: USER, accessToken: token });
+    // Die Regeln aus #108 bleiben: STARTTLS Pflicht, eigener Gruß, kein Datei- oder URL-Zugriff
+    expect(smtp).toMatchObject({
+      requireTLS: true,
+      name: "[127.0.0.1]",
+      disableFileAccess: true,
+      disableUrlAccess: true,
+    });
+    // Ohne Token wie bisher mit Passwort
+    const withPassword = { host: "imap.example.org", port: 993, user: USER, folder: "INBOX" };
+    expect(imapClientOptions({ ...withPassword, password: "pw" }).auth).toEqual({
+      user: USER,
+      pass: "pw",
+    });
   });
 
   it("Server zum Senden: Outlook.com für private Adressen, sonst Microsoft 365", () => {
