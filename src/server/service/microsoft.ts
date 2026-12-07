@@ -192,7 +192,11 @@ async function saveConnection(
           port: mailPresets.microsoft.port,
           user: input.user.trim(),
           password: "",
-          folder: input.folder?.trim() || current?.folder || "INBOX",
+          // Erneutes Verbinden: der Ordner aus dem gespeicherten Stand, nicht vom Start (er kann inzwischen gespeichert
+          // worden sein); beim ersten Verbinden der aus dem Formular
+          folder: current?.microsoft
+            ? current.folder
+            : input.folder?.trim() || current?.folder || "INBOX",
           microsoft: {
             clientId: input.clientId?.trim() ?? "",
             tenant: app.tenant,
