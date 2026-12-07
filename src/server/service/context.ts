@@ -108,6 +108,8 @@ export function createContext(options: ServiceOptions) {
       batch: null as Promise<void> | null,
       /** „Mit Microsoft verbinden“: das laufende oder zuletzt beendete Verbinden (Gerätecode bleibt im Ablauf) */
       microsoft: null as MicrosoftFlow | null,
+      /** Zählt die Abbrüche des Verbindens; ein Start, der noch auf den Gerätecode wartet, merkt so einen Abbruch */
+      microsoftGeneration: 0,
       /** Änderungen am Postfach laufen nacheinander (service/mail-store.ts) */
       mailWrites: Promise.resolve() as Promise<void>,
       /** Zählt „Postfach entfernt“, damit eine laufende Änderung danach nichts mehr schreibt */

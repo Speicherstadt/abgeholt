@@ -93,6 +93,8 @@ export async function startMicrosoft(c: Ctx, input: MicrosoftInput) {
     );
   }
   cancelMicrosoft(c);
+  // Vor dem Warten auf Microsoft gemerkt: Entfernen oder Speichern eines anderen Postfachs bricht auch diesen Start ab
+  const generation = c.state.microsoftGeneration;
   let code: DeviceCode;
   try {
     code = await requestDeviceCode(fetcher(c), app);
@@ -108,10 +110,13 @@ export async function startMicrosoft(c: Ctx, input: MicrosoftInput) {
     message: null,
     messageCode: null,
     detail: null,
-    cancelled: false,
+    cancelled: generation !== c.state.microsoftGeneration,
   };
-  c.state.microsoft = flow;
-  void waitForConfirmation(c, flow, app, code, input);
+  // Abgebrochen, während der Gerätecode geholt wurde: nicht warten, der Stand bleibt „idle“
+  if (!flow.cancelled) {
+    c.state.microsoft = flow;
+    void waitForConfirmation(c, flow, app, code, input);
+  }
   return {
     userCode: code.userCode,
     verificationUri: code.verificationUri,
@@ -220,6 +225,7 @@ export function getMicrosoftStatus(c: Ctx) {
 
 /** Bricht ein laufendes Verbinden ab; danach fragt Abgeholt Microsoft nicht mehr */
 export function cancelMicrosoft(c: Ctx) {
+  c.state.microsoftGeneration += 1;
   if (c.state.microsoft) c.state.microsoft.cancelled = true;
   c.state.microsoft = null;
 }
