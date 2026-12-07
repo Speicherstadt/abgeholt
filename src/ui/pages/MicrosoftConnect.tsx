@@ -10,6 +10,7 @@ import { api, type MailSettings, type MicrosoftStatus } from "../api.ts";
 import { Button, buttonClasses } from "../components/button.tsx";
 import { Icon } from "../components/icon.tsx";
 import { Input } from "../components/input.tsx";
+import { errorText } from "../errors.ts";
 import { m } from "../paraglide/messages.js";
 import { createAction, ErrorMessage } from "./Shared.tsx";
 
@@ -21,9 +22,14 @@ function failureText(status: MicrosoftStatus): string | null {
   if (status.status === "declined") return m.microsoft_declined();
   if (status.status === "expired") return m.microsoft_expired();
   if (status.status !== "failed") return null;
-  if (status.reason === "consent") return m.microsoft_consent();
-  if (status.reason === "client") return m.microsoft_client();
-  return status.message;
+  // Wie die Fehler der Aktionen: Code übersetzen, Microsofts Antwort dahinter, sonst die Meldung des Servers
+  const { message, messageCode, detail } = status;
+  return errorText(
+    Object.assign(new Error(message ?? ""), {
+      ...(messageCode ? { messageCode } : {}),
+      ...(detail ? { detail } : {}),
+    }),
+  );
 }
 
 /** Stand des gespeicherten Kontos: verbunden oder „gilt nicht mehr“ */

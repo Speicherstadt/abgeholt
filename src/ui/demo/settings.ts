@@ -33,6 +33,8 @@ const idle: MicrosoftStatus = {
   user: null,
   reason: null,
   message: null,
+  messageCode: null,
+  detail: null,
 };
 
 /** Stand des Verbindens; bei der dritten Nachfrage gilt es als bestätigt und das Postfach als verbunden */
@@ -47,6 +49,8 @@ function microsoftStatus(): MicrosoftStatus {
       user: microsoft.user,
       reason: null,
       message: null,
+      messageCode: null,
+      detail: null,
     };
   }
   const { user, folder } = microsoft;
@@ -66,6 +70,8 @@ function microsoftStatus(): MicrosoftStatus {
     user,
     reason: null,
     message: null,
+    messageCode: null,
+    detail: null,
   };
 }
 

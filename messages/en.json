@@ -432,8 +432,6 @@
   "microsoft_needs_reconnect": "The connection to Microsoft is no longer valid, for example because it expired or you removed the access. Reconnect the account.",
   "microsoft_declined": "The sign-in was declined at Microsoft.",
   "microsoft_expired": "The code has expired. Start connecting again.",
-  "microsoft_consent": "Microsoft requires a consent that is missing. For a company account an administrator often has to approve Abgeholt once; ask your IT and reconnect afterwards.",
-  "microsoft_client": "Microsoft does not know the client ID or the tenant, or the app does not allow the device code. Check the details under “Your own app at Microsoft”.",
   "microsoft_own_app": "Your own app at Microsoft (optional)",
   "microsoft_own_app_hint": "Only needed if your company blocks third-party apps. You create the app in Microsoft Entra, with “Allow public client flows” turned on.",
   "microsoft_own_app_required": "Abgeholt does not yet ship its own app at Microsoft. Enter the client ID of your app; you create it in Microsoft Entra, with “Allow public client flows” turned on.",

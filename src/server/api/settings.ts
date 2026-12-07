@@ -96,6 +96,9 @@ const MicrosoftStatus = z
     /** Bei „failed“: consent (Zustimmung fehlt, Administrator fragen), client (App falsch eingerichtet) */
     reason: z.enum(["consent", "client"]).nullable(),
     message: z.string().nullable(),
+    /** Bei „failed“: Code der Meldung wie bei den Fehlern (#80) und die rohe Antwort von Microsoft */
+    messageCode: z.string().nullable(),
+    detail: z.string().nullable(),
   })
   .openapi("MicrosoftStatus");
 

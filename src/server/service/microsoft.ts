@@ -32,6 +32,9 @@ export interface MicrosoftFlow {
   /** Bei „failed“: consent (Zustimmung fehlt), client (App falsch eingerichtet) oder null */
   reason: "consent" | "client" | null;
   message: string | null;
+  /** Bei „failed“: Code der Meldung (#80), die Oberfläche übersetzt ihn; `detail` ist Microsofts Antwort */
+  messageCode: ServiceErrorCode | null;
+  detail: string | null;
   cancelled: boolean;
 }
 
@@ -103,6 +106,8 @@ export async function startMicrosoft(c: Ctx, input: MicrosoftInput) {
     user: input.user.trim(),
     reason: null,
     message: null,
+    messageCode: null,
+    detail: null,
     cancelled: false,
   };
   c.state.microsoft = flow;
@@ -159,6 +164,9 @@ function finishFailed(flow: MicrosoftFlow, error: unknown) {
   else {
     flow.status = "failed";
     flow.reason = reason === "consent" || reason === "client" ? reason : null;
+    flow.messageCode = ERROR_CODES[reason] ?? "microsoft_refused";
+    flow.detail =
+      error instanceof MicrosoftError ? (error.detail ?? null) : (error as Error).message;
   }
 }
 
@@ -202,10 +210,12 @@ export function getMicrosoftStatus(c: Ctx) {
       user: null,
       reason: null,
       message: null,
+      messageCode: null,
+      detail: null,
     };
   }
-  const { status, userCode, verificationUri, user, reason, message } = flow;
-  return { status, userCode, verificationUri, user, reason, message };
+  const { status, userCode, verificationUri, user, reason, message, messageCode, detail } = flow;
+  return { status, userCode, verificationUri, user, reason, message, messageCode, detail };
 }
 
 /** Bricht ein laufendes Verbinden ab; danach fragt Abgeholt Microsoft nicht mehr */
