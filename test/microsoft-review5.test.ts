@@ -117,6 +117,25 @@ describe("Mit Microsoft verbinden in der Oberfläche, Runde 6", () => {
 
   const connect = (page: Page) => page.getByRole("button", { name: en.microsoft_connect }).click();
 
+  it("Abfrage des Stands hängt (Verbindung weg), ohne Tabwechsel: ohne Zeitlimit fragt die Seite nie wieder und die Bestätigung erscheint nie", async () => {
+    const replies: Reply[] = [];
+    const { page, base } = await open(replies);
+    // Die erste Abfrage nach dem Verbinden bekommt nie eine Antwort
+    await holdNextStatus(page);
+    await connect(page);
+    await page.getByText("ABCD-1234").waitFor();
+    await page.waitForTimeout(2500);
+    replies.push(granted("at-1", "rt-1"));
+    await until(
+      async () => (await (await page.request.get(`${base}/api/v1/settings/mail`)).json()).data,
+      (d) => Boolean(d?.microsoft),
+    );
+    // Nach dem Zeitlimit (10 s) fragt die Seite neu
+    await page
+      .getByText(en.microsoft_connected_badge, { exact: true })
+      .waitFor({ timeout: 15_000 });
+  });
+
   it("Abfrage des Stands hängt (Verbindung weg), Tabwechsel und neu verbunden: sonst wartet jede spätere Abfrage auf die hängende und die Bestätigung erscheint nie", async () => {
     const replies: Reply[] = [];
     const { page, base } = await open(replies);
@@ -130,11 +149,16 @@ describe("Mit Microsoft verbinden in der Oberfläche, Runde 6", () => {
     await page.waitForTimeout(300);
     await page.goto(`${base}/#settings/fetching`);
     await page.waitForTimeout(300);
-    await page.getByLabel("Provider").selectOption("microsoft");
-    await page.getByLabel("Email address").fill("ich@firma.test");
-    await page.getByLabel("Client ID (application ID)").fill(CLIENT_ID);
-    await connect(page);
-    await page.getByText("ABCD-1234").waitFor();
+    // Seit 1caa1c1 stehen Code und Link nach der Rückkehr wieder da (der Server wartet noch); sonst neu verbinden
+    const code = page.getByText("ABCD-1234");
+    await code.waitFor({ timeout: 3000 }).catch(() => {});
+    if (!(await code.isVisible())) {
+      await page.getByLabel("Provider").selectOption("microsoft");
+      await page.getByLabel("Email address").fill("ich@firma.test");
+      await page.getByLabel("Client ID (application ID)").fill(CLIENT_ID);
+      await connect(page);
+      await code.waitFor();
+    }
     replies.push(granted("at-1", "rt-1"));
     await until(
       async () => (await (await page.request.get(`${base}/api/v1/settings/mail`)).json()).data,
