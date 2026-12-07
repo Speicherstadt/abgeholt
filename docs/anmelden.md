@@ -42,20 +42,25 @@ stored encrypted like the other logins. Ideally, use a mailbox or a folder that 
 ### Microsoft mailboxes { #microsoft }
 
 Microsoft (Outlook.com, Hotmail, Microsoft 365) rejects signing in with a password, so there is no password field
-for it. Abgeholt does not yet ship its own app at Microsoft, so for now you register one yourself first (step 0).
-**Step 0, once: register your own app** in
-[Microsoft Entra](https://learn.microsoft.com/en-us/entra/identity-platform/quickstart-register-app):
+for it. Abgeholt does not yet ship its own app at Microsoft, so for now you register one yourself first.
 
-- Supported account types: **Accounts in any organizational directory and personal Microsoft accounts**. With
-  “single tenant only”, Microsoft rejects personal accounts such as Outlook.com.
+**Step 0, once: register your own app** in the
+[Microsoft Entra admin center](https://learn.microsoft.com/en-us/entra/identity-platform/quickstart-register-app).
+You need a directory (tenant) there; with a personal account such as Outlook.com, create a free Azure account
+first.
+
+- Under **Entra ID › App registrations**, choose **New registration**.
+- Name: for example **Abgeholt**. Microsoft shows this name when you approve the access later.
+- Supported account types: **Any Entra ID Tenant + Personal Microsoft accounts**. With “Single tenant only”,
+  Microsoft rejects personal accounts such as Outlook.com.
 - Under **Authentication**, turn on **Allow public client flows**.
-- Under **API permissions**, add the delegated permissions `IMAP.AccessAsUser.All`, `SMTP.Send` and
+- Under **API permissions › Microsoft Graph › Delegated permissions**, add `IMAP.AccessAsUser.All`, `SMTP.Send` and
   `offline_access`. No client secret.
-- Copy the **Application (client) ID** into **Your own app at Microsoft**. Leave the tenant empty (`common`, personal
-  and company accounts) or enter your company's tenant ID or domain.
+- Note the **Application (client) ID**.
 
-Then choose **Microsoft** as provider, enter your address and the client ID of your app, and click **Connect with
-Microsoft**:
+Then choose **Microsoft** as provider in Abgeholt, enter your address and, under **Your own app at Microsoft**, the
+client ID. Leave the tenant empty (`common`, personal and company accounts) or enter your company's tenant ID or
+domain. Click **Connect with Microsoft**:
 
 1. Abgeholt shows a code and the address of the Microsoft page (`microsoft.com/devicelogin`).
 2. Open the page, enter the code and sign in with your Microsoft account. Microsoft asks whether Abgeholt may read

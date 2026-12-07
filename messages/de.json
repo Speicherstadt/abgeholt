@@ -436,7 +436,7 @@
   "microsoft_expired": "Der Code ist abgelaufen. Starte das Verbinden neu.",
   "microsoft_own_app": "Eigene App bei Microsoft",
   "microsoft_own_app_hint": "Nur nötig, wenn deine Firma fremde Apps sperrt. Die App legst du in Microsoft Entra an, mit „Öffentliche Clientflows zulassen“.",
-  "microsoft_own_app_required": "Heute nötig: Abgeholt bringt noch keine eigene App bei Microsoft mit. Leg deine App einmal in Microsoft Entra an (Anleitung in der Doku unter „Mit Microsoft verbinden“) und trag hier ihre Client-ID ein.",
+  "microsoft_own_app_required": "Heute nötig: Abgeholt bringt noch keine eigene App bei Microsoft mit. Leg deine App einmal in Microsoft Entra an (Anleitung in der Doku unter „Microsoft mailboxes“) und trag hier ihre Client-ID ein.",
   "microsoft_client_id": "Client-ID (Anwendungs-ID)",
   "microsoft_tenant": "Mandant",
   "microsoft_tenant_hint": "Leer lassen für „common“ (private Konten und Firmen). Sonst die Mandanten-ID oder Domain deiner Firma.",

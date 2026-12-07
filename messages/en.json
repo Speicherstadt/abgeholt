@@ -436,7 +436,7 @@
   "microsoft_expired": "The code has expired. Start connecting again.",
   "microsoft_own_app": "Your own app at Microsoft",
   "microsoft_own_app_hint": "Only needed if your company blocks third-party apps. You create the app in Microsoft Entra, with “Allow public client flows” turned on.",
-  "microsoft_own_app_required": "Needed for now: Abgeholt does not yet ship its own app at Microsoft. Create your app once in Microsoft Entra (see “Connect with Microsoft” in the docs) and enter its client ID here.",
+  "microsoft_own_app_required": "Needed for now: Abgeholt does not yet ship its own app at Microsoft. Create your app once in Microsoft Entra (see “Microsoft mailboxes” in the docs) and enter its client ID here.",
   "microsoft_client_id": "Client ID (application ID)",
   "microsoft_tenant": "Tenant",
   "microsoft_tenant_hint": "Leave empty for “common” (personal and company accounts). Otherwise your company's tenant ID or domain.",
