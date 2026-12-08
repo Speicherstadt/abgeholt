@@ -100,7 +100,9 @@ const texts: Record<ServiceErrorCode, Translate> = {
   totp_secret_invalid: m.error_totp_secret_invalid,
   webhook_unknown_placeholders: m.error_webhook_unknown_placeholders,
   webhook_url_invalid: m.error_webhook_url_invalid,
+  webhook_url_placeholder_host: m.error_webhook_url_placeholder_host,
   webhook_url_protocol: m.error_webhook_url_protocol,
+  webhook_url_userinfo: m.error_webhook_url_userinfo,
 };
 
 /** Text eines Fehlers für die Anzeige; `locale` nur für Tests, sonst die Sprache der Oberfläche */

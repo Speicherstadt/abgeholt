@@ -96,8 +96,8 @@ Abgeholt fills in the fields (`{{address}}`, `{{token}}`) once when the destinat
 - a field is named like a placeholder of the invoice, or a placeholder is neither a field nor a placeholder of the
   invoice;
 - a field does not appear in the webhook, or a `secret` field appears anywhere but in a header;
-- the URL (with `url` fields filled in) does not start with `http://` or `https://`, contains credentials (`@`) or
-  puts a placeholder of the invoice in the host, a text is missing a language, or there is an unknown key.
+- the URL (with `url` fields filled in) breaks the [rules for the URL](#ein-ziel-anlegen) of another destination, a
+  text is missing a language, or there is an unknown key.
 
 A template describes exactly one upload per invoice, without scripts, follow-up requests or reading the response, and
 never contains credentials. In the review of a new template, its URL must follow from the fields or be the documented
@@ -113,6 +113,11 @@ Under **Add destination › Other destination (webhook)**:
 | Headers | One header per line, `Name: value`, for example the token. Stored encrypted |
 | File field | Name of the form field with the file, for example `datei` or `file` |
 | Parameters | More form fields, one field per line, `name=value` |
+
+The URL starts with `http://` or `https://` and contains no credentials (`user@` before the host); a token belongs in a
+header. Placeholders go in the path or query, not in the host: their values come from the portals and must not decide
+where the invoice and the token are sent. A destination saved before this check keeps working; it applies once the URL
+changes.
 
 ## By e-mail { #per-e-mail }
 
@@ -156,7 +161,11 @@ registered there, like the [sevDesk Autobox](#an-sevdesk).
 | `{{title}}` | Title of the invoice (empty if the portal gives none) |
 | `{{filename}}` | File name with extension |
 
-Abgeholt rejects unknown placeholders when saving.
+Abgeholt rejects unknown placeholders when saving, including misspelled ones such as `{{Recipe}}` or
+`{{invoice-id}}`: anything made of ASCII letters, digits, `_` and `-` in double braces counts as a placeholder. Spaces
+around the name are allowed: `{{ recipe }}` is replaced, `{{ Recipe }}` is rejected. Other content in braces, such as
+`{{Empfänger}}` or `{{$json.id}}`, is not a placeholder and stays as it is. A destination saved earlier with a
+misspelled placeholder keeps sending it literally until you change that value.
 
 ## Retries { #wiederholung }
 
