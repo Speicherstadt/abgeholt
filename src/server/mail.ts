@@ -31,7 +31,7 @@ export const mailboxAuthRefused = (message = "Anmeldung am Postfach abgelehnt") 
 
 /** Microsoft lehnt das Access-Token am Postfach ab (#85) */
 export const MICROSOFT_MAILBOX_REFUSED =
-  "Microsoft hat die Anmeldung am Postfach abgelehnt. Bei Outlook.com muss IMAP eingeschaltet sein (outlook.com → Einstellungen → E-Mail → Weiterleitung und IMAP); sonst verbinde das Konto erneut";
+  "Microsoft hat die Anmeldung am Postfach abgelehnt. Mögliche Gründe: Die Adresse ist nicht genau das Konto, mit dem du dich bei Microsoft angemeldet hast; bei Outlook.com ist IMAP aus (outlook.com → Einstellungen → E-Mail → Weiterleitung und IMAP); bei Microsoft 365 hat der Admin IMAP für das Postfach nicht eingeschaltet. Sonst verbinde das Konto erneut";
 
 export const isMailboxAuthRefused = (error: unknown) =>
   error instanceof Error &&

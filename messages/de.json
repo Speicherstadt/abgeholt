@@ -449,7 +449,7 @@
   "error_microsoft_client_id_missing": "Abgeholt bringt noch keine Client-ID für Microsoft mit: Trag unter „Eigene App bei Microsoft“ die Client-ID deiner App ein",
   "error_microsoft_connect_first": "Erst „Mit Microsoft verbinden“, dann speichern",
   "error_microsoft_consent_missing": "Microsoft verlangt eine Zustimmung, die fehlt: Bei Konten einer Firma muss oft ein Administrator Abgeholt einmal freigeben. Frag deine IT und verbinde danach erneut",
-  "error_microsoft_mailbox_refused": "Microsoft hat die Anmeldung am Postfach abgelehnt. Bei Outlook.com muss IMAP eingeschaltet sein (outlook.com → Einstellungen → E-Mail → Weiterleitung und IMAP); sonst verbinde das Konto erneut",
+  "error_microsoft_mailbox_refused": "Microsoft hat die Anmeldung am Postfach abgelehnt. Mögliche Gründe: Die Adresse ist nicht genau das Konto, mit dem du dich bei Microsoft angemeldet hast; bei Outlook.com ist IMAP aus (outlook.com → Einstellungen → E-Mail → Weiterleitung und IMAP); bei Microsoft 365 hat der Admin IMAP für das Postfach nicht eingeschaltet. Sonst verbinde das Konto erneut",
   "error_microsoft_no_token": "Microsoft hat kein Access-Token geschickt",
   "error_microsoft_not_connected": "Das Postfach ist nicht mit Microsoft verbunden",
   "error_microsoft_password_not_allowed": "Bei Microsoft gibt es kein Passwort: Nutz „Mit Microsoft verbinden“",

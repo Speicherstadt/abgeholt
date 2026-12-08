@@ -79,7 +79,12 @@ interface, the API, the MCP server or a log.
   “Let devices and apps use IMAP” ([Microsoft's guide to IMAP for Outlook.com](https://support.microsoft.com/en-us/office/pop-imap-and-smtp-settings-for-outlook-com-d088b986-291d-42b8-9564-9c414e2aa040)).
 - **Company accounts (Microsoft 365):** if your company does not let users approve apps themselves, Microsoft says
   that an administrator has to approve Abgeholt. Ask your IT; afterwards connect again. Your company can also block
-  IMAP or SMTP for your mailbox; then sign-in fails even with approval.
+  IMAP or SMTP for your mailbox; then sign-in fails even with approval. You cannot turn them on yourself: an
+  administrator turns on IMAP and **Authenticated SMTP** per mailbox (Microsoft 365 admin center › **Users › Active
+  users** › the user › **Mail › Manage email apps**); it can take up to an hour to apply
+  ([Microsoft's guide to Authenticated SMTP](https://learn.microsoft.com/en-us/exchange/clients-and-mobile-in-exchange-online/authenticated-client-smtp-submission)).
+- **Address:** it must be exactly the account you sign in with at Microsoft. Otherwise Microsoft rejects the mailbox,
+  even though **Connected** is shown.
 - **No longer valid:** if the connection expires or you remove Abgeholt's access in your Microsoft account, the test
   and the fetch say so, and the mailbox offers **Reconnect**.
 

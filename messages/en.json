@@ -449,7 +449,7 @@
   "error_microsoft_client_id_missing": "Abgeholt does not yet ship a client ID for Microsoft: enter the client ID of your app under “Your own app at Microsoft”",
   "error_microsoft_connect_first": "First “Connect with Microsoft”, then save",
   "error_microsoft_consent_missing": "Microsoft requires a consent that is missing: for company accounts an administrator often has to approve Abgeholt once. Ask your IT and reconnect afterwards",
-  "error_microsoft_mailbox_refused": "Microsoft refused the sign-in to the mailbox. For Outlook.com, IMAP must be turned on (outlook.com → Settings → Mail → Forwarding and IMAP); otherwise reconnect the account",
+  "error_microsoft_mailbox_refused": "Microsoft refused the sign-in to the mailbox. Possible causes: the address is not exactly the account you signed in with at Microsoft; for Outlook.com, IMAP is off (outlook.com → Settings → Mail → Forwarding and IMAP); for Microsoft 365, the admin has not turned on IMAP for the mailbox. Otherwise reconnect the account",
   "error_microsoft_no_token": "Microsoft did not send an access token",
   "error_microsoft_not_connected": "The mailbox is not connected with Microsoft",
   "error_microsoft_password_not_allowed": "Microsoft has no password here: use “Connect with Microsoft”",
