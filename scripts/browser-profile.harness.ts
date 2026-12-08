@@ -35,10 +35,10 @@ export function fake(name: string, body: string) {
 }
 
 /** Startet das Skript in eigener Prozessgruppe, wie ein Terminal einen Befehl. */
-export function start({ shell = "/bin/sh", port = "9231", env = {} } = {}) {
+export function start({ command = "start", shell = "/bin/sh", port = "9231", env = {} } = {}) {
   const child = spawn(
     shell,
-    [script, "start", "--browser", "vivaldi", "--port", port, "--name", "test"],
+    [script, command, "--browser", "vivaldi", "--port", port, "--name", "test"],
     {
       env: {
         PATH: bin,

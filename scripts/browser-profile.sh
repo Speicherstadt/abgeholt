@@ -90,6 +90,11 @@ pick() {
 }
 
 alive() { curl -sf "http://127.0.0.1:$port/json/version" >/dev/null 2>&1; }
+# Ohne curl sähe jeder Port geschlossen aus; $1 sagt, was deshalb unterbleibt
+need_curl() {
+  command -v curl >/dev/null 2>&1 ||
+    { echo "$1: curl fehlt (damit wird der Port geprüft)" >&2; exit 1; }
+}
 
 # Ersetzt die Shell durch $@ in einer eigenen Sitzung: so läuft der Browser weiter, wenn Skript und
 # Terminal enden. macOS hat den Befehl setsid nicht, aber perl, das denselben Aufruf setsid(2) macht.
@@ -103,6 +108,7 @@ detached() {
 case $cmd in
   detect) detect ;;
   status)
+    need_curl "Port nicht geprüft"
     if alive; then
       curl -s "http://127.0.0.1:$port/json/version" | grep -E '"Browser"' || true
       echo "CDP: http://127.0.0.1:$port"
@@ -111,8 +117,7 @@ case $cmd in
     fi
     ;;
   start)
-    command -v curl >/dev/null 2>&1 ||
-      { echo "Browser nicht gestartet: curl fehlt (damit wird der Port geprüft)" >&2; exit 1; }
+    need_curl "Browser nicht gestartet"
     if alive; then echo "Läuft schon: http://127.0.0.1:$port"; exit 0; fi
     pick
     mkdir -p "$profile"

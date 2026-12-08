@@ -78,6 +78,14 @@ describe.skipIf(realVivaldi)("browser-profile.sh start", () => {
     expect(existsSync(join(root, "pid"))).toBe(false);
   });
 
+  it("ohne die Prüfung auf curl würde status „Kein Browser“ melden statt des fehlenden Befehls", async () => {
+    rmSync(join(bin, "curl"));
+    const { code, output } = await start({ command: "status" });
+    expect(code).toBe(1);
+    expect(output).toContain("curl fehlt");
+    expect(output).not.toContain("Kein Browser");
+  });
+
   it("ohne die Fehlerausgabe im Log würde ein fehlender Befehl ungenannt bleiben", async () => {
     rmSync(join(bin, "perl"));
     fake("vivaldi", workingBrowser);
