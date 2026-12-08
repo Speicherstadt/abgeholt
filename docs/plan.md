@@ -68,8 +68,8 @@ encrypted on the account, the agent doesn't see them.
 
 ## Skills { #skills }
 
-**`browser-profile`** (for development, not for users) – create a separate profile for any Chromium browser (Brave, Chrome, Chromium, Edge;
-native or as a Flatpak, for example Brave under `~/.var/app/com.brave.Browser/`), start the browser with
+**`browser-profile`** (for development, not for users) – create a separate profile for any Chromium browser (Brave, Chrome, Chromium, Edge,
+Vivaldi; native, as a Flatpak or on macOS, for example Brave under `~/.var/app/com.brave.Browser/`), start the browser with
 `--remote-debugging-port` on 127.0.0.1, `@playwright/mcp` with `--cdp-endpoint` in
 `.mcp.json`.
 

@@ -111,6 +111,8 @@ case $cmd in
     fi
     ;;
   start)
+    command -v curl >/dev/null 2>&1 ||
+      { echo "Browser nicht gestartet: curl fehlt (damit wird der Port geprüft)" >&2; exit 1; }
     if alive; then echo "Läuft schon: http://127.0.0.1:$port"; exit 0; fi
     pick
     mkdir -p "$profile"

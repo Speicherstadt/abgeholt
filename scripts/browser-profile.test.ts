@@ -67,6 +67,17 @@ describe.skipIf(realVivaldi)("browser-profile.sh start", () => {
     );
   });
 
+  it("ohne die Prüfung auf curl würde nur „Port nicht geöffnet“ gemeldet statt des fehlenden Befehls", async () => {
+    rmSync(join(bin, "curl"));
+    skipWaiting();
+    fake("vivaldi", workingBrowser);
+    const { code, output } = await start();
+    expect(code).toBe(1);
+    expect(output).toContain("curl fehlt");
+    // Und ohne curl wird gar nicht erst ein Browser gestartet
+    expect(existsSync(join(root, "pid"))).toBe(false);
+  });
+
   it("ohne die Fehlerausgabe im Log würde ein fehlender Befehl ungenannt bleiben", async () => {
     rmSync(join(bin, "perl"));
     fake("vivaldi", workingBrowser);
