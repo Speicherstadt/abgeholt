@@ -145,7 +145,7 @@ async function webhookView(c: Ctx, row: typeof webhooks.$inferSelect) {
     name: row.name,
     enabled: row.enabled,
     template: row.template,
-    accounts: selectionOf(c, row),
+    accounts: selectionOf(c.db, row),
     createdAt: row.createdAt,
     deliveries: Object.fromEntries(counts.map((c) => [c.status, c.n])) as Record<string, number>,
   };
@@ -198,7 +198,6 @@ export async function createWebhook(c: Ctx, input: TargetInput) {
   const kind = input.kind ?? "webhook";
   const { kind: _, name, enabled, template, accounts: selection, ...fields } = input;
   validate(kind, fields);
-  const checked = checkSelection(c, selection ?? "all");
   const id = crypto.randomUUID();
   const common = {
     id,
@@ -226,7 +225,7 @@ export async function createWebhook(c: Ctx, input: TargetInput) {
         };
   db.transaction((tx) => {
     tx.insert(webhooks).values(values).run();
-    saveSelection(tx, id, checked, false);
+    saveSelection(tx, id, checkSelection(tx, selection ?? "all"), false);
   });
   return getWebhook(c, id);
 }
@@ -260,11 +259,11 @@ export async function updateWebhook(c: Ctx, id: string, input: TargetUpdate) {
   const row = rowOrThrow(c, id);
   const { accounts: selection, discardOpen, ...fields } = input;
   validate(row.kind, fields);
-  const checked = selection === undefined ? undefined : checkSelection(c, selection);
   const patch = await patchFor(c, row, fields);
   // Eine Transaktion: lehnt saveSelection ab (409), bleiben auch die übrigen Felder, wie sie waren
   c.db.transaction((tx) => {
-    if (checked !== undefined) saveSelection(tx, id, checked, discardOpen ?? false);
+    if (selection !== undefined)
+      saveSelection(tx, id, checkSelection(tx, selection), discardOpen ?? false);
     if (Object.keys(patch).length > 0)
       tx.update(webhooks).set(patch).where(eq(webhooks.id, id)).run();
   });
@@ -284,8 +283,10 @@ export async function setWebhookAccount(
     throw new ServiceError(400, "target_account_unknown", `Unbekanntes Konto: ${accountId}`, {
       params: { id: accountId },
     });
-  const next = checkSelection(c, toggled(c, selectionOf(c, row), accountId, input.selected));
-  c.db.transaction((tx) => saveSelection(tx, id, next, input.discardOpen ?? false));
+  c.db.transaction((tx) => {
+    const next = checkSelection(tx, toggled(c, selectionOf(tx, row), accountId, input.selected));
+    saveSelection(tx, id, next, input.discardOpen ?? false);
+  });
   return getWebhook(c, id);
 }
 

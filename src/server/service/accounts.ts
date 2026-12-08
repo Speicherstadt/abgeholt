@@ -6,6 +6,7 @@ import { interactiveLogin } from "../../recipe/login-window.ts";
 import { parseTotpSecret } from "../../recipe/totp.ts";
 import { accounts, runs } from "../db/schema.ts";
 import { type Ctx, LOGIN_KEYS, runView, ServiceError } from "./context.ts";
+import { discardForDeletedAccount } from "./target-accounts.ts";
 
 function allowedSecretNames(recipe: Recipe): Set<string> {
   const names = new Set((recipe.secrets ?? []).map((s) => s.name));
@@ -120,11 +121,10 @@ export function deleteAccount(c: Ctx, id: string) {
     throw new ServiceError(409, "run_in_progress", "Für dieses Konto läuft gerade ein Abruf");
   if (logins.get(id)?.status === "open")
     throw new ServiceError(409, "login_window_open", "Das Login-Fenster ist noch offen");
-  const deleted = db
-    .delete(accounts)
-    .where(eq(accounts.id, id))
-    .returning({ id: accounts.id })
-    .all();
+  const deleted = db.transaction((tx) => {
+    discardForDeletedAccount(tx, id);
+    return tx.delete(accounts).where(eq(accounts.id, id)).returning({ id: accounts.id }).all();
+  });
   if (deleted.length === 0)
     throw new ServiceError(404, "account_not_found", "Konto nicht gefunden");
 }

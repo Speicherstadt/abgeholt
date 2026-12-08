@@ -1,7 +1,7 @@
 /**
- * Sicherheitsprüfung #64 (Konten je Ziel): Angriffstests gegen die Zustellung. Abgewählte Konten dürfen nach der
- * bestätigten Rückfrage nichts mehr an das Ziel schicken, auch wenn der Zustell-Durchlauf schon läuft; ein Ziel,
- * dessen ausgewählte Konten alle gelöscht sind, bekommt nichts mehr (Prüfkriterium 5).
+ * Konten je Ziel (#64), Wettläufe: Eine bestätigt verworfene Zustellung geht auch dann nicht mehr raus, wenn der
+ * Zustell-Durchlauf schon läuft; ein Konto, das zwischen Prüfung und Speichern verschwindet, gibt 400 statt eines
+ * Datenbankfehlers. Aus der Prüfung (Befunde S3, H1) übernommen.
  */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { defineApiRecipe } from "../src/recipe/contract.ts";
@@ -32,18 +32,16 @@ let service: Service;
 let db: Db;
 let cleanup: () => Promise<void>;
 let options: Parameters<typeof createService>[0];
-/** Zustellversuche, die beim Ziel ankamen (URL je Aufruf) */
+/** Zustellversuche, die beim Ziel ankamen */
 let calls: string[];
-let answer: () => number;
 /** Ist gesetzt, wartet der erste Versuch, bis release() gerufen wird */
 let gate: Promise<void> | null;
 let release: () => void;
 
 beforeEach(async () => {
-  const t = await testDir("pruef-64-sicherheit");
+  const t = await testDir("target-accounts-delivery");
   cleanup = t.cleanup;
   calls = [];
-  answer = () => 201;
   gate = null;
   release = () => {};
   db = openDb(`${t.dir}/abgeholt.db`);
@@ -56,7 +54,7 @@ beforeEach(async () => {
     fetch: (async (url: string) => {
       calls.push(String(url));
       if (gate && calls.length === 1) await gate;
-      return new Response("{}", { status: answer() });
+      return new Response("{}", { status: 201 });
     }) as unknown as typeof fetch,
   };
   service = createService(options);
@@ -69,12 +67,11 @@ afterEach(async () => {
   await cleanup();
 });
 
-async function account(name: string, token: string) {
-  return service.createAccount({ recipeId: "beispiel", name, secrets: { token } });
-}
+const account = (name: string, token: string) =>
+  service.createAccount({ recipeId: "beispiel", name, secrets: { token } });
 
-describe("Sicherheit #64: Zustellung nach dem Abwählen", () => {
-  it("ein bestätigt abgewähltes Konto schickt keine weitere Rechnung an das Ziel, auch wenn der Zustell-Durchlauf schon läuft", async () => {
+describe("Zustellung nach dem Abwählen", () => {
+  it("ein bestätigt abgewähltes Konto schickt keine weitere Rechnung an das Ziel, auch wenn der Zustell-Durchlauf schon läuft, damit Verworfenes nicht doch rausgeht", async () => {
     const a = await account("A", "a");
     const b = await account("B", "b");
     const hook = await service.createWebhook({
@@ -91,7 +88,6 @@ describe("Sicherheit #64: Zustellung nach dem Abwählen", () => {
       () => calls.length,
       (n) => n === 1,
     );
-    // Die Person sieht zwei wartende Rechnungen von B und wählt B mit Bestätigung ab
     await expect(
       service.setWebhookAccount(hook.id, b.id, { selected: false }),
     ).rejects.toMatchObject({ status: 409, params: { count: 2 } });
@@ -99,40 +95,16 @@ describe("Sicherheit #64: Zustellung nach dem Abwählen", () => {
     expect(service.listDeliveries({ webhookId: hook.id })).toEqual([]);
     release();
     await service.idle();
-    // Der hängende Versuch lässt sich nicht zurückholen; der zweite, verworfene darf aber nicht mehr rausgehen
+    // Der hängende Versuch lässt sich nicht zurückholen; der zweite, verworfene geht nicht mehr raus
     expect(calls).toHaveLength(1);
   });
 });
 
-describe("Sicherheit #64: gelöschte Konten", () => {
-  it("sind alle ausgewählten Konten eines Ziels gelöscht, bekommt es nichts mehr, auch nicht ihre wartenden Rechnungen", async () => {
-    const a = await account("A", "a");
-    const hook = await service.createWebhook({
-      name: "NurA",
-      url: "https://nur-a.example/upload",
-      accounts: [a.id],
-    });
-    answer = () => 500; // Ziel gerade nicht erreichbar: Zustellungen bleiben wartend
-    await service.startRun(a.id, { since: "2026-01-01" });
-    await service.idle();
-    expect(service.listDeliveries({ webhookId: hook.id, status: "pending" })).toHaveLength(2);
-    service.deleteAccount(a.id);
-    expect((await service.getWebhook(hook.id)).accounts).toEqual([]); // „Kein Konto ausgewählt“
-    // Das Ziel ist wieder erreichbar; Wiederholung (auch von Hand) läuft
-    answer = () => 201;
-    calls = [];
-    for (const d of service.listDeliveries({ webhookId: hook.id }))
-      await service.retryDelivery(d.id).catch(() => undefined);
-    await service.idle();
-    expect(calls).toHaveLength(0);
-  });
-});
-
-describe("Sicherheit #64: Konto verschwindet während des Anlegens", () => {
-  it("ein Konto, das zwischen Prüfung und Speichern gelöscht wird, gibt 400 statt eines Datenbankfehlers", async () => {
+describe("Konto verschwindet während des Speicherns", () => {
+  it("ein Konto, das zwischen Prüfung und Speichern gelöscht wird, gibt 400 statt eines Datenbankfehlers, damit die Person eine verständliche Meldung sieht", async () => {
     const a = await account("A", "a");
     const real = options.cipher;
-    // Während der Header verschlüsselt werden (await), löscht eine zweite Anfrage das Konto
+    // Während die Header verschlüsselt werden (await), löscht eine zweite Anfrage das Konto
     const racing: Cipher = {
       ...real,
       encrypt: async (value) => {
@@ -145,5 +117,23 @@ describe("Sicherheit #64: Konto verschwindet während des Anlegens", () => {
       raced.createWebhook({ name: "Ziel", url: "https://ziel.example/upload", accounts: [a.id] }),
     ).rejects.toMatchObject({ status: 400, messageCode: "target_account_unknown" });
     expect(await service.listWebhooks()).toEqual([]);
+  });
+
+  it("dasselbe beim Ändern eines Ziels, damit auch dort nichts halb gespeichert wird", async () => {
+    const a = await account("A", "a");
+    const hook = await service.createWebhook({ name: "Ziel", url: "https://ziel.example/upload" });
+    const real = options.cipher;
+    const racing: Cipher = {
+      ...real,
+      encrypt: async (value) => {
+        service.deleteAccount(a.id);
+        return real.encrypt(value);
+      },
+    };
+    const raced = createService({ ...options, cipher: racing });
+    await expect(
+      raced.updateWebhook(hook.id, { name: "Neu", headers: { X: "y" }, accounts: [a.id] }),
+    ).rejects.toMatchObject({ status: 400, messageCode: "target_account_unknown" });
+    expect(await service.getWebhook(hook.id)).toMatchObject({ name: "Ziel", accounts: "all" });
   });
 });

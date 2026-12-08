@@ -316,7 +316,7 @@ describe("Auswahl ändern", () => {
     expect((await service.getWebhook(hook.id)).accounts).toBe("all");
   });
 
-  it("die Auswahl gehört zum Ziel: ein gelöschtes Ziel nimmt seine Zeilen mit", async () => {
+  it("die Auswahl gehört zum Ziel: ein gelöschtes Ziel nimmt seine Zeilen mit, damit keine verwaisten Paare bleiben", async () => {
     const a = await account("A", "a");
     const hook = await target("Ziel", [a.id]);
     service.deleteWebhook(hook.id);

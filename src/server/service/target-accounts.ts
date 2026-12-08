@@ -14,13 +14,13 @@ export type AccountSelection = "all" | string[];
 
 type Tx = Pick<Db, "select" | "insert" | "update" | "delete">;
 
-/** Die Auswahl eines Ziels, Kennungen sortiert */
+/** Die Auswahl eines Ziels, Kennungen sortiert; `db` auch eine laufende Transaktion */
 export function selectionOf(
-  c: Ctx,
+  db: Pick<Db, "select">,
   target: { id: string; allAccounts: boolean },
 ): AccountSelection {
   if (target.allAccounts) return "all";
-  return c.db
+  return db
     .select({ id: webhookAccounts.accountId })
     .from(webhookAccounts)
     .where(eq(webhookAccounts.webhookId, target.id))
@@ -44,8 +44,14 @@ export function targetsFor(accountId: string | null): SQL | undefined {
   );
 }
 
-/** Prüft eine Auswahl aus der API, bevor irgendetwas gespeichert wird. Eine Liste bleibt eine Liste. */
-export function checkSelection(c: Ctx, selection: AccountSelection): AccountSelection {
+/**
+ * Prüft eine Auswahl aus der API. Eine Liste bleibt eine Liste. In der Transaktion des Speicherns gerufen: so kann
+ * kein Konto zwischen Prüfung und Speichern verschwinden (sonst Fremdschlüssel-Fehler statt 400).
+ */
+export function checkSelection(
+  db: Pick<Db, "select">,
+  selection: AccountSelection,
+): AccountSelection {
   if (selection === "all") return "all";
   const seen = new Set<string>();
   for (const id of selection) {
@@ -56,7 +62,7 @@ export function checkSelection(c: Ctx, selection: AccountSelection): AccountSele
     seen.add(id);
   }
   const existing = new Set(
-    c.db
+    db
       .select({ id: accounts.id })
       .from(accounts)
       .all()
@@ -95,23 +101,47 @@ export function toggled(
   return next.length === total ? "all" : next;
 }
 
-/** Wartende und gescheiterte Zustellungen an dieses Ziel, deren Rechnung die neue Auswahl nicht mehr bekommt */
-function openOutside(webhookId: string, selection: string[]) {
-  const outside = invoicesOutside(selection);
+/**
+ * Wartende und gescheiterte Zustellungen an dieses Ziel, die genau diese Änderung wegnimmt: aus „alle Konten“ alle,
+ * deren Rechnung die neue Auswahl nicht bekommt (auch ohne Konto); aus einer Liste nur die der abgewählten Konten.
+ * Anhaken nimmt nie etwas weg.
+ */
+function openRemoved(webhookId: string, previous: AccountSelection, next: string[]) {
+  const removed =
+    previous === "all"
+      ? or(isNull(invoices.accountId), notInArray(invoices.accountId, next))
+      : inArray(
+          invoices.accountId,
+          previous.filter((id) => !next.includes(id)),
+        );
   return and(
     eq(deliveries.webhookId, webhookId),
     inArray(deliveries.status, ["pending", "failed"]),
-    inArray(deliveries.invoiceId, outside),
+    inArray(deliveries.invoiceId, sql`(select ${invoices.id} from ${invoices} where ${removed})`),
   );
 }
 
-/** Kennungen der Rechnungen, die eine Auswahl nicht bekommt: ohne Konto oder mit einem anderen Konto */
-function invoicesOutside(selection: string[]) {
-  // notInArray mit leerer Liste ist in Drizzle „wahr“: bei leerer Auswahl gehört keine Rechnung mehr dazu
-  return sql`(select ${invoices.id} from ${invoices} where ${or(
-    isNull(invoices.accountId),
-    notInArray(invoices.accountId, selection),
-  )})`;
+/**
+ * Ein Konto wird gelöscht: Seine wartenden und gescheiterten Zustellungen an Ziele ohne „alle Konten“ fallen weg,
+ * denn seine Rechnungen sind danach ohne Konto und gehen nur noch an Ziele mit „alle Konten“. Läuft in der
+ * Transaktion des Löschens.
+ */
+export function discardForDeletedAccount(tx: Tx, accountId: string) {
+  tx.delete(deliveries)
+    .where(
+      and(
+        inArray(deliveries.status, ["pending", "failed"]),
+        inArray(
+          deliveries.invoiceId,
+          sql`(select ${invoices.id} from ${invoices} where ${invoices.accountId} = ${accountId})`,
+        ),
+        inArray(
+          deliveries.webhookId,
+          sql`(select ${webhooks.id} from ${webhooks} where ${webhooks.allAccounts} = 0)`,
+        ),
+      ),
+    )
+    .run();
 }
 
 /**
@@ -129,7 +159,13 @@ export function saveSelection(
     tx.delete(webhookAccounts).where(eq(webhookAccounts.webhookId, webhookId)).run();
     return;
   }
-  const condition = openOutside(webhookId, selection);
+  const target = tx
+    .select({ id: webhooks.id, allAccounts: webhooks.allAccounts })
+    .from(webhooks)
+    .where(eq(webhooks.id, webhookId))
+    .get();
+  const previous: AccountSelection = target ? selectionOf(tx, target) : [];
+  const condition = openRemoved(webhookId, previous, selection);
   const count =
     tx.select({ n: sql<number>`count(*)` }).from(deliveries).where(condition).get()?.n ?? 0;
   if (count > 0 && !discardOpen)

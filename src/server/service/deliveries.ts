@@ -173,6 +173,21 @@ function record(c: Ctx, delivery: typeof deliveries.$inferSelect, result: Attemp
     .run();
 }
 
+/** Die Zustellung, wenn es sie noch gibt und sie wartet und fällig ist; sonst undefined */
+function stillDue(c: Ctx, id: string) {
+  return c.db
+    .select()
+    .from(deliveries)
+    .where(
+      and(
+        eq(deliveries.id, id),
+        eq(deliveries.status, "pending"),
+        lte(deliveries.nextAttemptAt, c.iso()),
+      ),
+    )
+    .get();
+}
+
 /** Arbeitet fällige Zustellungen ab; läuft höchstens einmal gleichzeitig. */
 export function processDueDeliveries(c: Ctx): Promise<void> {
   const { db, iso } = c;
@@ -197,10 +212,14 @@ export function processDueDeliveries(c: Ctx): Promise<void> {
       smtp ??= resolveSmtp(c);
       return smtp;
     };
-    for (const delivery of due) {
-      const target = targets.get(delivery.webhookId);
+    for (const listed of due) {
+      const target = targets.get(listed.webhookId);
       if (!target?.enabled) continue;
-      const { file, values } = await placeholderValues(c, delivery.invoiceId);
+      const { file, values } = await placeholderValues(c, listed.invoiceId);
+      // Unmittelbar vor dem Versuch neu gelesen: inzwischen verworfen (etwa ein Konto abgewählt) oder schon von
+      // „Jetzt senden“ erledigt, geht sie nicht raus
+      const delivery = stillDue(c, listed.id);
+      if (!delivery) continue;
       record(c, delivery, await attempt(c, target, file, values, loadSmtp));
     }
   })().finally(() => {
