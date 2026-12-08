@@ -98,6 +98,20 @@ describe("Webhook-Adresse beim Anlegen und Ändern (#105)", () => {
     }
   });
 
+  it("weist einen Platzhalter hinter einer offenen Prozent-Kodierung im Host ab, sonst bestimmt der Wert aus dem Portal den Host", async () => {
+    // WHATWG URL, host parser: der Host wird prozent-dekodiert und nach UTS #46 abgebildet; %EF%B8%8a und %EF%B8%8b
+    // sind U+FE0A und U+FE0B (Variantenselektoren, „ignored“) und fallen weg. Mit dem Titel „a.evil.example“ ginge
+    // die Rechnung an example.org.evil.example.
+    const url = "https://example.org%EF%B8%8{{title}}/upload";
+    expect(new URL(url.replace("{{title}}", "a.evil.example")).host).toBe(
+      "example.org.evil.example",
+    );
+    expect(await errorCode("POST", "/webhooks", { name: "W", url })).toEqual({
+      status: 400,
+      code: "webhook_url_placeholder_host",
+    });
+  });
+
   it("weist Zugangsdaten (@) in der Adresse ab, auch versteckt, damit keine Zieladresse vorgetäuscht wird", async () => {
     for (const url of userinfo) {
       expect(await errorCode("POST", "/webhooks", { name: "W", url }), JSON.stringify(url)).toEqual(
