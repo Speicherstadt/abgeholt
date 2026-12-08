@@ -158,6 +158,20 @@ describe("Rezept xentra: Liste und PDF", () => {
     await context.close();
   });
 
+  it("meldet einen Fehler statt einer leeren Liste, wenn Einträgen die Nummer fehlt", async () => {
+    // Etwa wenn Xentra das Feld umbenennt: Chargebee vergibt jeder Rechnung und Gutschrift eine Nummer
+    const renamed = LIST.subscriptionInvoices.map(({ id, ...rest }) => ({ number: id, ...rest }));
+    const { context, ctx, log } = await openFake(BILLING_PAGE, {
+      success: true,
+      subscriptionInvoices: renamed,
+    });
+    const error = await recipe.listInvoices(ctx, { since: "2026-01-01" }).catch((e: Error) => e);
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).message).toContain("without a number");
+    expect(JSON.stringify({ message: (error as Error).message, log })).not.toContain(GUEST);
+    await context.close();
+  });
+
   it("meldet die abgelaufene Sitzung, wenn Xentra beim Lesen der Liste auf die Anmeldung umleitet", async () => {
     const { context, ctx } = await openFake(REDIRECT_PAGE);
     await expect(recipe.listInvoices(ctx, { since: "2026-01-01" })).rejects.toThrow(
