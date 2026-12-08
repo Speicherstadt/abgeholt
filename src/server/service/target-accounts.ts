@@ -107,8 +107,7 @@ function openOutside(webhookId: string, selection: string[]) {
 
 /** Kennungen der Rechnungen, die eine Auswahl nicht bekommt: ohne Konto oder mit einem anderen Konto */
 function invoicesOutside(selection: string[]) {
-  // Leere Auswahl: keine Rechnung gehört mehr dazu
-  if (selection.length === 0) return sql`(select ${invoices.id} from ${invoices})`;
+  // notInArray mit leerer Liste ist in Drizzle „wahr“: bei leerer Auswahl gehört keine Rechnung mehr dazu
   return sql`(select ${invoices.id} from ${invoices} where ${or(
     isNull(invoices.accountId),
     notInArray(invoices.accountId, selection),

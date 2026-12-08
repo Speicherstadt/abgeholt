@@ -8,8 +8,9 @@ import { createSignal, For, Show } from "solid-js";
 import { type Account, api, type Webhook } from "../api.ts";
 import { Badge } from "../components/badge.tsx";
 import { m } from "../paraglide/messages.js";
+import { receives, type Tri, triState } from "../target-selection.ts";
 import { ConfirmDialog, createAction, ErrorMessage } from "./Shared.tsx";
-import { receives, selectionCount, type Tri, TriCheckbox, triState } from "./TargetAccounts.tsx";
+import { selectionCount, TriCheckbox } from "./TargetAccounts.tsx";
 
 type Save = (discardOpen: boolean) => Promise<unknown>;
 

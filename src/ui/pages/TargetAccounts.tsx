@@ -5,31 +5,16 @@
  */
 import type { JSX } from "@solidjs/web";
 import { createMemo, createSignal, For, Loading, Show } from "solid-js";
-import { type Account, api, type Webhook } from "../api.ts";
+import { type Account, api } from "../api.ts";
 import { m } from "../paraglide/messages.js";
-
-export type Selection = Webhook["accounts"];
-export type Tri = "all" | "some" | "none";
-
-export const triState = (s: Selection): Tri =>
-  s === "all" ? "all" : s.length === 0 ? "none" : "some";
-
-export const receives = (s: Selection, accountId: string) => s === "all" || s.includes(accountId);
-
-/** Klick auf den Haken oben: voll → leer, Strich oder leer → voll */
-export const afterAllClick = (s: Selection): Selection => (triState(s) === "all" ? [] : "all");
-
-/**
- * Klick auf ein einzelnes Konto. Aus „alle“ abgewählt bleiben die übrigen ausgewählt (künftige nicht mehr); sind
- * danach alle einzeln angehakt, wird daraus wieder „alle“. So rechnet auch der Server (service/target-accounts.ts).
- */
-export const afterAccountClick = (s: Selection, accountId: string, allIds: string[]): Selection => {
-  const current = s === "all" ? allIds : s;
-  const rest = current.filter((id) => id !== accountId);
-  if (receives(s, accountId)) return rest;
-  const next = [...rest, accountId];
-  return next.length === allIds.length ? "all" : next;
-};
+import {
+  afterAccountClick,
+  afterAllClick,
+  receives,
+  type Selection,
+  type Tri,
+  triState,
+} from "../target-selection.ts";
 
 /** Kurz, für Fußzeile und Handy: „alle Konten“, „2 Konten“, „kein Konto“ */
 export const selectionCount = (s: Selection) =>

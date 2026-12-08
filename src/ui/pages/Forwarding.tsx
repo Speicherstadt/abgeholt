@@ -16,6 +16,7 @@ import { Icon } from "../components/icon.tsx";
 import { Table, Tbody, Td, Th, Thead, Tr } from "../components/table.tsx";
 import { refreshOverview } from "../overview.ts";
 import { m } from "../paraglide/messages.js";
+import { triState } from "../target-selection.ts";
 import type { TargetTemplate } from "../target-template.ts";
 import { EmailTargetForm } from "./EmailDialogs.tsx";
 import {
@@ -30,7 +31,7 @@ import {
   Section,
   StatusMessage,
 } from "./Shared.tsx";
-import { selectionNames, triState } from "./TargetAccounts.tsx";
+import { selectionNames } from "./TargetAccounts.tsx";
 import { AddTargetDialog, type TargetChoice, TemplateDialog } from "./TargetDialogs.tsx";
 import { type Draft, draftFrom, emptyDraft, WebhookForm } from "./WebhookDialogs.tsx";
 

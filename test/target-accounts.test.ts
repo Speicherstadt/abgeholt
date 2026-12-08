@@ -275,6 +275,21 @@ describe("Auswahl ändern", () => {
     expect(deliveredTo(hook.id)).toEqual([]);
   });
 
+  it("eine Auswahl ohne „alle Konten“ verwirft auch offene Zustellungen von Rechnungen ohne Konto, damit sie nicht an eine Auswahl gehen", async () => {
+    const a = await account("A", "a");
+    const b = await account("B", "b");
+    const hook = await target("Ziel", "all");
+    answer = () => 500;
+    await fetchInvoices(a.id);
+    service.deleteAccount(a.id);
+    await expect(service.updateWebhook(hook.id, { accounts: [b.id] })).rejects.toMatchObject({
+      status: 409,
+      params: { count: 2 },
+    });
+    await service.updateWebhook(hook.id, { accounts: [b.id], discardOpen: true });
+    expect(deliveredTo(hook.id)).toEqual([]);
+  });
+
   it("unbekannte oder doppelte Konto-Kennung wird abgelehnt und nichts gespeichert, damit keine Auswahl ins Leere zeigt", async () => {
     const a = await account("A", "a");
     await expect(target("X", ["gibt-es-nicht"])).rejects.toMatchObject({
@@ -294,6 +309,11 @@ describe("Auswahl ändern", () => {
     await expect(
       service.setWebhookAccount(hook.id, "gibt-es-nicht", { selected: true }),
     ).rejects.toMatchObject({ status: 400, messageCode: "target_account_unknown" });
+    // Auch beim Abwählen, damit ein Tippfehler nicht still aus „alle Konten“ eine Auswahl macht
+    await expect(
+      service.setWebhookAccount(hook.id, "gibt-es-nicht", { selected: false }),
+    ).rejects.toMatchObject({ status: 400, messageCode: "target_account_unknown" });
+    expect((await service.getWebhook(hook.id)).accounts).toBe("all");
   });
 
   it("die Auswahl gehört zum Ziel: ein gelöschtes Ziel nimmt seine Zeilen mit", async () => {
