@@ -24,6 +24,10 @@ the complete description as OpenAPI 3.1 under `/api/v1/openapi.json`.
   shows `message`. Other errors have no `messageCode`: the input check (`validation_failed` from the schema), unknown
   paths (`not_found`), `invalid_json`, `internal_error`, `unauthorized` and `forbidden`. The codes are listed in
   `src/server/service/error-codes.ts`.
+- **Stored errors** carry the same parts. A delivery has its German `lastError` and next to it `lastErrorCode`,
+  `lastErrorParams` (such as the HTTP `status`) and `lastErrorDetail`, the raw answer of the destination; deliveries
+  that failed before these fields existed have `null` there. The state of the login window at an account (`login`)
+  has `message`, `messageCode`, `params` and `detail`, the raw message of an unexpected error.
 
 | Endpoint | |
 |---|---|
@@ -35,7 +39,7 @@ the complete description as OpenAPI 3.1 under `/api/v1/openapi.json`.
 | `POST /recipes/{id}/submission` | Start submitting (`findingsReviewed`); responds with the code for github.com/login/device |
 | `GET /accounts` | List accounts |
 | `POST /accounts` | Add an account, optionally with `startDate` ([start date](#startdatum)) |
-| `GET /accounts/{id}` | Read an account, with `startDate` |
+| `GET /accounts/{id}` | Read an account, with `startDate` and the state of the login window (`login`) |
 | `PATCH /accounts/{id}` | Change an account (empty secrets stay unchanged; not the start date) |
 | `DELETE /accounts/{id}` | Delete an account (fetched invoices stay) |
 | `POST /accounts/{id}/login` | Open the login window; the user signs in there themselves |
@@ -57,7 +61,7 @@ the complete description as OpenAPI 3.1 under `/api/v1/openapi.json`.
 | `GET /webhooks/{id}/send-existing` | How many invoices fetched so far `send-existing` would send (`count`) |
 | `POST /webhooks/{id}/send-existing` | Send all invoices fetched so far to this destination |
 | `GET /target-templates` | [Destination templates](weitergabe.md#vorlagen): fields to enter and the webhook with `{{field}}`, never credentials |
-| `GET /deliveries` | List deliveries |
+| `GET /deliveries` | List deliveries, with the last error (`lastError`, `lastErrorCode`, `lastErrorParams`, `lastErrorDetail`) |
 | `POST /deliveries/{id}/retry` | Retry a delivery right away |
 | `GET /settings/access` | Access for MCP and REST: switch, tokens (without plain text), recent calls |
 | `PUT /settings/access` | Switch access on or off |

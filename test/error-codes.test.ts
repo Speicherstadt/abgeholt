@@ -9,7 +9,7 @@ import de from "../messages/de.json";
 import en from "../messages/en.json";
 import { serviceErrorCodes } from "../src/server/service/error-codes.ts";
 import { ServiceError } from "../src/server/service.ts";
-import { errorText } from "../src/ui/errors.ts";
+import { errorText, storedErrorText } from "../src/ui/errors.ts";
 
 const texts: { de: Record<string, unknown>; en: Record<string, unknown> } = { de, en };
 
@@ -56,10 +56,13 @@ describe("Codes der Fehlermeldungen des Servers", () => {
     expect(differing).toEqual([]);
   });
 
-  it("jeder Code der Liste wird im Server auch benutzt", async () => {
-    const dir = join(import.meta.dirname, "../src/server/service");
-    const files = (await readdir(dir)).filter((f) => f.endsWith(".ts") && f !== "error-codes.ts");
-    const source = (await Promise.all(files.map((f) => readFile(join(dir, f), "utf8")))).join("\n");
+  it("jeder Code der Liste wird im Server oder im Login-Fenster auch benutzt", async () => {
+    const root = join(import.meta.dirname, "..");
+    const server = (await readdir(join(root, "src/server"), { recursive: true }))
+      .filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts") && !f.endsWith("error-codes.ts"))
+      .map((f) => join(root, "src/server", f));
+    const files = [...server, join(root, "src/recipe/login-window.ts")];
+    const source = (await Promise.all(files.map((f) => readFile(f, "utf8")))).join("\n");
     expect(serviceErrorCodes.filter((code) => !source.includes(`"${code}"`))).toEqual([]);
   });
 
@@ -169,5 +172,70 @@ describe("Fehlermeldung in der Oberfläche", () => {
       "Alte Meldung",
     );
     expect(errorText("nur Text", "en")).toBe("nur Text");
+  });
+});
+
+describe("Gespeicherte Fehler in der Oberfläche (Schritte b und c)", () => {
+  it("Zustellung per E-Mail: Anmeldung abgelehnt, die Antwort des Servers roh dahinter", () => {
+    const stored = {
+      message:
+        "Benutzername oder Passwort wurden abgelehnt. Prüf den Zugang in den Einstellungen (SMTP 535 Incorrect authentication data)",
+      messageCode: "smtp_auth_refused",
+      params: {},
+      detail: "535 Incorrect authentication data",
+    };
+    expect(storedErrorText(stored, "en")).toBe(
+      "The user name or password was refused. Check the access in the settings: 535 Incorrect authentication data",
+    );
+    expect(storedErrorText(stored, "de")).toBe(
+      "Benutzername oder Passwort wurden abgelehnt. Prüf den Zugang in den Einstellungen: 535 Incorrect authentication data",
+    );
+  });
+
+  it("Webhook nicht erreichbar und Webhook mit Fehlerstatus", () => {
+    const unreachable = {
+      message: "fetch failed",
+      messageCode: "delivery_webhook_unreachable",
+      params: {},
+      detail: "fetch failed",
+    };
+    expect(storedErrorText(unreachable, "en")).toBe(
+      "The destination cannot be reached: fetch failed",
+    );
+    expect(storedErrorText(unreachable, "de")).toBe("Ziel nicht erreichbar: fetch failed");
+    const status = {
+      message: "HTTP 404: Kein Endpunkt",
+      messageCode: "delivery_webhook_status",
+      params: { status: 404 },
+      detail: "Kein Endpunkt",
+    };
+    expect(storedErrorText(status, "en")).toBe(
+      "The destination answered with HTTP 404: Kein Endpunkt",
+    );
+    expect(storedErrorText(status, "de")).toBe("Ziel antwortet mit HTTP 404: Kein Endpunkt");
+  });
+
+  it("Login-Fenster vor der Anmeldung geschlossen", () => {
+    const stored = {
+      message: "Fenster geschlossen, bevor die Anmeldung fertig war",
+      messageCode: "login_window_closed",
+      params: {},
+      detail: null,
+    };
+    expect(storedErrorText(stored, "en")).toBe("Window closed before the sign-in was finished");
+    expect(storedErrorText(stored, "de")).toBe(
+      "Fenster geschlossen, bevor die Anmeldung fertig war",
+    );
+  });
+
+  it("alter Eintrag ohne Code und unbekannter Code zeigen den bisherigen Text", () => {
+    expect(
+      storedErrorText(
+        { message: "SMTP 550 5.1.1 No such user", messageCode: null, params: null, detail: null },
+        "en",
+      ),
+    ).toBe("SMTP 550 5.1.1 No such user");
+    expect(storedErrorText({ message: "Alt", messageCode: "gibts_nicht" }, "en")).toBe("Alt");
+    expect(storedErrorText({ message: null }, "en")).toBe("");
   });
 });

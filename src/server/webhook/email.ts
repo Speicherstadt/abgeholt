@@ -32,9 +32,11 @@ export async function attemptEmailDelivery(
     },
   });
   if (result.ok) return { outcome: "sent", status: 250 };
+  const { error, messageCode, detail } = result;
+  const reason = { error, messageCode, ...(detail === undefined ? {} : { detail }) };
   // Vorübergehend (4xx) und Netzfehler werden wiederholt, dauerhaft (5xx) nicht; RFC 5321, Abschnitt 4.2.1
   if (result.code === null || result.code < 500) {
-    return { outcome: "retry", status: result.code, error: result.error };
+    return { outcome: "retry", status: result.code, ...reason };
   }
-  return { outcome: "failed", status: result.code, error: result.error };
+  return { outcome: "failed", status: result.code, ...reason };
 }

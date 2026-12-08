@@ -5,6 +5,7 @@
  */
 import { smtpOptions } from "@speicherstadt/mail/smtp";
 import { createTransport } from "nodemailer";
+import type { ServiceErrorCode } from "./service/error-codes.ts";
 
 export interface SmtpSettings {
   host: string;
@@ -24,19 +25,32 @@ export interface OutgoingMail {
   attachment?: { filename: string; content: Uint8Array; contentType: string };
 }
 
-/** Ergebnis eines Versands: bei einem Fehler der SMTP-Antwortcode (null bei Netz- oder TLS-Fehlern) und die Meldung */
+/**
+ * Ergebnis eines Versands: bei einem Fehler der SMTP-Antwortcode (null bei Netz- oder TLS-Fehlern), die deutsche
+ * Meldung (`error`), ihr Code für die Oberfläche (`messageCode`) und die rohe Antwort des Servers (`detail`, Issue #80)
+ */
 export type SendResult =
   | { ok: true }
   | {
       ok: false;
       code: number | null;
       error: string;
-      /** Microsoft hat das Token abgelehnt (535 mit OAuth, #85): die rohe Antwort des Servers, für einen eigenen Code */
-      microsoftRefused?: string;
+      messageCode: SmtpFailureCode;
+      detail?: string;
     };
 
+type SmtpFailureCode = Extract<
+  ServiceErrorCode,
+  | "microsoft_smtp_refused"
+  | "smtp_app_password_required"
+  | "smtp_auth_refused"
+  | "smtp_rejected"
+  | "smtp_starttls_missing"
+  | "smtp_unreachable"
+>;
+
 /** Satz zu 535 bei einem mit Microsoft verbundenen Konto: Token abgelehnt oder SMTP AUTH für das Postfach aus (5.7.139) */
-export const MICROSOFT_SMTP_REFUSED =
+const MICROSOFT_SMTP_REFUSED =
   "Microsoft hat die Anmeldung zum Senden abgelehnt. Bitte das Konto unter Einstellungen → Abrufen → Postfach erneut verbinden; hilft das nicht, ist das Senden per SMTP für dieses Postfach bei Microsoft abgeschaltet";
 
 /** Nur für Tests: ohne TLS an einen lokalen Testserver */
@@ -48,12 +62,21 @@ interface TransportOptions {
  * Ein verständlicher Satz vor Antworten, bei denen die Person selbst etwas ändern muss (RFC 4954, Abschnitt 6):
  * 534 5.7.9 will ein App-Passwort (etwa Gmail mit Bestätigung in zwei Schritten), 535 lehnt die Anmeldung ab.
  */
-function explain(code: number, response: string): string | null {
+function explain(
+  code: number,
+  response: string,
+): { messageCode: SmtpFailureCode; text: string } | null {
   if (code === 534 && /5\.7\.9|application-specific password/i.test(response)) {
-    return "Der Anbieter verlangt ein App-Passwort statt deines normalen Passworts. Leg es in deinem Konto beim Anbieter an und trag es hier ein";
+    return {
+      messageCode: "smtp_app_password_required",
+      text: "Der Anbieter verlangt ein App-Passwort statt deines normalen Passworts. Leg es in deinem Konto beim Anbieter an und trag es hier ein",
+    };
   }
   if (code === 535) {
-    return "Benutzername oder Passwort wurden abgelehnt. Prüf den Zugang in den Einstellungen";
+    return {
+      messageCode: "smtp_auth_refused",
+      text: "Benutzername oder Passwort wurden abgelehnt. Prüf den Zugang in den Einstellungen",
+    };
   }
   return null;
 }
@@ -61,38 +84,52 @@ function explain(code: number, response: string): string | null {
 /** Fehler von nodemailer auf Code und Antwort des Servers zurückführen; nodemailer nimmt keine Zugangsdaten in die Meldung auf */
 function failure(error: unknown, oauth: boolean): SendResult {
   const e = error as { responseCode?: number; response?: string; code?: string; message?: string };
-  const hasCode = typeof e.responseCode === "number" && e.responseCode > 0;
+  const responseCode =
+    typeof e.responseCode === "number" && e.responseCode > 0 ? e.responseCode : null;
   const response = (e.response ?? "").replace(/\s+/g, " ").trim().slice(0, 300);
+  /** Die rohe Antwort des Servers, soweit er geantwortet hat */
+  const raw = responseCode === null ? undefined : response || String(responseCode);
   // ETLS: STARTTLS abgelehnt oder TLS-Aufbau gescheitert; die Meldung von nodemailer sagt der Person nichts
   if (e.code === "ETLS") {
-    const answer = hasCode ? ` (Antwort des Servers: ${response || e.responseCode})` : "";
+    const answer = raw === undefined ? "" : ` (Antwort des Servers: ${raw})`;
     return {
       ok: false,
-      code: hasCode ? (e.responseCode as number) : null,
+      code: responseCode,
       error: `Der Server bietet keine verschlüsselte Verbindung an. Prüf Server und Port: 465 verschlüsselt von Anfang an, andere Ports (meist 587) brauchen STARTTLS${answer}`,
+      messageCode: "smtp_starttls_missing",
+      ...(raw === undefined ? {} : { detail: raw }),
     };
   }
-  if (hasCode) {
-    const raw = `SMTP ${response || e.responseCode}`;
+  if (responseCode !== null && raw !== undefined) {
     // Mit Microsoft verbunden (#85): Token abgelehnt oder SMTP AUTH aus (5.7.139, learn.microsoft.com/en-us/exchange/
     // clients-and-mobile-in-exchange-online/authenticated-client-smtp-submission); eigener Code für die Oberfläche
-    if (e.responseCode === 535 && oauth) {
+    if (responseCode === 535 && oauth) {
       return {
         ok: false,
         code: 535,
-        error: `${MICROSOFT_SMTP_REFUSED} (${raw})`,
-        microsoftRefused: raw,
+        error: `${MICROSOFT_SMTP_REFUSED} (SMTP ${raw})`,
+        messageCode: "microsoft_smtp_refused",
+        detail: raw,
       };
     }
-    const explanation = explain(e.responseCode as number, response);
+    const explanation = explain(responseCode, response);
     return {
       ok: false,
-      code: e.responseCode as number,
-      error: explanation ? `${explanation} (${raw})` : raw,
+      code: responseCode,
+      error: explanation ? `${explanation.text} (SMTP ${raw})` : `SMTP ${raw}`,
+      messageCode: explanation?.messageCode ?? "smtp_rejected",
+      detail: raw,
     };
   }
   const kind = e.code ? `${e.code}: ` : "";
-  return { ok: false, code: null, error: `${kind}${e.message ?? String(error)}`.slice(0, 500) };
+  const message = `${kind}${e.message ?? String(error)}`.slice(0, 500);
+  return {
+    ok: false,
+    code: null,
+    error: message,
+    messageCode: "smtp_unreachable",
+    detail: message,
+  };
 }
 
 /** Transportoptionen für nodemailer: 465 mit TLS von Anfang an, sonst verbindliches STARTTLS (plain nur in Tests) */

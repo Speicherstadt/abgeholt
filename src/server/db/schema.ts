@@ -120,7 +120,16 @@ export const deliveries = sqliteTable(
     nextAttemptAt: text("next_attempt_at").notNull().default(now),
     /** HTTP-Status beim Webhook, SMTP-Antwortcode bei E-Mail */
     responseStatus: integer("response_status"),
+    /** Deutsche Meldung des letzten Fehlers, für API, MCP und Einträge von vor Issue #80 */
     lastError: text("last_error"),
+    /** Code der Meldung (service/error-codes.ts), den die Oberfläche übersetzt; leer bei älteren Einträgen */
+    lastErrorCode: text("last_error_code"),
+    /** Die in die Meldung eingesetzten Werte, etwa der HTTP-Status */
+    lastErrorParams: text("last_error_params", { mode: "json" }).$type<
+      Record<string, string | number>
+    >(),
+    /** Rohe Antwort des Ziels */
+    lastErrorDetail: text("last_error_detail"),
     createdAt: text("created_at").notNull().default(now),
     deliveredAt: text("delivered_at"),
   },
