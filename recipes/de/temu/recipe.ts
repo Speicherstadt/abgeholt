@@ -127,11 +127,12 @@ export async function loadOrders(
 ): Promise<Order[]> {
   const orders = new Map<string, Order>();
   let hasMore = false;
-  let answered = false;
+  // false: Antworten kamen, aber keine ließ sich als Bestellliste lesen
+  let recognized: boolean | undefined;
   const collect = async (r: Response) => {
     if (!isOrderListUrl(r.url())) return;
-    answered = true;
     const list = await readOrderList(r);
+    recognized ||= list !== null;
     if (!list) return;
     const before = orders.size;
     for (const order of list.orders) orders.set(order.parent_order_sn, order);
@@ -145,7 +146,7 @@ export async function loadOrders(
     for (let i = 0; i < 40 && orders.size === 0; i++) await page.waitForTimeout(500);
     if (orders.size === 0) {
       throw new Error(
-        answered
+        recognized === false
           ? "Temu antwortet, aber das Rezept erkennt die Bestellliste nicht"
           : "Temu zeigt keine Bestellungen (Anmeldung abgelaufen oder Prüfung durch Temu)",
       );
