@@ -1,7 +1,8 @@
 /**
- * Prüfung #64 in der Oberfläche (unabhängiges TDD-Review): die Haken „Konten je Ziel“ in der Kontenliste
- * (dreistufiger Haken oben, Haken je Konto, Rückfrage mit Anzahl), der Dialog „Ziel hinzufügen“ ohne Haken und die
- * Anzeige „Kein Konto ausgewählt“ auf der Seite Weitergabe. Echte Oberfläche (im Test gebaut), echter Server,
+ * Konten je Ziel (#64) in der Oberfläche: die Haken in der Kontenliste (dreistufiger Haken oben, Haken je Konto,
+ * Rückfrage mit Anzahl, Sperre gegen schnelle Klicks), die Dialoge „Ziel hinzufügen“ (Webhook, Vorlage, E-Mail) und
+ * „Ziel bearbeiten“ und die Anzeige „Kein Konto ausgewählt“ auf der Seite Weitergabe. Die ersten sechs Tests stammen
+ * aus der Prüfung (TDD-Review). Echte Oberfläche (im Test gebaut), echter Server,
  * Chromium von Playwright. Alle Ziele erfunden (.example).
  */
 import { Database } from "bun:sqlite";
@@ -36,7 +37,13 @@ describe("Konten je Ziel in der Oberfläche (#64)", () => {
     const t = await testDir("pruef-64-ui");
     cleanup = t.cleanup;
     dataDir = t.dir;
-    app = await createApp({ dataDir, recipesDir: "recipes", uiDir, deliveryIntervalMs: 0 });
+    app = await createApp({
+      dataDir,
+      recipesDir: "recipes",
+      targetsDir: "targets",
+      uiDir,
+      deliveryIntervalMs: 0,
+    });
     server = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: app.app.fetch });
     browser = await chromium.launch();
   });
@@ -100,7 +107,7 @@ describe("Konten je Ziel in der Oberfläche (#64)", () => {
     return rows.map((r) => r.status);
   }
 
-  it("Haken oben: voll wird leer, leer wird voll; ein Konto aus voll abgewählt ergibt den Strich; alle einzeln angehakt wieder voll", async () => {
+  it("Haken oben: voll wird leer, leer wird voll; ein Konto aus voll abgewählt ergibt den Strich; alle einzeln angehakt wieder voll, damit der Haken zeigt, was das Ziel bekommt", async () => {
     const a = await account("Konto A");
     const b = await account("Konto B");
     const c = await account("Konto C");
@@ -138,7 +145,7 @@ describe("Konten je Ziel in der Oberfläche (#64)", () => {
     expect(b).toBeTruthy();
   });
 
-  it("Abwählen mit offenen Zustellungen fragt mit der Anzahl; Abbrechen ändert nichts, Verwerfen entfernt nur die offenen", async () => {
+  it("Abwählen mit offenen Zustellungen fragt mit der Anzahl; Abbrechen ändert nichts, Verwerfen entfernt nur die offenen, damit nichts ohne Bestätigung wegfällt", async () => {
     const a = await account("Konto A");
     const b = await account("Konto B");
     const hook = await target("Ziel", [a, b]);
@@ -149,7 +156,7 @@ describe("Konten je Ziel in der Oberfläche (#64)", () => {
 
     await cell.click();
     const dialog = page.getByRole("dialog");
-    await expect.poll(() => dialog.textContent()).toContain("2 Rechnungen warten");
+    await expect.poll(() => dialog.textContent()).toContain("2 Zustellungen an „Ziel“ warten");
     await dialog.getByRole("button", { name: "Abbrechen" }).click();
     await expect.poll(() => dialog.count()).toBe(0);
     expect(await selectionOf(hook.id)).toEqual([a, b].sort());
@@ -163,7 +170,7 @@ describe("Konten je Ziel in der Oberfläche (#64)", () => {
     await expect.poll(() => tri(page, "„Konto A“ an „Ziel“")).toBe("none");
   });
 
-  it("Haken oben bei voll mit offenen Zustellungen fragt ebenfalls nach, bevor er leert", async () => {
+  it("Haken oben bei voll mit offenen Zustellungen fragt ebenfalls nach, bevor er leert, damit auch der Haken oben nichts ohne Bestätigung verwirft", async () => {
     const a = await account("Konto A");
     const hook = await target("Ziel");
     seedDeliveries(hook.id, a, ["failed"]);
@@ -171,13 +178,13 @@ describe("Konten je Ziel in der Oberfläche (#64)", () => {
     const head = "Alle Konten an „Ziel“";
     await expect.poll(() => tri(page, head)).toBe("all");
     await page.getByRole("checkbox", { name: head, exact: true }).click();
-    await expect.poll(() => page.getByRole("dialog").textContent()).toContain("Eine Rechnung");
+    await expect.poll(() => page.getByRole("dialog").textContent()).toContain("Eine Zustellung");
     await page.getByRole("dialog").getByRole("button", { name: "Abbrechen" }).click();
     expect(await selectionOf(hook.id)).toBe("all");
     expect(deliveryStatuses(hook.id)).toEqual(["failed"]);
   });
 
-  it("Dialog „Ziel hinzufügen“: Haken „alle“ ist voll; ohne Haken lässt sich nicht speichern", async () => {
+  it("Dialog „Ziel hinzufügen“: Haken „alle“ ist voll; ohne Haken lässt sich nicht speichern, damit kein Ziel aus Versehen nichts bekommt", async () => {
     await account("Konto A");
     const page = await open("forwarding");
     await page.getByRole("button", { name: "Ziel hinzufügen" }).click();
@@ -194,7 +201,7 @@ describe("Konten je Ziel in der Oberfläche (#64)", () => {
     await expect.poll(() => save.isEnabled()).toBe(true);
   });
 
-  it("Handy: „Alle Konten an dieses Ziel“ mit drei Zuständen und „Geht an“ je Konto speichern wie am Computer", async () => {
+  it("Handy: „Alle Konten an dieses Ziel“ mit drei Zuständen und „Geht an“ je Konto speichern wie am Computer, damit die Auswahl auch am Handy geht", async () => {
     const a = await account("Konto A");
     await account("Konto B");
     const hook = await target("Ziel");
@@ -212,12 +219,14 @@ describe("Konten je Ziel in der Oberfläche (#64)", () => {
     await expect.poll(() => tri(page, head)).toBe("some");
   });
 
-  it("Ziel ohne Konto: Weitergabe zeigt „Kein Konto ausgewählt“, die Fußzeile der Kontenliste „kein Konto“", async () => {
+  it("Ziel ohne Konto: Weitergabe zeigt „Kein Konto ausgewählt“, die Fußzeile der Kontenliste „kein Konto“, damit ein stilles Ziel auffällt", async () => {
     const a = await account("Konto A");
     await target("Leer", []);
     await target("NurA", [a]);
     const page = await open("forwarding");
-    await expect.poll(() => page.getByText("Konten: Kein Konto ausgewählt").count()).toBe(1);
+    await expect
+      .poll(() => page.getByText("Kein Konto ausgewählt", { exact: true }).count())
+      .toBe(1);
     await expect.poll(() => page.getByText("Konten: Konto A").count()).toBe(1);
     await page.evaluate(() => {
       location.hash = "#accounts";
@@ -229,5 +238,134 @@ describe("Konten je Ziel in der Oberfläche (#64)", () => {
     await expect
       .poll(() => page.getByText("1 Konto", { exact: true }).filter({ visible: true }).count())
       .toBe(1);
+  });
+
+  it("Vorlage: ohne Haken kein Anbinden, ein angehaktes Konto wird mitgespeichert, damit auch Vorlagen-Ziele nur ihre Konten bekommen", async () => {
+    const a = await account("Konto A");
+    await account("Konto B");
+    const page = await open("forwarding");
+    await page.getByRole("button", { name: "Ziel hinzufügen" }).click();
+    await page.getByRole("button", { name: /^Haben/ }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Adresse von Haben").fill("https://haben.example");
+    await dialog.getByLabel("API-Token").fill("hb_beispiel");
+    const all = dialog.getByRole("checkbox", { name: "Alle Konten, auch künftige" });
+    const save = dialog.getByRole("button", { name: "Anbinden" });
+    await all.click();
+    await expect.poll(() => save.isDisabled()).toBe(true);
+    await dialog.getByRole("checkbox", { name: "Konto A" }).click();
+    await save.click();
+    await expect.poll(async () => (await app.service.listWebhooks()).length).toBe(1);
+    expect((await app.service.listWebhooks())[0]).toMatchObject({
+      template: "haben",
+      accounts: [a],
+    });
+  });
+
+  it("E-Mail: ohne Haken kein Speichern, mit „alle“ wieder speicherbar und als „alle Konten“ gespeichert, damit der Haken oben auch hier gilt", async () => {
+    await account("Konto A");
+    const page = await open("forwarding");
+    await page.getByRole("button", { name: "Ziel hinzufügen" }).click();
+    await page.getByRole("button", { name: /^E-Mail/ }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Name").fill("Kanzlei");
+    await dialog.getByLabel("Empfänger").fill("belege@kanzlei.example");
+    const all = dialog.getByRole("checkbox", { name: "Alle Konten, auch künftige" });
+    const save = dialog.getByRole("button", { name: "Speichern" });
+    await all.click();
+    await expect.poll(() => save.isDisabled()).toBe(true);
+    await all.click();
+    await expect.poll(() => save.isEnabled()).toBe(true);
+    await save.click();
+    await expect.poll(async () => (await app.service.listWebhooks()).length).toBe(1);
+    expect((await app.service.listWebhooks())[0]).toMatchObject({ kind: "email", accounts: "all" });
+  });
+
+  it("Ziel bearbeiten zeigt die Auswahl nur an, mit Verweis in die Kontenliste, damit sie an einer Stelle geändert wird", async () => {
+    const a = await account("Konto A");
+    await account("Konto B");
+    await target("NurA", [a]);
+    const page = await open("forwarding");
+    await page.getByRole("button", { name: "NurA bearbeiten" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect
+      .poll(() => dialog.locator("p", { hasText: "Konto A" }).textContent())
+      .toMatch(/^Konto A\s+in Konten ändern$/);
+    expect(await dialog.getByRole("checkbox", { name: "Konto A" }).count()).toBe(0);
+    expect(await dialog.getByRole("checkbox", { name: "Alle Konten, auch künftige" }).count()).toBe(
+      0,
+    );
+    await dialog.getByRole("link", { name: "in Konten ändern" }).click();
+    await expect.poll(() => page.evaluate(() => location.hash)).toBe("#accounts");
+  });
+
+  it("solange ein Klick gespeichert wird, sind die übrigen Haken gesperrt, damit schnelle Klicks nicht durcheinandergehen", async () => {
+    await account("Konto A");
+    await account("Konto B");
+    const hook = await target("Ziel");
+    const page = await open("accounts");
+    let release = () => {};
+    const held = new Promise<void>((r) => {
+      release = r;
+    });
+    let puts = 0;
+    await page.route("**/api/v1/webhooks/*/accounts/*", async (route) => {
+      puts++;
+      await held;
+      await route.continue();
+    });
+    const cellA = page.getByRole("checkbox", { name: "„Konto A“ an „Ziel“", exact: true });
+    const cellB = page.getByRole("checkbox", { name: "„Konto B“ an „Ziel“", exact: true });
+    await expect.poll(() => cellA.isEnabled()).toBe(true);
+    await cellA.click();
+    await expect.poll(() => cellB.isDisabled()).toBe(true);
+    expect(
+      await page.getByRole("checkbox", { name: "Alle Konten an „Ziel“", exact: true }).isDisabled(),
+    ).toBe(true);
+    expect(puts).toBe(1);
+    release();
+    await expect.poll(() => cellB.isEnabled()).toBe(true);
+    expect(await selectionOf(hook.id)).toHaveLength(1);
+  });
+
+  it("schlägt das Verwerfen fehl, bleibt die Rückfrage offen und zeigt den Fehler, damit niemand glaubt, es sei erledigt", async () => {
+    const a = await account("Konto A");
+    const b = await account("Konto B");
+    const hook = await target("Ziel", [a, b]);
+    seedDeliveries(hook.id, a, ["pending"]);
+    const page = await open("accounts");
+    await page.route("**/api/v1/webhooks/*/accounts/*", async (route) => {
+      if (!route.request().postData()?.includes('"discardOpen":true')) return route.continue();
+      await route.fulfill({
+        status: 404,
+        contentType: "application/json",
+        body: JSON.stringify({
+          error: {
+            code: "not_found",
+            message: "Ziel nicht gefunden",
+            messageCode: "target_not_found",
+          },
+        }),
+      });
+    });
+    await page.getByRole("checkbox", { name: "„Konto A“ an „Ziel“", exact: true }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("button", { name: "Verwerfen" }).click();
+    await expect
+      .poll(() => dialog.getByRole("alert").textContent())
+      .toContain("Ziel nicht gefunden");
+    expect(await selectionOf(hook.id)).toEqual([a, b].sort());
+  });
+
+  it("die Legende zeigt die Kästchen wie die echten Haken, nicht ausgegraut, damit sie erklärt, was man sieht", async () => {
+    await account("Konto A");
+    await target("Ziel");
+    const page = await open("accounts");
+    const legend = page.locator("ul[inert]");
+    await expect.poll(() => legend.locator("input").count()).toBe(3);
+    const disabled = await legend
+      .locator("input")
+      .evaluateAll((list) => list.map((el) => (el as HTMLInputElement).disabled));
+    expect(disabled).toEqual([false, false, false]);
   });
 });

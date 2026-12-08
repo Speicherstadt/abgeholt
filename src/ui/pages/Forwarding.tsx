@@ -244,17 +244,16 @@ const Target = (props: {
         </Show>
       </span>
       <TargetAddress target={props.webhook} />
-      <span
-        class={
-          triState(props.webhook.accounts) === "none"
-            ? "text-meta text-warning"
-            : "text-meta text-muted-foreground"
-        }
+      <Show
+        when={triState(props.webhook.accounts) !== "none"}
+        fallback={<span class="text-meta text-warning">{m.target_accounts_none_selected()}</span>}
       >
-        {m.target_accounts_label({
-          accounts: selectionNames(props.webhook.accounts, props.accounts),
-        })}
-      </span>
+        <span class="text-meta text-muted-foreground">
+          {m.target_accounts_label({
+            accounts: selectionNames(props.webhook.accounts, props.accounts),
+          })}
+        </span>
+      </Show>
       <span class="text-meta text-muted-foreground">
         {m.deliveries_counts({
           delivered: props.webhook.deliveries.sent ?? 0,

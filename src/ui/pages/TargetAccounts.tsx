@@ -65,7 +65,12 @@ export const TriCheckbox = (props: {
 
 /** Legende über der Kontenliste, solange es Ziele gibt */
 export const SelectionLegend = () => (
-  <ul class="flex flex-wrap gap-x-5 gap-y-1 text-meta text-muted-foreground" aria-hidden="true">
+  // inert statt disabled: die Kästchen sehen aus wie die echten Haken, lassen sich aber nicht bedienen
+  <ul
+    class="flex flex-wrap gap-x-5 gap-y-1 text-meta text-muted-foreground"
+    aria-hidden="true"
+    inert
+  >
     <For
       each={
         [
@@ -77,7 +82,7 @@ export const SelectionLegend = () => (
     >
       {(entry) => (
         <li>
-          <TriCheckbox state={entry[0]} disabled onToggle={(e) => e.preventDefault()}>
+          <TriCheckbox state={entry[0]} onToggle={(e) => e.preventDefault()}>
             {entry[1]}
           </TriCheckbox>
         </li>

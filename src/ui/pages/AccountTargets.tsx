@@ -8,7 +8,7 @@ import { createSignal, For, Show } from "solid-js";
 import { type Account, api, type Webhook } from "../api.ts";
 import { Badge } from "../components/badge.tsx";
 import { m } from "../paraglide/messages.js";
-import { receives, type Tri, triState } from "../target-selection.ts";
+import { afterAllClick, receives, type Tri, triState } from "../target-selection.ts";
 import { ConfirmDialog, createAction, ErrorMessage } from "./Shared.tsx";
 import { selectionCount, TriCheckbox } from "./TargetAccounts.tsx";
 
@@ -47,12 +47,11 @@ export function createTargetSelection(onSaved: () => void) {
   return {
     locked: () => action.running() || confirm() !== null,
     error: action.error,
+    // Dieselben Regeln wie im Dialog (target-selection.ts). Ein einzelnes Konto geht als Paar-Aufruf an den Server,
+    // der daraus mit derselben Regel die neue Auswahl macht: so bleibt der Klick atomar
     toggleAll: (target: Webhook) =>
       run(target, (discardOpen) =>
-        api.updateWebhook(
-          target.id,
-          triState(target.accounts) === "all" ? { accounts: [], discardOpen } : { accounts: "all" },
-        ),
+        api.updateWebhook(target.id, { accounts: afterAllClick(target.accounts), discardOpen }),
       ),
     toggleAccount: (target: Webhook, accountId: string) =>
       run(target, (discardOpen) =>
@@ -73,12 +72,10 @@ export function createTargetSelection(onSaved: () => void) {
             confirmLabel={m.target_accounts_discard_confirm()}
             onCancel={() => setConfirm(null)}
             onConfirm={async () => {
-              try {
-                await c().save(true);
-              } finally {
-                setConfirm(null);
-                onSaved();
-              }
+              // Schlägt es fehl, bleibt die Rückfrage offen und zeigt den Fehler (ConfirmDialog)
+              await c().save(true);
+              setConfirm(null);
+              onSaved();
             }}
           />
         )}
