@@ -95,7 +95,6 @@ export function setUp() {
   for (const tool of [
     "chmod",
     "cut",
-    "dirname",
     "grep",
     "mkdir",
     "mktemp",
