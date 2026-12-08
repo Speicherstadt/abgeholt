@@ -4,7 +4,7 @@
  * steht unter `bgt_order_receipt.html?parent_order_sn=…` („Quittung ansehen“ an der Bestellung) mit Artikeln,
  * Händlern, Versand, Einfuhrabgaben und enthaltener Umsatzsteuer; das Rezept druckt sie als PDF.
  */
-import type { Page } from "playwright";
+import type { Page, Response } from "playwright";
 import type { InvoiceRef } from "../../../src/recipe/contract.ts";
 import { defineBrowserRecipe } from "../../../src/recipe/contract.ts";
 
@@ -36,29 +36,73 @@ export function parseAmount(text: string | undefined): number | undefined {
 
 const isoDay = (seconds: number) => new Date(seconds * 1000).toISOString().slice(0, 10);
 
-/** Bestellungen der Seite, beim Scrollen nachgeladen, bis die älteste vor `since` liegt oder keine mehr kommen */
-async function loadOrders(page: Page, since: string): Promise<Order[]> {
-  const orders: Order[] = [];
-  let hasMore = true;
+/** Eine Bestellung mit dem, was das Rezept zum Erkennen und Einordnen braucht */
+function isOrder(value: unknown): value is Order {
+  const order = value as Partial<Order> | null;
+  return Boolean(order?.parent_order_sn) && Number(order?.parent_order_time) > 0;
+}
+
+/**
+ * Antwort → Bestellliste. Keine Antwort ist vertrauenswürdig: Sie kann verspätet von einer früheren Seitenladung
+ * kommen (etwa aus `isLoggedIn`), unlesbar, eine Fehlerantwort, fremd oder unerwartet geformt sein. Nur eine, die
+ * wirklich eine Bestellliste enthält, zählt; sonst null. `hasMore` fehlt, wenn Temu dazu nichts sagt.
+ */
+async function readOrderList(response: Response) {
+  if (!response.ok()) return null;
+  const body = (await response.json().catch(() => null)) as OrderList | null;
+  if (!Array.isArray(body?.view_orders) || !body.view_orders.every(isOrder)) return null;
+  return { orders: body.view_orders, hasMore: body.has_next_page ?? body.has_next };
+}
+
+/** Höchstzahl der Runden Nachladen beim Scrollen */
+const MAX_ROUNDS = 60;
+
+/** So lange wartet das Rezept nach dem Scrollen auf neue Bestellungen */
+const ROUND_WAIT_MS = 8_000;
+
+/**
+ * Bestellungen der Seite, beim Scrollen nachgeladen, bis die älteste vor `since` liegt oder Temu keine weiteren
+ * meldet. Jede Bestellung zählt einmal (nach `parent_order_sn`), auch wenn Temu eine Seite doppelt schickt. Meldet
+ * Temu weitere, die nicht ankommen (nichts Neues nach dem Scrollen, `maxRounds` erreicht), ist der Abruf
+ * unvollständig: ein Fehler, kein Erfolg.
+ */
+export async function loadOrders(
+  page: Page,
+  since: string,
+  { maxRounds = MAX_ROUNDS, waitMs = ROUND_WAIT_MS }: { maxRounds?: number; waitMs?: number } = {},
+): Promise<Order[]> {
+  const orders = new Map<string, Order>();
+  let hasMore = false;
   page.on("response", async (r) => {
     if (!r.url().includes("aristotle/user_order_list")) return;
-    const list = (await r.json().catch(() => null)) as OrderList | null;
-    orders.push(...(list?.view_orders ?? []));
-    hasMore = Boolean(list?.has_next_page ?? list?.has_next);
+    const list = await readOrderList(r);
+    if (!list) return;
+    const before = orders.size;
+    for (const order of list.orders) orders.set(order.parent_order_sn, order);
+    // Nur Bekanntes belebt „es gibt noch mehr“ nicht wieder (verspätete oder doppelte Seite)
+    if (orders.size > before) hasMore = Boolean(list.hasMore);
+    else if (list.hasMore === false) hasMore = false;
   });
   await page.goto(ORDERS);
-  for (let i = 0; i < 40 && orders.length === 0; i++) await page.waitForTimeout(500);
-  if (orders.length === 0)
+  for (let i = 0; i < 40 && orders.size === 0; i++) await page.waitForTimeout(500);
+  if (orders.size === 0)
     throw new Error("Temu zeigt keine Bestellungen (Anmeldung abgelaufen oder Prüfung durch Temu)");
-  for (let round = 0; round < 60 && hasMore; round++) {
-    const oldest = orders.at(-1);
-    if (oldest && isoDay(oldest.parent_order_time) < since) break;
-    const before = orders.length;
+  const incomplete = (reason: string) =>
+    new Error(`Bestellungen unvollständig: Temu meldet ältere Bestellungen, aber ${reason}`);
+  for (let round = 0; hasMore; round++) {
+    const oldest = Math.min(...[...orders.values()].map((o) => o.parent_order_time));
+    if (isoDay(oldest) < since) break;
+    if (round >= maxRounds) {
+      throw incomplete(`das Rezept hört nach ${maxRounds} Runden Nachladen auf`);
+    }
+    const before = orders.size;
     await page.mouse.wheel(0, 20_000);
-    for (let i = 0; i < 16 && orders.length === before; i++) await page.waitForTimeout(500);
-    if (orders.length === before) break;
+    for (let waited = 0; waited < waitMs && orders.size === before && hasMore; waited += 500) {
+      await page.waitForTimeout(500);
+    }
+    if (orders.size === before && hasMore) throw incomplete("beim Scrollen kommen keine neuen");
   }
-  return orders;
+  return [...orders.values()];
 }
 
 export default defineBrowserRecipe({
@@ -78,18 +122,18 @@ export default defineBrowserRecipe({
     const orders = await step("Bestellungen lesen", () => loadOrders(page, since));
     const invoices: InvoiceRef[] = [];
     let withoutReceipt = 0;
-    for (const b of orders) {
-      const date = isoDay(b.parent_order_time);
+    for (const order of orders) {
+      const date = isoDay(order.parent_order_time);
       if (date < since) continue;
-      if (NO_RECEIPT.test(b.status_prompt)) {
+      if (NO_RECEIPT.test(order.status_prompt)) {
         withoutReceipt++;
         continue;
       }
       invoices.push({
-        id: b.parent_order_sn,
+        id: order.parent_order_sn,
         date,
-        total: parseAmount(b.price_desc?.display_amount),
-        currency: b.price_desc?.currency || "EUR",
+        total: parseAmount(order.price_desc?.display_amount),
+        currency: order.price_desc?.currency || "EUR",
         title: "Temu Bestellung",
       });
     }

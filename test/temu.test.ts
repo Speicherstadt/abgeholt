@@ -5,7 +5,7 @@
  */
 import { type Browser, chromium, type Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import temu from "../recipes/de/temu/recipe.ts";
+import temu, { loadOrders } from "../recipes/de/temu/recipe.ts";
 import type { BrowserContextForRecipe } from "../src/recipe/contract.ts";
 
 /** Erfundene Bestellung n, je höher n, desto älter (ein Tag je Nummer) */
@@ -96,12 +96,9 @@ afterAll(async () => {
 
 describe("Rezept temu-de: nur Antworten mit Bestellliste zählen", () => {
   const broken: Record<string, FakeResponse> = {
-    "eine unlesbare Antwort": {
-      status: 500,
-      contentType: "text/html",
-      body: "<html>Fehler</html>",
-    },
-    "eine Fehlerantwort": { body: JSON.stringify({ success: false, error_code: 40001 }) },
+    "eine unlesbare Antwort": { contentType: "text/html", body: "<html>Bitte warten</html>" },
+    "eine fremde Antwort": { body: JSON.stringify({ success: true, unread_count: 3 }) },
+    "eine Fehlerantwort": { status: 429, ...list([], false) },
     "eine unerwartet geformte Antwort": list([{ foo: 1 }], false),
   };
 
@@ -169,6 +166,46 @@ describe("Rezept temu-de: unvollständiger Abruf ist ein Fehler", () => {
       onWheel: [["1"]],
     });
     await expect(fetchInvoices(page)).rejects.toThrow(/ältere Bestellungen/);
+    await page.close();
+  });
+
+  it("meldet einen Fehler, wenn nach der Höchstzahl der Runden noch ältere Bestellungen fehlen", async () => {
+    const page = await openFakeOrders(browser, {
+      responses: {
+        "1": list([fakeOrder(1)], true),
+        "2": list([fakeOrder(2)], true),
+        "3": list([fakeOrder(3)], true),
+        "4": list([fakeOrder(4)], true),
+      },
+      onLoad: ["1"],
+      onWheel: [["2"], ["3"], ["4"]],
+    });
+    await expect(loadOrders(page, "2020-01-01", { maxRounds: 2 })).rejects.toThrow(/nach 2 Runden/);
+    await page.close();
+  });
+
+  it("eine verspätet wiederholte erste Seite nach der letzten macht den Abruf nicht fälschlich zum Fehler", async () => {
+    const page = await openFakeOrders(browser, {
+      responses: {
+        "1": list([fakeOrder(1), fakeOrder(2)], true),
+        "2": list([fakeOrder(3)], false),
+      },
+      onLoad: ["1"],
+      onWheel: [["2", "1"]],
+    });
+    const { ids } = await fetchInvoices(page);
+    expect(ids).toEqual(sn(1, 2, 3));
+    await page.close();
+  });
+
+  it("eine leere letzte Seite beendet den Abruf mit Erfolg, sonst gälte jeder solche Abruf als Fehler", async () => {
+    const page = await openFakeOrders(browser, {
+      responses: { "1": list([fakeOrder(1), fakeOrder(2)], true), ende: list([], false) },
+      onLoad: ["1"],
+      onWheel: [["ende"]],
+    });
+    const { ids } = await fetchInvoices(page);
+    expect(ids).toEqual(sn(1, 2));
     await page.close();
   });
 });
