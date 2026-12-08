@@ -48,7 +48,7 @@ function isOrderListUrl(url: string): boolean {
   }
 }
 
-/** Früheste glaubhafte Bestellzeit (Sekunden seit 1970): Temu startete im September 2022 */
+/** Früheste glaubhafte Bestellzeit (Sekunden seit 1970): Temu startete im September 2022, Januar lässt Spielraum */
 const EARLIEST_ORDER_TIME = Date.UTC(2022, 0, 1) / 1000;
 
 /** So weit darf eine Bestellzeit in der Zukunft liegen (Uhr des Rechners) */
@@ -60,21 +60,25 @@ const CLOCK_SKEW_SECONDS = 2 * 86_400;
  */
 function isOrder(value: unknown): value is Order {
   const order = value as Partial<Order> | null;
-  const time = Number(order?.parent_order_time);
+  const raw: unknown = order?.parent_order_time;
+  // Erst der Typ: Nicht jeder Wert aus JSON lässt sich in eine Zahl umwandeln
+  const time = typeof raw === "number" || typeof raw === "string" ? Number(raw) : Number.NaN;
   const latest = Date.now() / 1000 + CLOCK_SKEW_SECONDS;
   return Boolean(order?.parent_order_sn) && time >= EARLIEST_ORDER_TIME && time <= latest;
 }
 
 /**
  * Antwort → Bestellliste. Keine Antwort ist vertrauenswürdig: Sie kann unlesbar, eine Fehlerantwort, fremd oder
- * unerwartet geformt sein. Nur eine, die wirklich eine Bestellliste enthält, zählt; sonst null. Eine verspätete
- * Antwort einer früheren Seitenladung (etwa aus `isLoggedIn`) mit gültiger Liste kommt hier durch; dass jede
- * Bestellung nur einmal zählt, regelt `loadOrders`. `hasMore` fehlt, wenn Temu dazu nichts sagt.
+ * unerwartet geformt sein. Nur eine, die wirklich eine Bestellliste enthält, zählt; ohne Liste null, mit Einträgen,
+ * die keine Bestellungen sind, "unrecognized". Eine verspätete Antwort einer früheren Seitenladung (etwa aus
+ * `isLoggedIn`) mit gültiger Liste kommt hier durch; dass jede Bestellung nur einmal zählt, regelt `loadOrders`.
+ * `hasMore` fehlt, wenn Temu dazu nichts sagt.
  */
 async function readOrderList(response: Response) {
   if (!response.ok()) return null;
   const body = (await response.json().catch(() => null)) as OrderList | null;
-  if (!Array.isArray(body?.view_orders) || !body.view_orders.every(isOrder)) return null;
+  if (!Array.isArray(body?.view_orders)) return null;
+  if (!body.view_orders.every(isOrder)) return "unrecognized";
   return { orders: body.view_orders, hasMore: body.has_next_page ?? body.has_next };
 }
 
@@ -101,7 +105,7 @@ async function loadOlder(
     if (round >= maxRounds) {
       // Erneut abrufen hilft hier nicht: Ein Fehler rückt den Abrufzeitraum nicht weiter
       throw incomplete(
-        `Temu meldet im Abrufzeitraum ältere Bestellungen, aber das Rezept hört nach ${maxRounds} Runden Nachladen auf. Erneut abrufen hilft nicht: ab einem späteren Datum abrufen (neues Konto mit späterem Startdatum oder since über die API, siehe Beschreibung des Rezepts)`,
+        `Temu meldet im Abrufzeitraum ältere Bestellungen, aber das Rezept hört nach ${maxRounds} Runden Nachladen auf. Erneut abrufen hilft nicht: einmal ab einem späteren Datum abrufen oder ein neues Konto mit späterem Startdatum anlegen, siehe Rezepte › Temu`,
       );
     }
     const before = orders.size;
@@ -115,10 +119,9 @@ async function loadOlder(
 }
 
 /**
- * Bestellungen der Seite, beim Scrollen nachgeladen, bis die älteste vor `since` liegt oder Temu keine weiteren
- * meldet. Jede Bestellung zählt einmal (nach `parent_order_sn`), auch wenn Temu eine Seite doppelt schickt. Meldet
- * Temu weitere, die nicht ankommen (nichts Neues nach dem Scrollen, `maxRounds` erreicht), ist der Abruf
- * unvollständig: ein Fehler, kein Erfolg.
+ * Bestellungen der Seite, jede einmal (nach `parent_order_sn`), auch wenn Temu eine Seite doppelt schickt; ältere lädt
+ * `loadOlder` nach. Kommt keine Bestellung an, ist das ein Fehler: Kamen nur Bestelllisten mit unbekannten Einträgen,
+ * erkennt das Rezept die Liste nicht, sonst ist die Anmeldung abgelaufen oder Temu prüft.
  */
 export async function loadOrders(
   page: Page,
@@ -127,18 +130,23 @@ export async function loadOrders(
 ): Promise<Order[]> {
   const orders = new Map<string, Order>();
   let hasMore = false;
-  // false: Antworten kamen, aber keine ließ sich als Bestellliste lesen
+  // false: Bestelllisten kamen, aber nur mit Einträgen, die das Rezept nicht versteht
   let recognized: boolean | undefined;
   const collect = async (r: Response) => {
-    if (!isOrderListUrl(r.url())) return;
-    const list = await readOrderList(r);
-    recognized ||= list !== null;
-    if (!list) return;
-    const before = orders.size;
-    for (const order of list.orders) orders.set(order.parent_order_sn, order);
-    // Nur Bekanntes belebt „es gibt noch mehr“ nicht wieder (verspätete oder doppelte Seite)
-    if (orders.size > before) hasMore = Boolean(list.hasMore);
-    else if (list.hasMore === false) hasMore = false;
+    try {
+      if (!isOrderListUrl(r.url())) return;
+      const list = await readOrderList(r);
+      if (!list) return;
+      recognized ||= list !== "unrecognized";
+      if (list === "unrecognized") return;
+      const before = orders.size;
+      for (const order of list.orders) orders.set(order.parent_order_sn, order);
+      // Nur Bekanntes belebt „es gibt noch mehr“ nicht wieder (verspätete oder doppelte Seite)
+      if (orders.size > before) hasMore = Boolean(list.hasMore);
+      else if (list.hasMore === false) hasMore = false;
+    } catch {
+      // Eine Antwort, die sich nicht auswerten lässt, zählt nicht
+    }
   };
   page.on("response", collect);
   try {
