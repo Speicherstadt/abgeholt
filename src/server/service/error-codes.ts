@@ -87,7 +87,9 @@ export const serviceErrorCodes = [
   "totp_secret_invalid",
   "webhook_unknown_placeholders",
   "webhook_url_invalid",
+  "webhook_url_placeholder_host",
   "webhook_url_protocol",
+  "webhook_url_userinfo",
 ] as const;
 
 export type ServiceErrorCode = (typeof serviceErrorCodes)[number];

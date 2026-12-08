@@ -7,6 +7,7 @@ import type { Db } from "../db/index.ts";
 import { accounts, deliveries, invoices, webhooks } from "../db/schema.ts";
 import { isAddress } from "../smtp.ts";
 import { unknownPlaceholders } from "../webhook/template.ts";
+import { type WebhookUrlProblem, webhookUrlProblem } from "../webhook/url.ts";
 import { type Ctx, ServiceError } from "./context.ts";
 import { processDueDeliveries } from "./deliveries.ts";
 import {
@@ -75,6 +76,13 @@ function rejectForeign(kind: "webhook" | "email", input: object) {
   }
 }
 
+const urlMessages: Record<WebhookUrlProblem, string> = {
+  webhook_url_invalid: "URL ist ungültig",
+  webhook_url_protocol: "URL muss mit http:// oder https:// beginnen",
+  webhook_url_userinfo: "URL darf keine Zugangsdaten (@) enthalten",
+  webhook_url_placeholder_host: "Host der URL darf keinen Platzhalter enthalten",
+};
+
 function validateWebhook(input: Partial<WebhookFields>) {
   rejectPlaceholders([
     input.url ?? "",
@@ -82,19 +90,8 @@ function validateWebhook(input: Partial<WebhookFields>) {
     ...Object.values(input.params ?? {}),
   ]);
   if (input.url !== undefined) {
-    let parsed: URL;
-    try {
-      parsed = new URL(input.url.replace(/\{\{[^}]*\}\}/g, "x"));
-    } catch {
-      throw new ServiceError(400, "webhook_url_invalid", "URL ist ungültig");
-    }
-    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
-      throw new ServiceError(
-        400,
-        "webhook_url_protocol",
-        "URL muss mit http:// oder https:// beginnen",
-      );
-    }
+    const problem = webhookUrlProblem(input.url);
+    if (problem) throw new ServiceError(400, problem, urlMessages[problem]);
   }
 }
 
@@ -255,10 +252,40 @@ async function patchFor(c: Ctx, row: typeof webhooks.$inferSelect, input: Target
   return patch;
 }
 
+/** Wie die Formulare einen Wert zurückschicken: ohne Leerraum am Rand, Zeilenenden als LF */
+const asSent = (value: string) => value.replace(/\r\n?/g, "\n").trim();
+/** Unverändert ist genau der gespeicherte Wert oder der, den ein Formular daraus macht */
+const unchanged = (next: string, stored: string) => next === stored || next === asSent(stored);
+const unchangedParams = (next: Record<string, string>, stored: Record<string, string>) => {
+  const entries = Object.entries(stored);
+  return (
+    Object.keys(next).length === entries.length &&
+    entries.every(([k, v]) => unchanged(next[k] ?? next[asSent(k)] ?? "\0", v))
+  );
+};
+
+/**
+ * Nur Geändertes wird geprüft: Ein Ziel, das vor einer strengeren Regel gespeichert wurde (#104, #105), lässt sich
+ * weiter umbenennen und schalten, obwohl die Oberfläche Adresse, Parameter, Betreff und Text unverändert mitschickt.
+ * Abgewiesen wird erst, wer sie ändert.
+ */
+function changedOnly(row: typeof webhooks.$inferSelect, fields: TargetFields): TargetFields {
+  const next = { ...fields };
+  if (next.url !== undefined && unchanged(next.url, row.url)) delete next.url;
+  if (next.params !== undefined && unchangedParams(next.params, JSON.parse(row.params)))
+    delete next.params;
+  if (next.subject !== undefined && unchanged(next.subject, row.emailSubject ?? ""))
+    delete next.subject;
+  if (next.text !== undefined && unchanged(next.text, row.emailText ?? "")) delete next.text;
+  return next;
+}
+
 export async function updateWebhook(c: Ctx, id: string, input: TargetUpdate) {
   const row = rowOrThrow(c, id);
   const { accounts: selection, discardOpen, ...fields } = input;
-  validate(row.kind, fields);
+  // Felder der anderen Art zählen alle, der Inhalt nur, soweit er sich ändert
+  rejectForeign(row.kind, fields);
+  validate(row.kind, changedOnly(row, fields));
   const patch = await patchFor(c, row, fields);
   // Eine Transaktion: lehnt saveSelection ab (409), bleiben auch die übrigen Felder, wie sie waren
   c.db.transaction((tx) => {

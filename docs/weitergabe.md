@@ -114,6 +114,11 @@ Under **Add destination › Other destination (webhook)**:
 | File field | Name of the form field with the file, for example `datei` or `file` |
 | Parameters | More form fields, one field per line, `name=value` |
 
+The URL starts with `http://` or `https://` and contains no credentials (`@`); a token belongs in a header.
+Placeholders go in the path or query, not in the host: their values come from the portals and must not decide where
+the invoice and the token are sent. A destination saved before this check keeps working; it applies once the URL
+changes.
+
 ## By e-mail { #per-e-mail }
 
 Under **Add destination › E-mail** Abgeholt sends every invoice of the selected accounts as its own e-mail to one

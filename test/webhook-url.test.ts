@@ -71,3 +71,61 @@ describe("Platzhalter aus Object.prototype (#104)", () => {
     }
   });
 });
+
+describe("Webhook-Adresse beim Anlegen und Ändern (#105)", () => {
+  const hostPlaceholders = [
+    "https://{{recipe}}.example.org/x",
+    "https://example.org{{invoice_id}}/x",
+    "https://{{ account }}/x",
+  ];
+  const userinfo = [
+    "https://user@example.org/x",
+    "https://@example.org/x",
+    " https://@example.org/x",
+    "\thttps://@example.org/x",
+    "ht\ttps://@example.org/x",
+    "https:\\\\user@example.org/x",
+    "https:\\\\@example.org/x",
+    "https://user＠example.org/x",
+  ];
+
+  it("weist einen Platzhalter im Host ab, damit kein Portal Token und Rechnung an einen fremden Host umlenkt", async () => {
+    for (const url of hostPlaceholders) {
+      expect(await errorCode("POST", "/webhooks", { name: "W", url }), url).toEqual({
+        status: 400,
+        code: "webhook_url_placeholder_host",
+      });
+    }
+  });
+
+  it("weist Zugangsdaten (@) in der Adresse ab, auch versteckt, damit keine Zieladresse vorgetäuscht wird", async () => {
+    for (const url of userinfo) {
+      expect(await errorCode("POST", "/webhooks", { name: "W", url }), JSON.stringify(url)).toEqual(
+        { status: 400, code: "webhook_url_userinfo" },
+      );
+    }
+  });
+
+  it("erlaubt Platzhalter in Pfad und Query, damit bestehende Ziele wie bisher funktionieren", async () => {
+    const url = "https://example.org/{{recipe}}?id={{invoice_id}}";
+    const created = await call("POST", "/webhooks", { name: "W", url });
+    expect(created).toMatchObject({ status: 201, json: { url } });
+    const changed = await call("PATCH", `/webhooks/${created.json.id}`, {
+      url: "https://example.org/{{account}}/{{date}}#{{filename}}",
+    });
+    expect(changed.status).toBe(200);
+  });
+
+  it("weist beim Ändern eine schlechte Adresse ab und lässt die alte stehen, damit ein gutes Ziel nicht umgelenkt wird", async () => {
+    const created = await call("POST", "/webhooks", { name: "W", url: "https://example.org/x" });
+    const id = created.json.id;
+    for (const url of [...hostPlaceholders, ...userinfo]) {
+      const result = await errorCode("PATCH", `/webhooks/${id}`, { name: "Neu", url });
+      expect(result.status, JSON.stringify(url)).toBe(400);
+    }
+    const stored = (await call("GET", "/webhooks")).json.data.find(
+      (w: { id: string }) => w.id === id,
+    );
+    expect(stored).toMatchObject({ name: "W", url: "https://example.org/x" });
+  });
+});
