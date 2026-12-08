@@ -17,8 +17,9 @@ der Bestellung): Artikel, Händler, Versand, Einfuhrabgaben und enthaltene Umsat
   [KI-Assistenten](https://speicherstadt.org/abgeholt/ki-assistenten.html#einrichten) („Temu ab
   2026-06-01 abrufen“) oder die [REST-API](https://speicherstadt.org/abgeholt/api.html#startdatum) mit `since`; danach
   laufen die Abrufe normal.
-  Oder lege in Abgeholt ein neues Konto für Temu mit späterem Startdatum an, melde dich dort an, hake es in
-  Weitergabe-Zielen mit Kontenauswahl an und lösche das alte. Quittungen von vor diesem Datum holt Abgeholt dann nicht.
+  Oder lege in Abgeholt ein neues Konto für Temu mit späterem Startdatum an und melde dich dort an. Bekommt ein
+  Weitergabe-Ziel nur einige Konten („Strich: nur einige Konten“), hake das neue unter **Konten** in der Spalte des
+  Ziels an. Dann lösche das alte. Quittungen von vor diesem Datum holt Abgeholt dann nicht.
 - **Rechnung des Händlers:** Die Artikel verkaufen Dritthändler; eine Rechnung des Händlers gibt es nur auf Anfrage.
 
 Zuletzt geprüft: 2026-12-01
