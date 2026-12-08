@@ -162,8 +162,10 @@ registered there, like the [sevDesk Autobox](#an-sevdesk).
 | `{{filename}}` | File name with extension |
 
 Abgeholt rejects unknown placeholders when saving, including misspelled ones such as `{{Recipe}}` or
-`{{invoice-id}}`: anything made of ASCII letters, digits, `_` and `-` in double braces counts as a placeholder. Other
-content in braces, such as `{{Empfänger}}` or `{{ $json.id }}`, is not a placeholder and stays as it is. A destination saved earlier keeps sending such text literally until you change that value.
+`{{invoice-id}}`: anything made of ASCII letters, digits, `_` and `-` in double braces counts as a placeholder. Spaces
+around the name are allowed: `{{ recipe }}` is replaced, `{{ Recipe }}` is rejected. Other content in braces, such as
+`{{Empfänger}}` or `{{$json.id}}`, is not a placeholder and stays as it is. A destination saved earlier with a
+misspelled placeholder keeps sending it literally until you change that value.
 
 ## Retries { #wiederholung }
 

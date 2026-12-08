@@ -202,7 +202,7 @@ describe("Ziele mit vertipptem Platzhalter von früher", () => {
 describe("changedOnly: Parameter", () => {
   const rejected = { status: 400, messageCode: "webhook_unknown_placeholders" };
 
-  it("speichert sonst einen neuen Parameter mit unbekanntem Platzhalter, wenn ein gespeicherter Wert \\0 ist (Ersatzwert in unchangedParams)", async () => {
+  it("speichert sonst einen neuen Parameter mit unbekanntem Platzhalter, wenn ein gespeicherter Wert \\0 ist (früherer Ersatzwert beim Vergleich)", async () => {
     const hook = await service.createWebhook({
       name: "W",
       url: "https://example.org/x",
@@ -240,7 +240,7 @@ describe("changedOnly: Parameter", () => {
   });
 });
 
-describe("Doku: „A destination saved earlier keeps sending such text literally until you change that value“", () => {
+describe("Doku: „A destination saved earlier with a misspelled placeholder keeps sending it literally until you change that value“", () => {
   it("nimmt einen unveränderten Headerwert per API an, sonst scheitert ein PATCH, der nichts ändert", async () => {
     const hook = await service.createWebhook({ name: "Alt", url: "https://example.org/x" });
     db.$client.run("UPDATE webhooks SET headers_ciphertext = ? WHERE id = ?", [
@@ -262,5 +262,59 @@ describe("Doku: „anything made of ASCII letters, digits, _ and - in double bra
   it("hält {{Empfänger}} (Umlaut) nicht für einen Platzhalter und lässt es wie fremde Syntax stehen", async () => {
     const url = "https://example.org/{{Empfänger}}";
     expect(await service.createWebhook({ name: "W", url })).toMatchObject({ url });
+  });
+});
+
+describe("Altziel: ein Eintrag unter anderem Namen ist ein neuer Wert", () => {
+  const rejected = { status: 400, messageCode: "webhook_unknown_placeholders" };
+
+  it("weist einen Parameter unter neuem Namen mit dem alten vertippten Wert ab, sonst entstünde ein neuer Parameter ungeprüft", async () => {
+    const id = await storedTarget("https://example.org/x", { a: "{{Recipe}}" });
+    await expect(service.updateWebhook(id, { params: { b: "{{Recipe}}" } })).rejects.toMatchObject(
+      rejected,
+    );
+    expect(await service.getWebhook(id)).toHaveProperty("params", { a: "{{Recipe}}" });
+  });
+
+  it("weist einen Header in anderer Groß-/Kleinschreibung ab, sonst würde er ungeprüft neu gespeichert", async () => {
+    const id = await storedTarget("https://example.org/x");
+    db.$client.run("UPDATE webhooks SET headers_ciphertext = ? WHERE id = ?", [
+      await cipher.encrypt({ "X-A": "{{constructor}}" }),
+      id,
+    ]);
+    await expect(
+      service.updateWebhook(id, { headers: { "x-a": "{{constructor}}" } }),
+    ).rejects.toMatchObject(rejected);
+    expect(await service.getWebhook(id)).toHaveProperty("headerNames", ["X-A"]);
+  });
+
+  it("E-Mail-Text mit einzelnem CR bleibt umbenennbar, wie das Textfeld ihn mit LF zurückschickt, sonst hinge das Ziel fest", async () => {
+    const hook = await service.createWebhook({
+      kind: "email",
+      name: "Alt",
+      to: "belege@example.org",
+      subject: "Rechnung",
+    });
+    db.$client.run("UPDATE webhooks SET email_text = ? WHERE id = ?", [
+      "Hallo\r{{Recipe}}",
+      hook.id,
+    ]);
+    const renamed = await service.updateWebhook(hook.id, {
+      name: "Neu",
+      text: "Hallo\n{{Recipe}}",
+    });
+    expect(renamed.name).toBe("Neu");
+  });
+});
+
+describe("Ein @ hinter dem Host ist keine Zugangsangabe", () => {
+  it("speichert Adressen mit @ in Pfad, Query oder Fragment, sonst ließen sich gültige Ziele nicht anlegen", async () => {
+    for (const url of [
+      "https://example.org/a@b",
+      "https://example.org?mail=a@b.de",
+      "https://example.org#a@b",
+    ]) {
+      expect(await service.createWebhook({ name: "W", url }), url).toMatchObject({ url });
+    }
   });
 });
