@@ -21,16 +21,17 @@ function stripUrlNoise(value: string) {
 }
 
 /**
- * Userinfo in der Authority, wie der Parser sie sieht: nach dem Schema und den Schrägstrichen (auch Backslash) bis
- * zum ersten Pfad-, Query- oder Fragment-Zeichen. NFKC, weil der Host-Parser (IDNA) etwa ＠ in voller Breite zu @
- * macht; ohne das gälte so eine Adresse nur als ungültig statt als Adresse mit Zugangsdaten.
+ * Ein @ dort, wo man die Authority liest: nach dem Schema und den Schrägstrichen (auch Backslash) bis zum ersten
+ * Pfad-, Query- oder Fragment-Zeichen. Ein Backslash danach beendet sie hier bewusst nicht, obwohl der Parser ihn wie
+ * / liest: https://evil.example\\@example.org sähe sonst nach example.org aus und ginge an evil.example. NFKC, weil
+ * der Host-Parser (IDNA) etwa ＠ in voller Breite zu @ macht; so eine Adresse gälte sonst nur als ungültig.
  */
 function hasUserinfo(url: string) {
   const authority =
     stripUrlNoise(url)
       .replace(/^[a-z][a-z0-9+.-]*:/i, "")
       .replace(/^[/\\]+/, "")
-      .split(/[/?#\\]/)[0] ?? "";
+      .split(/[/?#]/)[0] ?? "";
   return authority.normalize("NFKC").includes("@");
 }
 
