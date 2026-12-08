@@ -88,7 +88,7 @@ Your portal is missing? Under **Recipes › Create recipe** your agent builds it
 
 <table>
   <tr>
-    <td width="50%"><a href="docs/assets/screenshots/konten-hell.png?raw=true"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/konten-dunkel.png"><img src="docs/assets/screenshots/konten-hell.png" alt="Accounts in Abgeholt: Amazon, Cloudflare, GitHub, mobile contract and eBay with sign-in, last fetch and result, with icons for the next step on each row"></picture></a><br><sub><b>Accounts</b>: sign-in, last fetch and the next step per portal</sub></td>
+    <td width="50%"><a href="docs/assets/screenshots/konten-hell.png?raw=true"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/konten-dunkel.png"><img src="docs/assets/screenshots/konten-hell.png" alt="Accounts in Abgeholt: Amazon, Cloudflare, GitHub, mobile contract and eBay with sign-in, last fetch and result, icons for the next step on each row and a tick per destination for which accounts it gets"></picture></a><br><sub><b>Accounts</b>: sign-in, last fetch, the next step per portal and which destination gets which account</sub></td>
     <td width="50%"><a href="docs/assets/screenshots/rezept-erstellen-hell.png?raw=true"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/rezept-erstellen-dunkel.png"><img src="docs/assets/screenshots/rezept-erstellen-hell.png" alt="Create recipe in Abgeholt: enter the portal and hand the task to your own agent"></picture></a><br><sub><b>Create recipe</b>: your agent builds the recipe for a missing portal</sub></td>
   </tr>
   <tr>
@@ -114,7 +114,8 @@ flowchart LR
 2. **Fetch** starts the recipe. Browser recipes run in a separate, invisible browser (Chrome, Edge, Brave or Chromium) with the account's
    session. If it has expired, Abgeholt signs in again with stored credentials or asks you
    to click “Sign in”.
-3. Every new invoice lands as PDF or XML in your data folder and goes to all enabled targets.
+3. Every new invoice lands as PDF or XML in your data folder and goes to every enabled destination that gets its
+   account: all accounts, or only the accounts ticked for it.
 
 ## Abgeholt and the alternatives
 

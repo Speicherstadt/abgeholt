@@ -39,12 +39,15 @@ Ticking every account one by one gives the full tick again. The row **Destinatio
 accounts”, the number of accounts or “no account”. On a phone, every account shows **Goes to** with a tick per
 destination, and **All accounts to this destination** stands once above the list.
 
-- **Unticking an account** discards the deliveries of its invoices to this destination that are still waiting or
-  failed. If there are any, Abgeholt first asks with their number; cancelling changes nothing. Delivered ones stay in
-  the list.
-- **A deleted account** drops out of every choice. If it was the only one, the destination shows “No account selected”
-  and gets nothing. Its invoices stay in Abgeholt without an account and go only to destinations with all accounts.
-- **Under Forwarding**, each destination shows its accounts: “all accounts” or their names.
+- **Unticking an account**, one by one or with the tick at the top, discards the deliveries of its invoices to this
+  destination that are still waiting or failed. If there are any, Abgeholt first asks with their number; cancelling
+  changes nothing. Delivered ones stay in the list. Ticking an account never asks.
+- **Leaving “all accounts”** also discards the waiting and failed deliveries of invoices without an account (their
+  account was deleted); they count in the number.
+- **A deleted account** drops out of every choice, and its waiting and failed deliveries to destinations without all
+  accounts are discarded. If it was the only one, the destination shows “No account selected” and gets nothing. Its
+  invoices stay in Abgeholt without an account and go only to destinations with all accounts.
+- **Under Forwarding**, each destination shows its accounts: “all accounts”, their names or “No account selected”.
 - Destinations from before this choice get all accounts and behave as before.
 
 ## From a template { #vorlagen }

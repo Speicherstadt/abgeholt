@@ -109,15 +109,21 @@ curl -s -X POST localhost:4317/api/v1/accounts -H 'Content-Type: application/jso
 or a list of account IDs; an empty list means the destination gets nothing ([Forwarding](weitergabe.md#konten-je-ziel)).
 A list stays a list even if it names every account.
 
-- `POST /webhooks` and `PATCH /webhooks/{id}` take `accounts`. An unknown or duplicate ID, or a value of another type,
-  is rejected with `400` (`target_account_unknown`, `target_account_duplicate` or `validation_failed`), and nothing
-  is saved, not even the other fields of the same request.
+- `POST /webhooks` and `PATCH /webhooks/{id}` take `accounts`; without it, `POST` means `"all"` and `PATCH` keeps the
+  choice. An unknown or duplicate ID, or a value of another type, is rejected with `400` and `code`
+  `validation_failed` (for an unknown or duplicate ID, `messageCode` is `target_account_unknown` or
+  `target_account_duplicate`, the ID in `params.id`), and nothing is saved, not even the other fields of the same
+  request. An account deleted at the same moment counts as unknown.
 - `PUT /webhooks/{id}/accounts/{accountId}` with `{ "selected": true }` or `false` changes one account, as a click in
   the account list does: unticking one from `"all"` keeps all other accounts, and ticking the last missing one turns
-  the list into `"all"`.
-- If a new choice would drop deliveries that are waiting or failed, the answer is `409`
-  (`target_discards_open_deliveries`, their number in `params.count`) and nothing changes. Repeat the request with
-  `"discardOpen": true` to discard them; delivered ones stay.
+  the list into `"all"`. An unknown account gives `400` as above, an unknown destination `404` (`not_found`).
+- If a new choice drops deliveries that are waiting or failed, the answer is `409` with `code` `conflict`,
+  `messageCode` `target_discards_open_deliveries` and their number in `params.count`, and nothing changes. Repeat the
+  request with `"discardOpen": true` to discard them; delivered ones stay. Only what this change takes away counts:
+  leaving `"all"` drops the deliveries of invoices the new choice doesn't get (also those without an account);
+  unticking accounts drops only the deliveries of their invoices; ticking never drops anything. Between the `409` and
+  the repeat a fetch may add deliveries, which are then discarded too.
+- Deleting an account discards its waiting and failed deliveries to destinations without `"all"`.
 
 ```sh
 curl -s -X PUT localhost:4317/api/v1/webhooks/<id>/accounts/<account-id> \

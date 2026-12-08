@@ -52,8 +52,8 @@ account needs you, it notifies you on the desktop.
 [Signing in](anmelden.md)
 </div>
 <div class="showcase-shot" markdown>
-![Accounts in Abgeholt: Amazon, Cloudflare, GitHub, mobile contract and eBay with sign-in, last fetch and the next step](assets/screenshots/konten-hell.png#only-light){ width="1280" height="800" loading="lazy" }
-![Accounts in Abgeholt: Amazon, Cloudflare, GitHub, mobile contract and eBay with sign-in, last fetch and the next step](assets/screenshots/konten-dunkel.png#only-dark){ width="1280" height="800" loading="lazy" }
+![Accounts in Abgeholt: Amazon, Cloudflare, GitHub, mobile contract and eBay with sign-in, last fetch, the next step and a tick per destination](assets/screenshots/konten-hell.png#only-light){ width="1280" height="800" loading="lazy" }
+![Accounts in Abgeholt: Amazon, Cloudflare, GitHub, mobile contract and eBay with sign-in, last fetch, the next step and a tick per destination](assets/screenshots/konten-dunkel.png#only-dark){ width="1280" height="800" loading="lazy" }
 </div>
 </div>
 

@@ -239,7 +239,17 @@ const discardOpen = z
     "Bestätigt, dass wartende und gescheiterte Zustellungen von Rechnungen, die das Ziel nach der neuen Auswahl nicht mehr bekommt, verworfen werden. Ohne: 409 mit params.count, und nichts ändert sich",
   );
 export const WebhookUpdate = z
-  .object({ ...createCommon, ...webhookFields, ...emailFields, discardOpen })
+  .object({
+    ...createCommon,
+    ...webhookFields,
+    ...emailFields,
+    accounts: accountSelection
+      .optional()
+      .describe(
+        "Neue Auswahl der Konten; ohne Angabe bleibt sie unverändert. Unbekannte oder doppelte Kennungen: 400. Fallen offene Zustellungen weg: 409, siehe discardOpen",
+      ),
+    discardOpen,
+  })
   .partial()
   .strict()
   .openapi("WebhookUpdate");
