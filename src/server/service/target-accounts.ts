@@ -166,15 +166,28 @@ export function saveSelection(
     .get();
   const previous: AccountSelection = target ? selectionOf(tx, target) : [];
   const condition = openRemoved(webhookId, previous, selection);
-  const count =
-    tx.select({ n: sql<number>`count(*)` }).from(deliveries).where(condition).get()?.n ?? 0;
-  if (count > 0 && !discardOpen)
+  const countOf = (where: SQL | undefined) =>
+    tx.select({ n: sql<number>`count(*)` }).from(deliveries).where(where).get()?.n ?? 0;
+  const count = countOf(condition);
+  if (count > 0 && !discardOpen) {
+    // Davon von Rechnungen ohne Konto: die Rückfrage nennt sie, sonst versteht man nicht, warum ein Konto ohne
+    // Rechnungen nachfragt
+    const withoutAccount = countOf(
+      and(
+        condition,
+        inArray(
+          deliveries.invoiceId,
+          sql`(select ${invoices.id} from ${invoices} where ${invoices.accountId} is null)`,
+        ),
+      ),
+    );
     throw new ServiceError(
       409,
       "target_discards_open_deliveries",
       `${count} wartende oder gescheiterte Zustellungen würden verworfen`,
-      { params: { count } },
+      { params: { count, withoutAccount } },
     );
+  }
   if (count > 0) tx.delete(deliveries).where(condition).run();
   tx.update(webhooks).set({ allAccounts: false }).where(eq(webhooks.id, webhookId)).run();
   tx.delete(webhookAccounts).where(eq(webhookAccounts.webhookId, webhookId)).run();

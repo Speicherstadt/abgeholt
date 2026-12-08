@@ -170,18 +170,36 @@ describe("Konten je Ziel in der Oberfläche (#64)", () => {
     await expect.poll(() => tri(page, "„Konto A“ an „Ziel“")).toBe("none");
   });
 
-  it("Haken oben bei voll mit offenen Zustellungen fragt ebenfalls nach, bevor er leert, damit auch der Haken oben nichts ohne Bestätigung verwirft", async () => {
+  it("Haken oben bei voll mit offenen Zustellungen fragt ebenfalls nach, nennt die ohne Konto und verwirft erst nach Bestätigung, damit auch der Haken oben nichts ohne Bestätigung verwirft", async () => {
     const a = await account("Konto A");
     const hook = await target("Ziel");
-    seedDeliveries(hook.id, a, ["failed"]);
+    seedDeliveries(hook.id, a, ["pending", "failed", "sent"]);
+    // Dazu eine wartende Zustellung einer Rechnung ohne Konto (ihr Konto wurde gelöscht)
+    const db = new Database(join(dataDir, "abgeholt.db"), { strict: true });
+    db.run(
+      "INSERT INTO invoices (id, recipe_id, account_id, invoice_id, date, kind, path, sha256, size) VALUES ('ohne', 'cloudflare', NULL, 'R-ohne', '2026-11-09', 'pdf', 'x.pdf', 'h', 1)",
+    );
+    db.run(
+      `INSERT INTO deliveries (id, webhook_id, invoice_id, status, attempts, next_attempt_at) VALUES ('d-ohne', '${hook.id}', 'ohne', 'pending', 1, '2099-01-01T00:00:00.000Z')`,
+    );
+    db.close();
     const page = await open("accounts");
     const head = "Alle Konten an „Ziel“";
     await expect.poll(() => tri(page, head)).toBe("all");
     await page.getByRole("checkbox", { name: head, exact: true }).click();
-    await expect.poll(() => page.getByRole("dialog").textContent()).toContain("Eine Zustellung");
-    await page.getByRole("dialog").getByRole("button", { name: "Abbrechen" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect.poll(() => dialog.textContent()).toContain("3 Zustellungen");
+    expect(await dialog.textContent()).toContain("Davon eine von einer Rechnung ohne Konto");
+    await dialog.getByRole("button", { name: "Abbrechen" }).click();
     expect(await selectionOf(hook.id)).toBe("all");
-    expect(deliveryStatuses(hook.id)).toEqual(["failed"]);
+    expect(deliveryStatuses(hook.id)).toEqual(["failed", "pending", "pending", "sent"]);
+
+    await page.getByRole("checkbox", { name: head, exact: true }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Verwerfen" }).click();
+    await expect.poll(() => selectionOf(hook.id)).toEqual([]);
+    expect(deliveryStatuses(hook.id)).toEqual(["sent"]);
+    await expect.poll(() => page.getByRole("dialog").count()).toBe(0);
+    await expect.poll(() => tri(page, head)).toBe("none");
   });
 
   it("Dialog „Ziel hinzufügen“: Haken „alle“ ist voll; ohne Haken lässt sich nicht speichern, damit kein Ziel aus Versehen nichts bekommt", async () => {
@@ -328,33 +346,27 @@ describe("Konten je Ziel in der Oberfläche (#64)", () => {
     expect(await selectionOf(hook.id)).toHaveLength(1);
   });
 
-  it("schlägt das Verwerfen fehl, bleibt die Rückfrage offen und zeigt den Fehler, damit niemand glaubt, es sei erledigt", async () => {
+  it("schlägt das Verwerfen fehl, bleibt die Rückfrage offen und zeigt den Fehler; nach Abbrechen lädt die Liste neu, damit niemand glaubt, es sei erledigt", async () => {
     const a = await account("Konto A");
     const b = await account("Konto B");
     const hook = await target("Ziel", [a, b]);
     seedDeliveries(hook.id, a, ["pending"]);
     const page = await open("accounts");
-    await page.route("**/api/v1/webhooks/*/accounts/*", async (route) => {
-      if (!route.request().postData()?.includes('"discardOpen":true')) return route.continue();
-      await route.fulfill({
-        status: 404,
-        contentType: "application/json",
-        body: JSON.stringify({
-          error: {
-            code: "not_found",
-            message: "Ziel nicht gefunden",
-            messageCode: "target_not_found",
-          },
-        }),
-      });
-    });
     await page.getByRole("checkbox", { name: "„Konto A“ an „Ziel“", exact: true }).click();
     const dialog = page.getByRole("dialog");
+    await expect.poll(() => dialog.count()).toBe(1);
+    // Während die Rückfrage offen ist, löscht jemand das Ziel: das Verwerfen scheitert mit 404
+    app.service.deleteWebhook(hook.id);
     await dialog.getByRole("button", { name: "Verwerfen" }).click();
     await expect
       .poll(() => dialog.getByRole("alert").textContent())
       .toContain("Ziel nicht gefunden");
-    expect(await selectionOf(hook.id)).toEqual([a, b].sort());
+    await dialog.getByRole("button", { name: "Abbrechen" }).click();
+    await expect
+      .poll(() =>
+        page.getByRole("checkbox", { name: "Alle Konten an „Ziel“", exact: true }).count(),
+      )
+      .toBe(0);
   });
 
   it("die Legende zeigt die Kästchen wie die echten Haken, nicht ausgegraut, damit sie erklärt, was man sieht", async () => {

@@ -9,6 +9,7 @@ import { samplePdf } from "./pdf.ts";
 import { type Body, DemoError, type Route } from "./route.ts";
 import { resetSettings, settingsRoutes } from "./settings.ts";
 import {
+  discardForDeletedAccount,
   discardOutside,
   receivesAccount,
   selectionFrom,
@@ -297,6 +298,7 @@ function createAccount(b: Body) {
 }
 
 function deleteAccount(id: string) {
+  discardForDeletedAccount(state, id);
   state.accounts = state.accounts.filter((a) => a.id !== id);
   // Wie on delete cascade: das Konto fällt aus jeder Auswahl
   for (const w of state.webhooks)

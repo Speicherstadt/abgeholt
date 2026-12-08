@@ -119,7 +119,7 @@ describe("Konto verschwindet während des Speicherns", () => {
     expect(await service.listWebhooks()).toEqual([]);
   });
 
-  it("dasselbe beim Ändern eines Ziels, damit auch dort nichts halb gespeichert wird", async () => {
+  it("dasselbe beim Ändern eines Ziels, damit auch dort 400 statt eines Datenbankfehlers kommt", async () => {
     const a = await account("A", "a");
     const hook = await service.createWebhook({ name: "Ziel", url: "https://ziel.example/upload" });
     const real = options.cipher;

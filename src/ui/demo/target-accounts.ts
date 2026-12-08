@@ -1,6 +1,7 @@
 /**
  * Konten je Ziel in der Demo (#64), wie service/target-accounts.ts: „all“ oder eine Liste, Haken eines einzelnen
- * Kontos, und vor dem Verwerfen offener Zustellungen ein Fehler mit Anzahl wie das 409 des Servers.
+ * Kontos, vor dem Verwerfen offener Zustellungen ein Fehler mit Anzahl wie das 409 des Servers, und das Verwerfen
+ * beim Löschen eines Kontos.
  */
 import type { DemoState } from "./data.ts";
 import { type Body, DemoError } from "./route.ts";
@@ -12,9 +13,11 @@ export function selectionFrom(state: DemoState, value: unknown): Selection | und
   if (value === undefined) return undefined;
   if (value === "all") return "all";
   const ids = value as string[];
+  const duplicate = ids.find((id, i) => ids.indexOf(id) !== i);
+  if (duplicate) throw new DemoError(`Konto doppelt angegeben: ${duplicate}`);
   const unknown = ids.find((id) => !state.accounts.some((a) => a.id === id));
   if (unknown) throw new DemoError(`Unbekanntes Konto: ${unknown}`);
-  return [...new Set(ids)].sort();
+  return [...ids].sort();
 }
 
 /** Nach dem Haken eines Kontos; alle einzeln angehakt wird wieder „all“ */
@@ -28,7 +31,15 @@ export function toggledSelection(state: DemoState, current: Selection, b: Body):
   return rest.length + 1 === state.accounts.length ? "all" : [...rest, accountId].sort();
 }
 
-/** Offene Zustellungen, die nach der neuen Auswahl wegfallen; ohne Bestätigung ein Fehler mit Anzahl */
+/** Konto einer Rechnung der Demo, null ohne Konto */
+const accountOf = (state: DemoState, invoiceId: string) =>
+  state.invoices.find((i) => i.id === invoiceId)?.accountId ?? null;
+
+/**
+ * Offene Zustellungen, die genau diese Änderung wegnimmt (wie openRemoved auf dem Server): aus „all“ alle, deren
+ * Rechnung die neue Auswahl nicht bekommt, auch ohne Konto; aus einer Liste nur die der abgewählten Konten. Ohne
+ * Bestätigung ein Fehler mit Anzahl. Vor dem Speichern der neuen Auswahl rufen: die alte steht noch am Ziel.
+ */
 export function discardOutside(
   state: DemoState,
   webhookId: string,
@@ -36,19 +47,33 @@ export function discardOutside(
   confirmed: boolean,
 ) {
   if (next === "all") return;
-  const outside = state.deliveries.filter((d) => {
+  const previous = state.webhooks.find((w) => w.id === webhookId)?.accounts ?? [];
+  const removed = state.deliveries.filter((d) => {
     if (d.webhookId !== webhookId || d.status === "sent") return false;
-    const accountId = state.invoices.find((i) => i.id === d.invoiceId)?.accountId ?? null;
-    return accountId === null || !next.includes(accountId);
+    const accountId = accountOf(state, d.invoiceId);
+    if (previous === "all") return accountId === null || !next.includes(accountId);
+    return accountId !== null && previous.includes(accountId) && !next.includes(accountId);
   });
-  if (outside.length > 0 && !confirmed) {
-    const count = outside.length;
+  if (removed.length > 0 && !confirmed) {
+    const count = removed.length;
+    const withoutAccount = removed.filter((d) => accountOf(state, d.invoiceId) === null).length;
     throw Object.assign(new DemoError(`${count} wartende oder gescheiterte Zustellungen`), {
       messageCode: "target_discards_open_deliveries",
-      params: { count },
+      params: { count, withoutAccount },
     });
   }
-  state.deliveries = state.deliveries.filter((d) => !outside.includes(d));
+  state.deliveries = state.deliveries.filter((d) => !removed.includes(d));
+}
+
+/** Ein Konto wird gelöscht: seine offenen Zustellungen an Ziele ohne „all“ fallen weg (wie auf dem Server) */
+export function discardForDeletedAccount(state: DemoState, accountId: string) {
+  const selective = new Set(state.webhooks.filter((w) => w.accounts !== "all").map((w) => w.id));
+  state.deliveries = state.deliveries.filter(
+    (d) =>
+      d.status === "sent" ||
+      !selective.has(d.webhookId) ||
+      accountOf(state, d.invoiceId) !== accountId,
+  );
 }
 
 /** Bekommt das Ziel Rechnungen dieses Kontos? */

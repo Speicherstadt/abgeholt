@@ -469,5 +469,15 @@
         "countPlural=other": "{count} waiting or failed deliveries would be discarded"
       }
     }
+  ],
+  "target_accounts_discard_without_account": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Of these, one is for an invoice without an account (its account was deleted).",
+        "countPlural=other": "Of these, {count} are for invoices without an account (their account was deleted)."
+      }
+    }
   ]
 }

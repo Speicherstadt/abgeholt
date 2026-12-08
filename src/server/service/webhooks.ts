@@ -262,6 +262,8 @@ export async function updateWebhook(c: Ctx, id: string, input: TargetUpdate) {
   const patch = await patchFor(c, row, fields);
   // Eine Transaktion: lehnt saveSelection ab (409), bleiben auch die übrigen Felder, wie sie waren
   c.db.transaction((tx) => {
+    // Während des Verschlüsselns (await) kann das Ziel gelöscht worden sein: 404 statt Fremdschlüssel-Fehler
+    rowOrThrow(c, id);
     if (selection !== undefined)
       saveSelection(tx, id, checkSelection(tx, selection), discardOpen ?? false);
     if (Object.keys(patch).length > 0)

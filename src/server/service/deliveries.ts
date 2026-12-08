@@ -74,26 +74,26 @@ export async function retryDelivery(c: Ctx, id: string) {
 
 type Target = typeof webhooks.$inferSelect;
 
-/** Ein Versuch je Art; der SMTP-Zugang wird je Durchlauf einmal gelesen (`smtp`) */
-async function attempt(
+type Attempt = (file: DeliveryFile, values: PlaceholderValues) => Promise<AttemptResult>;
+
+/**
+ * Bereitet einen Versuch je Art vor: Header entschlüsseln bzw. den SMTP-Zugang lesen (je Durchlauf einmal, `smtp`).
+ * Was zurückkommt, ruft fetch bzw. den Versand ohne weiteres await auf; so liegt zwischen dem Neulesen der Zustellung
+ * und dem Senden nichts, in dem sie verworfen werden könnte.
+ */
+async function prepareAttempt(
   c: Ctx,
   target: Target,
-  file: DeliveryFile,
-  values: PlaceholderValues,
   smtp: () => Promise<SmtpSettings>,
-): Promise<AttemptResult> {
+): Promise<Attempt> {
   if (target.kind === "webhook") {
-    return attemptDelivery(
-      {
-        url: target.url,
-        headers: await c.cipher.decrypt(target.headersCiphertext),
-        fileField: target.fileField,
-        params: JSON.parse(target.params) as Record<string, string>,
-      },
-      file,
-      values,
-      { fetch: c.options.fetch },
-    );
+    const webhook = {
+      url: target.url,
+      headers: await c.cipher.decrypt(target.headersCiphertext),
+      fileField: target.fileField,
+      params: JSON.parse(target.params) as Record<string, string>,
+    };
+    return (file, values) => attemptDelivery(webhook, file, values, { fetch: c.options.fetch });
   }
   let settings: SmtpSettings;
   let from: string;
@@ -102,20 +102,22 @@ async function attempt(
     from = senderFor(settings, target.emailFrom);
   } catch (error) {
     // Fehlt der Zugang, kann ihn jemand nachtragen: wie ein vorübergehender Fehler wiederholen
-    return { outcome: "retry", status: null, error: (error as Error).message };
+    const result: AttemptResult = {
+      outcome: "retry",
+      status: null,
+      error: (error as Error).message,
+    };
+    return async () => result;
   }
   const send = c.options.sendMail ?? sendMail;
-  return attemptEmailDelivery(
-    {
-      from,
-      to: target.emailTo ?? "",
-      subject: target.emailSubject ?? "",
-      text: target.emailText ?? "",
-    },
-    file,
-    values,
-    (mail) => send(settings, mail),
-  );
+  const email = {
+    from,
+    to: target.emailTo ?? "",
+    subject: target.emailSubject ?? "",
+    text: target.emailText ?? "",
+  };
+  return (file, values) =>
+    attemptEmailDelivery(email, file, values, (mail) => send(settings, mail));
 }
 
 async function placeholderValues(c: Ctx, invoiceRowId: string) {
@@ -216,11 +218,12 @@ export function processDueDeliveries(c: Ctx): Promise<void> {
       const target = targets.get(listed.webhookId);
       if (!target?.enabled) continue;
       const { file, values } = await placeholderValues(c, listed.invoiceId);
-      // Unmittelbar vor dem Versuch neu gelesen: inzwischen verworfen (etwa ein Konto abgewählt) oder schon von
-      // „Jetzt senden“ erledigt, geht sie nicht raus
+      const send = await prepareAttempt(c, target, loadSmtp);
+      // Ab hier kein await bis zum Senden: Wurde die Zustellung inzwischen verworfen (Konto abgewählt oder gelöscht),
+      // geht sie nicht raus
       const delivery = stillDue(c, listed.id);
       if (!delivery) continue;
-      record(c, delivery, await attempt(c, target, file, values, loadSmtp));
+      record(c, delivery, await send(file, values));
     }
   })().finally(() => {
     c.state.delivering = null;

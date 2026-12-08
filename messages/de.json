@@ -469,5 +469,15 @@
         "countPlural=other": "{count} wartende oder gescheiterte Zustellungen würden verworfen"
       }
     }
+  ],
+  "target_accounts_discard_without_account": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Davon eine von einer Rechnung ohne Konto (ihr Konto wurde gelöscht).",
+        "countPlural=other": "Davon {count} von Rechnungen ohne Konto (ihr Konto wurde gelöscht)."
+      }
+    }
   ]
 }

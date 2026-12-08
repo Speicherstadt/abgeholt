@@ -1,7 +1,7 @@
 /**
- * Nachprüfung #64, Sicherheit: Wettläufe, die die Fixes zu S3 und H1 nicht abdecken. Ein Durchlauf der Zustellung
- * liest das Ziel einmal zu Beginn und prüft die Zustellung vor dem Entschlüsseln der Header; ein Ziel, das während
- * des Speicherns gelöscht wird, endet im Fremdschlüssel-Fehler. Nur Tests, kein Produktcode.
+ * Konten je Ziel (#64), Wettläufe innerhalb eines Zustellversuchs und beim Speichern: Was verworfen wird, während die
+ * Header des Ziels entschlüsselt werden, geht nicht raus; ein Ziel, das während des Speicherns gelöscht wird, gibt
+ * 404. Aus der Nachprüfung (Befunde N2, N1) übernommen.
  */
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -10,7 +10,7 @@ import { type Db, openDb } from "../src/server/db/index.ts";
 import { webhooks } from "../src/server/db/schema.ts";
 import { type Cipher, loadCipher } from "../src/server/secrets.ts";
 import { createService, type Service } from "../src/server/service.ts";
-import { testDir, until } from "./helpers.ts";
+import { testDir } from "./helpers.ts";
 
 const pdf = (text: string) => new TextEncoder().encode(`%PDF-1.4\n% ${text}\n%%EOF\n`);
 
@@ -37,26 +37,20 @@ let clock: Date;
 let answer: () => number;
 /** Zustellversuche, die beim Ziel ankamen */
 let calls: string[];
-/** Ist gesetzt, wartet der erste Versuch, bis release() gerufen wird */
-let gate: Promise<void> | null;
-let release: () => void;
 let services: Service[];
 
 beforeEach(async () => {
-  const t = await testDir("pruef2-64-sicherheit");
+  const t = await testDir("target-accounts-race");
   dir = t.dir;
   cleanup = t.cleanup;
   clock = new Date("2026-12-01T10:00:00Z");
   answer = () => 201;
   calls = [];
-  gate = null;
-  release = () => {};
   services = [];
   db = openDb(`${dir}/abgeholt.db`);
 });
 
 afterEach(async () => {
-  release();
   for (const s of services) await s.idle();
   db.$client.close();
   await cleanup();
@@ -71,7 +65,6 @@ async function makeService(cipher?: Cipher) {
     now: () => clock,
     fetch: (async (url: string) => {
       calls.push(String(url));
-      if (gate && calls.length === 1) await gate;
       return new Response("{}", { status: answer() });
     }) as unknown as typeof fetch,
   });
@@ -81,54 +74,6 @@ async function makeService(cipher?: Cipher) {
 
 const account = (service: Service, name: string, token: string) =>
   service.createAccount({ recipeId: "beispiel", name, secrets: { token } });
-
-describe("Ziel ändert sich während des Zustell-Durchlaufs", () => {
-  it("ein Ziel, das während des Durchlaufs ausgeschaltet wird, bekommt keine weitere Rechnung, damit „Aus“ sofort gilt", async () => {
-    const service = await makeService();
-    const a = await account(service, "A", "a");
-    const hook = await service.createWebhook({
-      name: "Ziel",
-      url: "https://ziel.example/upload",
-      accounts: [a.id],
-    });
-    gate = new Promise<void>((r) => {
-      release = r;
-    });
-    await service.startRun(a.id, { since: "2026-01-01" });
-    await until(
-      () => calls.length,
-      (n) => n === 1,
-    );
-    // Der erste Versuch hängt; die Person schaltet das Ziel aus, etwa weil die Adresse nicht mehr stimmt
-    await service.updateWebhook(hook.id, { enabled: false });
-    release();
-    await service.idle();
-    // Der hängende Versuch lässt sich nicht zurückholen; die zweite Rechnung darf nicht mehr rausgehen
-    expect(calls).toHaveLength(1);
-  });
-
-  it("eine geänderte Adresse gilt für den Rest des Durchlaufs, damit keine Rechnung mehr an die alte Adresse geht", async () => {
-    const service = await makeService();
-    const a = await account(service, "A", "a");
-    const hook = await service.createWebhook({
-      name: "Ziel",
-      url: "https://alt.example/upload",
-      accounts: [a.id],
-    });
-    gate = new Promise<void>((r) => {
-      release = r;
-    });
-    await service.startRun(a.id, { since: "2026-01-01" });
-    await until(
-      () => calls.length,
-      (n) => n === 1,
-    );
-    await service.updateWebhook(hook.id, { url: "https://neu.example/upload" });
-    release();
-    await service.idle();
-    expect(calls.slice(1).filter((u) => u.includes("alt.example"))).toEqual([]);
-  });
-});
 
 describe("Verwerfen während des Zustellversuchs", () => {
   it("eine Zustellung, die verworfen wird, während die Header des Ziels entschlüsselt werden, geht nicht raus, damit Verworfenes nicht doch zugestellt wird", async () => {

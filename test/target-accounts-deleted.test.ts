@@ -2,7 +2,7 @@
  * Konten je Ziel (#64), gelöschte Konten: Die Rechnungen eines gelöschten Kontos sind danach ohne Konto und gehen nur
  * an Ziele mit „alle Konten“ (Auftrag Punkt 3); ein Ziel, dessen angehakte Konten alle gelöscht sind, bekommt nichts
  * (Prüfkriterium 5). Die Rückfrage beim Ändern der Auswahl zählt nur, was genau diese Änderung wegnimmt (Punkt 7).
- * Aus der Prüfung (Befunde S1, S2, H4) übernommen und zusammengeführt.
+ * Aus der Prüfung (Befunde S1, S2, H4) und der Nachprüfung übernommen und zusammengeführt.
  */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { defineApiRecipe } from "../src/recipe/contract.ts";
@@ -114,6 +114,19 @@ describe("Gelöschtes Konto mit offenen Zustellungen", () => {
     expect(deliveredTo(hook.id, "failed")).toEqual(["a-1", "a-2"]);
     service.deleteAccount(a.id);
     expect(deliveredTo(hook.id)).toEqual([]);
+  });
+});
+
+describe("Gelöschtes Konto mit zugestellten Rechnungen", () => {
+  it("zugestellte Rechnungen eines gelöschten Kontos bleiben bei einem Ziel mit Auswahl in der Liste, sonst verschwindet beim Löschen der Nachweis, was schon rausging", async () => {
+    const a = await account("A", "a");
+    await account("B", "b");
+    const hook = await target("NurA", [a.id]);
+    await fetchInvoices(a.id);
+    await service.processDueDeliveries();
+    expect(deliveredTo(hook.id, "sent")).toEqual(["a-1", "a-2"]);
+    service.deleteAccount(a.id);
+    expect(deliveredTo(hook.id, "sent")).toEqual(["a-1", "a-2"]);
   });
 });
 

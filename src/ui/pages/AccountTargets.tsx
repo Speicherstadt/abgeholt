@@ -14,10 +14,25 @@ import { selectionCount, TriCheckbox } from "./TargetAccounts.tsx";
 
 type Save = (discardOpen: boolean) => Promise<unknown>;
 
-const discardCount = (error: unknown) => {
-  const e = error as { messageCode?: string; params?: { count?: number } };
-  return e?.messageCode === "target_discards_open_deliveries" ? (e.params?.count ?? 0) : null;
+type Discard = { count: number; withoutAccount: number };
+
+/** Die Rückfrage des Servers (409): wie viele Zustellungen wegfielen, davon wie viele von Rechnungen ohne Konto */
+const discardOf = (error: unknown): Discard | null => {
+  const e = error as { messageCode?: string; params?: { count?: number; withoutAccount?: number } };
+  if (e?.messageCode !== "target_discards_open_deliveries") return null;
+  return { count: e.params?.count ?? 0, withoutAccount: e.params?.withoutAccount ?? 0 };
 };
+
+/** Text der Rückfrage; Zustellungen von Rechnungen ohne Konto nennt er eigens */
+const discardText = (d: Discard, target: string) =>
+  [
+    m.target_accounts_discard_question({ count: d.count, target }),
+    d.withoutAccount > 0
+      ? m.target_accounts_discard_without_account({ count: d.withoutAccount })
+      : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
 
 /**
  * Speichern der Haken. Solange ein Klick gespeichert wird oder die Rückfrage offen ist, sind die Haken gesperrt:
@@ -25,18 +40,20 @@ const discardCount = (error: unknown) => {
  */
 export function createTargetSelection(onSaved: () => void) {
   const action = createAction();
-  const [confirm, setConfirm] = createSignal<{ target: Webhook; count: number; save: Save } | null>(
-    null,
-  );
+  const [confirm, setConfirm] = createSignal<{
+    target: Webhook;
+    discard: Discard;
+    save: Save;
+  } | null>(null);
   const run = (target: Webhook, save: Save) =>
     void action
       .run(async () => {
         try {
           await save(false);
         } catch (error) {
-          const count = discardCount(error);
-          if (count === null) throw error;
-          setConfirm({ target, count, save });
+          const discard = discardOf(error);
+          if (discard === null) throw error;
+          setConfirm({ target, discard, save });
           return;
         }
         onSaved();
@@ -65,12 +82,13 @@ export function createTargetSelection(onSaved: () => void) {
         {(c) => (
           <ConfirmDialog
             title={m.target_accounts_discard_title()}
-            text={m.target_accounts_discard_question({
-              count: c().count,
-              target: c().target.name,
-            })}
+            text={discardText(c().discard, c().target.name)}
             confirmLabel={m.target_accounts_discard_confirm()}
-            onCancel={() => setConfirm(null)}
+            onCancel={() => {
+              setConfirm(null);
+              // Nach einem Fehler beim Verwerfen kann sich etwas geändert haben (etwa das Ziel gelöscht)
+              onSaved();
+            }}
             onConfirm={async () => {
               // Schlägt es fehl, bleibt die Rückfrage offen und zeigt den Fehler (ConfirmDialog)
               await c().save(true);
