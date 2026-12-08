@@ -1,5 +1,5 @@
 import type { JSX } from "@solidjs/web";
-import { createMemo, createSignal, For, Loading, refresh, Show } from "solid-js";
+import { createMemo, createSignal, For, Loading, onSettled, refresh, Show } from "solid-js";
 import { api, type MailPreset, type MailSettings } from "../api.ts";
 import { Input } from "../components/input.tsx";
 import { LanguagePicker } from "../language-picker.tsx";
@@ -7,6 +7,7 @@ import { goTo, part } from "../navigation.ts";
 import { m } from "../paraglide/messages.js";
 import { ThemePicker } from "../theme-picker.tsx";
 import { Access } from "./Access.tsx";
+import { type AskStatus, createStatusAsker, MicrosoftConnect } from "./MicrosoftConnect.tsx";
 import { ScheduleSettings } from "./ScheduleSettings.tsx";
 import { ServerFields } from "./ServerFields.tsx";
 import {
@@ -141,6 +142,7 @@ export const Settings = () => {
               <MailboxForm
                 saved={mail().data}
                 presets={mail().presets}
+                builtInClientId={mail().microsoft.builtInClientId}
                 onChanged={() => {
                   refresh(mail);
                   // Der Server zum Senden hängt am IMAP-Server des Postfachs (#93)
@@ -214,47 +216,142 @@ const MailboxCredentials = (props: { saved: MailSettings | null }) => (
   </>
 );
 
+/** Anmeldung am Postfach: bei Microsoft „Mit Microsoft verbinden“, sonst Benutzer und Passwort */
+const MailboxLogin = (props: {
+  microsoft: boolean;
+  saved: MailSettings | null;
+  builtInClientId: boolean;
+  askStatus: AskStatus;
+  onConnected: (user: string) => void;
+}) => (
+  <Show when={props.microsoft} fallback={<MailboxCredentials saved={props.saved} />}>
+    <MicrosoftConnect
+      saved={props.saved?.microsoft ? props.saved : null}
+      builtInClientId={props.builtInClientId}
+      askStatus={props.askStatus}
+      onConnected={props.onConnected}
+    />
+  </Show>
+);
+
+/** Was gespeichert wird; bei Microsoft gibt es kein Passwortfeld, das Passwort bleibt leer */
+const mailboxBody = (host: string, port: string, form: FormData) => ({
+  host: host.trim(),
+  port: Number(port),
+  user: String(form.get("user") ?? "").trim(),
+  password: String(form.get("password") ?? ""),
+  folder: String(form.get("folder") ?? "").trim(),
+});
+
+/** Speichern, Testen und Entfernen des Postfachs */
+const MailboxActions = (props: {
+  saved: boolean;
+  saving: boolean;
+  testing: boolean;
+  onTest: () => void;
+  onRemoved: () => void;
+}) => (
+  <SettingsActions
+    saved={props.saved}
+    saving={props.saving}
+    testing={props.testing}
+    testLabel={m.mailbox_test()}
+    testingLabel={m.mailbox_testing()}
+    removeLabel={m.mailbox_remove()}
+    removeQuestion={m.mailbox_remove_question()}
+    onTest={props.onTest}
+    onRemove={api.deleteMailSettings}
+    onRemoved={props.onRemoved}
+  />
+);
+
+/**
+ * Server des Postfachs. Microsoft meldet sich nur mit „Mit Microsoft verbinden“ an, nie mit Passwort (#85); wer weg
+ * von Microsoft wechselt, beendet ein laufendes Verbinden (ein Tabwechsel dagegen bricht nichts ab).
+ */
+function createMailboxHost(initial: string, microsoftHost: () => string | undefined) {
+  const [host, setHost] = createSignal(initial);
+  // Abfragen des Stands gehören zu diesem Formular (auch für MicrosoftConnect)
+  const askStatus = createStatusAsker();
+  const isMicrosoft = (value: string) => value.trim().toLowerCase() === microsoftHost();
+  const microsoft = () => isMicrosoft(host());
+  // Zählt die Wechsel durch die Person; eine späte Antwort setzt den Anbieter nur zurück, wenn keiner dazwischen lag
+  let changes = 0;
+  const changeHost = (value: string) => {
+    changes += 1;
+    if (microsoft() && !isMicrosoft(value)) void api.cancelMicrosoft().catch(() => {});
+    setHost(value);
+  };
+  // Wartet „Mit Microsoft verbinden“ noch (zurück nach einem Tabwechsel), steht wieder Microsoft da
+  onSettled(() => {
+    const before = changes;
+    void askStatus().then((status) => {
+      const target = microsoftHost();
+      if (changes !== before) return;
+      if (status?.status === "pending" && target && !microsoft()) setHost(target);
+    });
+  });
+  return { host, changeHost, microsoft, askStatus };
+}
+
+/** „Verbindung testen“ mit dem Code des letzten Fehlers; `onFailed` lädt bei Microsoft neu */
+function createMailboxTest(setNotice: (text: string | null) => void, onFailed: () => void) {
+  const action = createAction();
+  // „microsoft_reconnect“ sagt der Alarm des Postfachs schon (#85)
+  const [code, setCode] = createSignal<string | undefined>();
+  const start = async () => {
+    setNotice(null);
+    setCode(undefined);
+    const ok = await action.run(async () => {
+      const { messages } = await api.testMail().catch((caught: unknown) => {
+        setCode((caught as { messageCode?: string }).messageCode);
+        throw caught;
+      });
+      setNotice(m.mailbox_ok({ count: messages }));
+    });
+    if (!ok) onFailed();
+  };
+  return { ...action, code, start };
+}
+
 const MailboxForm = (props: {
   saved: MailSettings | null;
   presets: Record<string, MailPreset>;
+  builtInClientId: boolean;
   onChanged: () => void;
 }) => {
-  const [host, setHost] = createSignal(props.saved?.host ?? "");
+  const { host, changeHost, microsoft, askStatus } = createMailboxHost(
+    props.saved?.host ?? "",
+    () => props.presets.microsoft?.host.toLowerCase(),
+  );
   const [port, setPort] = createSignal(String(props.saved?.port ?? 993));
   const [notice, setNotice] = createSignal<string | null>(null);
   const save = createAction();
-  const test = createAction();
+  // Bei Microsoft zeigt das Neuladen nach einem Fehler, ob die Verbindung nicht mehr gilt („erneut verbinden“)
+  const test = createMailboxTest(setNotice, () => props.saved?.microsoft && props.onChanged());
 
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
     setNotice(null);
     const form = new FormData(event.currentTarget as HTMLFormElement);
-    const ok = await save.run(() =>
-      api.saveMailSettings({
-        host: host().trim(),
-        port: Number(port()),
-        user: String(form.get("user") ?? "").trim(),
-        password: String(form.get("password") ?? ""),
-        folder: String(form.get("folder") ?? "").trim(),
-      }),
-    );
+    const ok = await save.run(() => api.saveMailSettings(mailboxBody(host(), port(), form)));
     if (ok) {
       setNotice(m.mailbox_saved());
       props.onChanged();
     }
   };
 
-  const testConnection = async () => {
-    setNotice(null);
-    await test.run(async () => {
-      const { messages } = await api.testMail();
-      setNotice(m.mailbox_ok({ count: messages }));
-    });
-  };
-
   return (
     <form class="flex flex-col gap-4" onSubmit={submit}>
-      <ErrorMessage text={save.error() ?? test.error()} />
+      {/* „Verbindung gilt nicht mehr“ sagt der Alarm darunter; kein zweiter roter Kasten, andere Fehler bleiben */}
+      <ErrorMessage
+        text={
+          save.error() ??
+          (test.code() === "microsoft_reconnect" && props.saved?.microsoft?.needsReconnect
+            ? null
+            : test.error())
+        }
+      />
       <StatusMessage text={notice()} />
       <Show when={!props.saved}>
         <p class="text-muted-foreground">{m.mailbox_none()}</p>
@@ -265,25 +362,35 @@ const MailboxForm = (props: {
         port={port()}
         label={m.mailbox_server()}
         portHint={m.mailbox_port_hint()}
-        onHost={setHost}
+        fixed={microsoft()}
+        onHost={changeHost}
         onPort={setPort}
       />
-      <MailboxCredentials saved={props.saved} />
-      <SettingsActions
-        saved={Boolean(props.saved)}
-        saving={save.running()}
-        testing={test.running()}
-        testLabel={m.mailbox_test()}
-        testingLabel={m.mailbox_testing()}
-        removeLabel={m.mailbox_remove()}
-        removeQuestion={m.mailbox_remove_question()}
-        onTest={testConnection}
-        onRemove={api.deleteMailSettings}
-        onRemoved={() => {
-          setNotice(null);
+      <MailboxLogin
+        microsoft={microsoft()}
+        saved={props.saved}
+        builtInClientId={props.builtInClientId}
+        askStatus={askStatus}
+        onConnected={(user) => {
+          // Der Fehler des letzten Tests gilt für die alte Verbindung
+          test.setError(null);
+          setNotice(m.microsoft_connected({ user }));
           props.onChanged();
         }}
       />
+      {/* Bei Microsoft gibt es erst nach dem Verbinden etwas zu speichern oder zu testen */}
+      <Show when={!microsoft() || props.saved?.microsoft}>
+        <MailboxActions
+          saved={Boolean(props.saved)}
+          saving={save.running()}
+          testing={test.running()}
+          onTest={test.start}
+          onRemoved={() => {
+            setNotice(null);
+            props.onChanged();
+          }}
+        />
+      </Show>
     </form>
   );
 };
