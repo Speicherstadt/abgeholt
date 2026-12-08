@@ -69,7 +69,11 @@ export async function retryDelivery(c: Ctx, id: string) {
     .where(eq(deliveries.id, id))
     .run();
   await processDueDeliveries(c);
-  return listDeliveries(c, {}).find((d) => d.id === id)!;
+  // Neu gelesen über Ziel und Rechnung (je Paar eine Zustellung), nicht aus den neuesten 100. Wurde sie währenddessen
+  // verworfen (Konto abgewählt oder gelöscht, Ziel gelöscht), gibt es sie nicht mehr: 404 statt einer leeren Antwort
+  const after = listDeliveries(c, { webhookId: row.webhookId, invoiceId: row.invoiceId })[0];
+  if (!after) throw new ServiceError(404, "delivery_not_found", "Zustellung nicht gefunden");
+  return after;
 }
 
 type Target = typeof webhooks.$inferSelect;

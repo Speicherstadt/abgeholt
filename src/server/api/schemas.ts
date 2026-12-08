@@ -236,7 +236,7 @@ const discardOpen = z
   .boolean()
   .optional()
   .describe(
-    "Bestätigt, dass wartende und gescheiterte Zustellungen von Rechnungen, die das Ziel nach der neuen Auswahl nicht mehr bekommt, verworfen werden. Ohne: 409 mit params.count, und nichts ändert sich",
+    "Bestätigt, dass wartende und gescheiterte Zustellungen von Rechnungen, die das Ziel nach der neuen Auswahl nicht mehr bekommt, verworfen werden. Ohne: 409 mit params.count (Anzahl) und params.withoutAccount (davon Zustellungen von Rechnungen ohne Konto), und nichts ändert sich",
   );
 export const WebhookUpdate = z
   .object({

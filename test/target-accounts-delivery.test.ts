@@ -100,6 +100,24 @@ describe("Zustellung nach dem Abwählen", () => {
   });
 });
 
+describe("Erneut versuchen", () => {
+  it("findet die Zustellung auch hinter den neuesten 100, damit „Jetzt senden“ bei vielen Zustellungen eine Antwort hat", async () => {
+    const hook = await service.createWebhook({ name: "Ziel", url: "https://ziel.example/upload" });
+    await Bun.write(`${options.dataDir}/x.pdf`, pdf("x"));
+    const sql = db.$client;
+    for (let i = 0; i <= 100; i++) {
+      sql.run(
+        `INSERT INTO invoices (id, recipe_id, invoice_id, date, kind, path, sha256, size) VALUES ('i${i}', 'beispiel', 'x-${i}', '2026-11-01', 'pdf', 'x.pdf', 'h', 1)`,
+      );
+      // Die älteste ist gescheitert, die 100 neueren sind zugestellt
+      sql.run(
+        `INSERT INTO deliveries (id, webhook_id, invoice_id, status, created_at) VALUES ('d${i}', '${hook.id}', 'i${i}', '${i === 0 ? "failed" : "sent"}', '2026-11-${String(1 + Math.floor(i / 10)).padStart(2, "0")}T00:00:${String(i % 60).padStart(2, "0")}.000Z')`,
+      );
+    }
+    await expect(service.retryDelivery("d0")).resolves.toMatchObject({ id: "d0" });
+  });
+});
+
 describe("Konto verschwindet während des Speicherns", () => {
   it("ein Konto, das zwischen Prüfung und Speichern gelöscht wird, gibt 400 statt eines Datenbankfehlers, damit die Person eine verständliche Meldung sieht", async () => {
     const a = await account("A", "a");

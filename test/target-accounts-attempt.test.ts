@@ -1,7 +1,7 @@
 /**
- * Nachprüfung 3 zu #64, Sicherheit: Wettläufe nach dem Umbau von deliveries.ts (Header und SMTP vor dem Neulesen der
- * Zustellung) und nach dem 404 in updateWebhook. Jeder Test schiebt einen zweiten Aufruf genau in die Lücke eines
- * await (Entschlüsseln), so wie eine zweite HTTP-Anfrage sie trifft.
+ * Konten je Ziel (#64), Wettläufe in der Vorbereitung eines Zustellversuchs und in updateWebhook: Jeder Test schiebt
+ * einen zweiten Aufruf in die Lücke eines await (Entschlüsseln), wie eine zweite HTTP-Anfrage sie trifft. Aus der
+ * Nachprüfung 3 übernommen.
  */
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -42,7 +42,7 @@ let trigger: string | null;
 let race: () => unknown;
 
 beforeEach(async () => {
-  const t = await testDir("pruef3-64-sicherheit");
+  const t = await testDir("target-accounts-attempt");
   dir = t.dir;
   cleanup = t.cleanup;
   clock = new Date("2026-12-01T10:00:00Z");

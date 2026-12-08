@@ -105,6 +105,7 @@ describe("REST: Konten je Ziel", () => {
     const spec = (await call("GET", "/openapi.json")).json;
     expect(Object.keys(spec.paths)).toContain("/webhooks/{id}/accounts/{accountId}");
     expect(JSON.stringify(spec.components.schemas.WebhookUpdate)).toContain("discardOpen");
+    expect(JSON.stringify(spec.components.schemas.WebhookUpdate)).toContain("withoutAccount");
     expect(JSON.stringify(spec.components.schemas.Webhook)).toContain("accounts");
   });
 });

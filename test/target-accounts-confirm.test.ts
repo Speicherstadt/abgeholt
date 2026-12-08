@@ -1,8 +1,6 @@
 /**
- * Nachprüfung 3 zu #64 (TDD, Gegenprobe): Die Rückfrage nennt, wie viele der wegfallenden Zustellungen von Rechnungen
- * ohne Konto sind (service/target-accounts.ts, saveSelection, withoutAccount). Gezählt werden darf nur, was genau diese
- * Änderung an diesem Ziel wegnimmt. Fehlte die Einschränkung auf die wegfallenden Zustellungen, blieben alle
- * vorhandenen Tests grün, weil sie nur ein Ziel haben. Absicherung: auf dem geprüften Stand grün.
+ * Konten je Ziel (#64), Rückfrage: Die Zahl der Rechnungen ohne Konto (withoutAccount) zählt nur, was genau diese
+ * Änderung an diesem Ziel wegnimmt, nicht Zugestelltes und nicht andere Ziele. Aus der Nachprüfung 3 (Absicherung).
  */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { defineApiRecipe } from "../src/recipe/contract.ts";
@@ -35,7 +33,7 @@ let cleanup: () => Promise<void>;
 let answer: (url: string) => number;
 
 beforeEach(async () => {
-  const t = await testDir("pruef3-64-tdd-rueckfrage");
+  const t = await testDir("target-accounts-confirm");
   cleanup = t.cleanup;
   answer = () => 201;
   db = openDb(`${t.dir}/abgeholt.db`);
@@ -59,8 +57,8 @@ afterEach(async () => {
 const account = (name: string, token: string) =>
   service.createAccount({ recipeId: "beispiel", name, secrets: { token } });
 
-describe("Nachprüfung 3 #64: Rückfrage nennt Rechnungen ohne Konto", () => {
-  it("Absicherung: die Zahl der Rechnungen ohne Konto in der Rückfrage zählt nur die wegfallenden Zustellungen dieses Ziels, sonst nennt sie mehr, als verworfen wird", async () => {
+describe("Rückfrage nennt Rechnungen ohne Konto", () => {
+  it("die Zahl der Rechnungen ohne Konto in der Rückfrage zählt nur die wegfallenden Zustellungen dieses Ziels, damit sie nicht mehr nennt, als verworfen wird", async () => {
     const a = await account("A", "a");
     const b = await account("B", "b");
     const c = await account("C", "c");

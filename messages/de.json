@@ -293,7 +293,7 @@
   "submit_done": "Eingereicht. Nach dem Review kommt das Rezept mit einem Release zu allen.",
   "submit_retry": "Noch einmal",
   "smtp_title": "Versand per E-Mail",
-  "smtp_intro": "Für Ziele der Art E-Mail: Abgeholt schickt die Rechnungen als Anhang einer Mail über diesen Zugang (SMTP). Benutzer und Passwort liegen verschlüsselt in der Datenbank und erscheinen nie wieder.",
+  "smtp_intro": "Für Ziele der Art E-Mail: Abgeholt schickt jede Rechnung, die ein E-Mail-Ziel bekommt, als Anhang einer eigenen Mail über diesen Zugang (SMTP). Benutzer und Passwort liegen verschlüsselt in der Datenbank und erscheinen nie wieder.",
   "smtp_none": "Noch kein Zugang zum Senden hinterlegt.",
   "smtp_source": "Zugang",
   "smtp_source_mailbox": "Wie das Postfach für Einmalcodes",
@@ -475,8 +475,8 @@
       "declarations": ["input count", "local countPlural = count: plural"],
       "selectors": ["countPlural"],
       "match": {
-        "countPlural=one": "Davon eine von einer Rechnung ohne Konto (ihr Konto wurde gelöscht).",
-        "countPlural=other": "Davon {count} von Rechnungen ohne Konto (ihr Konto wurde gelöscht)."
+        "countPlural=one": "Eine der verworfenen Zustellungen gehört zu einer Rechnung ohne Konto (ihr Konto wurde gelöscht).",
+        "countPlural=other": "{count} der verworfenen Zustellungen gehören zu Rechnungen ohne Konto (ihr Konto wurde gelöscht)."
       }
     }
   ]

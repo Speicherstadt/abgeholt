@@ -189,7 +189,9 @@ describe("Konten je Ziel in der Oberfläche (#64)", () => {
     await page.getByRole("checkbox", { name: head, exact: true }).click();
     const dialog = page.getByRole("dialog");
     await expect.poll(() => dialog.textContent()).toContain("3 Zustellungen");
-    expect(await dialog.textContent()).toContain("Davon eine von einer Rechnung ohne Konto");
+    expect(await dialog.textContent()).toContain(
+      "Eine der verworfenen Zustellungen gehört zu einer Rechnung ohne Konto",
+    );
     await dialog.getByRole("button", { name: "Abbrechen" }).click();
     expect(await selectionOf(hook.id)).toBe("all");
     expect(deliveryStatuses(hook.id)).toEqual(["failed", "pending", "pending", "sent"]);

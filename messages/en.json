@@ -293,7 +293,7 @@
   "submit_done": "Submitted. After review, the recipe reaches everyone with a release.",
   "submit_retry": "Try again",
   "smtp_title": "Sending by e-mail",
-  "smtp_intro": "For e-mail destinations: Abgeholt sends the invoices as attachments through this account (SMTP). User and password are stored encrypted in the database and are never shown again.",
+  "smtp_intro": "For e-mail destinations: Abgeholt sends each invoice an e-mail destination gets as the attachment of its own e-mail through this account (SMTP). User and password are stored encrypted in the database and are never shown again.",
   "smtp_none": "No account for sending yet.",
   "smtp_source": "Account",
   "smtp_source_mailbox": "Same as the mailbox for one-time codes",
@@ -475,8 +475,8 @@
       "declarations": ["input count", "local countPlural = count: plural"],
       "selectors": ["countPlural"],
       "match": {
-        "countPlural=one": "Of these, one is for an invoice without an account (its account was deleted).",
-        "countPlural=other": "Of these, {count} are for invoices without an account (their account was deleted)."
+        "countPlural=one": "One of the discarded deliveries belongs to an invoice without an account (its account was deleted).",
+        "countPlural=other": "{count} of the discarded deliveries belong to invoices without an account (their account was deleted)."
       }
     }
   ]

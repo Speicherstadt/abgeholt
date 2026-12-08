@@ -1,8 +1,6 @@
 /**
- * Nachprüfung 3 zu #64 (TDD, Gegenprobe): Der Fix zu N2 (service/deliveries.ts, prepareAttempt vor stillDue) gilt auch
- * für E-Mail-Ziele: Dort liegt das await beim Lesen des SMTP-Zugangs (Entschlüsseln). Der vorhandene Test in
- * target-accounts-race.test.ts prüft nur Webhooks; wurde der SMTP-Zugang erst nach stillDue gelesen, blieb alles
- * grün. Absicherung: auf dem geprüften Stand grün.
+ * Konten je Ziel (#64), E-Mail-Ziele: Wird eine Zustellung verworfen, während der SMTP-Zugang gelesen wird, geht die
+ * Mail nicht raus (prepareAttempt vor stillDue in service/deliveries.ts). Aus der Nachprüfung 3 (Absicherung).
  */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { defineApiRecipe } from "../src/recipe/contract.ts";
@@ -36,7 +34,7 @@ let cleanup: () => Promise<void>;
 let clock: Date;
 
 beforeEach(async () => {
-  const t = await testDir("pruef3-64-tdd-email");
+  const t = await testDir("target-accounts-email");
   cleanup = t.cleanup;
   clock = new Date("2026-12-01T10:00:00Z");
   db = openDb(`${t.dir}/abgeholt.db`);
@@ -48,9 +46,9 @@ afterEach(async () => {
   await cleanup();
 });
 
-describe("Nachprüfung 3 #64: Verwerfen während des Lesens des SMTP-Zugangs", () => {
-  it("Absicherung: eine Mail, deren Zustellung verworfen wird, während der SMTP-Zugang entschlüsselt wird, geht nicht raus, sonst wird Verworfenes per E-Mail doch zugestellt", async () => {
-    const t = await testDir("pruef3-64-tdd-email-cipher");
+describe("Verwerfen während des Lesens des SMTP-Zugangs", () => {
+  it("eine Mail, deren Zustellung verworfen wird, während der SMTP-Zugang entschlüsselt wird, geht nicht raus, damit Verworfenes nicht doch per E-Mail zugestellt wird", async () => {
+    const t = await testDir("target-accounts-email-cipher");
     const real = await loadCipher(t.dir);
     await t.cleanup();
     let armed = false;
