@@ -10,6 +10,7 @@ import {
   json,
   TargetTemplate,
   Webhook,
+  WebhookAccountSet,
   WebhookCreate,
   WebhookUpdate,
 } from "./schemas.ts";
@@ -38,8 +39,25 @@ const patchWebhooksId = createRoute({
   method: "patch",
   path: "/webhooks/{id}",
   tags: ["Forwarding"],
-  summary: "Ziel ändern (leere Header-Werte bleiben unverändert; die Art bleibt)",
+  summary:
+    "Ziel ändern (leere Header-Werte bleiben unverändert; die Art bleibt). Fallen durch eine neue Auswahl der Konten offene Zustellungen weg, braucht es discardOpen, sonst 409",
   request: { params: idParam, ...body(WebhookUpdate) },
+  responses: { 200: json(Webhook), ...errors },
+});
+
+const putWebhooksIdAccountsAccountId = createRoute({
+  method: "put",
+  path: "/webhooks/{id}/accounts/{accountId}",
+  tags: ["Forwarding"],
+  summary:
+    "Ein Konto an einem Ziel an- oder abhaken: aus „all“ abgewählt bleiben die übrigen Konten ausgewählt, sind alle einzeln angehakt, wird daraus „all“",
+  request: {
+    params: z.object({
+      id: z.string().openapi({ param: { name: "id", in: "path" } }),
+      accountId: z.string().openapi({ param: { name: "accountId", in: "path" } }),
+    }),
+    ...body(WebhookAccountSet),
+  },
   responses: { 200: json(Webhook), ...errors },
 });
 
@@ -56,7 +74,7 @@ const postWebhooksIdSendExisting = createRoute({
   method: "post",
   path: "/webhooks/{id}/send-existing",
   tags: ["Forwarding"],
-  summary: "Alle schon abgeholten Rechnungen an dieses Ziel schicken",
+  summary: "Alle schon abgeholten Rechnungen der ausgewählten Konten an dieses Ziel schicken",
   request: { params: idParam },
   responses: { 202: json(z.object({ queued: z.number().int() }), "Eingereiht"), ...errors },
 });
@@ -115,6 +133,10 @@ export function registerWebhooks(api: OpenAPIHono, service: Service) {
   api.openapi(patchWebhooksId, async (c) =>
     c.json(await service.updateWebhook(c.req.valid("param").id, c.req.valid("json")), 200),
   );
+  api.openapi(putWebhooksIdAccountsAccountId, async (c) => {
+    const { id, accountId } = c.req.valid("param");
+    return c.json(await service.setWebhookAccount(id, accountId, c.req.valid("json")), 200);
+  });
   api.openapi(deleteWebhooksId, (c) => {
     service.deleteWebhook(c.req.valid("param").id);
     return c.body(null, 204);

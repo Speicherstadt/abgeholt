@@ -109,7 +109,7 @@
   "field_parameters": "Parameters",
   "parameters_hint": "One form field per line, “name=value”.",
   "enabled": "Enabled",
-  "enabled_hint": "On: every new invoice goes to this destination. Off: the destination stays saved but gets nothing; send invoices from that time with “Send existing” after switching it back on.",
+  "enabled_hint": "On: every new invoice of the selected accounts goes to this destination. Off: the destination stays saved but gets nothing; send invoices from that time with “Send existing” after switching it back on.",
   "placeholders": "Placeholders",
   "placeholder_recipe": "Recipe ID, e.g. amazon-de",
   "placeholder_recipe_name": "Name of the recipe, e.g. Amazon.de",
@@ -168,16 +168,16 @@
   "show_more": "Show {count} more",
   "download_number": "Download invoice {number}",
   "forwarding_title": "Forwarding",
-  "forwarding_intro": "Abgeholt sends every new invoice to your destinations on its own, for example to your bookkeeping, to an archive or by e-mail to your tax advisor. If that fails, it keeps trying for up to a day.",
+  "forwarding_intro": "Abgeholt sends every new invoice on its own to the destinations that get its account, for example to your bookkeeping, to an archive or by e-mail to your tax advisor. If that fails, it keeps trying for up to a day.",
   "other_target": "Other destination (webhook)",
   "target_add": "Add destination",
-  "other_target_text": "Sends every invoice as a file to the address of another app; you fill in all fields yourself.",
-  "email_target_text": "Sends every invoice as its own e-mail with attachment to one address.",
+  "other_target_text": "Sends every invoice of the selected accounts as a file to the address of another app; you fill in all fields yourself.",
+  "email_target_text": "Sends every invoice of the selected accounts as its own e-mail with attachment to one address.",
   "template_connect": "Connect {name}",
   "template_destination": "Invoices and token go to this address:",
   "template_fields_error": "Please fill in all fields, without angle brackets; an address starts with https://.",
   "targets_title": "Destinations",
-  "target_intro": "Sends every invoice as a file to the address (URL) of another app: as a form with the file (multipart/form-data) via POST, like the webhook action of Paperless-ngx.",
+  "target_intro": "Sends every invoice of the selected accounts as a file to the address (URL) of another app: as a form with the file (multipart/form-data) via POST, like the webhook action of Paperless-ngx.",
   "target_delete_title": "Delete destination",
   "accepted_at": "accepted {time}",
   "connect": "Connect",
@@ -293,7 +293,7 @@
   "submit_done": "Submitted. After review, the recipe reaches everyone with a release.",
   "submit_retry": "Try again",
   "smtp_title": "Sending by e-mail",
-  "smtp_intro": "For e-mail destinations: Abgeholt sends each invoice as an attachment through this account (SMTP). User and password are stored encrypted in the database and are never shown again.",
+  "smtp_intro": "For e-mail destinations: Abgeholt sends each invoice an e-mail destination gets as the attachment of its own e-mail through this account (SMTP). User and password are stored encrypted in the database and are never shown again.",
   "smtp_none": "No account for sending yet.",
   "smtp_source": "Account",
   "smtp_source_mailbox": "Same as the mailbox for one-time codes",
@@ -316,7 +316,7 @@
   "smtp_remove": "Remove account",
   "smtp_remove_question": "Abgeholt forgets the server, user and password for sending. Deliveries to e-mail destinations are then retried for up to a day and fail after that.",
   "email_target_add": "Add e-mail target",
-  "email_target_intro": "Abgeholt sends each invoice as its own e-mail with the file attached to this address, for example to your accounting app's receipt address or to your tax advisor.",
+  "email_target_intro": "Abgeholt sends each invoice of the selected accounts as its own e-mail with the file attached to this address, for example to your accounting app's receipt address or to your tax advisor.",
   "email_smtp_missing": "The account for sending is still missing.",
   "email_smtp_setup": "Set up sending",
   "email_to": "Recipient",
@@ -426,6 +426,78 @@
       "match": {
         "kind=email": "Does not apply to an e-mail destination: {fields}",
         "kind=*": "Does not apply to a webhook: {fields}"
+      }
+    }
+  ],
+  "target_kind_webhook": "Webhook",
+  "target_accounts_legend_all": "ticked at the top: all accounts, including future ones",
+  "target_accounts_legend_some": "dash: some accounts only",
+  "target_accounts_legend_none": "empty: no account",
+  "target_accounts_all": "all",
+  "target_accounts_all_for": "All accounts to “{target}”",
+  "target_account_for": "“{account}” to “{target}”",
+  "target_accounts_receives": "Destination receives",
+  "target_accounts_all_accounts": "all accounts",
+  "target_accounts_count": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": { "countPlural=one": "1 account", "countPlural=other": "{count} accounts" }
+    }
+  ],
+  "target_accounts_none": "no account",
+  "target_accounts_none_selected": "No account selected",
+  "target_accounts_goes_to": "Goes to",
+  "target_accounts_mobile_all": "All accounts to this destination",
+  "target_accounts_some": "some",
+  "target_accounts_discard_title": "Discard open deliveries?",
+  "target_accounts_discard_question": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "One delivery to “{target}” is still waiting or has failed. It will be discarded and the invoice no longer goes to this destination; delivered invoices stay.",
+        "countPlural=other": "{count} deliveries to “{target}” are still waiting or have failed. They will be discarded and the invoices no longer go to this destination; delivered invoices stay."
+      }
+    }
+  ],
+  "target_accounts_discard_confirm": "Discard",
+  "target_accounts_field": "Accounts",
+  "target_accounts_field_all": "All accounts, including future ones",
+  "target_accounts_field_hint": "The destination receives the invoices of these accounts. You can change this later in the account list.",
+  "target_accounts_required": "Select at least one account or “all”.",
+  "target_accounts_no_accounts": "No accounts yet. With “all”, the destination also receives the invoices of accounts you add later.",
+  "target_accounts_label": "Accounts: {accounts}",
+  "target_accounts_change": "change in Accounts",
+  "error_target_account_duplicate": "Account given twice: {id}",
+  "error_target_account_unknown": "Unknown account: {id}",
+  "error_target_discards_open_deliveries": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "One waiting or failed delivery would be discarded",
+        "countPlural=other": "{count} waiting or failed deliveries would be discarded"
+      }
+    }
+  ],
+  "target_accounts_discard_without_account": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "One of the deliveries to be discarded belongs to an invoice without an account (its account was deleted).",
+        "countPlural=other": "{count} of the deliveries to be discarded belong to invoices without an account (their account was deleted)."
+      }
+    }
+  ],
+  "target_accounts_discard_without_account_all": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "It belongs to an invoice without an account (its account was deleted).",
+        "countPlural=other": "All of them belong to invoices without an account (their account was deleted)."
       }
     }
   ],

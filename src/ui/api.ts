@@ -118,6 +118,11 @@ export const api = {
   createWebhook: (body: unknown) => call<Webhook>("POST", "/webhooks", body),
   updateWebhook: (id: string, body: unknown) => call<Webhook>("PATCH", `/webhooks/${id}`, body),
   deleteWebhook: (id: string) => call<void>("DELETE", `/webhooks/${id}`),
+  setWebhookAccount: (
+    id: string,
+    accountId: string,
+    body: { selected: boolean; discardOpen?: boolean },
+  ) => call<Webhook>("PUT", `/webhooks/${id}/accounts/${accountId}`, body),
   countExisting: (id: string) => call<{ count: number }>("GET", `/webhooks/${id}/send-existing`),
   sendExisting: (id: string) => call<{ queued: number }>("POST", `/webhooks/${id}/send-existing`),
   mailSettings: () =>

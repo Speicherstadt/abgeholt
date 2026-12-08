@@ -137,6 +137,7 @@ const sampleWebhooks = (): DemoState["webhooks"] =>
       id: t.id,
       kind: "webhook",
       headerNames: Object.keys(headers),
+      accounts: "all",
       createdAt: daysAgo(40),
     };
   });

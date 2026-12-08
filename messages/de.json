@@ -109,7 +109,7 @@
   "field_parameters": "Parameter",
   "parameters_hint": "Eine Zeile je Formularfeld, „name=wert“.",
   "enabled": "Eingeschaltet",
-  "enabled_hint": "An: Jede neue Rechnung geht an dieses Ziel. Aus: Das Ziel bleibt gespeichert, bekommt aber nichts; Rechnungen aus dieser Zeit schickst du nach dem Einschalten mit „Vorhandene senden“.",
+  "enabled_hint": "An: Jede neue Rechnung der ausgewählten Konten geht an dieses Ziel. Aus: Das Ziel bleibt gespeichert, bekommt aber nichts; Rechnungen aus dieser Zeit schickst du nach dem Einschalten mit „Vorhandene senden“.",
   "placeholders": "Platzhalter",
   "placeholder_recipe": "Rezept-ID, z. B. amazon-de",
   "placeholder_recipe_name": "Name des Rezepts, z. B. Amazon.de",
@@ -168,16 +168,16 @@
   "show_more": "{count} weitere anzeigen",
   "download_number": "Rechnung {number} herunterladen",
   "forwarding_title": "Weitergabe",
-  "forwarding_intro": "Jede neue Rechnung schickt Abgeholt von selbst an deine Ziele, etwa in deine Buchhaltung, in ein Archiv oder per E-Mail an deine Steuerberatung. Klappt das nicht, versucht es Abgeholt bis zu einen Tag lang erneut.",
+  "forwarding_intro": "Jede neue Rechnung schickt Abgeholt von selbst an die Ziele, die ihr Konto bekommen, etwa in deine Buchhaltung, in ein Archiv oder per E-Mail an deine Steuerberatung. Klappt das nicht, versucht es Abgeholt bis zu einen Tag lang erneut.",
   "other_target": "Anderes Ziel (Webhook)",
   "target_add": "Ziel hinzufügen",
-  "other_target_text": "Schickt jede Rechnung als Datei an die Adresse einer anderen App; alle Felder selbst ausfüllen.",
-  "email_target_text": "Schickt jede Rechnung als eigene Mail mit Anhang an eine Adresse.",
+  "other_target_text": "Schickt jede Rechnung der ausgewählten Konten als Datei an die Adresse einer anderen App; alle Felder selbst ausfüllen.",
+  "email_target_text": "Schickt jede Rechnung der ausgewählten Konten als eigene Mail mit Anhang an eine Adresse.",
   "template_connect": "{name} anbinden",
   "template_destination": "Rechnungen und Token gehen an diese Adresse:",
   "template_fields_error": "Bitte alle Felder ausfüllen, ohne spitze Klammern; eine Adresse beginnt mit https://.",
   "targets_title": "Ziele",
-  "target_intro": "Schickt jede Rechnung als Datei an die Adresse (URL) einer anderen App: als Formular mit der Datei (multipart/form-data) per POST, wie die Webhook-Aktion von Paperless-ngx.",
+  "target_intro": "Schickt jede Rechnung der ausgewählten Konten als Datei an die Adresse (URL) einer anderen App: als Formular mit der Datei (multipart/form-data) per POST, wie die Webhook-Aktion von Paperless-ngx.",
   "target_delete_title": "Ziel löschen",
   "accepted_at": "angenommen {time}",
   "connect": "Anbinden",
@@ -293,7 +293,7 @@
   "submit_done": "Eingereicht. Nach dem Review kommt das Rezept mit einem Release zu allen.",
   "submit_retry": "Noch einmal",
   "smtp_title": "Versand per E-Mail",
-  "smtp_intro": "Für Ziele der Art E-Mail: Abgeholt schickt jede Rechnung als Anhang einer Mail über diesen Zugang (SMTP). Benutzer und Passwort liegen verschlüsselt in der Datenbank und erscheinen nie wieder.",
+  "smtp_intro": "Für Ziele der Art E-Mail: Abgeholt schickt jede Rechnung, die ein E-Mail-Ziel bekommt, als Anhang einer eigenen Mail über diesen Zugang (SMTP). Benutzer und Passwort liegen verschlüsselt in der Datenbank und erscheinen nie wieder.",
   "smtp_none": "Noch kein Zugang zum Senden hinterlegt.",
   "smtp_source": "Zugang",
   "smtp_source_mailbox": "Wie das Postfach für Einmalcodes",
@@ -316,7 +316,7 @@
   "smtp_remove": "Zugang entfernen",
   "smtp_remove_question": "Abgeholt vergisst Server, Benutzer und Passwort zum Senden. Zustellungen an E-Mail-Ziele versucht Abgeholt dann noch bis zu einen Tag lang erneut, danach gelten sie als gescheitert.",
   "email_target_add": "E-Mail-Ziel anlegen",
-  "email_target_intro": "Abgeholt schickt jede Rechnung als eigene Mail mit der Datei im Anhang an diese Adresse, etwa an die Belegadresse deiner Buchhaltung oder an deine Steuerberatung.",
+  "email_target_intro": "Abgeholt schickt jede Rechnung der ausgewählten Konten als eigene Mail mit der Datei im Anhang an diese Adresse, etwa an die Belegadresse deiner Buchhaltung oder an deine Steuerberatung.",
   "email_smtp_missing": "Zum Senden fehlt noch der Zugang.",
   "email_smtp_setup": "Versand einrichten",
   "email_to": "Empfänger",
@@ -426,6 +426,78 @@
       "match": {
         "kind=email": "Gilt nicht für ein E-Mail-Ziel: {fields}",
         "kind=*": "Gilt nicht für ein Webhook: {fields}"
+      }
+    }
+  ],
+  "target_kind_webhook": "Webhook",
+  "target_accounts_legend_all": "oben angehakt: alle Konten, auch künftige",
+  "target_accounts_legend_some": "Strich: nur einige Konten",
+  "target_accounts_legend_none": "leer: kein Konto",
+  "target_accounts_all": "alle",
+  "target_accounts_all_for": "Alle Konten an „{target}“",
+  "target_account_for": "„{account}“ an „{target}“",
+  "target_accounts_receives": "Ziel bekommt",
+  "target_accounts_all_accounts": "alle Konten",
+  "target_accounts_count": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": { "countPlural=one": "1 Konto", "countPlural=other": "{count} Konten" }
+    }
+  ],
+  "target_accounts_none": "kein Konto",
+  "target_accounts_none_selected": "Kein Konto ausgewählt",
+  "target_accounts_goes_to": "Geht an",
+  "target_accounts_mobile_all": "Alle Konten an dieses Ziel",
+  "target_accounts_some": "einige",
+  "target_accounts_discard_title": "Offene Zustellungen verwerfen?",
+  "target_accounts_discard_question": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Eine Zustellung an „{target}“ wartet noch oder ist gescheitert. Sie wird verworfen, die Rechnung geht nicht mehr an dieses Ziel; Zugestelltes bleibt.",
+        "countPlural=other": "{count} Zustellungen an „{target}“ warten noch oder sind gescheitert. Sie werden verworfen, die Rechnungen gehen nicht mehr an dieses Ziel; Zugestelltes bleibt."
+      }
+    }
+  ],
+  "target_accounts_discard_confirm": "Verwerfen",
+  "target_accounts_field": "Konten",
+  "target_accounts_field_all": "Alle Konten, auch künftige",
+  "target_accounts_field_hint": "Das Ziel bekommt die Rechnungen dieser Konten. Ändern kannst du das später in der Kontenliste.",
+  "target_accounts_required": "Wähle mindestens ein Konto oder „alle“.",
+  "target_accounts_no_accounts": "Noch keine Konten. Mit „alle“ bekommt das Ziel auch die Rechnungen von Konten, die du später anlegst.",
+  "target_accounts_label": "Konten: {accounts}",
+  "target_accounts_change": "in Konten ändern",
+  "error_target_account_duplicate": "Konto doppelt angegeben: {id}",
+  "error_target_account_unknown": "Unbekanntes Konto: {id}",
+  "error_target_discards_open_deliveries": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Eine wartende oder gescheiterte Zustellung würde verworfen",
+        "countPlural=other": "{count} wartende oder gescheiterte Zustellungen würden verworfen"
+      }
+    }
+  ],
+  "target_accounts_discard_without_account": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Eine der Zustellungen, die verworfen würden, gehört zu einer Rechnung ohne Konto (ihr Konto wurde gelöscht).",
+        "countPlural=other": "{count} der Zustellungen, die verworfen würden, gehören zu Rechnungen ohne Konto (ihr Konto wurde gelöscht)."
+      }
+    }
+  ],
+  "target_accounts_discard_without_account_all": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Sie gehört zu einer Rechnung ohne Konto (ihr Konto wurde gelöscht).",
+        "countPlural=other": "Alle gehören zu Rechnungen ohne Konto (ihr Konto wurde gelöscht)."
       }
     }
   ],

@@ -1,0 +1,29 @@
+/** Felder eines Ziels der Demo aus einem Aufruf, mit den Prüfungen des Servers in kurz (aus api.ts gezogen). */
+import { type Body, DemoError } from "./route.ts";
+
+/** Ein Ziel anlegen oder ändern; die Art bleibt beim Ändern */
+export function targetData(kind: "webhook" | "email", b: Body) {
+  const common = { name: String(b.name), enabled: b.enabled !== false };
+  if (kind === "email") {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(b.to)))
+      throw new DemoError("Empfänger ist keine E-Mail-Adresse");
+    return {
+      ...common,
+      kind,
+      to: String(b.to),
+      subject: String(b.subject),
+      text: String(b.text ?? ""),
+      from: String(b.from ?? ""),
+    };
+  }
+  if (!/^https?:\/\//.test(String(b.url)))
+    throw new DemoError("Die URL muss mit http:// oder https:// beginnen");
+  return {
+    ...common,
+    kind,
+    url: String(b.url),
+    headerNames: Object.keys((b.headers ?? {}) as object),
+    fileField: String(b.fileField),
+    params: (b.params ?? {}) as Record<string, string>,
+  };
+}

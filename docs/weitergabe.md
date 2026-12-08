@@ -4,19 +4,52 @@ description: Forward invoices via file webhook or e-mail – from templates for 
 
 # Forwarding
 
-For every new invoice, Abgeholt sends the file to every enabled destination: a `multipart/form-data` POST, or an
-[e-mail](#per-e-mail) with the file attached. **Forwarding › Add destination** lists every way to add one:
+For every new invoice, Abgeholt sends the file to every enabled destination that gets the invoice's
+[account](#konten-je-ziel): a `multipart/form-data` POST, or an [e-mail](#per-e-mail) with the file attached. **Forwarding › Add destination** lists every way to add one:
 
 - the [templates](#vorlagen): [Belegt](#an-belegt), [Haben](#an-haben) and [Lexware Office](#an-lexware-office);
 - **Other destination (webhook)** for any app with an upload interface, such as Paperless-ngx, with all
   [fields](#ein-ziel-anlegen);
 - **E-mail**, one e-mail per invoice to an address, for example the sevDesk [Autobox](#an-sevdesk).
 
-![Forwarding in Abgeholt: destinations and the deliveries with state and last response](assets/screenshots/weitergabe-hell.png#only-light)
+![Forwarding in Abgeholt: destinations with the accounts each one gets and the deliveries with state and last response](assets/screenshots/weitergabe-hell.png#only-light)
 ![Forwarding in Abgeholt, dark theme](assets/screenshots/weitergabe-dunkel.png#only-dark)
 
-**Send existing** sends all invoices fetched so far to a new destination. For an e-mail destination it first asks
-with the number of e-mails.
+**Send existing** sends all invoices fetched so far from the destination's accounts to it. For an e-mail destination
+it first asks with the number of e-mails.
+
+## Which accounts a destination gets { #konten-je-ziel }
+
+Each destination gets either **all accounts**, including accounts you add later, or only the accounts ticked for it.
+Adding a destination asks for the accounts, with **All accounts, including future ones** ticked; without a tick it
+can't be saved. Afterwards you change the choice in the account list, not in the destination's dialog, which only
+shows it.
+
+Under **Accounts**, every destination has its own column behind **Last fetch**, with a tick per account; a click saves
+right away. The tick at the top of a column has three states:
+
+| Top tick | Meaning | A click |
+|---|---|---|
+| ticked | all accounts, including future ones | unticks all accounts |
+| dash | some accounts; new accounts aren't added | ticks all accounts |
+| empty | no account: the destination gets nothing | ticks all accounts |
+
+Unticking one account from “all” gives the dash: the other accounts stay ticked, future ones no longer come along
+(with only one account, it gives an empty tick).
+Ticking every account one by one gives the full tick again. The row **Destination receives** at the bottom shows “all
+accounts”, the number of accounts or “no account”. On a phone, every account shows **Goes to** with a tick per
+destination, and **All accounts to this destination** stands once above the list.
+
+- **Unticking an account**, one by one or with the tick at the top, discards the deliveries of its invoices to this
+  destination that are still waiting or failed. If there are any, Abgeholt first asks with their number; cancelling
+  changes nothing. Delivered ones stay in the list. Ticking an account never asks.
+- **Leaving “all accounts”** also discards the waiting and failed deliveries of invoices without an account (their
+  account was deleted); they count in the number, and the question says how many of them have no account.
+- **A deleted account** drops out of every choice, and its waiting and failed deliveries to destinations without all
+  accounts are discarded. If it was the only one, the destination shows “No account selected” and gets nothing. Its
+  invoices stay in Abgeholt without an account and go only to destinations with all accounts.
+- **Under Forwarding**, each destination shows its accounts: “all accounts”, their names or “No account selected”.
+- Destinations from before this choice get all accounts and behave as before.
 
 ## From a template { #vorlagen }
 
@@ -83,7 +116,8 @@ Under **Add destination › Other destination (webhook)**:
 
 ## By e-mail { #per-e-mail }
 
-Under **Add destination › E-mail** Abgeholt sends every invoice as its own e-mail to one address, the file attached:
+Under **Add destination › E-mail** Abgeholt sends every invoice of the selected accounts as its own e-mail to one
+address, the file attached:
 
 | Field | Meaning |
 |---|---|

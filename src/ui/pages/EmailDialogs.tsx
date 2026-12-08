@@ -10,6 +10,7 @@ import { Input } from "../components/input.tsx";
 import { Textarea } from "../components/textarea.tsx";
 import { m } from "../paraglide/messages.js";
 import { ConfirmDialog, createAction, ErrorMessage } from "./Shared.tsx";
+import { AccountsSummary, createAccountsField } from "./TargetAccounts.tsx";
 import { EnabledField, PlaceholderList } from "./WebhookDialogs.tsx";
 
 /** Hinweis, solange kein Zugang zum Senden eingerichtet ist, mit Link in die Einstellungen */
@@ -86,6 +87,7 @@ export const EmailTargetForm = (props: {
   const save = createAction();
   const [confirmDelete, setConfirmDelete] = createSignal(false);
   const t = () => props.target;
+  const accounts = createAccountsField();
 
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
@@ -99,11 +101,12 @@ export const EmailTargetForm = (props: {
       enabled: form.get("enabled") === "on",
     };
     const target = t();
-    const ok = await save.run(() =>
-      target
-        ? api.updateWebhook(target.id, fields)
-        : api.createWebhook({ kind: "email", ...fields }),
-    );
+    const selection = accounts.selection();
+    const ok = await save.run(async () => {
+      if (target) return api.updateWebhook(target.id, fields);
+      if (selection === null) throw new Error(m.target_accounts_required());
+      return api.createWebhook({ kind: "email", ...fields, accounts: selection });
+    });
     if (ok) props.onDone();
   };
 
@@ -126,7 +129,11 @@ export const EmailTargetForm = (props: {
           <Button variant="outline" onClick={props.onDone}>
             {m.cancel()}
           </Button>
-          <Button type="submit" form="email-form" disabled={save.running()}>
+          <Button
+            type="submit"
+            form="email-form"
+            disabled={save.running() || (!t() && accounts.selection() === null)}
+          >
             {m.save()}
           </Button>
         </>
@@ -139,6 +146,9 @@ export const EmailTargetForm = (props: {
         <SmtpMissing />
         <ErrorMessage text={save.error()} />
         <EmailFields target={t()} />
+        <Show when={t()} fallback={<accounts.Field />}>
+          {(target) => <AccountsSummary selection={target().accounts} />}
+        </Show>
         <PlaceholderList placeholders={props.placeholders} />
       </form>
       <Show when={confirmDelete() && t()}>

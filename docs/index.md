@@ -52,8 +52,8 @@ account needs you, it notifies you on the desktop.
 [Signing in](anmelden.md)
 </div>
 <div class="showcase-shot" markdown>
-![Accounts in Abgeholt: Amazon, Cloudflare, GitHub, mobile contract and eBay with sign-in, last fetch and the next step](assets/screenshots/konten-hell.png#only-light){ width="1280" height="800" loading="lazy" }
-![Accounts in Abgeholt: Amazon, Cloudflare, GitHub, mobile contract and eBay with sign-in, last fetch and the next step](assets/screenshots/konten-dunkel.png#only-dark){ width="1280" height="800" loading="lazy" }
+![Accounts in Abgeholt: Amazon, Cloudflare, GitHub, mobile contract and eBay with sign-in, last fetch, the next step and a tick per destination](assets/screenshots/konten-hell.png#only-light){ width="1280" height="800" loading="lazy" }
+![Accounts in Abgeholt: Amazon, Cloudflare, GitHub, mobile contract and eBay with sign-in, last fetch, the next step and a tick per destination](assets/screenshots/konten-dunkel.png#only-dark){ width="1280" height="800" loading="lazy" }
 </div>
 </div>
 
@@ -99,15 +99,15 @@ agent, the same every month.
 
 ## Straight to the archive and the books { #direkt-ins-archiv-und-in-die-buchhaltung }
 
-Every new invoice goes to your destinations as a file: audit-proof into the document archive [Belegt](https://belegt.store/)
+Every new invoice goes as a file to the destinations you chose for its account: audit-proof into the document archive [Belegt](https://belegt.store/)
 and as a receipt into the bookkeeping app [Haben](https://haben.app/) or Lexware Office, each with a ready-made
 template, by e-mail, or to any other service that accepts files. If a delivery fails, Abgeholt tries again later.
 
 [Forwarding](weitergabe.md)
 </div>
 <div class="showcase-shot" markdown>
-![Forwarding in Abgeholt: destinations Belegt and Haben and the deliveries with state and last response](assets/screenshots/weitergabe-hell.png#only-light){ width="1280" height="800" loading="lazy" }
-![Forwarding in Abgeholt: destinations Belegt and Haben and the deliveries with state and last response](assets/screenshots/weitergabe-dunkel.png#only-dark){ width="1280" height="800" loading="lazy" }
+![Forwarding in Abgeholt: destinations Belegt and Haben with the accounts each one gets and the deliveries with state and last response](assets/screenshots/weitergabe-hell.png#only-light){ width="1280" height="800" loading="lazy" }
+![Forwarding in Abgeholt: destinations Belegt and Haben with the accounts each one gets and the deliveries with state and last response](assets/screenshots/weitergabe-dunkel.png#only-dark){ width="1280" height="800" loading="lazy" }
 </div>
 </div>
 

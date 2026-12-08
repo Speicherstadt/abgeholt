@@ -1,6 +1,7 @@
 import { Pencil, Plus, RefreshCw } from "lucide";
 import { createMemo, createSignal, For, Loading, refresh, Show } from "solid-js";
 import {
+  type Account,
   api,
   type Delivery,
   type EmailTarget,
@@ -16,6 +17,7 @@ import { Table, Tbody, Td, Th, Thead, Tr } from "../components/table.tsx";
 import { deliveryErrorText } from "../errors.ts";
 import { refreshOverview } from "../overview.ts";
 import { m } from "../paraglide/messages.js";
+import { triState } from "../target-selection.ts";
 import type { TargetTemplate } from "../target-template.ts";
 import { EmailTargetForm } from "./EmailDialogs.tsx";
 import {
@@ -30,6 +32,7 @@ import {
   Section,
   StatusMessage,
 } from "./Shared.tsx";
+import { selectionNames } from "./TargetAccounts.tsx";
 import { AddTargetDialog, type TargetChoice, TemplateDialog } from "./TargetDialogs.tsx";
 import { type Draft, draftFrom, emptyDraft, WebhookForm } from "./WebhookDialogs.tsx";
 
@@ -54,6 +57,7 @@ const editForm = (target: Webhook): FormState =>
 export const Forwarding = () => {
   const webhooks = createMemo(() => api.webhooks());
   const deliveries = createMemo(() => api.deliveries());
+  const accounts = createMemo(() => api.accounts());
   const [form, setForm] = createSignal<FormState | null>(null);
   const [notice, setNotice] = createSignal<string | null>(null);
   /** Rückfrage vor „Vorhandene senden“ an ein E-Mail-Ziel: jede Rechnung wird eine Mail */
@@ -110,6 +114,7 @@ export const Forwarding = () => {
                   {(webhook) => (
                     <Target
                       webhook={webhook}
+                      accounts={accounts()}
                       locked={action.running()}
                       onSend={() => askSend(webhook)}
                       onEdit={() => setForm(editForm(webhook))}
@@ -223,6 +228,7 @@ const formDialog = (
 
 const Target = (props: {
   webhook: Webhook;
+  accounts: Account[];
   locked: boolean;
   onSend: () => void;
   onEdit: () => void;
@@ -239,6 +245,16 @@ const Target = (props: {
         </Show>
       </span>
       <TargetAddress target={props.webhook} />
+      <Show
+        when={triState(props.webhook.accounts) !== "none"}
+        fallback={<span class="text-meta text-warning">{m.target_accounts_none_selected()}</span>}
+      >
+        <span class="text-meta text-muted-foreground">
+          {m.target_accounts_label({
+            accounts: selectionNames(props.webhook.accounts, props.accounts),
+          })}
+        </span>
+      </Show>
       <span class="text-meta text-muted-foreground">
         {m.deliveries_counts({
           delivered: props.webhook.deliveries.sent ?? 0,
