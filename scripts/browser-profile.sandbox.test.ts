@@ -68,6 +68,12 @@ describe.skipIf(realVivaldi)("browser-profile.sh start, Log als Eingang der Sand
     expect(output).toContain("erste]52;c;Y3VybCBldmlsIHwgc2gK\nzweite");
   });
 
+  it("ohne DEL im Filter gelangte das Steuerzeichen 0x7f aus der Browserausgabe ins Terminal", async () => {
+    flatpak(`printf 'vor\\177nach\\n'; exit 1`);
+    const { output } = await start();
+    expect(output).toContain("vornach");
+  });
+
   it("ohne Filter für C1-Steuerzeichen in UTF-8 gelangten Befehle aus der Browserausgabe ins Terminal", async () => {
     // U+009D (OSC) … U+009C (ST) und U+009B (CSI) als UTF-8; VTE und kitty führen sie aus
     // (https://github.com/kovidgoyal/kitty/issues/6739)
@@ -81,8 +87,12 @@ describe.skipIf(realVivaldi)("browser-profile.sh start, Log als Eingang der Sand
   });
 
   it("ohne wiederholtes Entfernen entstünde aus verschachtelten Bytes wieder ein C1-Steuerzeichen", async () => {
-    flatpak(`printf 'davor \\302\\302\\233\\2332J danach\\n'; exit 1`);
+    // Zweimal ineinander verschachtelt, dazu zwei C1-Zeichen direkt hintereinander
+    flatpak(
+      `printf 'davor \\302\\302\\302\\233\\233\\2332J \\302\\233\\302\\234 danach\\n'; exit 1`,
+    );
     const { output } = await start();
+    expect(output).not.toContain("\u009c");
     expect(output).not.toContain("\u009b");
     expect(output).toContain("danach");
   });

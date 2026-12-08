@@ -107,8 +107,13 @@ describe.skipIf(realVivaldi)("browser-profile.sh start", () => {
     expect((await start()).code).toBe(1);
     await pause(300);
 
-    // Wie Chrome, wenn dasselbe Profil schon offen ist: übergibt und endet ohne Fehler
-    fake("vivaldi", `echo "Opening in existing browser session."; ${realSleep} 0.3`);
+    // Wie Chrome, wenn dasselbe Profil schon offen ist: übergibt und endet ohne Fehler. Das Skript
+    // wartet echt, bis die Zeile im Log steht; sonst wären unter Last alle Runden vorher vorbei
+    fake("sleep", `[ -e "$ROOT/said" ] || exec ${realSleep} 0.1`);
+    fake(
+      "vivaldi",
+      `echo "Opening in existing browser session."; : >"$ROOT/said"; ${realSleep} 0.3`,
+    );
     const { code, output } = await start({ port: "9232" });
     expect(code).toBe(1);
     expect(output).toContain("Opening in existing browser session.");
@@ -159,6 +164,14 @@ describe.skipIf(realVivaldi)("browser-profile.sh start", () => {
     expect(mode(folder)).toBe(0o700);
   });
 
+  it("ohne Prüfung auf ein leeres Log stünde nach einem stummen Abbruch eine Überschrift ohne Ausgabe da", async () => {
+    fake("vivaldi", "exit 3");
+    const { code, output } = await start();
+    expect(code).toBe(1);
+    expect(output).toContain("Exit-Code 3");
+    expect(output).not.toContain("Ausgabe des Browsers");
+  });
+
   it("ohne Begrenzung auf die letzten 20 Zeilen würde die ganze Ausgabe ins Terminal gehen", async () => {
     fake("vivaldi", 'i=1; while [ $i -le 30 ]; do echo "Zeile $i."; i=$((i + 1)); done; exit 1');
     const { output } = await start();
@@ -172,6 +185,10 @@ describe.skipIf(realVivaldi)("browser-profile.sh start", () => {
     fake("setsid", 'exec "$@"');
     fake("vivaldi", 'echo x >>"$ROOT/starts"; exit 0');
     expect((await start()).code).toBe(1);
+    // Unter Last läuft der Browser erst nach dem Ende des Skripts; ohne exec folgt der zweite Start
+    // kurz darauf
+    for (let i = 0; i < 100 && !existsSync(join(root, "starts")); i++) await pause(100);
+    await pause(500);
     expect(read("starts")).toBe("x");
   });
 
