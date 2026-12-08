@@ -33,3 +33,18 @@ describe("Platzhalter", () => {
     expect(unknownPlaceholders("{{recipe}} {{doc_id}} {{ foo }}")).toEqual(["doc_id", "foo"]);
   });
 });
+
+describe("Platzhalter nur aus der Liste (#104)", () => {
+  it("meldet Namen aus Object.prototype als unbekannt, damit {{constructor}} nicht als Platzhalter durchgeht", () => {
+    expect(unknownPlaceholders("{{constructor}} {{__proto__}}")).toEqual([
+      "constructor",
+      "__proto__",
+    ]);
+  });
+
+  it("lässt {{constructor}} beim Ersetzen stehen, statt Quelltext des Prototyps einzusetzen", () => {
+    expect(render("a{{constructor}}b{{__proto__}}c", values)).toBe(
+      "a{{constructor}}b{{__proto__}}c",
+    );
+  });
+});

@@ -20,7 +20,7 @@ const pattern = /\{\{\s*([a-z_]+)\s*\}\}/g;
 export function unknownPlaceholders(text: string): string[] {
   return [...text.matchAll(pattern)]
     .map((m) => m[1] ?? "")
-    .filter((name) => !(name in placeholders));
+    .filter((name) => !Object.hasOwn(placeholders, name));
 }
 
 export function render(
@@ -29,6 +29,6 @@ export function render(
   encode: (value: string) => string = (v) => v,
 ): string {
   return text.replace(pattern, (whole, name: string) =>
-    name in values ? encode(values[name as keyof PlaceholderValues]) : whole,
+    Object.hasOwn(values, name) ? encode(values[name as keyof PlaceholderValues]) : whole,
   );
 }
