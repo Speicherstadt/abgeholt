@@ -1,0 +1,184 @@
+/**
+ * Xentra: die Rechnungen, die Xentra an das eigene Konto stellt, aus Abrechnung (`/billing`), Reiter „Rechnungen“.
+ * Beim Öffnen des Reiters lädt die Seite die Liste über `api.myxentra.com/functions/v1/chargebee-invoices`
+ * (Rechnungen zum Abo und zu Versicherungen, Gutschriften); das Rezept liest diese Antwort mit. Das PDF gibt es wie
+ * beim Knopf „PDF herunterladen“ über `chargebee-invoice-download`, das eine befristete Adresse bei Chargebee nennt.
+ *
+ * Nur lesen: Außer dem Reiter „Rechnungen“ klickt das Rezept nichts an. Die Positionen einer Rechnung können Namen
+ * von Gästen enthalten; das Rezept liest sie nicht aus (nicht in Titel, Protokoll oder Fehlermeldungen).
+ */
+import type { Page, Response } from "playwright";
+import type { InvoiceRef } from "../../../src/recipe/contract.ts";
+import { defineBrowserRecipe } from "../../../src/recipe/contract.ts";
+
+const APP = "https://app.myxentra.com";
+const BILLING = `${APP}/billing`;
+const API = "https://api.myxentra.com/functions/v1";
+/** Reiter „Rechnungen“, unabhängig von der Sprache, die im Xentra-Konto eingestellt ist */
+const INVOICE_TAB = '[role="tab"][id$="-trigger-invoices"]';
+
+/** Eintrag der Liste, nur die Felder, die das Rezept braucht */
+interface XentraDocument {
+  id: string;
+  /** Zeitpunkt nach ISO 8601 */
+  date: string;
+  /** Betrag in Euro (nicht Cent), auch bei Gutschriften positiv */
+  total?: number;
+  currency?: string;
+  /** Status aus Chargebee, etwa „paid“, „payment_due“, „voided“ */
+  status?: string;
+}
+
+interface XentraList {
+  success?: boolean;
+  subscriptionInvoices?: XentraDocument[];
+  insuranceInvoices?: XentraDocument[];
+  creditNotes?: XentraDocument[];
+}
+
+type DocumentKind = "invoice" | "insurance" | "creditNote";
+
+/** Was `chargebee-invoice-download` bekommt */
+type DownloadBody = { invoiceId: string } | { creditNoteId: string };
+
+const TITLES: Record<DocumentKind, string> = {
+  invoice: "Xentra Rechnung",
+  insurance: "Xentra Versicherung",
+  creditNote: "Xentra Gutschrift",
+};
+
+/** Storniert oder noch nicht festgeschrieben: kein Beleg */
+const NO_DOCUMENT = new Set(["voided", "pending"]);
+
+/**
+ * Anmeldedaten, mit denen die Seite die Liste geholt hat, je Tab: Der Download braucht dieselben. Sie bleiben im
+ * Speicher und gehören nicht in `InvoiceRef.data`.
+ */
+const apiHeaders = new WeakMap<Page, Record<string, string>>();
+
+/** Tag in deutscher Zeit, wie ihn die Seite zeigt; unlesbar: leer (die App meldet das Datum dann als ungültig) */
+function isoDay(timestamp: string): string {
+  const time = new Date(timestamp);
+  if (Number.isNaN(time.getTime())) return "";
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin" }).format(time);
+}
+
+/** Eintrag der Liste → Rechnung für Abgeholt; ohne Kennung, storniert oder vorläufig null */
+function toInvoiceRef(document: XentraDocument, kind: DocumentKind): InvoiceRef | null {
+  const number = String(document.id ?? "");
+  if (!number || NO_DOCUMENT.has(document.status ?? "")) return null;
+  const isCredit = kind === "creditNote";
+  const cents = typeof document.total === "number" ? Math.round(document.total * 100) : undefined;
+  return {
+    // Gutschriften zählt Chargebee eigens: Vorsatz, damit sich die Kennungen nicht treffen
+    id: isCredit ? `gutschrift-${number}` : number,
+    date: isoDay(document.date),
+    total: cents !== undefined && isCredit ? -cents : cents,
+    currency: (document.currency || "EUR").toUpperCase(),
+    title: `${TITLES[kind]} ${number}`,
+    data: (isCredit ? { creditNoteId: number } : { invoiceId: number }) satisfies DownloadBody,
+  };
+}
+
+/**
+ * Öffnet die Abrechnung. false: Xentra leitet auf die Anmeldung um (das tut die Seite erst nach dem Laden, deshalb
+ * auf das eine oder das andere warten). Weder noch ist ein Fehler.
+ */
+export async function openBilling(page: Page, waitMs = 30_000): Promise<boolean> {
+  await page.goto(BILLING);
+  const onLogin = () => new URL(page.url()).pathname.startsWith("/auth");
+  await Promise.race([
+    page.locator(INVOICE_TAB).waitFor({ timeout: waitMs }),
+    page.waitForURL((url) => url.pathname.startsWith("/auth"), { timeout: waitMs }),
+  ]).catch(() => {});
+  if (onLogin()) return false;
+  if (await page.locator(INVOICE_TAB).isVisible()) return true;
+  throw new Error(
+    "Die Abrechnung zeigt keinen Reiter „Rechnungen“ (Unterkonto ohne Zugriff oder Seite geändert)",
+  );
+}
+
+/** Öffnet den Reiter „Rechnungen“ und liest die Liste mit, die die Seite dafür lädt */
+async function readList(page: Page, waitMs = 30_000): Promise<XentraList> {
+  const isList = (r: Response) =>
+    r.url() === `${API}/chargebee-invoices` && r.request().method() === "POST";
+  // Vor dem Öffnen warten, falls die Seite die Liste einmal schon beim Laden holt
+  const waiting = page.waitForResponse(isList, { timeout: waitMs * 2 }).catch(() => null);
+  if (!(await openBilling(page, waitMs))) {
+    throw new Error("Sitzung abgelaufen: bitte neu anmelden");
+  }
+  await page.locator(INVOICE_TAB).click();
+  const response = await waiting;
+  if (!response) throw new Error("Xentra hat die Rechnungsliste nicht geladen");
+  const list = (await response.json().catch(() => null)) as XentraList | null;
+  if (!response.ok() || !list?.success || !Array.isArray(list.subscriptionInvoices)) {
+    throw new Error(`Xentra liefert die Rechnungsliste nicht (HTTP ${response.status()})`);
+  }
+  const { authorization, apikey } = await response.request().allHeaders();
+  if (!authorization || !apikey) throw new Error("Anmeldedaten für den PDF-Abruf nicht gefunden");
+  apiHeaders.set(page, { authorization, apikey });
+  return list;
+}
+
+/** Ersetzt die Meldung eines Fehlers: Die von Playwright kann Adresse und Anmeldedaten nennen */
+function quiet<T>(promise: Promise<T>, message: string): Promise<T> {
+  return promise.catch(() => {
+    throw new Error(message);
+  });
+}
+
+export default defineBrowserRecipe({
+  id: "xentra-de",
+  name: "Xentra",
+  version: "1.0.0",
+  loginUrl: `${APP}/auth/login`,
+  hosts: [
+    "app.myxentra.com",
+    "api.myxentra.com",
+    "cb-prod-eu-c1-downloads.s3.eu-central-1.amazonaws.com",
+  ],
+
+  async isLoggedIn({ page }) {
+    return openBilling(page);
+  },
+
+  async listInvoices({ page, step, log }, { since }) {
+    const list = await step("Rechnungsliste lesen", () => readList(page));
+    const entries: [DocumentKind, XentraDocument[]][] = [
+      ["invoice", list.subscriptionInvoices ?? []],
+      ["insurance", list.insuranceInvoices ?? []],
+      ["creditNote", list.creditNotes ?? []],
+    ];
+    const all = entries.flatMap(([kind, documents]) => documents.map((d) => toInvoiceRef(d, kind)));
+    const invoices = all.filter((i) => i !== null).filter((i) => !i.date || i.date >= since);
+    const skipped = all.filter((i) => i === null).length;
+    const [billed, insurance, credits] = entries.map(([, documents]) => documents.length);
+    log(
+      `In Xentra: ${billed} Rechnungen, ${insurance} zu Versicherungen, ${credits} Gutschriften; ${skipped} davon storniert oder vorläufig`,
+    );
+    return invoices;
+  },
+
+  async download({ page, context, step, fetchFile }, invoice) {
+    return step("PDF herunterladen", async () => {
+      const headers = apiHeaders.get(page);
+      if (!headers) throw new Error("Anmeldedaten für den PDF-Abruf fehlen");
+      const response = await quiet(
+        context.request.post(`${API}/chargebee-invoice-download`, {
+          headers,
+          data: invoice.data as DownloadBody,
+        }),
+        "Xentra ist für den PDF-Abruf nicht erreichbar",
+      );
+      const answer = (await response.json().catch(() => null)) as { downloadUrl?: string } | null;
+      const url = answer?.downloadUrl;
+      if (!response.ok() || !url?.startsWith("https://")) {
+        throw new Error(`Xentra nennt keine Adresse für das PDF (HTTP ${response.status()})`);
+      }
+      const file = await quiet(fetchFile(url), "Das PDF ließ sich nicht laden");
+      if (file.status !== 200)
+        throw new Error(`Das PDF ließ sich nicht laden (HTTP ${file.status})`);
+      return { bytes: file.bytes, filename: `xentra-${invoice.id}.pdf` };
+    });
+  },
+});
