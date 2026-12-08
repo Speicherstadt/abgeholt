@@ -105,6 +105,27 @@ describe("Frage nach dem ersten Abruf in der Oberfläche (#84)", () => {
     expect(await app.service.listDeliveries({})).toHaveLength(4);
   });
 
+  it("die Kontozeile zeigt den Fokus nach einer Antwort mit der Tastatur sichtbar, damit man sieht, wo man steht", async () => {
+    await heldAccount("Telekom", 1);
+    await app.service.createWebhook({ name: "Steuerberatung", url: "https://stb.example/upload" });
+    const page = await open();
+    const send = page.getByRole("button", { name: "Senden", exact: true });
+    await send.focus();
+    await page.keyboard.press("Enter");
+    await expect.poll(() => send.count(), POLL).toBe(0);
+    const ring = await page.evaluate(() => {
+      const el = document.activeElement as HTMLElement;
+      const style = getComputedStyle(el);
+      return {
+        tag: el.tagName,
+        visible: el.matches(":focus-visible"),
+        style: style.outlineStyle,
+        width: style.outlineWidth,
+      };
+    });
+    expect(ring).toEqual({ tag: "LI", visible: true, style: "solid", width: "2px" });
+  });
+
   it("nach „Nicht senden, nur künftige“ steht der Fokus auf der Zeile und die Live-Region sagt, dass künftige Rechnungen rausgehen, damit die Antwort nicht stumm verschwindet", async () => {
     await heldAccount("Vodafone", 1);
     await app.service.createWebhook({ name: "Steuerberatung", url: "https://stb.example/upload" });

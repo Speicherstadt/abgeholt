@@ -72,7 +72,7 @@ const AccountRow = (props: {
     <li
       id={accountRowId(a().id)}
       tabindex={-1}
-      class="grid gap-x-6 gap-y-2 px-4 py-3 outline-none md:col-span-full md:grid-cols-subgrid md:items-center"
+      class="grid gap-x-6 gap-y-2 px-4 py-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground md:col-span-full md:grid-cols-subgrid md:items-center"
     >
       <div class="flex min-w-0 flex-col md:sticky md:start-0 md:z-[1] md:-ms-4 md:self-stretch md:justify-center md:bg-background md:ps-4">
         <span class="truncate font-medium">{a().name}</span>
