@@ -7,7 +7,6 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
-  statSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -97,10 +96,9 @@ beforeEach(() => {
     "mkdir",
     "mktemp",
     "perl",
-    "sh",
+    "rm",
     "sleep",
     "tail",
-    "wc",
   ]) {
     symlinkSync(which(tool), join(bin, tool));
   }
@@ -128,7 +126,7 @@ describe.skipIf(realVivaldi)("browser-profile.sh start", () => {
   });
 
   it("startet mit setsid wie bisher, nativ", async () => {
-    fake("setsid", 'echo "$*" >>"$ROOT/setsid"; exec "$@"');
+    fake("setsid", 'echo "$*" >"$ROOT/setsid"; exec "$@"');
     fake("vivaldi", workingBrowser);
     expect((await start()).code).toBe(0);
     expect(read("setsid")).toContain(
@@ -191,14 +189,19 @@ describe.skipIf(realVivaldi)("browser-profile.sh start", () => {
     expect(output).not.toContain("Zeile vom laufenden Browser");
   });
 
-  it("hält das Log eines laufenden Browsers klein", async () => {
-    // Der Wächter prüft sonst nur einmal je Minute
-    fake("sleep", `exec ${realSleep} 0.1`);
-    fake("vivaldi", `perl -e 'print "x" x 2000000'; ${workingBrowser}`);
+  const logs = () => readdirSync(root).filter((file) => file.startsWith("abgeholt-browser."));
+
+  it("lässt nach einem erfolgreichen Start kein Log liegen", async () => {
+    fake("vivaldi", `echo "Zeile beim Start"; ${workingBrowser}`);
     expect((await start()).code).toBe(0);
-    const logs = readdirSync(root).filter((file) => file.startsWith("abgeholt-browser."));
-    expect(logs).toHaveLength(1);
-    await expect.poll(() => statSync(join(root, logs[0] as string)).size).toBeLessThan(1_048_576);
+    expect(logs()).toEqual([]);
+  });
+
+  it("behält nach einem Fehlstart das Log und nennt seinen Pfad", async () => {
+    fake("vivaldi", "echo kaputt >&2; exit 5");
+    const { output } = await start();
+    expect(logs()).toHaveLength(1);
+    expect(output).toContain(join(root, logs()[0] as string));
   });
 });
 
@@ -269,8 +272,7 @@ describe.skipIf(realVivaldi)("browser-profile.sh start (Review #94)", () => {
   );
 
   it("ohne setsid vor Flatpak liefe der Flatpak-Browser in der Terminal-Sitzung", async () => {
-    // Nur der erste Aufruf zählt: das ist der Start des Browsers
-    fake("setsid", '[ -e "$ROOT/setsid" ] || echo "$*" >"$ROOT/setsid"; exec "$@"');
+    fake("setsid", 'echo "$*" >"$ROOT/setsid"; exec "$@"');
     flatpak(workingBrowser);
     expect((await start()).code).toBe(0);
     expect(read("setsid")).toMatch(/^flatpak run --branch=stable com\.vivaldi\.Vivaldi /);

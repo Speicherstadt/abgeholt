@@ -100,14 +100,6 @@ detached() {
   exec perl -MPOSIX -e 'POSIX::setsid(); exec { $ARGV[0] } @ARGV or die "$ARGV[0]: $!\n"' -- "$@"
 }
 
-# Chromium schreibt, solange es läuft. Dieser Wächter leert das Log über 1 MiB, bis weder der
-# gestartete Prozess noch der Port mehr da ist; weil mit >> angehängt wird, entstehen keine Lücken.
-cap_log() {
-  detached sh -c 'while sleep 60; kill -0 "$1" 2>/dev/null || curl -sf "$2" >/dev/null 2>&1; do
-    [ "$(wc -c <"$3")" -le 1048576 ] || : >"$3"
-  done' sh "$pid" "http://127.0.0.1:$port/json/version" "$log" </dev/null >/dev/null 2>&1 &
-}
-
 case $cmd in
   detect) detect ;;
   status)
@@ -130,8 +122,8 @@ case $cmd in
     # zweiter Start träfe das Log des laufenden Browsers.
     log=$(mktemp "${TMPDIR:-/tmp}/abgeholt-browser.XXXXXX")
     case $kind in
-      flatpak) detached flatpak run --branch=stable "$exe" "$@" </dev/null >>"$log" 2>&1 & ;;
-      *) detached "$exe" "$@" </dev/null >>"$log" 2>&1 & ;;
+      flatpak) detached flatpak run --branch=stable "$exe" "$@" </dev/null >"$log" 2>&1 & ;;
+      *) detached "$exe" "$@" </dev/null >"$log" 2>&1 & ;;
     esac
     pid=$!
     status=0
@@ -140,7 +132,7 @@ case $cmd in
       if alive; then
         echo "$browser mit Profil $profile"
         echo "CDP: http://127.0.0.1:$port"
-        cap_log
+        rm -f "$log" # nur für Fehlstarts gebraucht; sonst wüchse es, solange der Browser läuft
         exit 0
       fi
       # Nach einem Fehler hilft Warten nicht; ohne Fehler kann ein Starter weitergereicht haben
@@ -154,7 +146,6 @@ case $cmd in
     if [ "$status" -ne 0 ]; then
       echo "Browser ließ sich nicht starten (Exit-Code $status)" >&2
     else
-      cap_log # er kann noch laufen
       echo "Browser hat Port $port nicht geöffnet (läuft dasselbe Profil schon ohne Debug-Port?)" >&2
     fi
     if [ -s "$log" ]; then
