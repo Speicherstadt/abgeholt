@@ -108,7 +108,7 @@ export async function loadOrders(
 export default defineBrowserRecipe({
   id: "temu-de",
   name: "Temu",
-  version: "1.0.2",
+  version: "1.0.3",
   loginUrl: "https://www.temu.com/login.html",
 
   async isLoggedIn({ page }) {
