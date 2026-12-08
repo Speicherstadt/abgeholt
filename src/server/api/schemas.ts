@@ -148,6 +148,12 @@ export const Invoice = z
   .openapi("Invoice");
 
 const stringMap = z.record(z.string().min(1).max(200), z.string().max(2000));
+/** Welche Konten ein Ziel bekommt (#64) */
+const accountSelection = z
+  .union([z.literal("all"), z.array(z.string().min(1).max(100)).max(1000)])
+  .describe(
+    "„all“: Rechnungen aller Konten, auch künftiger und solcher ohne Konto. Sonst die Kennungen der Konten, deren Rechnungen das Ziel bekommt; eine leere Liste heißt nichts. Eine Liste bleibt eine Liste, auch wenn sie jedes Konto nennt",
+  );
 const targetCommon = {
   id: z.string(),
   name: z.string(),
@@ -158,6 +164,7 @@ const targetCommon = {
     .string()
     .nullable()
     .describe("Kennung der Ziel-Vorlage, aus der das Ziel entstand; nur zur Auskunft"),
+  accounts: accountSelection,
 };
 /** Ziel der Weitergabe: Datei-Webhook oder E-Mail an eine Adresse (Feld `kind`) */
 export const Webhook = z
@@ -193,7 +200,15 @@ const emailFields = {
   text: z.string().max(5000).optional(),
   from: z.string().max(320).optional(),
 };
-const createCommon = { name: z.string().min(1).max(100), enabled: z.boolean().optional() };
+const createCommon = {
+  name: z.string().min(1).max(100),
+  enabled: z.boolean().optional(),
+  accounts: accountSelection
+    .optional()
+    .describe(
+      "Konten, deren Rechnungen das Ziel bekommt; ohne Angabe „all“. Unbekannte oder doppelte Kennungen: 400",
+    ),
+};
 /** Nur beim Anlegen: aus welcher Ziel-Vorlage das Ziel entstand (GET /target-templates) */
 const fromTemplate = {
   template: z.string().max(100).optional().describe("Kennung einer Ziel-Vorlage gleicher Art"),
@@ -217,11 +232,25 @@ export const WebhookCreate = z
   ])
   .openapi("WebhookCreate");
 /** Die Art bleibt; Felder der anderen Art lehnt der Dienst ab */
+const discardOpen = z
+  .boolean()
+  .optional()
+  .describe(
+    "Bestätigt, dass wartende und gescheiterte Zustellungen von Rechnungen, die das Ziel nach der neuen Auswahl nicht mehr bekommt, verworfen werden. Ohne: 409 mit params.count, und nichts ändert sich",
+  );
 export const WebhookUpdate = z
-  .object({ ...createCommon, ...webhookFields, ...emailFields })
+  .object({ ...createCommon, ...webhookFields, ...emailFields, discardOpen })
   .partial()
   .strict()
   .openapi("WebhookUpdate");
+/** Ein Konto an einem Ziel an- oder abhaken */
+export const WebhookAccountSet = z
+  .object({
+    selected: z.boolean().describe("true: das Ziel bekommt die Rechnungen dieses Kontos"),
+    discardOpen,
+  })
+  .strict()
+  .openapi("WebhookAccountSet");
 
 const localized = z.object({ de: z.string(), en: z.string() });
 /** Ziel-Vorlage aus targets/<id>/target.json; enthält nie Zugangsdaten, nur die Felder, die man eingibt */

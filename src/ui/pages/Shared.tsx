@@ -61,8 +61,15 @@ export const Section = (props: { title: string; action?: JSX.Element; children: 
 );
 
 /** Umrandete Fläche für Listen und Formulare */
-export const Panel = (props: { children: JSX.Element; class?: string }) => (
-  <div class={`rounded-lg border border-border bg-background ${props.class ?? ""}`}>
+export const Panel = (props: {
+  children: JSX.Element;
+  class?: string;
+  style?: JSX.CSSProperties;
+}) => (
+  <div
+    class={`rounded-lg border border-border bg-background ${props.class ?? ""}`}
+    style={props.style}
+  >
     {props.children}
   </div>
 );

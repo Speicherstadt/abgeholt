@@ -8,6 +8,13 @@ import { type DemoState, daysAgo, initialState, recipes, targetTemplates } from 
 import { samplePdf } from "./pdf.ts";
 import { type Body, DemoError, type Route } from "./route.ts";
 import { resetSettings, settingsRoutes } from "./settings.ts";
+import {
+  discardOutside,
+  receivesAccount,
+  selectionFrom,
+  toggledSelection,
+} from "./target-accounts.ts";
+import { targetData } from "./target-data.ts";
 
 let state: DemoState = initialState();
 let codeAsked = false;
@@ -190,17 +197,23 @@ function deliver(d: DemoState["deliveries"][number]) {
   );
 }
 
+/** Rechnungen der ausgewählten Konten, die noch nicht an das Ziel gingen */
+function existingFor(webhookId: string) {
+  const selection = state.webhooks.find((w) => w.id === webhookId)?.accounts ?? "all";
+  return state.invoices.filter(
+    (i) =>
+      receivesAccount(selection, i.accountId) &&
+      !state.deliveries.some((d) => d.webhookId === webhookId && d.invoiceId === i.id),
+  );
+}
+
 function countExisting(webhookId: string) {
-  const count = state.invoices.filter(
-    (i) => !state.deliveries.some((d) => d.webhookId === webhookId && d.invoiceId === i.id),
-  ).length;
-  return { count };
+  return { count: existingFor(webhookId).length };
 }
 
 function sendExisting(webhookId: string) {
   let queued = 0;
-  for (const i of state.invoices) {
-    if (state.deliveries.some((d) => d.webhookId === webhookId && d.invoiceId === i.id)) continue;
+  for (const i of existingFor(webhookId)) {
     const d = {
       id: `zustellung-${crypto.randomUUID()}`,
       webhookId,
@@ -255,6 +268,11 @@ const routes: Route[] = [
   ["POST", /^\/webhooks$/, (_, b) => saveWebhook(null, b)],
   ["PATCH", /^\/webhooks\/([^/]+)$/, (m, b) => saveWebhook(m[1] ?? "", b)],
   ["DELETE", /^\/webhooks\/([^/]+)$/, (m) => deleteWebhook(m[1] ?? "")],
+  [
+    "PUT",
+    /^\/webhooks\/([^/]+)\/accounts\/([^/]+)$/,
+    (m, b) => setWebhookAccount(m[1] ?? "", { ...b, accountId: m[2] }),
+  ],
   ["GET", /^\/webhooks\/([^/]+)\/send-existing$/, (m) => countExisting(m[1] ?? "")],
   ["POST", /^\/webhooks\/([^/]+)\/send-existing$/, (m) => sendExisting(m[1] ?? "")],
   ["GET", /^\/deliveries/, () => ({ data: [...state.deliveries].reverse().map(delivery) })],
@@ -280,6 +298,10 @@ function createAccount(b: Body) {
 
 function deleteAccount(id: string) {
   state.accounts = state.accounts.filter((a) => a.id !== id);
+  // Wie on delete cascade: das Konto fällt aus jeder Auswahl
+  for (const w of state.webhooks)
+    if (w.accounts !== "all") w.accounts = w.accounts.filter((a) => a !== id);
+  for (const i of state.invoices) if (i.accountId === id) i.accountId = null;
 }
 
 function updateAccount(id: string, b: Body) {
@@ -289,39 +311,19 @@ function updateAccount(id: string, b: Body) {
   return account(id);
 }
 
-/** Ein Ziel anlegen oder ändern; die Art bleibt beim Ändern */
-function targetData(kind: "webhook" | "email", b: Body) {
-  const common = { name: String(b.name), enabled: b.enabled !== false };
-  if (kind === "email") {
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(b.to)))
-      throw new DemoError("Empfänger ist keine E-Mail-Adresse");
-    return {
-      ...common,
-      kind,
-      to: String(b.to),
-      subject: String(b.subject),
-      text: String(b.text ?? ""),
-      from: String(b.from ?? ""),
-    };
-  }
-  if (!/^https?:\/\//.test(String(b.url)))
-    throw new DemoError("Die URL muss mit http:// oder https:// beginnen");
-  return {
-    ...common,
-    kind,
-    url: String(b.url),
-    headerNames: Object.keys((b.headers ?? {}) as object),
-    fileField: String(b.fileField),
-    params: (b.params ?? {}) as Record<string, string>,
-  };
-}
-
 function saveWebhook(id: string | null, b: Body) {
   const index = state.webhooks.findIndex((w) => w.id === id);
   const existing = state.webhooks[index];
+  const accounts = selectionFrom(state, b.accounts);
   if (existing) {
-    const merged = { ...existing, ...b } as Body;
-    state.webhooks[index] = { ...existing, ...targetData(existing.kind, merged) } as DemoTarget;
+    const { accounts: _, discardOpen, ...rest } = b;
+    if (accounts !== undefined) discardOutside(state, existing.id, accounts, discardOpen === true);
+    const merged = { ...existing, ...rest } as Body;
+    state.webhooks[index] = {
+      ...existing,
+      ...targetData(existing.kind, merged),
+      accounts: accounts ?? existing.accounts,
+    } as DemoTarget;
     return webhook(state.webhooks[index]!);
   }
   const kind = b.kind === "email" ? "email" : "webhook";
@@ -329,10 +331,20 @@ function saveWebhook(id: string | null, b: Body) {
     id: `ziel-${crypto.randomUUID()}`,
     createdAt: now(),
     template: typeof b.template === "string" ? b.template : null,
+    accounts: accounts ?? "all",
     ...targetData(kind, b),
   } as DemoTarget;
   state.webhooks.push(created);
   return webhook(created);
+}
+
+function setWebhookAccount(id: string, b: Body) {
+  const target = state.webhooks.find((w) => w.id === id);
+  if (!target) throw new DemoError("Ziel nicht gefunden");
+  const next = toggledSelection(state, target.accounts, b);
+  discardOutside(state, id, next, b.discardOpen === true);
+  target.accounts = next;
+  return webhook(target);
 }
 
 function deleteWebhook(id: string) {

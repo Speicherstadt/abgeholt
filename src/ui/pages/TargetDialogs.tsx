@@ -20,6 +20,7 @@ import {
   templateUrl,
 } from "../target-template.ts";
 import { createAction, ErrorMessage, LoadingText } from "./Shared.tsx";
+import { createAccountsField } from "./TargetAccounts.tsx";
 
 export type TargetChoice =
   | { kind: "template"; template: TargetTemplate }
@@ -115,12 +116,18 @@ const TemplateInput = (props: { field: TemplateField; onInput: (value: string) =
 export const TemplateDialog = (props: { template: TargetTemplate; onDone: () => void }) => {
   const [values, setValues] = createSignal<Record<string, string>>({});
   const save = createAction();
+  const accounts = createAccountsField();
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
     const ok = await save.run(async () => {
       if (invalidFields(props.template, values()).length > 0)
         throw new Error(m.template_fields_error());
-      await api.createWebhook(targetFromTemplate(props.template, values()));
+      const selection = accounts.selection();
+      if (selection === null) throw new Error(m.target_accounts_required());
+      await api.createWebhook({
+        ...targetFromTemplate(props.template, values()),
+        accounts: selection,
+      });
     });
     if (ok) props.onDone();
   };
@@ -134,7 +141,11 @@ export const TemplateDialog = (props: { template: TargetTemplate; onDone: () => 
           <Button variant="outline" onClick={props.onDone}>
             {m.cancel()}
           </Button>
-          <Button type="submit" form="template-form" disabled={save.running()}>
+          <Button
+            type="submit"
+            form="template-form"
+            disabled={save.running() || accounts.selection() === null}
+          >
             {m.connect()}
           </Button>
         </>
@@ -152,6 +163,7 @@ export const TemplateDialog = (props: { template: TargetTemplate; onDone: () => 
           )}
         </For>
         <Destination url={templateUrl(props.template, values())} />
+        <accounts.Field />
       </form>
     </Dialog>
   );

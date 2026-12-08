@@ -63,6 +63,7 @@ import {
   listTargetTemplates,
   listWebhooks,
   sendExisting,
+  setWebhookAccount,
   updateWebhook,
 } from "./service/webhooks.ts";
 import { getWindowSettings, saveWindowSettings } from "./service/window.ts";
@@ -126,6 +127,7 @@ export function createService(options: ServiceOptions) {
     getWebhook: bind(getWebhook),
     createWebhook: bind(createWebhook),
     updateWebhook: bind(updateWebhook),
+    setWebhookAccount: bind(setWebhookAccount),
     deleteWebhook: bind(deleteWebhook),
     countExisting: bind(countExisting),
     sendExisting: bind(sendExisting),

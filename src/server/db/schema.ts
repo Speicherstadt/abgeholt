@@ -1,5 +1,12 @@
 import { sql } from "drizzle-orm";
-import { index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import {
+  index,
+  integer,
+  primaryKey,
+  sqliteTable,
+  text,
+  uniqueIndex,
+} from "drizzle-orm/sqlite-core";
 
 const now = sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`;
 
@@ -99,10 +106,32 @@ export const webhooks = sqliteTable("webhooks", {
   /** E-Mail: abweichender Absender; leer heißt die Adresse des SMTP-Zugangs */
   emailFrom: text("email_from"),
   enabled: integer("enabled", { mode: "boolean" }).notNull().default(true),
+  /**
+   * Bekommt Rechnungen aller Konten, auch künftiger und solcher ohne Konto. Sonst nur die der Konten in
+   * webhookAccounts; keine Zeile dort heißt: das Ziel bekommt nichts.
+   */
+  allAccounts: integer("all_accounts", { mode: "boolean" }).notNull().default(true),
   /** Kennung der Ziel-Vorlage (targets/<kennung>/), aus der das Ziel entstand; sonst leer. Nur zur Auskunft */
   template: text("template"),
   createdAt: text("created_at").notNull().default(now),
 });
+
+/** Auswahl der Konten eines Ziels, das nicht „alle Konten“ bekommt; je Paar eine Zeile. */
+export const webhookAccounts = sqliteTable(
+  "webhook_accounts",
+  {
+    webhookId: text("webhook_id")
+      .notNull()
+      .references(() => webhooks.id, { onDelete: "cascade" }),
+    accountId: text("account_id")
+      .notNull()
+      .references(() => accounts.id, { onDelete: "cascade" }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.webhookId, t.accountId] }),
+    index("webhook_accounts_account_idx").on(t.accountId),
+  ],
+);
 
 /** Zustellung einer Rechnung an ein Ziel (Webhook oder E-Mail), mit Wiederholung. */
 export const deliveries = sqliteTable(

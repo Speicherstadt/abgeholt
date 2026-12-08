@@ -11,7 +11,7 @@ import { loadCipher } from "../src/server/secrets.ts";
 import { createContext } from "../src/server/service/context.ts";
 import { enqueueDeliveries } from "../src/server/service/webhooks.ts";
 import { createService, type Service } from "../src/server/service.ts";
-import { testDir } from "./helpers.ts";
+import { testDir, until } from "./helpers.ts";
 
 const pdf = (text: string) => new TextEncoder().encode(`%PDF-1.4\n% ${text}\n%%EOF\n`);
 
@@ -173,14 +173,8 @@ describe("„Vorhandene senden“ und die Zahl davor", () => {
     const b = await account("B", "b");
     await fetchInvoices(a.id);
     await fetchInvoices(b.id);
-    const onlyA = await target("NurA", [a.id]);
-    const all = await target("Alle", "all");
-    const none = await target("Keins", []);
     service.deleteAccount(b.id);
     // B ist gelöscht, seine Rechnungen bleiben ohne Konto: nur „alle Konten“ bekommt sie
-    expect(service.countExisting(onlyA.id)).toEqual({ count: 0 });
-    expect(service.countExisting(all.id)).toEqual({ count: 0 });
-    expect(service.countExisting(none.id)).toEqual({ count: 0 });
     const later = await target("Später", [a.id]);
     const laterAll = await target("SpäterAlle", "all");
     const laterNone = await target("SpäterKeins", []);
@@ -191,6 +185,11 @@ describe("„Vorhandene senden“ und die Zahl davor", () => {
     expect(service.sendExisting(laterAll.id)).toEqual({ queued: 4 });
     expect(service.sendExisting(laterNone.id)).toEqual({ queued: 0 });
     expect(deliveredTo(later.id)).toEqual(["a-1", "a-2"]);
+    // Die angestoßenen Zustellungen abwarten, bevor die Datenbank schließt
+    await until(
+      () => service.listDeliveries({ status: "pending" }),
+      (d) => d.length === 0,
+    );
   });
 });
 

@@ -2,13 +2,22 @@
  * Ziele der Weitergabe, zwei Arten in einer Tabelle: Datei-Webhook und E-Mail an eine Adresse. Beide reiht dasselbe
  * enqueueDeliveries ein; die Zustellung steht in deliveries.ts. Teil von createService (../service.ts).
  */
-import { asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import type { Db } from "../db/index.ts";
-import { deliveries, invoices, webhooks } from "../db/schema.ts";
+import { accounts, deliveries, invoices, webhooks } from "../db/schema.ts";
 import { isAddress } from "../smtp.ts";
 import { unknownPlaceholders } from "../webhook/template.ts";
 import { type Ctx, ServiceError } from "./context.ts";
 import { processDueDeliveries } from "./deliveries.ts";
+import {
+  type AccountSelection,
+  checkSelection,
+  invoicesFor,
+  saveSelection,
+  selectionOf,
+  targetsFor,
+  toggled,
+} from "./target-accounts.ts";
 
 type WebhookFields = {
   url: string;
@@ -18,12 +27,20 @@ type WebhookFields = {
 };
 type EmailFields = { to: string; subject: string; text?: string; from?: string };
 
-export type TargetInput = { name: string; enabled?: boolean; template?: string } & (
-  | ({ kind?: "webhook" } & WebhookFields)
-  | ({ kind: "email" } & EmailFields)
-);
-type TargetUpdate = { name?: string; enabled?: boolean } & Partial<WebhookFields> &
+export type TargetInput = {
+  name: string;
+  enabled?: boolean;
+  template?: string;
+  /** Ohne Angabe „alle Konten“ */
+  accounts?: AccountSelection;
+} & (({ kind?: "webhook" } & WebhookFields) | ({ kind: "email" } & EmailFields));
+type TargetFields = { name?: string; enabled?: boolean } & Partial<WebhookFields> &
   Partial<EmailFields>;
+type TargetUpdate = TargetFields & {
+  accounts?: AccountSelection;
+  /** Bestätigt, dass offene Zustellungen nicht mehr ausgewählter Konten verworfen werden */
+  discardOpen?: boolean;
+};
 
 const WEBHOOK_FIELDS = ["url", "headers", "fileField", "params"] as const;
 const EMAIL_FIELDS = ["to", "subject", "text", "from"] as const;
@@ -109,7 +126,7 @@ export function listTargetTemplates(c: Ctx) {
   return c.options.targetTemplates ?? [];
 }
 
-function validate(kind: "webhook" | "email", input: TargetUpdate) {
+function validate(kind: "webhook" | "email", input: TargetFields) {
   rejectForeign(kind, input);
   if (kind === "email") validateEmail(input);
   else validateWebhook(input);
@@ -128,6 +145,7 @@ async function webhookView(c: Ctx, row: typeof webhooks.$inferSelect) {
     name: row.name,
     enabled: row.enabled,
     template: row.template,
+    accounts: selectionOf(c, row),
     createdAt: row.createdAt,
     deliveries: Object.fromEntries(counts.map((c) => [c.status, c.n])) as Record<string, number>,
   };
@@ -178,8 +196,9 @@ export async function getWebhook(c: Ctx, id: string) {
 export async function createWebhook(c: Ctx, input: TargetInput) {
   const { db, cipher } = c;
   const kind = input.kind ?? "webhook";
-  const { kind: _, name, enabled, template, ...fields } = input;
+  const { kind: _, name, enabled, template, accounts: selection, ...fields } = input;
   validate(kind, fields);
+  const checked = checkSelection(c, selection ?? "all");
   const id = crypto.randomUUID();
   const common = {
     id,
@@ -188,33 +207,32 @@ export async function createWebhook(c: Ctx, input: TargetInput) {
     enabled: enabled ?? true,
     template: checkTemplate(c, kind, template),
   };
-  if (input.kind === "email") {
-    db.insert(webhooks)
-      .values({
-        ...common,
-        url: "",
-        emailTo: input.to.trim(),
-        emailSubject: input.subject,
-        emailText: input.text ?? "",
-        emailFrom: input.from?.trim() || null,
-      })
-      .run();
-  } else {
-    db.insert(webhooks)
-      .values({
-        ...common,
-        url: input.url,
-        headersCiphertext: await cipher.encrypt(input.headers ?? {}),
-        fileField: input.fileField || "file",
-        params: JSON.stringify(input.params ?? {}),
-      })
-      .run();
-  }
+  const values: typeof webhooks.$inferInsert =
+    input.kind === "email"
+      ? {
+          ...common,
+          url: "",
+          emailTo: input.to.trim(),
+          emailSubject: input.subject,
+          emailText: input.text ?? "",
+          emailFrom: input.from?.trim() || null,
+        }
+      : {
+          ...common,
+          url: input.url,
+          headersCiphertext: await cipher.encrypt(input.headers ?? {}),
+          fileField: input.fileField || "file",
+          params: JSON.stringify(input.params ?? {}),
+        };
+  db.transaction((tx) => {
+    tx.insert(webhooks).values(values).run();
+    saveSelection(tx, id, checked, false);
+  });
   return getWebhook(c, id);
 }
 
 /** Die Felder einer Änderung als Spalten; Header-Werte: leer behält den gespeicherten (die UI kennt ihn nicht) */
-async function patchFor(c: Ctx, row: typeof webhooks.$inferSelect, input: TargetUpdate) {
+async function patchFor(c: Ctx, row: typeof webhooks.$inferSelect, input: TargetFields) {
   const patch: Partial<typeof webhooks.$inferInsert> = {};
   if (input.name !== undefined) patch.name = input.name;
   if (input.enabled !== undefined) patch.enabled = input.enabled;
@@ -240,10 +258,34 @@ async function patchFor(c: Ctx, row: typeof webhooks.$inferSelect, input: Target
 
 export async function updateWebhook(c: Ctx, id: string, input: TargetUpdate) {
   const row = rowOrThrow(c, id);
-  validate(row.kind, input);
-  const patch = await patchFor(c, row, input);
-  if (Object.keys(patch).length > 0)
-    c.db.update(webhooks).set(patch).where(eq(webhooks.id, id)).run();
+  const { accounts: selection, discardOpen, ...fields } = input;
+  validate(row.kind, fields);
+  const checked = selection === undefined ? undefined : checkSelection(c, selection);
+  const patch = await patchFor(c, row, fields);
+  // Eine Transaktion: lehnt saveSelection ab (409), bleiben auch die übrigen Felder, wie sie waren
+  c.db.transaction((tx) => {
+    if (checked !== undefined) saveSelection(tx, id, checked, discardOpen ?? false);
+    if (Object.keys(patch).length > 0)
+      tx.update(webhooks).set(patch).where(eq(webhooks.id, id)).run();
+  });
+  return getWebhook(c, id);
+}
+
+/** Ein Konto an einem Ziel an- oder abhaken (Haken in der Kontenliste); sonst wie updateWebhook mit `accounts` */
+export async function setWebhookAccount(
+  c: Ctx,
+  id: string,
+  accountId: string,
+  input: { selected: boolean; discardOpen?: boolean },
+) {
+  const row = rowOrThrow(c, id);
+  const known = c.db.select().from(accounts).where(eq(accounts.id, accountId)).get();
+  if (!known)
+    throw new ServiceError(400, "target_account_unknown", `Unbekanntes Konto: ${accountId}`, {
+      params: { id: accountId },
+    });
+  const next = checkSelection(c, toggled(c, selectionOf(c, row), accountId, input.selected));
+  c.db.transaction((tx) => saveSelection(tx, id, next, input.discardOpen ?? false));
   return getWebhook(c, id);
 }
 
@@ -257,13 +299,21 @@ export function deleteWebhook(c: Ctx, id: string) {
   if (deleted.length === 0) throw new ServiceError(404, "target_not_found", "Ziel nicht gefunden");
 }
 
-/** Neue Rechnung: eine Zustellung je eingeschaltetem Ziel, gleich welcher Art. */
+/**
+ * Neue Rechnung: eine Zustellung je eingeschaltetem Ziel, gleich welcher Art, das das Konto der Rechnung bekommt
+ * („alle Konten“ oder in der Auswahl). Eine Rechnung ohne Konto geht nur an Ziele mit „alle Konten“.
+ */
 export function enqueueDeliveries(c: Ctx, tx: Pick<Db, "select" | "insert">, invoiceRowId: string) {
   const { iso } = c;
+  const invoice = tx
+    .select({ accountId: invoices.accountId })
+    .from(invoices)
+    .where(eq(invoices.id, invoiceRowId))
+    .get();
   const targets = tx
     .select({ id: webhooks.id })
     .from(webhooks)
-    .where(eq(webhooks.enabled, true))
+    .where(and(eq(webhooks.enabled, true), targetsFor(invoice?.accountId ?? null)))
     .all();
   for (const target of targets) {
     tx.insert(deliveries)
@@ -278,24 +328,27 @@ export function enqueueDeliveries(c: Ctx, tx: Pick<Db, "select" | "insert">, inv
   }
 }
 
-/** Wie viele schon vorhandene Rechnungen „Vorhandene senden“ an dieses Ziel schicken würde. */
+/** Wie viele schon vorhandene Rechnungen „Vorhandene senden“ an dieses Ziel schicken würde (nach seiner Auswahl). */
 export function countExisting(c: Ctx, webhookId: string) {
-  rowOrThrow(c, webhookId);
+  const target = rowOrThrow(c, webhookId);
   const row = c.db
     .select({ n: sql<number>`count(*)` })
     .from(invoices)
     .where(
-      sql`not exists (select 1 from ${deliveries} where ${deliveries.invoiceId} = ${invoices.id} and ${deliveries.webhookId} = ${webhookId})`,
+      and(
+        invoicesFor(target),
+        sql`not exists (select 1 from ${deliveries} where ${deliveries.invoiceId} = ${invoices.id} and ${deliveries.webhookId} = ${webhookId})`,
+      ),
     )
     .get();
   return { count: row?.n ?? 0 };
 }
 
-/** Schickt schon vorhandene Rechnungen an ein Ziel (etwa nach dem Anlegen). */
+/** Schickt schon vorhandene Rechnungen der ausgewählten Konten an ein Ziel (etwa nach dem Anlegen). */
 export function sendExisting(c: Ctx, webhookId: string) {
   const { db, iso } = c;
-  rowOrThrow(c, webhookId);
-  const all = db.select({ id: invoices.id }).from(invoices).all();
+  const target = rowOrThrow(c, webhookId);
+  const all = db.select({ id: invoices.id }).from(invoices).where(invoicesFor(target)).all();
   let queued = 0;
   for (const invoice of all) {
     const result = db

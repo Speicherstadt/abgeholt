@@ -417,5 +417,57 @@
         "kind=*": "Does not apply to a webhook: {fields}"
       }
     }
+  ],
+  "target_kind_webhook": "Webhook",
+  "target_accounts_legend_all": "ticked at the top: all accounts, including future ones",
+  "target_accounts_legend_some": "dash: some accounts only",
+  "target_accounts_legend_none": "empty: no account",
+  "target_accounts_all": "all",
+  "target_accounts_all_for": "All accounts to “{target}”",
+  "target_account_for": "“{account}” to “{target}”",
+  "target_accounts_receives": "Destination receives",
+  "target_accounts_all_accounts": "all accounts",
+  "target_accounts_count": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": { "countPlural=one": "1 account", "countPlural=other": "{count} accounts" }
+    }
+  ],
+  "target_accounts_none": "no account",
+  "target_accounts_none_selected": "No account selected",
+  "target_accounts_goes_to": "Goes to",
+  "target_accounts_mobile_all": "All accounts to this destination",
+  "target_accounts_some": "some",
+  "target_accounts_discard_title": "Discard open deliveries?",
+  "target_accounts_discard_question": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "One invoice is still waiting to be delivered to “{target}” or has failed. It will be discarded and not delivered; delivered invoices stay.",
+        "countPlural=other": "{count} invoices are still waiting to be delivered to “{target}” or have failed. They will be discarded and not delivered; delivered invoices stay."
+      }
+    }
+  ],
+  "target_accounts_discard_confirm": "Discard",
+  "target_accounts_field": "Accounts",
+  "target_accounts_field_all": "All accounts, including future ones",
+  "target_accounts_field_hint": "The destination receives the invoices of these accounts. You can change this later in the account list.",
+  "target_accounts_required": "Select at least one account or “all”.",
+  "target_accounts_no_accounts": "No accounts yet. With “all”, the destination also receives accounts you add later.",
+  "target_accounts_label": "Accounts: {accounts}",
+  "target_accounts_change": "change in Accounts",
+  "error_target_account_duplicate": "Account given twice: {id}",
+  "error_target_account_unknown": "Unknown account: {id}",
+  "error_target_discards_open_deliveries": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "One waiting or failed delivery would be discarded",
+        "countPlural=other": "{count} waiting or failed deliveries would be discarded"
+      }
+    }
   ]
 }

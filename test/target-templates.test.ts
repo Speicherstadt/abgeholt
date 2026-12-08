@@ -340,7 +340,8 @@ describe("Migration 0006: Herkunft eines Ziels", () => {
       const after = new Database(file, { strict: true });
       const row = after.query("SELECT * FROM webhooks").get() as Record<string, unknown>;
       after.close();
-      expect(row).toEqual({ ...before, template: null });
+      // all_accounts kommt mit der späteren Migration *_target_accounts (#64) dazu
+      expect(row).toEqual({ ...before, template: null, all_accounts: 1 });
     } finally {
       await cleanup();
     }

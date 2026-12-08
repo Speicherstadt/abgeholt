@@ -1,6 +1,7 @@
 import { Pencil, Plus, RefreshCw } from "lucide";
 import { createMemo, createSignal, For, Loading, refresh, Show } from "solid-js";
 import {
+  type Account,
   api,
   type Delivery,
   type EmailTarget,
@@ -29,6 +30,7 @@ import {
   Section,
   StatusMessage,
 } from "./Shared.tsx";
+import { selectionNames, triState } from "./TargetAccounts.tsx";
 import { AddTargetDialog, type TargetChoice, TemplateDialog } from "./TargetDialogs.tsx";
 import { type Draft, draftFrom, emptyDraft, WebhookForm } from "./WebhookDialogs.tsx";
 
@@ -53,6 +55,7 @@ const editForm = (target: Webhook): FormState =>
 export const Forwarding = () => {
   const webhooks = createMemo(() => api.webhooks());
   const deliveries = createMemo(() => api.deliveries());
+  const accounts = createMemo(() => api.accounts());
   const [form, setForm] = createSignal<FormState | null>(null);
   const [notice, setNotice] = createSignal<string | null>(null);
   /** Rückfrage vor „Vorhandene senden“ an ein E-Mail-Ziel: jede Rechnung wird eine Mail */
@@ -109,6 +112,7 @@ export const Forwarding = () => {
                   {(webhook) => (
                     <Target
                       webhook={webhook}
+                      accounts={accounts()}
                       locked={action.running()}
                       onSend={() => askSend(webhook)}
                       onEdit={() => setForm(editForm(webhook))}
@@ -222,6 +226,7 @@ const formDialog = (
 
 const Target = (props: {
   webhook: Webhook;
+  accounts: Account[];
   locked: boolean;
   onSend: () => void;
   onEdit: () => void;
@@ -238,6 +243,17 @@ const Target = (props: {
         </Show>
       </span>
       <TargetAddress target={props.webhook} />
+      <span
+        class={
+          triState(props.webhook.accounts) === "none"
+            ? "text-meta text-warning"
+            : "text-meta text-muted-foreground"
+        }
+      >
+        {m.target_accounts_label({
+          accounts: selectionNames(props.webhook.accounts, props.accounts),
+        })}
+      </span>
       <span class="text-meta text-muted-foreground">
         {m.deliveries_counts({
           delivered: props.webhook.deliveries.sent ?? 0,

@@ -7,6 +7,7 @@ import { Input } from "../components/input.tsx";
 import { Textarea } from "../components/textarea.tsx";
 import { m } from "../paraglide/messages.js";
 import { ConfirmDialog, createAction, ErrorMessage } from "./Shared.tsx";
+import { AccountsSummary, createAccountsField } from "./TargetAccounts.tsx";
 
 /** Beschreibung je Platzhalter in der Sprache der Oberfläche; unbekannte zeigen den Text vom Server */
 const PLACEHOLDER_TEXT: Record<string, () => string> = {
@@ -105,10 +106,12 @@ export const WebhookForm = (props: {
 }) => {
   const save = createAction();
   const [confirmDelete, setConfirmDelete] = createSignal(false);
+  const accounts = createAccountsField();
 
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget as HTMLFormElement);
+    const selection = accounts.selection();
     const body = {
       name: String(form.get("name")).trim(),
       url: String(form.get("url")).trim(),
@@ -117,9 +120,11 @@ export const WebhookForm = (props: {
       params: parseLines(String(form.get("params") ?? ""), "="),
       enabled: form.get("enabled") === "on",
     };
-    const ok = await save.run(() =>
-      props.webhook ? api.updateWebhook(props.webhook.id, body) : api.createWebhook(body),
-    );
+    const ok = await save.run(async () => {
+      if (props.webhook) return api.updateWebhook(props.webhook.id, body);
+      if (selection === null) throw new Error(m.target_accounts_required());
+      return api.createWebhook({ ...body, accounts: selection });
+    });
     if (ok) props.onDone();
   };
 
@@ -142,7 +147,11 @@ export const WebhookForm = (props: {
           <Button variant="outline" onClick={props.onDone}>
             {m.cancel()}
           </Button>
-          <Button type="submit" form="webhook-form" disabled={save.running()}>
+          <Button
+            type="submit"
+            form="webhook-form"
+            disabled={save.running() || (!props.webhook && accounts.selection() === null)}
+          >
             {m.save()}
           </Button>
         </>
@@ -186,6 +195,9 @@ export const WebhookForm = (props: {
           hint={m.parameters_hint()}
         />
         <EnabledField checked={props.webhook?.enabled ?? true} />
+        <Show when={props.webhook} fallback={<accounts.Field />}>
+          {(w) => <AccountsSummary selection={w().accounts} />}
+        </Show>
         <PlaceholderList placeholders={props.placeholders} />
       </form>
       <Show when={confirmDelete() && props.webhook}>

@@ -1,66 +1,39 @@
-import { History, KeyRound, LogIn, Pencil, Plus, RefreshCw } from "lucide";
+import { Plus, RefreshCw } from "lucide";
 import {
   type Accessor,
   createEffect,
   createMemo,
   createSignal,
-  For,
   Loading,
   onSettled,
   refresh,
   Show,
 } from "solid-js";
-import { type Account, api, formatDateTime, type Recipe } from "../api.ts";
+import { type Account, api } from "../api.ts";
 import { Button } from "../components/button.tsx";
 import { Icon } from "../components/icon.tsx";
 import { takePendingRecipe } from "../navigation.ts";
 import { overview, refreshOverview } from "../overview.ts";
 import { m } from "../paraglide/messages.js";
-import { CodeDialog, LoginState, RunLog, RunSummary } from "./AccountDialogs.tsx";
+import { CodeDialog, RunLog } from "./AccountDialogs.tsx";
 import { AccountForm } from "./AccountForm.tsx";
+import { AccountList, isBusy, type Step } from "./AccountList.tsx";
+import { createTargetSelection, MobileAllTargets, SelectionError } from "./AccountTargets.tsx";
 import {
   createAction,
   Empty,
   ErrorMessage,
   LoadingText,
   PageHeader,
-  Panel,
-  RunBadge,
   StatusMessage,
 } from "./Shared.tsx";
-
-/** Läuft für das Konto gerade etwas, das ein zweites Abrufen stören würde? */
-const isBusy = (a: Account) =>
-  a.lastRun?.status === "running" || a.lastRun?.status === "waiting" || a.login?.status === "open";
-
-type Step = "code" | "login" | "retry" | "fetch";
-
-/**
- * Der nächste sinnvolle Schritt für ein Konto. Nach „Anmeldung nötig“ ist das „Anmelden“, außer die Sitzung ist
- * schon neuer als der gescheiterte Abruf: Dann „Erneut abrufen“.
- */
-const nextStep = (a: Account, browser: boolean): Step => {
-  const run = a.lastRun;
-  if (run?.status === "waiting" && run.prompt) return "code";
-  if (browser && run?.status === "login_required")
-    return a.sessionSavedAt && a.sessionSavedAt > run.startedAt ? "retry" : "login";
-  if (browser && !a.sessionSavedAt && !run) return "login";
-  if (run?.status === "failed" || run?.status === "login_required") return "retry";
-  return "fetch";
-};
-
-const STEP_TEXT: Record<Step, () => string> = {
-  code: m.enter_code,
-  login: m.sign_in,
-  retry: m.fetch_again,
-  fetch: m.fetch,
-};
-
-const STEP_ICON = { code: KeyRound, login: LogIn, retry: RefreshCw, fetch: RefreshCw };
+import { SelectionLegend } from "./TargetAccounts.tsx";
 
 export const Accounts = () => {
   const recipes = createMemo(() => api.recipes());
   const accounts = createMemo(() => api.accounts());
+  const targets = createMemo(() => api.webhooks().then((r) => r.data));
+  const selection = createTargetSelection(() => refresh(targets));
   const pending = takePendingRecipe();
   const [form, setForm] = createSignal<{
     account: Account | null;
@@ -124,16 +97,24 @@ export const Accounts = () => {
       <ErrorMessage text={stepAction.error() ?? allAction.error()} />
       <StatusMessage text={notice()} />
       <Loading fallback={<LoadingText />}>
+        <SelectionError selection={selection} />
         <Show when={accounts().length > 0} fallback={<Empty>{m.accounts_empty()}</Empty>}>
+          <Show when={targets().length > 0}>
+            <SelectionLegend />
+            <MobileAllTargets targets={targets()} selection={selection} />
+          </Show>
           <AccountList
             accounts={accounts}
             recipes={recipes().data}
+            targets={targets()}
+            selection={selection}
             locked={stepAction.running()}
             onStep={runStep}
             onShowLog={setDetails}
             onEdit={(account) => setForm({ account })}
           />
         </Show>
+        <selection.Confirm />
         <CodePrompt
           accounts={accounts()}
           postponed={postponed()}
@@ -149,6 +130,8 @@ export const Accounts = () => {
               onDone={() => {
                 setForm(null);
                 refresh(accounts);
+                // Ein neues oder gelöschtes Konto ändert, was „Ziel bekommt“ zeigt
+                refresh(targets);
                 void refreshOverview();
               }}
             />
@@ -159,108 +142,6 @@ export const Accounts = () => {
         {(account) => <RunLog account={account()} onClose={() => setDetails(null)} />}
       </Show>
     </>
-  );
-};
-
-const AccountRow = (props: {
-  account: Accessor<Account>;
-  recipe: Recipe | undefined;
-  locked: boolean;
-  onStep: (s: Step) => void;
-  onLogin: () => void;
-  onShowLog: () => void;
-  onEdit: () => void;
-}) => {
-  const a = () => props.account();
-  const browser = () => props.recipe?.kind === "browser";
-  const step = () => nextStep(a(), browser());
-  return (
-    <li class="grid gap-x-6 gap-y-2 px-4 py-3 md:col-span-4 md:grid-cols-subgrid md:items-center">
-      <div class="flex min-w-0 flex-col">
-        <span class="truncate font-medium">{a().name}</span>
-        <span class="truncate text-meta text-muted-foreground">
-          {props.recipe?.name ?? a().recipeId} ·{" "}
-          {props.recipe?.kind === "api" ? m.kind_api() : m.kind_browser()}
-        </span>
-      </div>
-      <div class="min-w-0">
-        <LoginState account={a()} browser={browser()} />
-      </div>
-      <div class="flex min-w-0 flex-col gap-0.5">
-        <Show
-          when={a().lastRun}
-          fallback={<span class="text-muted-foreground">{m.never_fetched()}</span>}
-        >
-          {(run) => (
-            <>
-              <span class="flex flex-wrap items-center gap-2">
-                <RunBadge status={run().status} />
-                <span class="text-meta text-muted-foreground tabular-nums">
-                  {formatDateTime(run().startedAt)}
-                </span>
-              </span>
-              <span class="line-clamp-2 break-words">
-                <RunSummary run={run()} />
-              </span>
-            </>
-          )}
-        </Show>
-      </div>
-      {/* Vier feste Plätze für Symbole: in jeder Zeile stehen die Knöpfe genau untereinander */}
-      <div class="grid grid-cols-[repeat(4,auto)] justify-start gap-1 md:justify-end">
-        <Button
-          size="sm"
-          variant="icon"
-          aria-label={m.step_for({ step: STEP_TEXT[step()](), name: a().name })}
-          title={STEP_TEXT[step()]()}
-          class={
-            step() === "fetch"
-              ? undefined
-              : "bg-warning-surface text-warning hover:bg-warning-surface hover:opacity-80"
-          }
-          disabled={props.locked || (step() !== "code" && isBusy(a()))}
-          onClick={() => props.onStep(step())}
-        >
-          <Icon
-            icon={STEP_ICON[step()]}
-            class={a().lastRun?.status === "running" ? "animate-spin" : undefined}
-          />
-        </Button>
-        <Show
-          when={browser() && step() !== "login"}
-          fallback={<span aria-hidden="true" class="size-8 max-md:size-11" />}
-        >
-          <Button
-            size="sm"
-            variant="icon"
-            aria-label={m.sign_in_again_for({ name: a().name })}
-            title={m.sign_in_again()}
-            disabled={props.locked || isBusy(a())}
-            onClick={props.onLogin}
-          >
-            <Icon icon={LogIn} />
-          </Button>
-        </Show>
-        <Button
-          size="sm"
-          variant="icon"
-          aria-label={m.log_for({ name: a().name })}
-          title={m.log()}
-          onClick={props.onShowLog}
-        >
-          <Icon icon={History} />
-        </Button>
-        <Button
-          size="sm"
-          variant="icon"
-          aria-label={m.edit_for({ name: a().name })}
-          title={m.edit()}
-          onClick={props.onEdit}
-        >
-          <Icon icon={Pencil} />
-        </Button>
-      </div>
-    </li>
   );
 };
 
@@ -327,42 +208,3 @@ const CodePrompt = (props: {
     </Show>
   );
 };
-
-const AccountList = (props: {
-  accounts: Accessor<Account[]>;
-  recipes: Recipe[];
-  locked: boolean;
-  onStep: (a: Account, s: Step) => void;
-  onShowLog: (a: Account) => void;
-  onEdit: (a: Account) => void;
-}) => (
-  <Panel class="md:grid md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1.6fr)_auto]">
-    <div
-      aria-hidden="true"
-      class="hidden gap-x-6 border-b border-border px-4 py-2 text-meta text-muted-foreground md:col-span-4 md:grid md:grid-cols-subgrid"
-    >
-      <span>{m.column_name()}</span>
-      <span>{m.column_sign_in()}</span>
-      <span>{m.column_last_fetch()}</span>
-      <span class="text-end">{m.column_actions()}</span>
-    </div>
-    <ul
-      class="divide-y divide-border md:col-span-4 md:grid md:grid-cols-subgrid"
-      aria-label={m.accounts_title()}
-    >
-      <For each={props.accounts()} keyed={(a) => a.id}>
-        {(account) => (
-          <AccountRow
-            account={account}
-            recipe={props.recipes.find((r) => r.id === account().recipeId)}
-            locked={props.locked}
-            onStep={(s) => props.onStep(account(), s)}
-            onLogin={() => props.onStep(account(), "login")}
-            onShowLog={() => props.onShowLog(account())}
-            onEdit={() => props.onEdit(account())}
-          />
-        )}
-      </For>
-    </ul>
-  </Panel>
-);

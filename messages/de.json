@@ -417,5 +417,57 @@
         "kind=*": "Gilt nicht für ein Webhook: {fields}"
       }
     }
+  ],
+  "target_kind_webhook": "Webhook",
+  "target_accounts_legend_all": "oben abgehakt: alle Konten, auch künftige",
+  "target_accounts_legend_some": "Strich: nur einige Konten",
+  "target_accounts_legend_none": "leer: kein Konto",
+  "target_accounts_all": "alle",
+  "target_accounts_all_for": "Alle Konten an „{target}“",
+  "target_account_for": "„{account}“ an „{target}“",
+  "target_accounts_receives": "Ziel bekommt",
+  "target_accounts_all_accounts": "alle Konten",
+  "target_accounts_count": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": { "countPlural=one": "1 Konto", "countPlural=other": "{count} Konten" }
+    }
+  ],
+  "target_accounts_none": "kein Konto",
+  "target_accounts_none_selected": "Kein Konto ausgewählt",
+  "target_accounts_goes_to": "Geht an",
+  "target_accounts_mobile_all": "Alle Konten an dieses Ziel",
+  "target_accounts_some": "einige",
+  "target_accounts_discard_title": "Offene Zustellungen verwerfen?",
+  "target_accounts_discard_question": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Eine Rechnung wartet noch auf die Zustellung an „{target}“ oder ist gescheitert. Sie wird verworfen und nicht mehr zugestellt; Zugestelltes bleibt.",
+        "countPlural=other": "{count} Rechnungen warten noch auf die Zustellung an „{target}“ oder sind gescheitert. Sie werden verworfen und nicht mehr zugestellt; Zugestelltes bleibt."
+      }
+    }
+  ],
+  "target_accounts_discard_confirm": "Verwerfen",
+  "target_accounts_field": "Konten",
+  "target_accounts_field_all": "Alle Konten, auch künftige",
+  "target_accounts_field_hint": "Das Ziel bekommt die Rechnungen dieser Konten. Ändern kannst du das später in der Kontenliste.",
+  "target_accounts_required": "Wähle mindestens ein Konto oder „alle“.",
+  "target_accounts_no_accounts": "Noch keine Konten. Mit „alle“ bekommt das Ziel auch Konten, die du später anlegst.",
+  "target_accounts_label": "Konten: {accounts}",
+  "target_accounts_change": "in Konten ändern",
+  "error_target_account_duplicate": "Konto doppelt angegeben: {id}",
+  "error_target_account_unknown": "Unbekanntes Konto: {id}",
+  "error_target_discards_open_deliveries": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Eine wartende oder gescheiterte Zustellung würde verworfen",
+        "countPlural=other": "{count} wartende oder gescheiterte Zustellungen würden verworfen"
+      }
+    }
   ]
 }
