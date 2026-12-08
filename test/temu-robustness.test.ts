@@ -1,6 +1,7 @@
 /**
- * Rezept temu-de: ungültige Adressen übergehen, den Mithörer nach dem Laden entfernen, eine nicht erkannte
- * Bestellliste eigens melden. Dazu, wie die App die README des Rezepts zeigt.
+ * Rezept temu-de: ungültige Adressen und unerwartet geformte Zeiten übergehen, den Mithörer nach dem Laden entfernen,
+ * eine nicht erkannte Bestellliste eigens melden, eine Sperre von Temu nicht damit verwechseln. Dazu, wie die App die
+ * README des Rezepts zeigt.
  */
 import { readFile } from "node:fs/promises";
 import { type Browser, chromium, type Page } from "playwright";
@@ -110,6 +111,27 @@ describe("Rezept temu-de: eine nicht erkannte Bestellliste heißt nicht „Anmel
     },
   );
 
+  it.each([
+    ["eine fremde Antwort danach", ["kaputt", "fremd"]],
+    ["eine fremde Antwort davor", ["fremd", "kaputt"]],
+    ["eine 429 danach", ["kaputt", "gesperrt"]],
+    ["eine Prüfseite (HTML) davor", ["html", "kaputt"]],
+    // `fehlt` hat keine Antwort: Die erfundene Seite antwortet mit 404
+    ["eine 404 danach", ["kaputt", "fehlt"]],
+  ])("unbekannte Bestellliste und %s: erkennt die Bestellliste nicht", async (_kind, onLoad) => {
+    const page = await openFakeOrders(browser, {
+      responses: {
+        kaputt: list([{ foo: 1 }], false),
+        fremd: { body: JSON.stringify({ success: true, unread_count: 3 }) },
+        gesperrt: { status: 429, ...list([], false) },
+        html: { contentType: "text/html", body: "<html>Bitte warten</html>" },
+      },
+      onLoad,
+    });
+    await expect(loadOrders(page, "2020-01-01")).rejects.toThrow(unrecognized);
+    await page.close();
+  });
+
   it("ohne jede Antwort der Bestellliste bleibt es bei Anmeldung oder Prüfung durch Temu", async () => {
     const page = await openFakeOrders(browser, { responses: {}, onLoad: [] });
     await expect(loadOrders(page, "2020-01-01")).rejects.toThrow(/Anmeldung abgelaufen/);
@@ -177,6 +199,9 @@ describe("Rezept temu-de: eine Sperre von Temu ist keine unbekannte Bestellliste
       contentType: "text/html",
       body: "<html>Bitte bestätige, dass du kein Roboter bist</html>",
     },
+    "eine lesbare Antwort ohne Bestellliste (Status 200, Fehlercode)": {
+      body: JSON.stringify({ success: false, error_code: 40001 }),
+    },
   };
 
   it.each(Object.entries(blocked))(
@@ -194,7 +219,7 @@ describe("Rezept temu-de: eine Sperre von Temu ist keine unbekannte Bestellliste
   it("eine nicht mehr lesbare Antwort einer früheren Seitenladung ändert die Meldung nicht", async () => {
     const page = await openFakeOrders(browser, { responses: {}, onLoad: [] });
     const loading = loadOrders(page, "2020-01-01");
-    // Wie aus isLoggedIn: Die Seite ist schon weg, der Inhalt der Antwort nicht mehr abrufbar
+    // Wie aus isLoggedIn: Die frühere Ladung der Seite ist weg, der Inhalt ihrer Antwort nicht mehr abrufbar
     await listenerOf(page)({
       url: () => ORDER_LIST,
       ok: () => true,
