@@ -1,5 +1,5 @@
 ---
-description: The recipes of Abgeholt – Cloudflare and Bitwarden via API, GitHub, Skool, Amazon.de, eBay.de, smartmobil.de, Google, Claude, AliExpress, Temu, Bambu Lab, Tesla, CHECK24, ddownload and Xentra in the browser – with requirements.
+description: The recipes of Abgeholt – Cloudflare and Bitwarden via API, GitHub, Skool, Amazon.de, eBay.de, smartmobil.de, handyvertrag.de, Google, Claude, AliExpress, Temu, Bambu Lab, Tesla, CHECK24, ddownload and Xentra in the browser – with requirements.
 ---
 
 # Recipes
@@ -45,6 +45,7 @@ account from another country.
 | [Amazon.de](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/de/amazon) | Browser | Invoices and credit notes per order | Login window |
 | [eBay.de](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/de/ebay) | Browser | Invoices from business sellers, printed as PDF | Login window |
 | [smartmobil.de](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/de/smartmobil) | Browser | Monthly invoices from the Servicewelt | Login window (Servicewelt login) |
+| [handyvertrag.de](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/de/handyvertrag) | Browser | Monthly invoices from the customer account | Login window |
 | [Google](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/de/google) | Browser | Invoices from the payments center (pay.google.com): Google One with Gemini, Play, Store | Login window |
 | [AliExpress](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/de/aliexpress) | Browser | Receipt for every paid order (payment, taxes, customs), printed as PDF | Login window |
 | [Temu](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/de/temu) | Browser | Receipt for every paid order, printed as PDF | Login window |
