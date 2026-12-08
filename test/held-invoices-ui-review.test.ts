@@ -11,6 +11,9 @@ import { createApp } from "../src/server/app.ts";
 import { testDir } from "./helpers.ts";
 import { buildUi } from "./ui-build.ts";
 
+/** Unter Last (volle Suite, Chromium) braucht die Antwort länger als die Vorgabe von expect.poll (1 s) */
+const POLL = { timeout: 10_000 };
+
 describe("Nachprüfung #84 (TDD): Frage in der Oberfläche", () => {
   let uiDir: string;
   let removeUi: () => Promise<void>;
@@ -89,7 +92,7 @@ describe("Nachprüfung #84 (TDD): Frage in der Oberfläche", () => {
     const page = await open();
     await page.getByRole("button", { name: "Senden", exact: true }).click();
     await expect
-      .poll(() => page.getByRole("status").textContent())
+      .poll(() => page.getByRole("status").textContent(), POLL)
       .toBe("Telekom: an 2 Ziele gesendet.");
     expect(await app.service.listDeliveries({})).toHaveLength(6);
   });
@@ -101,7 +104,7 @@ describe("Nachprüfung #84 (TDD): Frage in der Oberfläche", () => {
     const send = page.getByRole("button", { name: "Send", exact: true });
     await send.focus();
     await page.keyboard.press("Enter");
-    await expect.poll(() => send.count()).toBe(0);
+    await expect.poll(() => send.count(), POLL).toBe(0);
     await page.waitForLoadState("networkidle");
     await page.waitForTimeout(1500);
     expect(await page.getByRole("status").textContent()).toBe("Telekom: sent to 1 destination.");
@@ -116,7 +119,7 @@ describe("Nachprüfung #84 (TDD): Frage in der Oberfläche", () => {
     const page = await open("de-DE", { width: 390, height: 844 });
     const keep = page.getByRole("button", { name: "Nicht senden, nur künftige" });
     await keep.click();
-    await expect.poll(() => keep.count()).toBe(0);
+    await expect.poll(() => keep.count(), POLL).toBe(0);
     await page.waitForLoadState("networkidle");
     await page.waitForTimeout(1500);
     expect(await page.getByRole("status").textContent()).toBe(

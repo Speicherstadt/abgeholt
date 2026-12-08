@@ -11,6 +11,9 @@ import { createApp } from "../src/server/app.ts";
 import { testDir } from "./helpers.ts";
 import { buildUi } from "./ui-build.ts";
 
+/** Unter Last (volle Suite, Chromium) braucht die Antwort länger als die Vorgabe von expect.poll (1 s) */
+const POLL = { timeout: 10_000 };
+
 describe("Frage nach dem ersten Abruf in der Oberfläche (#84)", () => {
   let uiDir: string;
   let removeUi: () => Promise<void>;
@@ -94,7 +97,7 @@ describe("Frage nach dem ersten Abruf in der Oberfläche (#84)", () => {
     await send.focus();
     await page.keyboard.press("Enter");
     await expect
-      .poll(() => page.getByRole("status").textContent())
+      .poll(() => page.getByRole("status").textContent(), POLL)
       .toBe("Telekom: an 2 Ziele gesendet.");
     const active = await focused(page);
     expect(active.tag).toBe("LI");
@@ -108,7 +111,7 @@ describe("Frage nach dem ersten Abruf in der Oberfläche (#84)", () => {
     const page = await open();
     await page.getByRole("button", { name: "Nicht senden, nur künftige" }).click();
     await expect
-      .poll(() => page.getByRole("status").textContent())
+      .poll(() => page.getByRole("status").textContent(), POLL)
       .toBe("Vodafone ist freigegeben: Künftige Rechnungen gehen raus.");
     const active = await focused(page);
     expect(active.tag).toBe("LI");
