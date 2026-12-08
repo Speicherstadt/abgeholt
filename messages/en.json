@@ -141,6 +141,24 @@
   "accounts_intro": "Each account fetches the invoices of one portal, with your sign-in or an API token.",
   "fetch_all": "Fetch all",
   "fetch_all_running": "Fetching all …",
+  "held_question": [
+    {
+      "declarations": [
+        "input count",
+        "input name",
+        "input targets",
+        "local countPlural = count: plural"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Fetched 1 invoice from {name}. Send it to {targets}?",
+        "countPlural=other": "Fetched {count} invoices from {name}. Send them to {targets}?"
+      }
+    }
+  ],
+  "held_send": "Send",
+  "held_keep": "Don’t send, only future ones",
+  "quoted": "“{name}”",
   "fetch_all_queued": "{count} accounts will be fetched one after another.",
   "enter_code": "Enter code",
   "fetch_again": "Fetch again",
@@ -352,6 +370,7 @@
   "provider_hint_gmx": "At GMX, first allow POP3/IMAP access in the e-mail settings; with two-factor sign-in you need an app password.",
   "provider_hint_webde": "At web.de, first allow POP3/IMAP access in the e-mail settings; with two-factor sign-in you need an app password.",
   "provider_hint_guide_link": "How to create an app password",
+  "error_account_already_released": "The question for this account has already been answered",
   "error_account_not_found": "Account not found",
   "error_delivery_already_sent": "Already delivered",
   "error_delivery_not_found": "Delivery not found",

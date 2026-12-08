@@ -38,6 +38,11 @@ function accountView(a: Account) {
       errors: run.errors.map(stepErrorText),
       waitingForCode: run.prompt?.label ?? null,
     },
+    /** Offene Frage eines neuen Kontos (#84); beantworten kann sie nur ein Mensch in Abgeholt */
+    heldInvoices: a.heldInvoices && {
+      count: a.heldInvoices.count,
+      targets: a.heldInvoices.targets.map((t) => t.name),
+    },
   };
 }
 
@@ -93,7 +98,9 @@ export const MCP_TOOLS: McpTool[] = [
     title: "Accounts",
     description:
       "All accounts (one per portal) with recipe, login and the last fetch: status, new and skipped, " +
-      "errors with the recipe's step, and whether the fetch is waiting for a code.",
+      "errors with the recipe's step, and whether the fetch is waiting for a code. heldInvoices: a new account " +
+      "holds its first invoices back until someone answers in Abgeholt (Accounts page) whether to send them to " +
+      "the targets named; you cannot answer it.",
     scope: "read",
     input: {},
     run: async (_args, { service }) => (await service.listAccounts()).map(accountView),

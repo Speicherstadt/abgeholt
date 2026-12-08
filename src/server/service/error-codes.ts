@@ -5,6 +5,7 @@
  * die gespeicherten Fehler einer Zustellung (`lastErrorCode`) und der Stand des Login-Fensters am Konto.
  */
 export const serviceErrorCodes = [
+  "account_already_released",
   "account_not_found",
   "delivery_already_sent",
   "delivery_not_found",

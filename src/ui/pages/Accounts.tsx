@@ -64,6 +64,18 @@ export const Accounts = () => {
       .then(afterAction);
   };
 
+  /** Frage eines neuen Kontos beantworten (#84); „Senden“ ändert die Zustellungen an den Zielen */
+  const release = (a: Account, send: boolean) => {
+    setNotice(null);
+    void stepAction
+      .run(() => api.releaseAccount(a.id, send))
+      .then((ok) => {
+        if (!ok) return;
+        afterAction();
+        refresh(targets);
+      });
+  };
+
   const fetchAll = () =>
     allAction.run(async () => {
       const { queued } = await api.startAll();
@@ -112,6 +124,7 @@ export const Accounts = () => {
             onStep={runStep}
             onShowLog={setDetails}
             onEdit={(account) => setForm({ account })}
+            onRelease={release}
           />
         </Show>
         <selection.Confirm />

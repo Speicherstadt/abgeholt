@@ -18,6 +18,7 @@ import {
   TargetHeads,
   type TargetSelection,
 } from "./AccountTargets.tsx";
+import { HeldInvoices } from "./HeldInvoices.tsx";
 import { Panel, RunBadge } from "./Shared.tsx";
 /** Läuft für das Konto gerade etwas, das ein zweites Abrufen stören würde? */
 export const isBusy = (a: Account) =>
@@ -56,6 +57,7 @@ const AccountRow = (props: {
   onLogin: () => void;
   onShowLog: () => void;
   onEdit: () => void;
+  onRelease: (send: boolean) => void;
   /** Haken je Ziel: Zellen am Computer, „Geht an“ am Handy */
   targets?: JSX.Element;
   mobileTargets?: JSX.Element;
@@ -150,6 +152,16 @@ const AccountRow = (props: {
           <Icon icon={Pencil} />
         </Button>
       </div>
+      <Show when={a().heldInvoices}>
+        {(question) => (
+          <HeldInvoices
+            account={a()}
+            question={question()}
+            disabled={props.locked}
+            onAnswer={props.onRelease}
+          />
+        )}
+      </Show>
       {props.mobileTargets}
     </li>
   );
@@ -170,6 +182,7 @@ export const AccountList = (props: {
   onStep: (a: Account, s: Step) => void;
   onShowLog: (a: Account) => void;
   onEdit: (a: Account) => void;
+  onRelease: (a: Account, send: boolean) => void;
 }) => (
   <Panel
     class={
@@ -207,6 +220,7 @@ export const AccountList = (props: {
             onLogin={() => props.onStep(account(), "login")}
             onShowLog={() => props.onShowLog(account())}
             onEdit={() => props.onEdit(account())}
+            onRelease={(send) => props.onRelease(account(), send)}
             targets={
               <TargetCells
                 account={account()}

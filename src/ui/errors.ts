@@ -18,6 +18,7 @@ export interface ErrorText {
 type Translate = (params: never, options?: { locale?: Locale }) => string;
 
 const texts: Record<ServiceErrorCode, Translate> = {
+  account_already_released: m.error_account_already_released,
   account_not_found: m.error_account_not_found,
   delivery_already_sent: m.error_delivery_already_sent,
   delivery_not_found: m.error_delivery_not_found,

@@ -142,6 +142,24 @@
   "fetch_all": "Alle abrufen",
   "fetch_all_running": "Ruft alle ab …",
   "fetch_all_queued": "{count} Konten werden nacheinander abgerufen.",
+  "held_question": [
+    {
+      "declarations": [
+        "input count",
+        "input name",
+        "input targets",
+        "local countPlural = count: plural"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "1 Rechnung von {name} abgeholt. An {targets} senden?",
+        "countPlural=other": "{count} Rechnungen von {name} abgeholt. An {targets} senden?"
+      }
+    }
+  ],
+  "held_send": "Senden",
+  "held_keep": "Nicht senden, nur künftige",
+  "quoted": "„{name}“",
   "enter_code": "Code eingeben",
   "fetch_again": "Erneut abrufen",
   "sign_in_again": "Neu anmelden",
@@ -352,6 +370,7 @@
   "provider_hint_gmx": "Bei GMX erlaubst du zuerst in den E-Mail-Einstellungen den Zugriff per POP3/IMAP; mit Zwei-Faktor-Anmeldung brauchst du ein App-Passwort.",
   "provider_hint_webde": "Bei web.de erlaubst du zuerst in den E-Mail-Einstellungen den Zugriff per POP3/IMAP; mit Zwei-Faktor-Anmeldung brauchst du ein App-Passwort.",
   "provider_hint_guide_link": "So legst du ein App-Passwort an",
+  "error_account_already_released": "Die Frage zu diesem Konto ist schon beantwortet",
   "error_account_not_found": "Konto nicht gefunden",
   "error_delivery_already_sent": "Schon zugestellt",
   "error_delivery_not_found": "Zustellung nicht gefunden",
