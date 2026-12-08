@@ -269,7 +269,9 @@ describe("Rezept temu-de: unvollständiger Abruf ist ein Fehler", () => {
       onLoad: ["1"],
       onWheel: [["2"], ["3"], ["4"]],
     });
-    await expect(loadOrders(page, "2020-01-01", { maxRounds: 2 })).rejects.toThrow(/nach 2 Runden/);
+    await expect(loadOrders(page, "2020-01-01", { maxRounds: 2 })).rejects.toThrow(
+      /im Abrufzeitraum ältere Bestellungen.*nach 2 Runden.*späteres Startdatum/,
+    );
     await page.close();
   });
 

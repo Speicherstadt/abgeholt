@@ -106,20 +106,23 @@ export async function loadOrders(
   for (let i = 0; i < 40 && orders.size === 0; i++) await page.waitForTimeout(500);
   if (orders.size === 0)
     throw new Error("Temu zeigt keine Bestellungen (Anmeldung abgelaufen oder Prüfung durch Temu)");
-  const incomplete = (reason: string) =>
-    new Error(`Bestellungen unvollständig: Temu meldet ältere Bestellungen, aber ${reason}`);
+  const incomplete = (reason: string) => new Error(`Bestellungen unvollständig: ${reason}`);
   for (let round = 0; hasMore; round++) {
     const oldest = Math.min(...[...orders.values()].map((o) => o.parent_order_time));
     if (isoDay(oldest) < since) break;
     if (round >= maxRounds) {
-      throw incomplete(`das Rezept hört nach ${maxRounds} Runden Nachladen auf`);
+      // Erneut abrufen hilft hier nicht: Ein Fehler rückt den Abrufzeitraum nicht weiter
+      throw incomplete(
+        `Temu meldet im Abrufzeitraum ältere Bestellungen, aber das Rezept hört nach ${maxRounds} Runden Nachladen auf; ein späteres Startdatum verkleinert den Zeitraum`,
+      );
     }
     const before = orders.size;
     await page.mouse.wheel(0, 20_000);
     for (let waited = 0; waited < waitMs && orders.size === before && hasMore; waited += 500) {
       await page.waitForTimeout(500);
     }
-    if (orders.size === before && hasMore) throw incomplete("beim Scrollen kommen keine neuen");
+    if (orders.size === before && hasMore)
+      throw incomplete("Temu meldet ältere Bestellungen, aber beim Scrollen kommen keine neuen");
   }
   return [...orders.values()];
 }
