@@ -36,8 +36,12 @@ function hasUserinfo(url: string) {
 }
 
 /**
- * Prüft die Adresse mit zwei Probewerten für die Platzhalter der Rechnung: Unterscheiden sich die Origins, bestimmt
- * ein Platzhalter den Host. `sampleFor` liefert Probewerte für eigene Platzhalter (Felder einer Vorlage), sonst „x“.
+ * Prüft die Adresse mit Probewerten für die Platzhalter der Rechnung: Unterscheiden sich die Origins, bestimmt ein
+ * Platzhalter den Host. Zwei Buchstaben reichen nicht: Nach einer offenen Prozent-Kodierung (%EF%B8%8{{title}})
+ * ergeben a und b Zeichen, die der Host-Parser als „ignored“ (UTS #46) entfernt. Darum zusätzlich „/“: Es beendet
+ * nach dem WHATWG URL Standard (authority state) die Authority; steht der Platzhalter darin, ändert sich der Host
+ * oder die Adresse wird ungültig. `sampleFor` liefert Probewerte für eigene Platzhalter (Felder einer Vorlage),
+ * sonst „x“.
  */
 export function webhookUrlProblem(
   url: string,
@@ -60,5 +64,6 @@ export function webhookUrlProblem(
   if (parsedA.protocol !== "https:" && parsedA.protocol !== "http:") return "webhook_url_protocol";
   if (parsedA.username || parsedA.password || hasUserinfo(sampleA)) return "webhook_url_userinfo";
   if (parsedA.origin !== parsedB.origin) return "webhook_url_placeholder_host";
+  if (URL.parse(sample("/"))?.origin !== parsedA.origin) return "webhook_url_placeholder_host";
   return null;
 }
