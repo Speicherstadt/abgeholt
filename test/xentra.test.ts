@@ -152,6 +152,12 @@ describe("Rezept xentra: Liste und PDF", () => {
     await context.close();
   });
 
+  it("meldet einen Fehler statt einer leeren Liste, wenn die Rechnungen in der Antwort fehlen", async () => {
+    const { context, ctx } = await openFake(BILLING_PAGE, { success: true });
+    await expect(recipe.listInvoices(ctx, { since: "2026-01-01" })).rejects.toThrow("invoice list");
+    await context.close();
+  });
+
   it("meldet die abgelaufene Sitzung, wenn Xentra beim Lesen der Liste auf die Anmeldung umleitet", async () => {
     const { context, ctx } = await openFake(REDIRECT_PAGE);
     await expect(recipe.listInvoices(ctx, { since: "2026-01-01" })).rejects.toThrow(
