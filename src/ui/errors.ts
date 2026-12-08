@@ -21,13 +21,19 @@ const texts: Record<ServiceErrorCode, Translate> = {
   account_not_found: m.error_account_not_found,
   delivery_already_sent: m.error_delivery_already_sent,
   delivery_not_found: m.error_delivery_not_found,
+  delivery_webhook_status: m.error_delivery_webhook_status,
+  delivery_webhook_unreachable: m.error_delivery_webhook_unreachable,
   email_from_invalid: m.error_email_from_invalid,
   email_subject_missing: m.error_email_subject_missing,
   email_to_invalid: m.error_email_to_invalid,
   fetch_all_running: m.error_fetch_all_running,
   invoice_not_found: m.error_invoice_not_found,
   login_browser_only: m.error_login_browser_only,
+  login_cancelled: m.error_login_cancelled,
+  login_failed: m.error_login_failed,
+  login_timeout: m.error_login_timeout,
   login_window_already_open: m.error_login_window_already_open,
+  login_window_closed: m.error_login_window_closed,
   login_window_open: m.error_login_window_open,
   mailbox_auth_refused: m.error_mailbox_auth_refused,
   mailbox_missing: m.error_mailbox_missing,
@@ -50,15 +56,20 @@ const texts: Record<ServiceErrorCode, Translate> = {
   run_in_progress: m.error_run_in_progress,
   run_not_found: m.error_run_not_found,
   session_browser_only: m.error_session_browser_only,
+  smtp_app_password_required: m.error_smtp_app_password_required,
+  smtp_auth_refused: m.error_smtp_auth_refused,
   smtp_host_missing: m.error_smtp_host_missing,
   smtp_mailbox_missing: m.error_smtp_mailbox_missing,
   smtp_mailbox_required: m.error_smtp_mailbox_required,
   smtp_not_configured: m.error_smtp_not_configured,
   smtp_password_missing: m.error_smtp_password_missing,
+  smtp_rejected: m.error_smtp_rejected,
   smtp_sender_missing: m.error_smtp_sender_missing,
   smtp_server_missing: m.error_smtp_server_missing,
   smtp_server_port_missing: m.error_smtp_server_port_missing,
+  smtp_starttls_missing: m.error_smtp_starttls_missing,
   smtp_test_failed: m.error_smtp_test_failed,
+  smtp_unreachable: m.error_smtp_unreachable,
   smtp_user_missing: m.error_smtp_user_missing,
   submission_findings_unconfirmed: m.error_submission_findings_unconfirmed,
   submission_github_no_code: m.error_submission_github_no_code,
@@ -80,8 +91,24 @@ const texts: Record<ServiceErrorCode, Translate> = {
 /** Text eines Fehlers für die Anzeige; `locale` nur für Tests, sonst die Sprache der Oberfläche */
 export function errorText(error: unknown, locale?: Locale): string {
   if (!(error instanceof Error)) return String(error);
-  const { messageCode, params, detail } = error as Error & ErrorText;
-  if (!messageCode || !Object.hasOwn(texts, messageCode)) return error.message;
+  return storedErrorText(error as Error & ErrorText, locale);
+}
+
+/** Ein gespeicherter Fehler, wie ihn die API liefert: Zustellung (`lastError…`) oder Login-Fenster am Konto */
+interface StoredError {
+  message: string | null;
+  messageCode?: string | null;
+  params?: Record<string, string | number> | null;
+  detail?: string | null;
+}
+
+/**
+ * Text eines Fehlers aus Meldung, Code, Werten und roher Antwort; ohne Code oder mit unbekanntem Code die Meldung.
+ * Die Sprache kommt bei jedem Aufruf aus Paraglide: Nach einem Sprachwechsel stimmt der Text ohne neuen Versuch.
+ */
+export function storedErrorText(error: StoredError, locale?: Locale): string {
+  const { message, messageCode, params, detail } = error;
+  if (!messageCode || !Object.hasOwn(texts, messageCode)) return message ?? "";
   const translate = texts[messageCode as ServiceErrorCode] as (
     params: Record<string, string | number>,
     options?: { locale?: Locale },
@@ -89,3 +116,17 @@ export function errorText(error: unknown, locale?: Locale): string {
   const text = translate(params ?? {}, locale ? { locale } : {});
   return detail ? `${text}: ${detail}` : text;
 }
+
+/** Letzter Fehler einer Zustellung für die Anzeige */
+export const deliveryErrorText = (delivery: {
+  lastError: string | null;
+  lastErrorCode: string | null;
+  lastErrorParams: Record<string, string | number> | null;
+  lastErrorDetail: string | null;
+}) =>
+  storedErrorText({
+    message: delivery.lastError,
+    messageCode: delivery.lastErrorCode,
+    params: delivery.lastErrorParams,
+    detail: delivery.lastErrorDetail,
+  });

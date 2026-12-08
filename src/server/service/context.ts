@@ -66,6 +66,19 @@ export interface ServiceOptions {
   notify?: (title: string, text: string) => void;
 }
 
+/**
+ * Stand des Login-Fensters eines Kontos: ohne Erfolg die deutsche Meldung, ihr Code mit Werten und die rohe
+ * Meldung eines anderen Fehlers (`detail`), wie bei einem ServiceError
+ */
+export interface LoginState {
+  status: "open" | "ok" | "cancelled" | "timeout" | "failed";
+  message: string | null;
+  messageCode: ServiceErrorCode | null;
+  params: Record<string, string | number>;
+  detail: string | null;
+  done: Promise<void>;
+}
+
 /** Zugangsdaten liegen mit diesen Schlüsseln bei den Geheimnissen des Kontos. */
 export const LOGIN_KEYS = {
   username: "login.username",
@@ -94,14 +107,7 @@ export function createContext(options: ServiceOptions) {
         { id: string; kind: "code"; label: string; answer(code: string): void }
       >(),
       /** Login-Fenster je Konto */
-      logins: new Map<
-        string,
-        {
-          status: "open" | "ok" | "cancelled" | "timeout" | "failed";
-          message: string | null;
-          done: Promise<void>;
-        }
-      >(),
+      logins: new Map<string, LoginState>(),
       delivering: null as Promise<void> | null,
       /** „Alle abrufen“: die Konten nacheinander */
       batch: null as Promise<void> | null,

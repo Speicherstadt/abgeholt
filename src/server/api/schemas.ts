@@ -1,6 +1,9 @@
 /** Schemas und Bausteine der REST-API (OpenAPI über Zod). */
 import { z } from "@hono/zod-openapi";
 
+/** Die in eine Meldung eingesetzten Werte (Issue #80) */
+const messageParams = z.record(z.string(), z.union([z.string(), z.number()]));
+
 const ErrorBody = z
   .object({
     error: z.object({
@@ -8,7 +11,7 @@ const ErrorBody = z
       message: z.string(),
       /** Code der Meldung, den die Oberfläche übersetzt (service/error-codes.ts) */
       messageCode: z.string().optional(),
-      params: z.record(z.string(), z.union([z.string(), z.number()])).optional(),
+      params: messageParams.optional(),
       /** Rohe Antwort eines fremden Systems */
       detail: z.string().optional(),
     }),
@@ -80,7 +83,16 @@ export const Account = z
     login: z
       .object({
         status: z.enum(["open", "ok", "cancelled", "timeout", "failed"]),
-        message: z.string().nullable(),
+        message: z
+          .string()
+          .nullable()
+          .describe("Deutsche Meldung, wenn die Anmeldung nicht klappte"),
+        messageCode: z
+          .string()
+          .nullable()
+          .describe("Code der Meldung (service/error-codes.ts), den die Oberfläche übersetzt"),
+        params: messageParams.describe("Die in die Meldung eingesetzten Werte"),
+        detail: z.string().nullable().describe("Rohe Meldung eines anderen Fehlers"),
       })
       .nullable()
       .describe("Stand des Login-Fensters seit dem Start der App"),
@@ -124,7 +136,15 @@ const Delivery = z.object({
   status: z.enum(["pending", "sent", "failed"]),
   attempts: z.number().int(),
   responseStatus: z.number().int().nullable(),
-  lastError: z.string().nullable(),
+  lastError: z.string().nullable().describe("Deutsche Meldung des letzten Fehlers"),
+  lastErrorCode: z
+    .string()
+    .nullable()
+    .describe(
+      "Code der Meldung (service/error-codes.ts), den die Oberfläche übersetzt; null bei Einträgen von vor dem Code",
+    ),
+  lastErrorParams: messageParams.nullable().describe("Die in die Meldung eingesetzten Werte"),
+  lastErrorDetail: z.string().nullable().describe("Rohe Antwort des Ziels"),
 });
 
 export const Invoice = z

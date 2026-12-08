@@ -80,6 +80,9 @@ describe("attemptDelivery", () => {
       outcome: "failed",
       status: 401,
       error: "HTTP 401: antwort",
+      messageCode: "delivery_webhook_status",
+      params: { status: 401 },
+      detail: "antwort",
     });
   });
 });

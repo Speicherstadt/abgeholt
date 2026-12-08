@@ -8,9 +8,18 @@ import { type BrowserSettings, openBrowser, type Session } from "./browser.ts";
 import type { BrowserRecipe } from "./contract.ts";
 import { baseContext, browserContext } from "./execute.ts";
 
+/**
+ * Ergebnis des Login-Fensters. Ohne Erfolg: die deutsche Meldung und ihr Code, den die Oberfläche übersetzt
+ * (Liste in src/server/service/error-codes.ts, Issue #80); bei einem anderen Fehler dessen Meldung roh als `detail`.
+ */
 export type LoginResult =
   | { status: "ok"; session: Session }
-  | { status: "cancelled" | "timeout" | "failed"; message: string };
+  | {
+      status: "cancelled" | "timeout" | "failed";
+      messageCode: "login_cancelled" | "login_window_closed" | "login_timeout" | "login_failed";
+      message: string;
+      detail?: string;
+    };
 
 /** Seiten, auf denen der Login noch läuft: dort nicht prüfen, sonst bricht die Prüfung ihn ab. */
 const loginFlow =
@@ -45,10 +54,12 @@ export async function interactiveLogin(options: {
     const deadline = Date.now() + (options.timeoutMs ?? 10 * 60_000);
     let checkedUrl = "";
     while (Date.now() < deadline) {
-      if (options.signal?.aborted) return { status: "cancelled", message: "Abgebrochen" };
+      if (options.signal?.aborted)
+        return { status: "cancelled", messageCode: "login_cancelled", message: "Abgebrochen" };
       if (closed)
         return {
           status: "cancelled",
+          messageCode: "login_window_closed",
           message: "Fenster geschlossen, bevor die Anmeldung fertig war",
         };
       await new Promise((r) => setTimeout(r, 1500));
@@ -71,12 +82,14 @@ export async function interactiveLogin(options: {
       if (loginFlow.test(new URL(checkedUrl).pathname) === false)
         await page.goto(recipe.loginUrl).catch(() => {});
     }
-    return { status: "timeout", message: "Keine Anmeldung in 10 Minuten" };
-  } catch (error) {
     return {
-      status: "failed",
-      message: error instanceof Error ? error.message.split("\n")[0]! : String(error),
+      status: "timeout",
+      messageCode: "login_timeout",
+      message: "Keine Anmeldung in 10 Minuten",
     };
+  } catch (error) {
+    const message = error instanceof Error ? error.message.split("\n")[0]! : String(error);
+    return { status: "failed", messageCode: "login_failed", message, detail: message };
   } finally {
     await context?.close().catch(() => {});
     await opened.close();

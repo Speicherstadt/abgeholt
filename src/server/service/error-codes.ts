@@ -1,19 +1,26 @@
 /**
  * Stabile englische Codes der Fehlermeldungen des Servers (Issue #80). Die API liefert den Code als `messageCode`
  * neben der deutschen `message`; die Oberfläche übersetzt ihn über `error_<code>` in messages/de.json und
- * messages/en.json. test/error-codes.test.ts verlangt für jeden Code Texte in beiden Sprachen.
+ * messages/en.json. test/error-codes.test.ts verlangt für jeden Code Texte in beiden Sprachen. Dieselben Codes tragen
+ * die gespeicherten Fehler einer Zustellung (`lastErrorCode`) und der Stand des Login-Fensters am Konto.
  */
 export const serviceErrorCodes = [
   "account_not_found",
   "delivery_already_sent",
   "delivery_not_found",
+  "delivery_webhook_status",
+  "delivery_webhook_unreachable",
   "email_from_invalid",
   "email_subject_missing",
   "email_to_invalid",
   "fetch_all_running",
   "invoice_not_found",
   "login_browser_only",
+  "login_cancelled",
+  "login_failed",
+  "login_timeout",
   "login_window_already_open",
+  "login_window_closed",
   "login_window_open",
   "mailbox_auth_refused",
   "mailbox_missing",
@@ -36,15 +43,20 @@ export const serviceErrorCodes = [
   "run_in_progress",
   "run_not_found",
   "session_browser_only",
+  "smtp_app_password_required",
+  "smtp_auth_refused",
   "smtp_host_missing",
   "smtp_mailbox_missing",
   "smtp_mailbox_required",
   "smtp_not_configured",
   "smtp_password_missing",
+  "smtp_rejected",
   "smtp_sender_missing",
   "smtp_server_missing",
   "smtp_server_port_missing",
+  "smtp_starttls_missing",
   "smtp_test_failed",
+  "smtp_unreachable",
   "smtp_user_missing",
   "submission_findings_unconfirmed",
   "submission_github_no_code",
