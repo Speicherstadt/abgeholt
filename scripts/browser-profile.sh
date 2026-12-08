@@ -117,10 +117,13 @@ case $cmd in
     set -- --remote-debugging-address=127.0.0.1 --remote-debugging-port="$port" \
       --user-data-dir="$profile" --no-first-run --no-default-browser-check \
       --class="abgeholt-$name"
-    # Die Ausgabe des Browsers nennt den Grund, wenn er nicht startet. Je Start eine neue Datei,
-    # nicht im Profil: dort darf die Flatpak-Sandbox schreiben (etwa einen Symlink anlegen), und ein
-    # zweiter Start träfe das Log des laufenden Browsers.
-    log=$(mktemp "${TMPDIR:-/tmp}/abgeholt-browser.XXXXXX")
+    # Die Ausgabe des Browsers nennt den Grund, wenn er nicht startet; je Start eine neue Datei.
+    # Nicht im Profil und nicht in /tmp: dorthin dürfen Flatpak-Sandboxen schreiben (Brave hat
+    # --filesystem=/tmp) und könnten das Log durch einen Verweis auf eine Datei des Nutzers ersetzen.
+    state="${XDG_STATE_HOME:-$HOME/.local/state}/abgeholt"
+    mkdir -p "$state"
+    chmod 700 "$state"
+    log=$(mktemp "$state/browser.XXXXXX")
     case $kind in
       flatpak) detached flatpak run --branch=stable "$exe" "$@" </dev/null >"$log" 2>&1 & ;;
       *) detached "$exe" "$@" </dev/null >"$log" 2>&1 & ;;
@@ -132,7 +135,7 @@ case $cmd in
       if alive; then
         echo "$browser mit Profil $profile"
         echo "CDP: http://127.0.0.1:$port"
-        rm -f "$log" # nur für Fehlstarts gebraucht; sonst wüchse es, solange der Browser läuft
+        rm -f "$log" # bis er endet, schreibt der Browser in die gelöschte Datei; mit ihm verschwindet sie
         exit 0
       fi
       # Nach einem Fehler hilft Warten nicht; ohne Fehler kann ein Starter weitergereicht haben
@@ -150,7 +153,8 @@ case $cmd in
     fi
     if [ -s "$log" ]; then
       echo "Ausgabe des Browsers (ganz in $log):" >&2
-      tail -n 20 "$log" >&2
+      # Ohne Steuerzeichen: der Browser soll das Terminal nicht fernsteuern können
+      tail -n 20 "$log" | LC_ALL=C tr -d '\000-\010\013-\037\177' >&2
     fi
     exit 1
     ;;
