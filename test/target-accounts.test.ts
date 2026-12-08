@@ -266,11 +266,11 @@ describe("Auswahl ändern", () => {
     answer = () => 500;
     await fetchInvoices(a.id);
     service.deleteAccount(a.id);
-    await expect(service.updateWebhook(hook.id, { accounts: [] })).rejects.toMatchObject({
-      status: 409,
-      params: { count: 2 },
-    });
-    expect((await service.getWebhook(hook.id)).accounts).toBe("all");
+    await expect(
+      service.updateWebhook(hook.id, { name: "Neu", accounts: [] }),
+    ).rejects.toMatchObject({ status: 409, params: { count: 2 } });
+    // Abgelehnt heißt ganz: auch der Name bleibt
+    expect(await service.getWebhook(hook.id)).toMatchObject({ name: "Ziel", accounts: "all" });
     await service.updateWebhook(hook.id, { accounts: [], discardOpen: true });
     expect(deliveredTo(hook.id)).toEqual([]);
   });

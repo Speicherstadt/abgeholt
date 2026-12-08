@@ -49,12 +49,13 @@ the complete description as OpenAPI 3.1 under `/api/v1/openapi.json`.
 | `GET /invoices` | List invoices, newest first |
 | `GET /invoices/{id}` | Read an invoice, with the state of its deliveries |
 | `GET /invoices/{id}/file` | The invoice's file (PDF or XML); `?download=1` as an attachment |
-| `GET /webhooks` | List destinations (`kind`: `webhook` or `email`, `template`: the template it came from), with placeholders |
-| `POST /webhooks` | Add a destination: a webhook, or with `kind: "email"` one e-mail per invoice (`to`, `subject`, `text`, `from`); optionally `template` with the ID of the [template](weitergabe.md#vorlagen) it was filled from |
-| `PATCH /webhooks/{id}` | Change a destination (empty header values stay unchanged; the kind stays) |
+| `GET /webhooks` | List destinations (`kind`: `webhook` or `email`, `template`: the template it came from, `accounts`: [which accounts](#konten-je-ziel)), with placeholders |
+| `POST /webhooks` | Add a destination: a webhook, or with `kind: "email"` one e-mail per invoice (`to`, `subject`, `text`, `from`); optionally `template` with the ID of the [template](weitergabe.md#vorlagen) it was filled from and `accounts` (default `"all"`) |
+| `PATCH /webhooks/{id}` | Change a destination (empty header values stay unchanged; the kind stays), also `accounts` with `discardOpen` |
+| `PUT /webhooks/{id}/accounts/{accountId}` | Tick or untick one account for a destination (`selected`, `discardOpen`) |
 | `DELETE /webhooks/{id}` | Delete a destination |
-| `GET /webhooks/{id}/send-existing` | How many invoices fetched so far `send-existing` would send (`count`) |
-| `POST /webhooks/{id}/send-existing` | Send all invoices fetched so far to this destination |
+| `GET /webhooks/{id}/send-existing` | How many invoices of its accounts fetched so far `send-existing` would send (`count`) |
+| `POST /webhooks/{id}/send-existing` | Send all invoices of its accounts fetched so far to this destination |
 | `GET /target-templates` | [Destination templates](weitergabe.md#vorlagen): fields to enter and the webhook with `{{field}}`, never credentials |
 | `GET /deliveries` | List deliveries |
 | `POST /deliveries/{id}/retry` | Retry a delivery right away |
@@ -100,4 +101,27 @@ you pass it with `POST /accounts` and read it on the account. It can't be change
 ```sh
 curl -s -X POST localhost:4317/api/v1/accounts -H 'Content-Type: application/json' \
   -d '{"recipeId":"cloudflare","name":"Cloudflare","secrets":{"token":"…"},"startDate":"2026-12-01"}'
+```
+
+## Accounts per destination { #konten-je-ziel }
+
+`accounts` on a destination is `"all"` (all accounts, including future ones and invoices whose account was deleted)
+or a list of account IDs; an empty list means the destination gets nothing ([Forwarding](weitergabe.md#konten-je-ziel)).
+A list stays a list even if it names every account.
+
+- `POST /webhooks` and `PATCH /webhooks/{id}` take `accounts`. An unknown or duplicate ID, or a value of another type,
+  is rejected with `400` (`target_account_unknown`, `target_account_duplicate` or `validation_failed`), and nothing
+  is saved, not even the other fields of the same request.
+- `PUT /webhooks/{id}/accounts/{accountId}` with `{ "selected": true }` or `false` changes one account, as a click in
+  the account list does: unticking one from `"all"` keeps all other accounts, and ticking the last missing one turns
+  the list into `"all"`.
+- If a new choice would drop deliveries that are waiting or failed, the answer is `409`
+  (`target_discards_open_deliveries`, their number in `params.count`) and nothing changes. Repeat the request with
+  `"discardOpen": true` to discard them; delivered ones stay.
+
+```sh
+curl -s -X PUT localhost:4317/api/v1/webhooks/<id>/accounts/<account-id> \
+  -H 'Content-Type: application/json' -d '{"selected":false,"discardOpen":true}'
+curl -s -X PATCH localhost:4317/api/v1/webhooks/<id> \
+  -H 'Content-Type: application/json' -d '{"accounts":"all"}'
 ```
