@@ -131,8 +131,7 @@ a held invoice, without such a destination, or once answered, `heldInvoices` is 
   answer releases the account for good; new invoices then go out as usual.
 - An unknown account gives `404` (`not_found`, `messageCode` `account_not_found`), an account already released
   `409` (`conflict`, `messageCode` `account_already_released`); neither sends anything.
-- With a token the answer is `403`, as for everything that changes accounts (see above). The MCP tool `accounts`
-  shows the question but has no tool to answer it.
+- With a token the answer is `403`, as for everything that changes accounts (see above).
 
 ```sh
 curl -s -X POST localhost:4317/api/v1/accounts/<id>/release \
