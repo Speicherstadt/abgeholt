@@ -93,10 +93,19 @@ alive() { curl -sf "http://127.0.0.1:$port/json/version" >/dev/null 2>&1; }
 
 # Ersetzt die Shell durch $@ in einer eigenen Sitzung: so läuft der Browser weiter, wenn Skript und
 # Terminal enden. macOS hat den Befehl setsid nicht, aber perl, das denselben Aufruf setsid(2) macht.
-# nohup reicht nicht: Chromium behandelt SIGHUP selbst und beendet sich.
+# nohup reicht nicht: Chromium behandelt SIGHUP selbst und beendet sich (SIGHUPHandler in
+# https://chromium.googlesource.com/chromium/src/+/158.0.8127.108/chrome/browser/shutdown_signal_handlers_posix.cc).
 detached() {
   if command -v setsid >/dev/null 2>&1; then exec setsid "$@"; fi
   exec perl -MPOSIX -e 'POSIX::setsid(); exec { $ARGV[0] } @ARGV or die "$ARGV[0]: $!\n"' -- "$@"
+}
+
+# Chromium schreibt, solange es läuft. Dieser Wächter leert das Log über 1 MiB, bis weder der
+# gestartete Prozess noch der Port mehr da ist; weil mit >> angehängt wird, entstehen keine Lücken.
+cap_log() {
+  detached sh -c 'while sleep 60; kill -0 "$1" 2>/dev/null || curl -sf "$2" >/dev/null 2>&1; do
+    [ "$(wc -c <"$3")" -le 1048576 ] || : >"$3"
+  done' sh "$pid" "http://127.0.0.1:$port/json/version" "$log" </dev/null >/dev/null 2>&1 &
 }
 
 case $cmd in
@@ -116,11 +125,13 @@ case $cmd in
     set -- --remote-debugging-address=127.0.0.1 --remote-debugging-port="$port" \
       --user-data-dir="$profile" --no-first-run --no-default-browser-check \
       --class="abgeholt-$name"
-    # Die Ausgabe des Browsers nennt den Grund, wenn er nicht startet
-    log="$profile/start.log"
+    # Die Ausgabe des Browsers nennt den Grund, wenn er nicht startet. Je Start eine neue Datei,
+    # nicht im Profil: dort darf die Flatpak-Sandbox schreiben (etwa einen Symlink anlegen), und ein
+    # zweiter Start träfe das Log des laufenden Browsers.
+    log=$(mktemp "${TMPDIR:-/tmp}/abgeholt-browser.XXXXXX")
     case $kind in
-      flatpak) detached flatpak run --branch=stable "$exe" "$@" </dev/null >"$log" 2>&1 & ;;
-      *) detached "$exe" "$@" </dev/null >"$log" 2>&1 & ;;
+      flatpak) detached flatpak run --branch=stable "$exe" "$@" </dev/null >>"$log" 2>&1 & ;;
+      *) detached "$exe" "$@" </dev/null >>"$log" 2>&1 & ;;
     esac
     pid=$!
     status=0
@@ -129,6 +140,7 @@ case $cmd in
       if alive; then
         echo "$browser mit Profil $profile"
         echo "CDP: http://127.0.0.1:$port"
+        cap_log
         exit 0
       fi
       # Nach einem Fehler hilft Warten nicht; ohne Fehler kann ein Starter weitergereicht haben
@@ -142,6 +154,7 @@ case $cmd in
     if [ "$status" -ne 0 ]; then
       echo "Browser ließ sich nicht starten (Exit-Code $status)" >&2
     else
+      cap_log # er kann noch laufen
       echo "Browser hat Port $port nicht geöffnet (läuft dasselbe Profil schon ohne Debug-Port?)" >&2
     fi
     if [ -s "$log" ]; then
