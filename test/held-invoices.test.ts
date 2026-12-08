@@ -309,3 +309,30 @@ describe("REST und Assistent", () => {
     expect(sources.join("\n")).not.toContain("releaseAccount");
   });
 });
+
+describe("Assistent: nächster Schritt in overview", () => {
+  const overviewOf = async (name: string) => {
+    const tool = MCP_TOOLS.find((t) => t.name === "overview")!;
+    const result = (await tool.run({}, { service, base: "http://localhost" })) as {
+      accounts: { name: string; nextStep: string | null }[];
+    };
+    return result.accounts.find((x) => x.name === name)?.nextStep;
+  };
+
+  it("nennt die offene Frage als nächsten Schritt, wenn sonst nichts ansteht, damit der Assistent nicht meldet, alles laufe, während Rechnungen auf eine Antwort warten", async () => {
+    await target("Steuerberatung");
+    const a = await account();
+    offer("R1", "R2");
+    broken = new Set(["R2"]);
+    await fetchNow(a.id);
+    // Ein gescheiterter Abruf geht vor: erst erneut abrufen
+    expect(await overviewOf("Telekom")).toMatch(/^Fetch again/);
+    broken = new Set();
+    await fetchNow(a.id);
+    const step = await overviewOf("Telekom");
+    expect(step).toMatch(/Send/);
+    expect(step).toMatch(/under Accounts/);
+    service.releaseAccount(a.id, { send: false });
+    expect(await overviewOf("Telekom")).toBeNull();
+  });
+});

@@ -53,7 +53,12 @@ function nextStep(a: Account): string | null {
     return `Enter code: ${a.lastRun?.prompt?.label ?? "code"} (tool enter_code)`;
   if (status === "login_required") return "In Abgeholt, under Accounts, click “Sign in”";
   if (status === "failed") return "Fetch again; if it fails again, the recipe needs a repair";
-  return null;
+  // Offene Frage eines neuen Kontos (#84): beantworten kann sie nur ein Mensch in Abgeholt
+  const held = a.heldInvoices;
+  if (!held) return null;
+  const n = held.count === 1 ? "1 invoice waits" : `${held.count} invoices wait`;
+  const targets = held.targets.map((t) => t.name).join(", ");
+  return `${n} for the answer “Send” or “Don’t send” to ${targets}: answer in Abgeholt, under Accounts (not possible through MCP)`;
 }
 
 export const MCP_TOOLS: McpTool[] = [
@@ -61,7 +66,8 @@ export const MCP_TOOLS: McpTool[] = [
     name: "overview",
     title: "Overview",
     description:
-      "Status at a glance: accounts with their last fetch and what needs action (login, code, error), " +
+      "Status at a glance: accounts with their last fetch and what needs action (login, code, error, " +
+      "an open question whether to send a new account's first invoices), " +
       "invoices in total and the latest ones, failed deliveries. A good start before any other question.",
     scope: "read",
     input: {},
