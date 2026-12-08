@@ -16,6 +16,9 @@ function invoiceView(c: Ctx, row: typeof invoices.$inferSelect) {
       attempts: deliveries.attempts,
       responseStatus: deliveries.responseStatus,
       lastError: deliveries.lastError,
+      lastErrorCode: deliveries.lastErrorCode,
+      lastErrorParams: deliveries.lastErrorParams,
+      lastErrorDetail: deliveries.lastErrorDetail,
     })
     .from(deliveries)
     .where(eq(deliveries.invoiceId, row.id))

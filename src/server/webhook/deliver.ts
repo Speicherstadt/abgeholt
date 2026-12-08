@@ -3,6 +3,7 @@
  * Paperless-ngx. Sagt, ob der Versuch zählt, wiederholt wird oder endgültig scheitert.
  */
 import { contentTypes, type FileKind } from "../../recipe/file-kind.ts";
+import type { ServiceErrorCode } from "../service/error-codes.ts";
 import { type PlaceholderValues, render } from "./template.ts";
 
 export interface WebhookTarget {
@@ -18,10 +19,21 @@ export interface DeliveryFile {
   filename: string;
 }
 
+/**
+ * Warum ein Versuch nicht zählt: die deutsche Meldung (`error`, gespeichert als `lastError`), ihr Code für die
+ * Oberfläche mit den eingesetzten Werten und die rohe Antwort des Ziels (Issue #80)
+ */
+export interface AttemptError {
+  error: string;
+  messageCode?: ServiceErrorCode;
+  params?: Record<string, string | number>;
+  detail?: string;
+}
+
 export type AttemptResult =
   | { outcome: "sent"; status: number }
-  | { outcome: "retry"; status: number | null; error: string }
-  | { outcome: "failed"; status: number; error: string };
+  | ({ outcome: "retry"; status: number | null } & AttemptError)
+  | ({ outcome: "failed"; status: number } & AttemptError);
 
 export async function attemptDelivery(
   target: WebhookTarget,
@@ -54,10 +66,13 @@ export async function attemptDelivery(
       signal: AbortSignal.timeout(options.timeoutMs ?? 60_000),
     });
   } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
     return {
       outcome: "retry",
       status: null,
-      error: error instanceof Error ? error.message : String(error),
+      error: message,
+      messageCode: "delivery_webhook_unreachable",
+      detail: message,
     };
   }
   const body = (await response.text().catch(() => "")).slice(0, 500);
@@ -65,9 +80,14 @@ export async function attemptDelivery(
   // 409: Das Ziel hat die Datei schon (manche melden so dieselbe Datei unter anderer Referenz).
   // Erneutes Senden änderte nichts, die Zustellung ist damit erledigt.
   if ((status >= 200 && status < 300) || status === 409) return { outcome: "sent", status };
-  const error = `HTTP ${status}${body ? `: ${body}` : ""}`;
+  const reason: AttemptError = {
+    error: `HTTP ${status}${body ? `: ${body}` : ""}`,
+    messageCode: "delivery_webhook_status",
+    params: { status },
+    ...(body ? { detail: body } : {}),
+  };
   if (status === 408 || status === 425 || status === 429 || status >= 500) {
-    return { outcome: "retry", status, error };
+    return { outcome: "retry", status, ...reason };
   }
-  return { outcome: "failed", status, error };
+  return { outcome: "failed", status, ...reason };
 }

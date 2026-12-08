@@ -159,6 +159,9 @@ const sampleDeliveries = (
       nextAttemptAt: daysAgo(-0.01),
       responseStatus: waiting ? null : 201,
       lastError: waiting ? "Nicht erreichbar (Zeitüberschreitung)" : null,
+      lastErrorCode: null,
+      lastErrorParams: null,
+      lastErrorDetail: null,
       createdAt: daysAgo(age),
       deliveredAt: waiting ? null : daysAgo(age - 0.5),
     };

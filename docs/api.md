@@ -12,7 +12,8 @@ the complete description as OpenAPI 3.1 under `/api/v1/openapi.json`.
 - **With an API token:** programs and AI assistants sign in with `Authorization: Bearer <Token>`, also from
   another computer; what a token may do is described under [AI assistants and API tokens](ki-assistenten.md).
 - **The API never hands out secrets:** tokens, credentials and webhook headers only as names
-  (`secretNames`, `headerNames`), passwords of mailbox and SMTP account only as `hasPassword`.
+  (`secretNames`, `headerNames`), passwords of mailbox and SMTP account only as `hasPassword`; the tokens of a
+  mailbox connected with Microsoft never.
 - **With a token**, only the token's permissions apply ([REST with a token](ki-assistenten.md#rest-mit-token));
   `/settings/*` and everything that changes accounts, destinations or recipes only without a token from the interface.
 - **Errors** always have the form `{ "error": { "code": "…", "message": "…" } }`, with a German message. An error from
@@ -23,6 +24,10 @@ the complete description as OpenAPI 3.1 under `/api/v1/openapi.json`.
   shows `message`. Other errors have no `messageCode`: the input check (`validation_failed` from the schema), unknown
   paths (`not_found`), `invalid_json`, `internal_error`, `unauthorized` and `forbidden`. The codes are listed in
   `src/server/service/error-codes.ts`.
+- **Stored errors** carry the same parts. A delivery has its German `lastError` and next to it `lastErrorCode`,
+  `lastErrorParams` (such as the HTTP `status`) and `lastErrorDetail`, the raw answer of the destination; deliveries
+  that failed before these fields existed have `null` there. The state of the login window at an account (`login`)
+  has `message`, `messageCode`, `params` and `detail`, the raw message of an unexpected error.
 
 | Endpoint | |
 |---|---|
@@ -34,7 +39,7 @@ the complete description as OpenAPI 3.1 under `/api/v1/openapi.json`.
 | `POST /recipes/{id}/submission` | Start submitting (`findingsReviewed`); responds with the code for github.com/login/device |
 | `GET /accounts` | List accounts |
 | `POST /accounts` | Add an account, optionally with `startDate` ([start date](#startdatum)) |
-| `GET /accounts/{id}` | Read an account, with `startDate` |
+| `GET /accounts/{id}` | Read an account, with `startDate` and the state of the login window (`login`) |
 | `PATCH /accounts/{id}` | Change an account (empty secrets stay unchanged; not the start date) |
 | `DELETE /accounts/{id}` | Delete an account (fetched invoices stay; its waiting and failed deliveries to destinations without `"all"` are [discarded](#konten-je-ziel)) |
 | `POST /accounts/{id}/login` | Open the login window; the user signs in there themselves |
@@ -57,16 +62,19 @@ the complete description as OpenAPI 3.1 under `/api/v1/openapi.json`.
 | `GET /webhooks/{id}/send-existing` | How many invoices of its accounts fetched so far `send-existing` would send (`count`) |
 | `POST /webhooks/{id}/send-existing` | Send all invoices of its accounts fetched so far to this destination |
 | `GET /target-templates` | [Destination templates](weitergabe.md#vorlagen): fields to enter and the webhook with `{{field}}`, never credentials |
-| `GET /deliveries` | List deliveries |
+| `GET /deliveries` | List deliveries, with the last error (`lastError`, `lastErrorCode`, `lastErrorParams`, `lastErrorDetail`) |
 | `POST /deliveries/{id}/retry` | Retry a delivery right away |
 | `GET /settings/access` | Access for MCP and REST: switch, tokens (without plain text), recent calls |
 | `PUT /settings/access` | Switch access on or off |
 | `POST /settings/access/tokens` | Create a token with permissions (`read`, `fetch`, `develop`); the plain text is only in this response |
 | `DELETE /settings/access/tokens/{id}` | Revoke a token |
-| `GET /settings/mail` | Mailbox for one-time codes (without password) and templates for known providers |
-| `PUT /settings/mail` | Save the mailbox (an empty password keeps the stored one) |
+| `GET /settings/mail` | Mailbox for one-time codes (without password) and templates for known providers; for a mailbox connected with Microsoft also `data.microsoft` (`clientId`, `tenant`, `needsReconnect`), and `microsoft.builtInClientId` (whether Abgeholt ships its own client ID) |
+| `PUT /settings/mail` | Save the mailbox (an empty password keeps the stored one); for Microsoft (`outlook.office365.com`) no password, and only after connecting, then only address and folder change |
 | `DELETE /settings/mail` | Remove the mailbox |
 | `POST /settings/mail/test` | Sign in to the mailbox and open the folder |
+| `POST /settings/mail/microsoft` | Connect with Microsoft (device code): `user`, optionally `folder`, `clientId`, `tenant`; returns `userCode`, `verificationUri` and `expiresIn` (seconds) |
+| `GET /settings/mail/microsoft` | State of connecting: `idle`, `pending`, `connected`, `declined`, `expired` or `failed` (with `reason` `consent`, `client` or `null`, and like an error `messageCode` and `detail`) |
+| `DELETE /settings/mail/microsoft` | Cancel connecting |
 | `GET /settings/smtp` | Account for sending e-mail destinations (without password) |
 | `PUT /settings/smtp` | Save it: `source` `mailbox` (user and password of the mailbox; `host` and `port` only if the mailbox uses no provider template) or `own` (an empty password keeps the stored one) |
 | `DELETE /settings/smtp` | Remove the account for sending |

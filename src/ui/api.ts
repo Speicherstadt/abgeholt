@@ -24,6 +24,8 @@ export type WindowSettings = Awaited<ReturnType<Service["getWindowSettings"]>>;
 
 export type MailSettings = NonNullable<Awaited<ReturnType<Service["getMailSettings"]>>>;
 export type SmtpSettings = NonNullable<Awaited<ReturnType<Service["getSmtpSettings"]>>>;
+/** Stand von „Mit Microsoft verbinden“ (#85) */
+export type MicrosoftStatus = ReturnType<Service["getMicrosoftStatus"]>;
 /** Vorlage eines Anbieters: Server zum Abholen der Codes (IMAP) und zum Senden (SMTP) */
 export type MailPreset = { host: string; port: number; smtp: { host: string; port: number } };
 
@@ -43,10 +45,16 @@ export const startDemo = (mod: Demo) => {
 };
 export const isDemo = () => demo !== null;
 
-async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+async function call<T>(
+  method: string,
+  path: string,
+  body?: unknown,
+  signal?: AbortSignal,
+): Promise<T> {
   if (demo) return demo.demoResponse<T>(method, path, body);
   const response = await fetch(`/api/v1${path}`, {
     method,
+    signal,
     headers: body === undefined ? {} : { "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
@@ -118,13 +126,23 @@ export const api = {
   countExisting: (id: string) => call<{ count: number }>("GET", `/webhooks/${id}/send-existing`),
   sendExisting: (id: string) => call<{ queued: number }>("POST", `/webhooks/${id}/send-existing`),
   mailSettings: () =>
-    call<{ data: MailSettings | null; presets: Record<string, MailPreset> }>(
-      "GET",
-      "/settings/mail",
-    ),
+    call<{
+      data: MailSettings | null;
+      presets: Record<string, MailPreset>;
+      microsoft: { builtInClientId: boolean };
+    }>("GET", "/settings/mail"),
   saveMailSettings: (body: unknown) => call<MailSettings>("PUT", "/settings/mail", body),
   deleteMailSettings: () => call<void>("DELETE", "/settings/mail"),
   testMail: () => call<{ messages: number }>("POST", "/settings/mail/test"),
+  startMicrosoft: (body: unknown) =>
+    call<{ userCode: string; verificationUri: string; expiresIn: number }>(
+      "POST",
+      "/settings/mail/microsoft",
+      body,
+    ),
+  microsoftStatus: (signal?: AbortSignal) =>
+    call<MicrosoftStatus>("GET", "/settings/mail/microsoft", undefined, signal),
+  cancelMicrosoft: () => call<void>("DELETE", "/settings/mail/microsoft"),
   smtpSettings: () =>
     call<{ data: SmtpSettings | null }>("GET", "/settings/smtp").then((r) => r.data),
   saveSmtpSettings: (body: unknown) => call<SmtpSettings>("PUT", "/settings/smtp", body),

@@ -2,10 +2,10 @@
 import { asc, desc, eq } from "drizzle-orm";
 import type { Session } from "../../recipe/browser.ts";
 import type { Recipe } from "../../recipe/contract.ts";
-import { interactiveLogin } from "../../recipe/login-window.ts";
+import { interactiveLogin, type LoginResult } from "../../recipe/login-window.ts";
 import { parseTotpSecret } from "../../recipe/totp.ts";
 import { accounts, runs } from "../db/schema.ts";
-import { type Ctx, LOGIN_KEYS, runView, ServiceError } from "./context.ts";
+import { type Ctx, LOGIN_KEYS, type LoginState, runView, ServiceError } from "./context.ts";
 import { discardForDeletedAccount } from "./target-accounts.ts";
 
 function allowedSecretNames(recipe: Recipe): Set<string> {
@@ -37,7 +37,15 @@ async function accountView(c: Ctx, row: typeof accounts.$inferSelect) {
     sessionSavedAt: row.sessionSavedAt,
     /** Erster Tag, ab dem Rechnungen geholt werden; null bei älteren Konten (dann ein Jahr zurück) */
     startDate: row.startDate,
-    login: login ? { status: login.status, message: login.message } : null,
+    login: login
+      ? {
+          status: login.status,
+          message: login.message,
+          messageCode: login.messageCode,
+          params: login.params,
+          detail: login.detail,
+        }
+      : null,
     createdAt: row.createdAt,
     lastRun: lastRun ? runView(c, lastRun) : null,
   };
@@ -188,28 +196,34 @@ export async function startLogin(c: Ctx, accountId: string) {
     throw new ServiceError(409, "login_window_already_open", "Das Login-Fenster ist schon offen");
   if (running.has(accountId))
     throw new ServiceError(409, "run_in_progress", "Für dieses Konto läuft gerade ein Abruf");
-  const entry = { status: "open" as const, message: null, done: Promise.resolve() } as {
-    status: "open" | "ok" | "cancelled" | "timeout" | "failed";
-    message: string | null;
-    done: Promise<void>;
+  const entry: LoginState = {
+    status: "open",
+    message: null,
+    messageCode: null,
+    params: {},
+    detail: null,
+    done: Promise.resolve(),
   };
   logins.set(accountId, entry);
   entry.done = (async () => {
-    const result = await (options.interactiveLogin ?? interactiveLogin)({
+    const result: LoginResult = await (options.interactiveLogin ?? interactiveLogin)({
       recipe,
       session: await loadSession(c, row),
       browser: options.browser,
-    }).catch((error: unknown) => ({
-      status: "failed" as const,
-      message: error instanceof Error ? error.message : String(error),
-    }));
+    }).catch((error: unknown) => {
+      const message = error instanceof Error ? error.message : String(error);
+      return { status: "failed", messageCode: "login_failed", message, detail: message };
+    });
     if (result.status === "ok") {
       await saveSession(c, accountId, result.session);
-      entry.status = "ok";
-      entry.message = null;
+      Object.assign(entry, { status: "ok", message: null, messageCode: null, detail: null });
     } else {
-      entry.status = result.status;
-      entry.message = result.message;
+      Object.assign(entry, {
+        status: result.status,
+        message: result.message,
+        messageCode: result.messageCode,
+        detail: result.detail ?? null,
+      });
     }
   })();
   return getAccount(c, accountId);

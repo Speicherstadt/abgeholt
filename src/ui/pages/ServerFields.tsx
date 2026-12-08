@@ -11,13 +11,16 @@ export const PROVIDER_NAMES: Record<string, string> = {
   webde: "web.de",
   posteo: "Posteo",
   mailboxorg: "mailbox.org",
+  microsoft: "Microsoft (Outlook.com, Microsoft 365)",
 };
 
 /**
  * Hinweis zum App-Passwort je Anbieter, mit Link auf die Seite des Anbieters (Stand 12/2026):
  * Gmail support.google.com/accounts/answer/185833 (App-Passwörter nur mit Bestätigung in zwei Schritten; nennt
  * myaccount.google.com/apppasswords als Seite zum Anlegen), GMX hilfe.gmx.net/sicherheit/2fa/anwendungsspezifisches-passwort.html
- * und hilfe.gmx.net/pop-imap/einschalten.html (POP3/IMAP erst einschalten), web.de entsprechend unter hilfe.web.de.
+ * und hilfe.gmx.net/pop-imap/einschalten.html (POP3/IMAP erst einschalten), web.de entsprechend unter hilfe.web.de,
+ * Outlook.com support.microsoft.com/en-us/office/pop-imap-and-smtp-settings-for-outlook-com-d088b986-291d-42b8-9564-9c414e2aa040
+ * (IMAP erst einschalten).
  */
 // i18n-ignore: Adressen
 const PROVIDER_HELP: Record<string, { text: () => string; link: () => string; url: string }> = {
@@ -35,6 +38,11 @@ const PROVIDER_HELP: Record<string, { text: () => string; link: () => string; ur
     text: m.provider_hint_webde,
     link: m.provider_hint_guide_link,
     url: "https://hilfe.web.de/sicherheit/2fa/anwendungsspezifisches-passwort.html",
+  },
+  microsoft: {
+    text: m.microsoft_imap_hint,
+    link: m.microsoft_imap_link,
+    url: "https://support.microsoft.com/en-us/office/pop-imap-and-smtp-settings-for-outlook-com-d088b986-291d-42b8-9564-9c414e2aa040",
   },
 };
 
@@ -61,6 +69,8 @@ const ProviderHelp = (props: { provider: string }) => (
 const ProviderChoice = (props: {
   presets: Record<string, { host: string; port: number }>;
   host: string;
+  /** Server steht fest (Microsoft): „Anderer Server“ leert ihn, damit die Felder erscheinen */
+  fixed?: boolean;
   onHost: (host: string) => void;
   onPort: (port: string) => void;
 }) => {
@@ -75,7 +85,7 @@ const ProviderChoice = (props: {
           if (preset) {
             props.onHost(preset.host);
             props.onPort(String(preset.port));
-          }
+          } else if (props.fixed) props.onHost("");
         }}
       >
         <option value="" selected={provider() === ""}>
@@ -98,6 +108,8 @@ const ProviderChoice = (props: {
 export const ServerFields = (props: {
   /** Ohne Vorlagen keine Anbieter-Auswahl, nur Server und Port (etwa Versand bei einem Postfach ohne Vorlage) */
   presets?: Record<string, { host: string; port: number }>;
+  /** Server und Port stehen fest (Microsoft): nur die Anbieter-Auswahl */
+  fixed?: boolean;
   host: string;
   port: string;
   /** Beschriftung des Servers (IMAP oder SMTP) und Hinweis zum Port */
@@ -113,29 +125,32 @@ export const ServerFields = (props: {
           <ProviderChoice
             presets={presets()}
             host={props.host}
+            fixed={props.fixed}
             onHost={props.onHost}
             onPort={props.onPort}
           />
         )}
       </Show>
-      <div class="grid grid-cols-[minmax(0,1fr)_7rem] gap-3">
-        <Input
-          label={props.label}
-          required
-          spellcheck={false}
-          autocapitalize="off"
-          value={props.host}
-          onInput={(e) => props.onHost(e.currentTarget.value)}
-        />
-        <Input
-          label={m.mailbox_port()}
-          required
-          inputmode="numeric"
-          value={props.port}
-          onInput={(e) => props.onPort(e.currentTarget.value)}
-        />
-      </div>
-      <p class="-mt-2 text-meta text-muted-foreground">{props.portHint}</p>
+      <Show when={!props.fixed}>
+        <div class="grid grid-cols-[minmax(0,1fr)_7rem] gap-3">
+          <Input
+            label={props.label}
+            required
+            spellcheck={false}
+            autocapitalize="off"
+            value={props.host}
+            onInput={(e) => props.onHost(e.currentTarget.value)}
+          />
+          <Input
+            label={m.mailbox_port()}
+            required
+            inputmode="numeric"
+            value={props.port}
+            onInput={(e) => props.onPort(e.currentTarget.value)}
+          />
+        </div>
+        <p class="-mt-2 text-meta text-muted-foreground">{props.portHint}</p>
+      </Show>
     </>
   );
 };

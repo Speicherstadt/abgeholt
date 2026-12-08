@@ -165,6 +165,56 @@ describe("Migration 0005: Ziele mit Art (Webhook oder E-Mail)", () => {
   });
 });
 
+describe("Migration delivery_error_codes: Code, Werte und rohe Antwort an der Zustellung", () => {
+  it("alte Zustellungen behalten ihren Text und bekommen leere Felder", async () => {
+    const { dir, cleanup } = await testDir("migration-delivery-error-codes");
+    try {
+      const file = join(dir, "abgeholt.db");
+      const journal = JSON.parse(
+        await readFile(join(migrationsDir, "meta/_journal.json"), "utf8"),
+      ) as { entries: { idx: number; tag: string }[] };
+      // Über den Namen gesucht: die Nummer kann sich vor dem Merge noch ändern
+      const own = journal.entries.find((e) => e.tag.endsWith("_delivery_error_codes"));
+      expect(own, "Migration *_delivery_error_codes fehlt").toBeDefined();
+      await migrationsUpTo(join(dir, "alt"), own!.idx - 1);
+      openDb(file, join(dir, "alt"));
+      const db = new Database(file, { strict: true });
+      db.run("INSERT INTO accounts (id, recipe_id, name) VALUES ('a1', 'github', 'GitHub')");
+      db.run(
+        "INSERT INTO invoices (id, recipe_id, account_id, invoice_id, date, kind, path, sha256, size) VALUES ('i1', 'github', 'a1', 'X1', '2026-01-01', 'pdf', 'x.pdf', 'h', 1)",
+      );
+      db.run(
+        "INSERT INTO webhooks (id, name, url, file_field) VALUES ('w1', 'Haben', 'https://haben.example/api/v1/belege', 'datei')",
+      );
+      db.run(
+        "INSERT INTO deliveries (id, webhook_id, invoice_id, status, attempts, response_status, last_error) VALUES ('d1', 'w1', 'i1', 'failed', 1, 404, 'HTTP 404: Nicht gefunden')",
+      );
+      db.close();
+      openDb(file);
+      const reopened = new Database(file, { strict: true });
+      expect(
+        reopened
+          .query(
+            "SELECT status, response_status, last_error, last_error_code, last_error_params, last_error_detail FROM deliveries",
+          )
+          .all(),
+      ).toEqual([
+        {
+          status: "failed",
+          response_status: 404,
+          last_error: "HTTP 404: Nicht gefunden",
+          last_error_code: null,
+          last_error_params: null,
+          last_error_detail: null,
+        },
+      ]);
+      reopened.close();
+    } finally {
+      await cleanup();
+    }
+  });
+});
+
 describe("Migration target_accounts: Konten je Ziel (#64)", () => {
   it("bestehende Ziele bekommen „alle Konten“ und wartende Zustellungen bleiben, damit nach dem Update alles wie vorher weitergeht", async () => {
     const { dir, cleanup } = await testDir("migration-target-accounts");

@@ -47,7 +47,7 @@ beforeEach(async () => {
   cleanup = t.cleanup;
   clock = new Date("2026-12-01T10:00:00Z");
   answer = () => 500;
-  mailAnswer = () => ({ ok: false, code: 451, error: "später" });
+  mailAnswer = () => ({ ok: false, code: 451, error: "später", messageCode: "smtp_rejected" });
   calls = [];
   mails = [];
   services = [];

@@ -139,12 +139,15 @@ function finish(r: Run, status: Run["status"], known: number) {
   r.log.push(status === "ok" ? "Rechnungen gelesen, nichts Neues" : "Anmeldung nötig");
 }
 
+/** Stand des Login-Fensters ohne Fehler */
+const noLoginError = { message: null, messageCode: null, params: {}, detail: null };
+
 async function login(accountId: string) {
   const a = state.accounts.find((x) => x.id === accountId);
   if (!a) throw new DemoError("Konto nicht gefunden");
-  a.login = { status: "open", message: null };
+  a.login = { status: "open", ...noLoginError };
   void wait(3000).then(() => {
-    a.login = { status: "ok", message: null };
+    a.login = { status: "ok", ...noLoginError };
     a.sessionSavedAt = now();
   });
   return account(accountId);
@@ -224,6 +227,9 @@ function sendExisting(webhookId: string) {
       nextAttemptAt: now(),
       responseStatus: null,
       lastError: null,
+      lastErrorCode: null,
+      lastErrorParams: null,
+      lastErrorDetail: null,
       createdAt: now(),
       deliveredAt: null,
     };

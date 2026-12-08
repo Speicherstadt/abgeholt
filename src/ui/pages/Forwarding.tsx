@@ -14,6 +14,7 @@ import { Badge } from "../components/badge.tsx";
 import { Button } from "../components/button.tsx";
 import { Icon } from "../components/icon.tsx";
 import { Table, Tbody, Td, Th, Thead, Tr } from "../components/table.tsx";
+import { deliveryErrorText } from "../errors.ts";
 import { refreshOverview } from "../overview.ts";
 import { m } from "../paraglide/messages.js";
 import { triState } from "../target-selection.ts";
@@ -333,10 +334,10 @@ const DeliveryResponse = (props: { delivery: Delivery }) => {
   const d = () => props.delivery;
   const nextAttempt = () => m.next_attempt({ time: formatDateTime(d().nextAttemptAt) });
   return (
-    <span class="line-clamp-2 break-words" title={d().lastError ?? undefined}>
+    <span class="line-clamp-2 break-words" title={deliveryErrorText(d()) || undefined}>
       {d().status === "sent"
         ? m.accepted_at({ time: formatDateTime(d().deliveredAt) })
-        : [d().lastError, d().status === "pending" ? nextAttempt() : null]
+        : [deliveryErrorText(d()), d().status === "pending" ? nextAttempt() : null]
             .filter(Boolean)
             .join(" · ")}
     </span>

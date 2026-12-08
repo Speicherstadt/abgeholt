@@ -131,9 +131,12 @@ from there, so a new password is entered only once; the SMTP server follows the 
 and only a mailbox without a template needs its own server for sending) or an own
 SMTP account. The server entered for a mailbox without a template applies only while the mailbox stays on the same
 IMAP server: if the mailbox moves to another server, Abgeholt sends nothing until you enter the server for sending
-again; a new user or password on the same IMAP server changes nothing. Port 465 uses TLS from the start, every other
-port requires STARTTLS. **Send test e-mail** sends a message to the account's own address. User and password are
-stored encrypted like the mailbox and never come back through the interface or the API.
+again; a new user or password on the same IMAP server changes nothing. A mailbox [connected with
+Microsoft](anmelden.md#microsoft) sends with the same connection: personal addresses
+(Outlook.com, Hotmail, Live, MSN) through `smtp-mail.outlook.com`, Microsoft 365 through `smtp.office365.com`, both on
+port 587. Port 465 uses TLS from the start, every other port requires STARTTLS. **Send test e-mail** sends a message to
+the account's own address. User and password are stored encrypted like the mailbox and never come back through the
+interface or the API.
 
 Many providers reject a sender other than the account's address or rewrite it (Gmail, for example). Enter a
 different sender only if your provider allows it for your account.

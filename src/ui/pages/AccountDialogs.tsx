@@ -5,6 +5,7 @@ import { Badge } from "../components/badge.tsx";
 import { Button } from "../components/button.tsx";
 import { Dialog } from "../components/dialog.tsx";
 import { Input } from "../components/input.tsx";
+import { storedErrorText } from "../errors.ts";
 import { m } from "../paraglide/messages.js";
 import { createAction, Empty, ErrorMessage, LoadingText, RunBadge } from "./Shared.tsx";
 
@@ -109,8 +110,8 @@ export const LoginState = (props: { account: Account; browser: boolean }) => (
         >
           {(since) => <span>{m.session_from({ time: formatDateTime(since()) })}</span>}
         </Show>
-        <Show when={props.account.login?.message}>
-          {(text) => <span class="text-meta text-danger">{text()}</span>}
+        <Show when={props.account.login?.message ? props.account.login : null}>
+          {(login) => <span class="text-meta text-danger">{storedErrorText(login())}</span>}
         </Show>
       </span>
     </Show>

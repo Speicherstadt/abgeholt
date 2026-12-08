@@ -33,6 +33,9 @@ export function listDeliveries(
       nextAttemptAt: deliveries.nextAttemptAt,
       responseStatus: deliveries.responseStatus,
       lastError: deliveries.lastError,
+      lastErrorCode: deliveries.lastErrorCode,
+      lastErrorParams: deliveries.lastErrorParams,
+      lastErrorDetail: deliveries.lastErrorDetail,
       createdAt: deliveries.createdAt,
       deliveredAt: deliveries.deliveredAt,
       recipeId: invoices.recipeId,
@@ -108,10 +111,12 @@ async function prepareAttempt(
     from = senderFor(settings, target.emailFrom);
   } catch (error) {
     // Fehlt der Zugang, kann ihn jemand nachtragen: wie ein vorübergehender Fehler wiederholen
+    const coded = error instanceof ServiceError ? error : null;
     const result: AttemptResult = {
       outcome: "retry",
       status: null,
       error: (error as Error).message,
+      ...(coded ? { messageCode: coded.messageCode, params: coded.params } : {}),
     };
     return async () => result;
   }
@@ -159,6 +164,9 @@ function record(c: Ctx, delivery: typeof deliveries.$inferSelect, result: Attemp
         attempts,
         responseStatus: result.status,
         lastError: null,
+        lastErrorCode: null,
+        lastErrorParams: null,
+        lastErrorDetail: null,
         deliveredAt: iso(),
       })
       .where(eq(deliveries.id, delivery.id))
@@ -173,6 +181,9 @@ function record(c: Ctx, delivery: typeof deliveries.$inferSelect, result: Attemp
       attempts,
       responseStatus: result.status,
       lastError: result.error,
+      lastErrorCode: result.messageCode ?? null,
+      lastErrorParams: result.messageCode ? (result.params ?? {}) : null,
+      lastErrorDetail: result.detail ?? null,
       nextAttemptAt: giveUp
         ? delivery.nextAttemptAt
         : new Date(now().getTime() + delay).toISOString(),
