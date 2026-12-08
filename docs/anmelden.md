@@ -81,7 +81,7 @@ interface, the API, the MCP server or a log.
   that an administrator has to approve Abgeholt. Ask your IT; afterwards connect again. Your company can also block
   IMAP or SMTP for your mailbox; then sign-in fails even with approval. You cannot turn them on yourself: an
   administrator turns on IMAP and **Authenticated SMTP** per mailbox (Microsoft 365 admin center › **Users › Active
-  users** › the user › **Mail › Manage email apps**); it can take up to an hour to apply
+  users** › the user › **Mail › Manage email apps**); it can take a while to apply
   ([Microsoft's guide to Authenticated SMTP](https://learn.microsoft.com/en-us/exchange/clients-and-mobile-in-exchange-online/authenticated-client-smtp-submission)).
 - **Address:** it must be exactly the account you sign in with at Microsoft. Otherwise Microsoft rejects the mailbox,
   even though **Connected** is shown.
