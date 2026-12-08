@@ -129,3 +129,21 @@ describe("Webhook-Adresse beim Anlegen und Ändern (#105)", () => {
     expect(stored).toMatchObject({ name: "W", url: "https://example.org/x" });
   });
 });
+
+describe("Vertippte Platzhalter beim Speichern", () => {
+  it("weist {{Recipe}}, {{invoice-id}} und {{foo1}} in jedem Feld ab, damit ein Tippfehler nicht wörtlich beim Ziel landet", async () => {
+    const mail = { kind: "email", to: "belege@example.org" };
+    for (const body of [
+      { url: "https://example.org/{{Recipe}}" },
+      { url: "https://example.org/x", headers: { A: "{{invoice-id}}" } },
+      { url: "https://example.org/x", params: { id: "{{foo1}}" } },
+      { ...mail, subject: "{{Recipe}}" },
+      { ...mail, subject: "Rechnung", text: "{{invoice-id}}" },
+    ]) {
+      expect(
+        await errorCode("POST", "/webhooks", { name: "T", ...body }),
+        JSON.stringify(body),
+      ).toEqual({ status: 400, code: "webhook_unknown_placeholders" });
+    }
+  });
+});

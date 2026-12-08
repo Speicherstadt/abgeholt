@@ -3,9 +3,7 @@
  * http(s), keine Zugangsdaten (@) zum Vortäuschen des Hosts und kein Platzhalter der Rechnung im Host. Die Werte der
  * Platzhalter kommen aus den Portalen; bestimmte einer den Host, könnte ein Portal Token und Rechnung umlenken.
  */
-import { placeholders } from "./template.ts";
-
-export const PLACEHOLDER = /\{\{\s*([a-z0-9_]+)\s*\}\}/g;
+import { PLACEHOLDER, placeholders } from "./template.ts";
 
 export type WebhookUrlProblem =
   | "webhook_url_invalid"

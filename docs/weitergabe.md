@@ -161,7 +161,9 @@ registered there, like the [sevDesk Autobox](#an-sevdesk).
 | `{{title}}` | Title of the invoice (empty if the portal gives none) |
 | `{{filename}}` | File name with extension |
 
-Abgeholt rejects unknown placeholders when saving.
+Abgeholt rejects unknown placeholders when saving, including misspelled ones such as `{{Recipe}}` or
+`{{invoice-id}}`: anything made of letters, digits, `_` and `-` in double braces counts as a placeholder, other content
+in braces stays as it is. A destination saved earlier keeps sending such text literally until you change that value.
 
 ## Retries { #wiederholung }
 

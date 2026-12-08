@@ -6,7 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { defineApiRecipe } from "../src/recipe/contract.ts";
 import { type Db, openDb } from "../src/server/db/index.ts";
-import { loadCipher } from "../src/server/secrets.ts";
+import { type Cipher, loadCipher } from "../src/server/secrets.ts";
 import { createService, type Service } from "../src/server/service.ts";
 import { testDir, until } from "./helpers.ts";
 
@@ -28,17 +28,19 @@ let service: Service;
 let db: Db;
 let cleanup: () => Promise<void>;
 let calls: string[];
+let cipher: Cipher;
 
 beforeEach(async () => {
   const t = await testDir("webhook-url-existing");
   cleanup = t.cleanup;
   calls = [];
   db = openDb(`${t.dir}/abgeholt.db`);
+  cipher = await loadCipher(t.dir);
   service = createService({
     db,
     dataDir: t.dir,
     recipes: new Map([["beispiel", { recipe, readme: null }]]),
-    cipher: await loadCipher(t.dir),
+    cipher,
     now: () => new Date("2026-12-01T10:00:00Z"),
     fetch: (async (url: string) => {
       calls.push(String(url));
@@ -148,5 +150,51 @@ describe("Die Ausnahme für unveränderte Felder lockert sonst nichts", () => {
     await expect(
       service.updateWebhook(hook.id, { url: "　https://example.org/x" }),
     ).rejects.toMatchObject({ messageCode: "webhook_url_invalid" });
+  });
+});
+
+describe("Ziele mit vertipptem Platzhalter von früher", () => {
+  const rejected = { status: 400, messageCode: "webhook_unknown_placeholders" };
+
+  it("Webhook: bleibt schaltbar, wie die Oberfläche speichert (Header leer), und weist erst geänderte Werte ab", async () => {
+    const url = "https://example.org/{{Recipe}}";
+    const params = { id: "{{Recipe}}" };
+    const id = await storedTarget(url, params);
+    db.$client.run("UPDATE webhooks SET headers_ciphertext = ? WHERE id = ?", [
+      await cipher.encrypt({ A: "{{Recipe}}" }),
+      id,
+    ]);
+    const sent = { url, params, headers: { A: "" } };
+    const renamed = await service.updateWebhook(id, { ...sent, name: "Neu", enabled: false });
+    expect(renamed).toMatchObject({ name: "Neu", enabled: false, headerNames: ["A"] });
+    expect((await service.updateWebhook(id, { ...sent, enabled: true })).enabled).toBe(true);
+    for (const change of [
+      { url: `${url}/y` },
+      { params: { id: "x {{Recipe}}" } },
+      { headers: { A: "x {{Recipe}}" } },
+    ]) {
+      await expect(service.updateWebhook(id, change)).rejects.toMatchObject(rejected);
+    }
+  });
+
+  it("E-Mail-Ziel: bleibt schaltbar und weist erst geänderten Betreff oder Text ab", async () => {
+    const hook = await service.createWebhook({
+      kind: "email",
+      name: "Alt",
+      to: "belege@example.org",
+      subject: "Rechnung",
+    });
+    db.$client.run("UPDATE webhooks SET email_subject = ?, email_text = ? WHERE id = ?", [
+      "{{Recipe}}",
+      "Hallo {{Recipe}}",
+      hook.id,
+    ]);
+    const sent = { to: "belege@example.org", subject: "{{Recipe}}", text: "Hallo {{Recipe}}" };
+    const renamed = await service.updateWebhook(hook.id, { ...sent, name: "Neu", enabled: false });
+    expect(renamed).toMatchObject({ name: "Neu", enabled: false });
+    expect((await service.updateWebhook(hook.id, { ...sent, enabled: true })).enabled).toBe(true);
+    for (const change of [{ subject: "x {{Recipe}}" }, { text: "x {{Recipe}}" }]) {
+      await expect(service.updateWebhook(hook.id, change)).rejects.toMatchObject(rejected);
+    }
   });
 });

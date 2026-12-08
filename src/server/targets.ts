@@ -7,8 +7,8 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
-import { placeholders } from "./webhook/template.ts";
-import { PLACEHOLDER, type WebhookUrlProblem, webhookUrlProblem } from "./webhook/url.ts";
+import { PLACEHOLDER, placeholders } from "./webhook/template.ts";
+import { type WebhookUrlProblem, webhookUrlProblem } from "./webhook/url.ts";
 
 const text = z.object({ de: z.string().min(1), en: z.string().min(1) }).strict();
 const stringMap = z.record(z.string().min(1), z.string());

@@ -48,3 +48,21 @@ describe("Platzhalter nur aus der Liste (#104)", () => {
     );
   });
 });
+
+describe("Vertippte Platzhalter", () => {
+  it("meldet Großbuchstaben, Bindestrich und Ziffern, damit ein Tippfehler nicht wörtlich verschickt wird", () => {
+    expect(unknownPlaceholders("{{Recipe}} {{invoice-id}} {{ foo1 }}")).toEqual([
+      "Recipe",
+      "invoice-id",
+      "foo1",
+    ]);
+  });
+
+  it("hält fremde Syntax in Klammern nicht für einen Platzhalter, damit solche Texte speicherbar bleiben", () => {
+    expect(unknownPlaceholders("{{ $json.id }} {{a.b}} {{ zwei Wörter }} {{}}")).toEqual([]);
+  });
+
+  it("lässt {{Recipe}} beim Versand wörtlich stehen, damit sich an gespeicherten Zielen nichts ändert", () => {
+    expect(render("a {{Recipe}} b", values)).toBe("a {{Recipe}} b");
+  });
+});
