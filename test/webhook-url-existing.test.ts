@@ -198,3 +198,44 @@ describe("Ziele mit vertipptem Platzhalter von früher", () => {
     }
   });
 });
+
+describe("changedOnly: Parameter", () => {
+  const rejected = { status: 400, messageCode: "webhook_unknown_placeholders" };
+
+  it("speichert sonst einen neuen Parameter mit unbekanntem Platzhalter, wenn ein gespeicherter Wert \\0 ist (Ersatzwert in unchangedParams)", async () => {
+    const hook = await service.createWebhook({
+      name: "W",
+      url: "https://example.org/x",
+      params: { a: "\u0000" },
+    });
+    await expect(
+      service.updateWebhook(hook.id, { params: { b: "{{doc_id}}" } }),
+    ).rejects.toMatchObject(rejected);
+    expect(await service.getWebhook(hook.id)).toHaveProperty("params", { a: "\u0000" });
+  });
+
+  it("speichert sonst einen neuen Parameter mit unbekanntem Platzhalter, wenn zwei gespeicherte Schlüssel nach trim gleich sind", async () => {
+    const hook = await service.createWebhook({
+      name: "W",
+      url: "https://example.org/x",
+      params: { k: "v", " k": "v" },
+    });
+    await expect(
+      service.updateWebhook(hook.id, { params: { k: "v", z: "{{doc_id}}" } }),
+    ).rejects.toMatchObject(rejected);
+  });
+
+  it("prüft jeden neuen oder geänderten Parameter einzeln, damit ein alter Wert weder Neues durchlässt noch Gutes sperrt", async () => {
+    const hook = await service.createWebhook({ name: "W", url: "https://example.org/x" });
+    const id = hook.id;
+    db.$client.run("UPDATE webhooks SET params = ? WHERE id = ?", [
+      JSON.stringify({ a: "{{constructor}}" }),
+      id,
+    ]);
+    await expect(
+      service.updateWebhook(id, { params: { a: "{{constructor}}", b: "{{doc_id}}" } }),
+    ).rejects.toMatchObject({ ...rejected, params: { placeholders: "{{doc_id}}" } });
+    const next = { a: "{{constructor}}", b: "{{invoice_id}}" };
+    expect(await service.updateWebhook(id, { params: next })).toMatchObject({ params: next });
+  });
+});

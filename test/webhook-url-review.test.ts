@@ -243,6 +243,18 @@ describe("Gespeicherte Altziele über die REST-API, so wie das Formular speicher
     expect(renamed.status, JSON.stringify(renamed.json)).toBe(200);
   });
 
+  it("schmuggeln keinen neuen Parameter durch, wenn zwei gespeicherte Namen nach dem Abschneiden gleich sind", async () => {
+    const id = await legacy("https://example.org/x", {
+      " id": "{{constructor}}",
+      id: "{{constructor}}",
+    });
+    expect(
+      await codeOf("PATCH", `/webhooks/${id}`, {
+        params: { id: "{{constructor}}", neu: "{{Recipe}}" },
+      }),
+    ).toEqual({ status: 400, code: "webhook_unknown_placeholders" });
+  });
+
   it("E-Mail-Ziel mit CRLF mitten im Text bleibt umbenennbar, wie das Textfeld es mit LF zurückschickt", async () => {
     const created = await call("POST", "/webhooks", {
       kind: "email",

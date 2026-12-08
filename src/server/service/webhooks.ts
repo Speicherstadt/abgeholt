@@ -19,6 +19,7 @@ import {
   targetsFor,
   toggled,
 } from "./target-accounts.ts";
+import { changedOnly } from "./target-changes.ts";
 
 type WebhookFields = {
   url: string;
@@ -250,34 +251,6 @@ async function patchFor(c: Ctx, row: typeof webhooks.$inferSelect, input: Target
     patch.headersCiphertext = await c.cipher.encrypt(next);
   }
   return patch;
-}
-
-/** Wie die Formulare einen Wert zurückschicken: ohne Leerraum am Rand, Zeilenenden als LF */
-const asSent = (value: string) => value.replace(/\r\n?/g, "\n").trim();
-/** Unverändert ist genau der gespeicherte Wert oder der, den ein Formular daraus macht */
-const unchanged = (next: string, stored: string) => next === stored || next === asSent(stored);
-const unchangedParams = (next: Record<string, string>, stored: Record<string, string>) => {
-  const entries = Object.entries(stored);
-  return (
-    Object.keys(next).length === entries.length &&
-    entries.every(([k, v]) => unchanged(next[k] ?? next[asSent(k)] ?? "\0", v))
-  );
-};
-
-/**
- * Nur Geändertes wird geprüft: Ein Ziel, das vor einer strengeren Regel gespeichert wurde (#104, #105), lässt sich
- * weiter umbenennen und schalten, obwohl die Oberfläche Adresse, Parameter, Betreff und Text unverändert mitschickt.
- * Abgewiesen wird erst, wer sie ändert.
- */
-function changedOnly(row: typeof webhooks.$inferSelect, fields: TargetFields): TargetFields {
-  const next = { ...fields };
-  if (next.url !== undefined && unchanged(next.url, row.url)) delete next.url;
-  if (next.params !== undefined && unchangedParams(next.params, JSON.parse(row.params)))
-    delete next.params;
-  if (next.subject !== undefined && unchanged(next.subject, row.emailSubject ?? ""))
-    delete next.subject;
-  if (next.text !== undefined && unchanged(next.text, row.emailText ?? "")) delete next.text;
-  return next;
 }
 
 export async function updateWebhook(c: Ctx, id: string, input: TargetUpdate) {
