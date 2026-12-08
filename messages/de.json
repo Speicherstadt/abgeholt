@@ -159,6 +159,17 @@
   ],
   "held_send": "Senden",
   "held_keep": "Nicht senden, nur künftige",
+  "held_sent": [
+    {
+      "declarations": ["input count", "input name", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{name}: an 1 Ziel gesendet.",
+        "countPlural=other": "{name}: an {count} Ziele gesendet."
+      }
+    }
+  ],
+  "held_kept": "{name} ist freigegeben: Künftige Rechnungen gehen raus.",
   "quoted": "„{name}“",
   "enter_code": "Code eingeben",
   "fetch_again": "Erneut abrufen",

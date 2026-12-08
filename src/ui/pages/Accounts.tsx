@@ -17,7 +17,7 @@ import { overview, refreshOverview } from "../overview.ts";
 import { m } from "../paraglide/messages.js";
 import { CodeDialog, RunLog } from "./AccountDialogs.tsx";
 import { AccountForm } from "./AccountForm.tsx";
-import { AccountList, isBusy, type Step } from "./AccountList.tsx";
+import { AccountList, accountRowId, isBusy, type Step } from "./AccountList.tsx";
 import { createTargetSelection, MobileAllTargets, SelectionError } from "./AccountTargets.tsx";
 import {
   createAction,
@@ -64,17 +64,10 @@ export const Accounts = () => {
       .then(afterAction);
   };
 
-  /** Frage eines neuen Kontos beantworten (#84); „Senden“ ändert die Zustellungen an den Zielen */
-  const release = (a: Account, send: boolean) => {
-    setNotice(null);
-    void stepAction
-      .run(() => api.releaseAccount(a.id, send))
-      .then((ok) => {
-        if (!ok) return;
-        afterAction();
-        refresh(targets);
-      });
-  };
+  const release = answerQuestion(stepAction, setNotice, () => {
+    afterAction();
+    refresh(targets);
+  });
 
   const fetchAll = () =>
     allAction.run(async () => {
@@ -157,6 +150,29 @@ export const Accounts = () => {
     </>
   );
 };
+
+/**
+ * Antwort auf die Frage eines neuen Kontos (#84). Die Fläche verschwindet samt dem gedrückten Knopf: Der Fokus geht
+ * auf die Zeile des Kontos, die Rückmeldung in die Live-Region.
+ */
+function answerQuestion(
+  action: ReturnType<typeof createAction>,
+  setNotice: (text: string | null) => void,
+  done: () => void,
+) {
+  return (a: Account, send: boolean) => {
+    setNotice(null);
+    const count = a.heldInvoices?.targets.length ?? 0;
+    void action
+      .run(() => api.releaseAccount(a.id, send))
+      .then((ok) => {
+        if (!ok) return;
+        setNotice(send ? m.held_sent({ name: a.name, count }) : m.held_kept({ name: a.name }));
+        document.getElementById(accountRowId(a.id))?.focus();
+        done();
+      });
+  };
+}
 
 /**
  * Solange ein Abruf läuft, auf dich wartet, das Login-Fenster offen ist oder „Alle abrufen“ läuft: jede Sekunde

@@ -158,6 +158,17 @@
   ],
   "held_send": "Send",
   "held_keep": "Don’t send, only future ones",
+  "held_sent": [
+    {
+      "declarations": ["input count", "input name", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{name}: sent to 1 destination.",
+        "countPlural=other": "{name}: sent to {count} destinations."
+      }
+    }
+  ],
+  "held_kept": "{name} is released: future invoices go out.",
   "quoted": "“{name}”",
   "fetch_all_queued": "{count} accounts will be fetched one after another.",
   "enter_code": "Enter code",

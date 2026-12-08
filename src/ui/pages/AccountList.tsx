@@ -26,6 +26,9 @@ export const isBusy = (a: Account) =>
 
 export type Step = "code" | "login" | "retry" | "fetch";
 
+/** Kennung der Zeile eines Kontos; sie bekommt den Fokus, wenn eine Antwort ihre Fläche entfernt (#84) */
+export const accountRowId = (id: string) => `account-${id}`;
+
 /**
  * Der nächste sinnvolle Schritt für ein Konto. Nach „Anmeldung nötig“ ist das „Anmelden“, außer die Sitzung ist
  * schon neuer als der gescheiterte Abruf: Dann „Erneut abrufen“.
@@ -66,7 +69,11 @@ const AccountRow = (props: {
   const browser = () => props.recipe?.kind === "browser";
   const step = () => nextStep(a(), browser());
   return (
-    <li class="grid gap-x-6 gap-y-2 px-4 py-3 md:col-span-full md:grid-cols-subgrid md:items-center">
+    <li
+      id={accountRowId(a().id)}
+      tabindex={-1}
+      class="grid gap-x-6 gap-y-2 px-4 py-3 outline-none md:col-span-full md:grid-cols-subgrid md:items-center"
+    >
       <div class="flex min-w-0 flex-col md:sticky md:start-0 md:z-[1] md:-ms-4 md:self-stretch md:justify-center md:bg-background md:ps-4">
         <span class="truncate font-medium">{a().name}</span>
         <span class="truncate text-meta text-muted-foreground">
