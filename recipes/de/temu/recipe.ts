@@ -38,13 +38,18 @@ const isoDay = (seconds: number) => new Date(seconds * 1000).toISOString().slice
 
 /** Nur die Bestellliste von Temu, nicht jede Adresse, in der ihr Pfad irgendwo vorkommt */
 function isOrderListUrl(url: string): boolean {
-  const { hostname, pathname } = new URL(url);
-  const temu = hostname === "temu.com" || hostname.endsWith(".temu.com");
-  return temu && pathname === "/api/bg/aristotle/user_order_list";
+  try {
+    const { hostname, pathname } = new URL(url);
+    const temu = hostname === "temu.com" || hostname.endsWith(".temu.com");
+    return temu && pathname === "/api/bg/aristotle/user_order_list";
+  } catch {
+    // Eine ungültige Adresse ist nicht Temus Bestellliste
+    return false;
+  }
 }
 
-/** Früheste glaubhafte Bestellzeit (Sekunden seit 1970) */
-const EARLIEST_ORDER_TIME = Date.UTC(2015, 0, 1) / 1000;
+/** Früheste glaubhafte Bestellzeit (Sekunden seit 1970): Temu startete im September 2022 */
+const EARLIEST_ORDER_TIME = Date.UTC(2022, 0, 1) / 1000;
 
 /** So weit darf eine Bestellzeit in der Zukunft liegen (Uhr des Rechners) */
 const CLOCK_SKEW_SECONDS = 2 * 86_400;
@@ -80,6 +85,36 @@ const MAX_ROUNDS = 60;
 const ROUND_WAIT_MS = 8_000;
 
 /**
+ * Scrollt, bis die älteste Bestellung vor `since` liegt oder Temu keine weiteren meldet. Kommen gemeldete nicht an
+ * (nichts Neues nach dem Scrollen, `maxRounds` erreicht), ist das ein Fehler.
+ */
+async function loadOlder(
+  page: Page,
+  since: string,
+  { orders, hasMore }: { orders: Map<string, Order>; hasMore: () => boolean },
+  { maxRounds, waitMs }: { maxRounds: number; waitMs: number },
+) {
+  const incomplete = (reason: string) => new Error(`Bestellungen unvollständig: ${reason}`);
+  for (let round = 0; hasMore(); round++) {
+    const oldest = Math.min(...[...orders.values()].map((o) => o.parent_order_time));
+    if (isoDay(oldest) < since) break;
+    if (round >= maxRounds) {
+      // Erneut abrufen hilft hier nicht: Ein Fehler rückt den Abrufzeitraum nicht weiter
+      throw incomplete(
+        `Temu meldet im Abrufzeitraum ältere Bestellungen, aber das Rezept hört nach ${maxRounds} Runden Nachladen auf. Erneut abrufen hilft nicht: ab einem späteren Datum abrufen (neues Konto mit späterem Startdatum oder since über die API, siehe Beschreibung des Rezepts)`,
+      );
+    }
+    const before = orders.size;
+    await page.mouse.wheel(0, 20_000);
+    for (let waited = 0; waited < waitMs && orders.size === before && hasMore(); waited += 500) {
+      await page.waitForTimeout(500);
+    }
+    if (orders.size === before && hasMore())
+      throw incomplete("Temu meldet ältere Bestellungen, aber beim Scrollen kommen keine neuen");
+  }
+}
+
+/**
  * Bestellungen der Seite, beim Scrollen nachgeladen, bis die älteste vor `since` liegt oder Temu keine weiteren
  * meldet. Jede Bestellung zählt einmal (nach `parent_order_sn`), auch wenn Temu eine Seite doppelt schickt. Meldet
  * Temu weitere, die nicht ankommen (nichts Neues nach dem Scrollen, `maxRounds` erreicht), ist der Abruf
@@ -92,8 +127,10 @@ export async function loadOrders(
 ): Promise<Order[]> {
   const orders = new Map<string, Order>();
   let hasMore = false;
-  page.on("response", async (r) => {
+  let answered = false;
+  const collect = async (r: Response) => {
     if (!isOrderListUrl(r.url())) return;
+    answered = true;
     const list = await readOrderList(r);
     if (!list) return;
     const before = orders.size;
@@ -101,28 +138,21 @@ export async function loadOrders(
     // Nur Bekanntes belebt „es gibt noch mehr“ nicht wieder (verspätete oder doppelte Seite)
     if (orders.size > before) hasMore = Boolean(list.hasMore);
     else if (list.hasMore === false) hasMore = false;
-  });
-  await page.goto(ORDERS);
-  for (let i = 0; i < 40 && orders.size === 0; i++) await page.waitForTimeout(500);
-  if (orders.size === 0)
-    throw new Error("Temu zeigt keine Bestellungen (Anmeldung abgelaufen oder Prüfung durch Temu)");
-  const incomplete = (reason: string) => new Error(`Bestellungen unvollständig: ${reason}`);
-  for (let round = 0; hasMore; round++) {
-    const oldest = Math.min(...[...orders.values()].map((o) => o.parent_order_time));
-    if (isoDay(oldest) < since) break;
-    if (round >= maxRounds) {
-      // Erneut abrufen hilft hier nicht: Ein Fehler rückt den Abrufzeitraum nicht weiter
-      throw incomplete(
-        `Temu meldet im Abrufzeitraum ältere Bestellungen, aber das Rezept hört nach ${maxRounds} Runden Nachladen auf; ein späteres Startdatum verkleinert den Zeitraum`,
+  };
+  page.on("response", collect);
+  try {
+    await page.goto(ORDERS);
+    for (let i = 0; i < 40 && orders.size === 0; i++) await page.waitForTimeout(500);
+    if (orders.size === 0) {
+      throw new Error(
+        answered
+          ? "Temu antwortet, aber das Rezept erkennt die Bestellliste nicht"
+          : "Temu zeigt keine Bestellungen (Anmeldung abgelaufen oder Prüfung durch Temu)",
       );
     }
-    const before = orders.size;
-    await page.mouse.wheel(0, 20_000);
-    for (let waited = 0; waited < waitMs && orders.size === before && hasMore; waited += 500) {
-      await page.waitForTimeout(500);
-    }
-    if (orders.size === before && hasMore)
-      throw incomplete("Temu meldet ältere Bestellungen, aber beim Scrollen kommen keine neuen");
+    await loadOlder(page, since, { orders, hasMore: () => hasMore }, { maxRounds, waitMs });
+  } finally {
+    page.off("response", collect);
   }
   return [...orders.values()];
 }
