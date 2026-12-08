@@ -16,6 +16,14 @@ afterAll(async () => {
   await browser?.close();
 });
 
+const ORDER_LIST = "https://www.temu.com/api/bg/aristotle/user_order_list";
+
+type Listener = (response: unknown) => Promise<void>;
+
+/** Der Mithörer des Rezepts, solange `loadOrders` läuft */
+const listenerOf = (page: Page) =>
+  (page as unknown as { listeners(event: string): Listener[] }).listeners("response")[0]!;
+
 describe("Rezept temu-de: ungültige Adressen werden übergangen", () => {
   /** Adressen, die Chromium kennt, `new URL` aber ablehnt */
   const invalid = {
@@ -25,8 +33,6 @@ describe("Rezept temu-de: ungültige Adressen werden übergangen", () => {
     "kodiertem Leerzeichen im Host": "https://ad%20s.tracker.example/pixel",
   };
 
-  type Listener = (response: unknown) => Promise<void>;
-
   it.each(Object.entries(invalid))("eine Antwort von einer Adresse mit %s", async (_kind, url) => {
     const page = await openFakeOrders(browser, {
       responses: { "1": list([fakeOrder(1), fakeOrder(2)], false) },
@@ -34,10 +40,7 @@ describe("Rezept temu-de: ungültige Adressen werden übergangen", () => {
     });
     const fetching = fetchInvoices(page);
     // Den Mithörer direkt aufrufen: So braucht der Test die Adresse nicht zu laden
-    const [listener] = (page as unknown as { listeners(event: string): Listener[] }).listeners(
-      "response",
-    );
-    await expect(listener!({ url: () => url })).resolves.toBeUndefined();
+    await expect(listenerOf(page)({ url: () => url })).resolves.toBeUndefined();
     expect((await fetching).ids).toEqual(sn(1, 2));
     await page.close();
   });
@@ -93,12 +96,13 @@ describe("Rezept temu-de: eine nicht erkannte Bestellliste heißt nicht „Anmel
 
   it.each([
     ["eine gültige, aber leere Liste", ["leer"]],
-    ["eine leere Liste nach einer verworfenen Antwort", ["fremd", "leer"]],
+    ["eine leere Liste nach einer verworfenen Antwort", ["kaputt", "leer"]],
+    ["eine leere Liste vor einer verworfenen Antwort", ["leer", "kaputt"]],
   ])(
     "%s ist ein Konto ohne Bestellungen, nicht eine unbekannte Bestellliste",
     async (_kind, onLoad) => {
       const page = await openFakeOrders(browser, {
-        responses: { leer: list([], false), fremd: { body: JSON.stringify({ success: true }) } },
+        responses: { leer: list([], false), kaputt: list([{ foo: 1 }], false) },
         onLoad,
       });
       await expect(loadOrders(page, "2020-01-01")).rejects.toThrow(/Temu zeigt keine Bestellungen/);
@@ -109,6 +113,94 @@ describe("Rezept temu-de: eine nicht erkannte Bestellliste heißt nicht „Anmel
   it("ohne jede Antwort der Bestellliste bleibt es bei Anmeldung oder Prüfung durch Temu", async () => {
     const page = await openFakeOrders(browser, { responses: {}, onLoad: [] });
     await expect(loadOrders(page, "2020-01-01")).rejects.toThrow(/Anmeldung abgelaufen/);
+    await page.close();
+  });
+});
+
+describe("Rezept temu-de: eine unerwartet geformte Zeit wird übergangen", () => {
+  // JSON kann einem Wert eigene `toString` und `valueOf` geben; er lässt sich dann in keine Zahl umwandeln
+  const odd = { toString: 1, valueOf: 1 };
+  const withTime = (time: unknown) => ({ ...fakeOrder(3), parent_order_time: time });
+
+  it.each([
+    ["ein Objekt", odd],
+    ["ein Objekt in einer Liste", [odd]],
+  ])("%s als Zeit ändert nichts an den übrigen Bestellungen", async (_kind, time) => {
+    const page = await openFakeOrders(browser, {
+      responses: { "1": list([fakeOrder(1), fakeOrder(2)], false) },
+      onLoad: ["1"],
+    });
+    const fetching = fetchInvoices(page);
+    const response = {
+      url: () => ORDER_LIST,
+      ok: () => true,
+      json: async () => ({ view_orders: [withTime(time)] }),
+    };
+    await expect(listenerOf(page)(response)).resolves.toBeUndefined();
+    expect((await fetching).ids).toEqual(sn(1, 2));
+    await page.close();
+  });
+
+  it("kommt nur eine solche Antwort, erkennt das Rezept die Bestellliste nicht", async () => {
+    const page = await openFakeOrders(browser, {
+      responses: { "1": list([withTime(odd)], false) },
+      onLoad: ["1"],
+    });
+    await expect(loadOrders(page, "2020-01-01")).rejects.toThrow(/erkennt die Bestellliste nicht/);
+    await page.close();
+  });
+
+  it("eine Antwort, die sich nicht auswerten lässt, wird übergangen", async () => {
+    const page = await openFakeOrders(browser, {
+      responses: { "1": list([fakeOrder(1)], false) },
+      onLoad: ["1"],
+    });
+    const fetching = fetchInvoices(page);
+    const response = {
+      url: () => ORDER_LIST,
+      ok: () => {
+        throw new Error("nicht auswertbar");
+      },
+    };
+    await expect(listenerOf(page)(response)).resolves.toBeUndefined();
+    expect((await fetching).ids).toEqual(sn(1));
+    await page.close();
+  });
+});
+
+describe("Rezept temu-de: eine Sperre von Temu ist keine unbekannte Bestellliste", () => {
+  const loginOrCheck = /Anmeldung abgelaufen oder Prüfung durch Temu/;
+  const blocked = {
+    "429 (zu viele Anfragen)": { status: 429, ...list([], false) },
+    "403 (verweigert)": { status: 403, contentType: "text/html", body: "<html>Nein</html>" },
+    "eine Prüfseite (HTML statt JSON)": {
+      contentType: "text/html",
+      body: "<html>Bitte bestätige, dass du kein Roboter bist</html>",
+    },
+  };
+
+  it.each(Object.entries(blocked))(
+    "%s meldet Anmeldung oder Prüfung durch Temu, sonst sucht der Nutzer den Fehler im Rezept",
+    async (_kind, response) => {
+      const page = await openFakeOrders(browser, {
+        responses: { gesperrt: response },
+        onLoad: ["gesperrt"],
+      });
+      await expect(loadOrders(page, "2020-01-01")).rejects.toThrow(loginOrCheck);
+      await page.close();
+    },
+  );
+
+  it("eine nicht mehr lesbare Antwort einer früheren Seitenladung ändert die Meldung nicht", async () => {
+    const page = await openFakeOrders(browser, { responses: {}, onLoad: [] });
+    const loading = loadOrders(page, "2020-01-01");
+    // Wie aus isLoggedIn: Die Seite ist schon weg, der Inhalt der Antwort nicht mehr abrufbar
+    await listenerOf(page)({
+      url: () => ORDER_LIST,
+      ok: () => true,
+      json: () => Promise.reject(new Error("nicht mehr abrufbar")),
+    });
+    await expect(loading).rejects.toThrow(loginOrCheck);
     await page.close();
   });
 });
