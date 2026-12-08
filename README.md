@@ -76,9 +76,9 @@ login, in the menu “Account › Billing › Receipts › Download”.
 
 17 recipes are included, each tested on a real account:
 
-- **Global**, for accounts from any country: GitHub, Claude, Skool, and via API Cloudflare and Bitwarden.
+- **Global**, for accounts from any country: GitHub, Claude, Skool, Xentra, and via API Cloudflare and Bitwarden.
 - **Germany**, for German accounts: Amazon.de, eBay.de, Google, AliExpress, Temu, Tesla, Bambu Lab, CHECK24,
-  smartmobil.de, handyvertrag.de, ddownload and Xentra.
+  smartmobil.de, handyvertrag.de and ddownload.
 
 What each one fetches and what it needs: [list of recipes](https://speicherstadt.org/abgeholt/rezepte.html).
 

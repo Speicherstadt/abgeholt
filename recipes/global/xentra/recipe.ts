@@ -47,9 +47,9 @@ type DocumentKind = "invoice" | "insurance" | "creditNote";
 type DownloadBody = { invoiceId: string } | { creditNoteId: string };
 
 const TITLES: Record<DocumentKind, string> = {
-  invoice: "Xentra Rechnung",
-  insurance: "Xentra Versicherung",
-  creditNote: "Xentra Gutschrift",
+  invoice: "Xentra invoice",
+  insurance: "Xentra insurance",
+  creditNote: "Xentra credit note",
 };
 
 /** Storniert oder noch nicht festgeschrieben: kein Beleg */
@@ -61,7 +61,10 @@ const NO_DOCUMENT = new Set(["voided", "pending"]);
  */
 const apiHeaders = new WeakMap<Page, Record<string, string>>();
 
-/** Tag in deutscher Zeit, wie ihn die Seite zeigt; unlesbar: leer (die App meldet das Datum dann als ungültig) */
+/**
+ * Rechnungsdatum als Tag in deutscher Zeit, unabhängig vom Rechner: Xentra rechnet aus Berlin ab (Impressum), das
+ * Datum auf dem PDF ist ein deutscher Tag. Unlesbar: leer (die App meldet das Datum dann als ungültig).
+ */
 function isoDay(timestamp: string): string {
   const time = new Date(timestamp);
   if (Number.isNaN(time.getTime())) return "";
@@ -77,7 +80,7 @@ function toInvoiceRef(document: XentraDocument, kind: DocumentKind): InvoiceRef 
   const currency = (document.currency || "EUR").toUpperCase();
   return {
     // Gutschriften zählt Chargebee eigens: Vorsatz, damit sich die Kennungen nicht treffen
-    id: isCredit ? `gutschrift-${number}` : number,
+    id: isCredit ? `credit-note-${number}` : number,
     date: isoDay(document.date),
     total: cents !== undefined && isCredit ? -cents : cents,
     currency: currency === "EUR" ? undefined : currency,
@@ -100,7 +103,7 @@ export async function openBilling(page: Page, waitMs = 30_000): Promise<boolean>
   if (onLogin()) return false;
   if (await page.locator(INVOICE_TAB).isVisible()) return true;
   throw new Error(
-    "Die Abrechnung zeigt keinen Reiter „Rechnungen“ (Unterkonto ohne Zugriff oder Seite geändert)",
+    "Billing page shows no invoices tab (sub-account without access, or the page has changed)",
   );
 }
 
@@ -111,17 +114,17 @@ async function readList(page: Page, waitMs = 30_000): Promise<XentraList> {
   // Vor dem Öffnen warten, falls die Seite die Liste einmal schon beim Laden holt
   const waiting = page.waitForResponse(isList, { timeout: waitMs * 2 }).catch(() => null);
   if (!(await openBilling(page, waitMs))) {
-    throw new Error("Sitzung abgelaufen: bitte neu anmelden");
+    throw new Error("Session expired: please log in again");
   }
   await page.locator(INVOICE_TAB).click();
   const response = await waiting;
-  if (!response) throw new Error("Xentra hat die Rechnungsliste nicht geladen");
+  if (!response) throw new Error("Xentra did not load the invoice list");
   const list = (await response.json().catch(() => null)) as XentraList | null;
   if (!response.ok() || !list?.success || !Array.isArray(list.subscriptionInvoices)) {
-    throw new Error(`Xentra liefert die Rechnungsliste nicht (HTTP ${response.status()})`);
+    throw new Error(`Xentra did not return the invoice list (HTTP ${response.status()})`);
   }
   const { authorization, apikey } = await response.request().allHeaders();
-  if (!authorization || !apikey) throw new Error("Anmeldedaten für den PDF-Abruf nicht gefunden");
+  if (!authorization || !apikey) throw new Error("Credentials for the PDF request not found");
   apiHeaders.set(page, { authorization, apikey });
   return list;
 }
@@ -134,7 +137,7 @@ function quiet<T>(promise: Promise<T>, message: string): Promise<T> {
 }
 
 export default defineBrowserRecipe({
-  id: "xentra-de",
+  id: "xentra",
   name: "Xentra",
   version: "1.0.0",
   loginUrl: `${APP}/auth/login`,
@@ -145,7 +148,7 @@ export default defineBrowserRecipe({
   },
 
   async listInvoices({ page, step, log }, { since }) {
-    const list = await step("Rechnungsliste lesen", () => readList(page));
+    const list = await step("Read invoice list", () => readList(page));
     const entries: [DocumentKind, XentraDocument[]][] = [
       ["invoice", list.subscriptionInvoices ?? []],
       ["insurance", list.insuranceInvoices ?? []],
@@ -156,36 +159,35 @@ export default defineBrowserRecipe({
     const skipped = all.filter((i) => i === null).length;
     const [billed, insurance, credits] = entries.map(([, documents]) => documents.length);
     log(
-      `In Xentra: ${billed} Rechnungen, ${insurance} zu Versicherungen, ${credits} Gutschriften; ${skipped} davon übersprungen (storniert, vorläufig oder ohne Nummer)`,
+      `In Xentra: ${billed} invoices, ${insurance} for insurance, ${credits} credit notes; ${skipped} of them skipped (voided, pending or without a number)`,
     );
     return invoices;
   },
 
   async download({ page, context, step, fetchFile }, invoice) {
-    return step("PDF herunterladen", async () => {
+    return step("Download PDF", async () => {
       const headers = apiHeaders.get(page);
-      if (!headers) throw new Error("Anmeldedaten für den PDF-Abruf fehlen");
+      if (!headers) throw new Error("Credentials for the PDF request are missing");
       const response = await quiet(
         context.request.post(`${API}/chargebee-invoice-download`, {
           headers,
           data: invoice.data as DownloadBody,
         }),
-        "Xentra ist für den PDF-Abruf nicht erreichbar",
+        "Xentra cannot be reached for the PDF",
       );
       if (response.status() === 401 || response.status() === 403) {
-        throw new Error(`Anmeldung abgelaufen: bitte neu anmelden (HTTP ${response.status()})`);
+        throw new Error(`Session expired: please log in again (HTTP ${response.status()})`);
       }
       const answer = (await response.json().catch(() => null)) as { downloadUrl?: string } | null;
       const url = answer?.downloadUrl;
       if (!response.ok() || !url) {
-        throw new Error(`Xentra nennt keine Adresse für das PDF (HTTP ${response.status()})`);
+        throw new Error(`Xentra returned no address for the PDF (HTTP ${response.status()})`);
       }
       if (!url.startsWith(`https://${PDF_HOST}/`)) {
-        throw new Error("Xentra nennt für das PDF eine unerwartete Adresse");
+        throw new Error("Xentra returned an unexpected address for the PDF");
       }
-      const file = await quiet(fetchFile(url), "Das PDF ließ sich nicht laden");
-      if (file.status !== 200)
-        throw new Error(`Das PDF ließ sich nicht laden (HTTP ${file.status})`);
+      const file = await quiet(fetchFile(url), "The PDF could not be loaded");
+      if (file.status !== 200) throw new Error(`The PDF could not be loaded (HTTP ${file.status})`);
       return { bytes: file.bytes, filename: `xentra-${invoice.id}.pdf` };
     });
   },

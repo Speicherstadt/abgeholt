@@ -1,10 +1,10 @@
 /**
- * Rezept xentra-de im echten Chromium, ohne Portal: Die Abrechnung ist eine erfundene Seite, die ihre Liste wie
+ * Rezept xentra im echten Chromium, ohne Portal: Die Abrechnung ist eine erfundene Seite, die ihre Liste wie
  * Xentra beim Öffnen des Reiters „Rechnungen“ über `chargebee-invoices` lädt. Alle Werte sind erfunden.
  */
 import { type Browser, type BrowserContext, chromium, type Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import recipe, { openBilling } from "../recipes/de/xentra/recipe.ts";
+import recipe, { openBilling } from "../recipes/global/xentra/recipe.ts";
 import type { BrowserContextForRecipe } from "../src/recipe/contract.ts";
 import { baseContext, browserContext } from "../src/recipe/execute.ts";
 
@@ -110,7 +110,7 @@ function fakeDownload(
   return { posts, ctx: { ...ctx, context, fetchFile } };
 }
 
-describe("Rezept xentra-de: Anmeldung", () => {
+describe("Rezept xentra: Anmeldung", () => {
   it("erkennt die Abrechnung als angemeldet und die spätere Umleitung als nicht angemeldet", async () => {
     const signedIn = await openFake(BILLING_PAGE);
     expect(await recipe.isLoggedIn(signedIn.ctx)).toBe(true);
@@ -123,19 +123,19 @@ describe("Rezept xentra-de: Anmeldung", () => {
 
   it("meldet einen Fehler, wenn weder der Reiter noch die Anmeldung erscheint", async () => {
     const { page, context } = await openFake("<!doctype html><p>Unterkonto</p>");
-    await expect(openBilling(page, 500)).rejects.toThrow("keinen Reiter");
+    await expect(openBilling(page, 500)).rejects.toThrow("no invoices tab");
     await context.close();
   });
 });
 
-describe("Rezept xentra-de: Liste und PDF", () => {
+describe("Rezept xentra: Liste und PDF", () => {
   it("liest Rechnungen und Gutschriften ab dem Datum, ohne Stornierte, Vorläufige und Gästenamen", async () => {
     const { page, context, ctx, log } = await openFake(BILLING_PAGE);
     const invoices = await recipe.listInvoices(ctx, { since: "2026-10-01" });
     expect(invoices.map(({ id, date, total, title }) => ({ id, date, total, title }))).toEqual([
-      { id: "9001", date: "2026-11-01", total: 5929, title: "Xentra Rechnung 9001" },
-      { id: "9004", date: "2026-10-02", total: 450, title: "Xentra Versicherung 9004" },
-      { id: "gutschrift-9001", date: "2026-10-03", total: -500, title: "Xentra Gutschrift 9001" },
+      { id: "9001", date: "2026-11-01", total: 5929, title: "Xentra invoice 9001" },
+      { id: "9004", date: "2026-10-02", total: 450, title: "Xentra insurance 9004" },
+      { id: "credit-note-9001", date: "2026-10-03", total: -500, title: "Xentra credit note 9001" },
     ]);
     // Euro ist die Vorgabe der App und bleibt weg
     expect(invoices.map((i) => i.currency)).toEqual([undefined, undefined, undefined]);
@@ -148,16 +148,14 @@ describe("Rezept xentra-de: Liste und PDF", () => {
 
   it("meldet einen Fehler statt einer leeren Liste, wenn Xentra keinen Erfolg meldet", async () => {
     const { context, ctx } = await openFake(BILLING_PAGE, { success: false });
-    await expect(recipe.listInvoices(ctx, { since: "2026-01-01" })).rejects.toThrow(
-      "Rechnungsliste",
-    );
+    await expect(recipe.listInvoices(ctx, { since: "2026-01-01" })).rejects.toThrow("invoice list");
     await context.close();
   });
 
   it("meldet die abgelaufene Sitzung, wenn Xentra beim Lesen der Liste auf die Anmeldung umleitet", async () => {
     const { context, ctx } = await openFake(REDIRECT_PAGE);
     await expect(recipe.listInvoices(ctx, { since: "2026-01-01" })).rejects.toThrow(
-      "Sitzung abgelaufen",
+      "Session expired",
     );
     await context.close();
   });
@@ -178,10 +176,10 @@ describe("Rezept xentra-de: Liste und PDF", () => {
     };
     for (const status of [401, 403]) {
       const denied = fakeDownload(ctx, fetchFile, { status });
-      await expect(recipe.download(denied.ctx, invoice!)).rejects.toThrow("neu anmelden");
+      await expect(recipe.download(denied.ctx, invoice!)).rejects.toThrow("log in again");
     }
     const foreign = fakeDownload(ctx, fetchFile, { downloadUrl: "https://example.org/a.pdf" });
-    await expect(recipe.download(foreign.ctx, invoice!)).rejects.toThrow("unerwartete Adresse");
+    await expect(recipe.download(foreign.ctx, invoice!)).rejects.toThrow("unexpected address");
     expect(called).toEqual([]);
     await context.close();
   });
@@ -212,7 +210,7 @@ describe("Rezept xentra-de: Liste und PDF", () => {
       throw new Error(`connect failed: ${url}`);
     });
     const error = await recipe.download(broken.ctx, invoices[0]!).catch((e: Error) => e);
-    expect((error as Error).message).toContain("Das PDF ließ sich nicht laden");
+    expect((error as Error).message).toContain("The PDF could not be loaded");
     expect((error as Error).message).not.toContain("geheim");
     await context.close();
   });

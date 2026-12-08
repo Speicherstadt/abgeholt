@@ -1,5 +1,5 @@
 ---
-description: The recipes of Abgeholt – Cloudflare and Bitwarden via API, GitHub, Skool, Amazon.de, eBay.de, smartmobil.de, handyvertrag.de, Google, Claude, AliExpress, Temu, Bambu Lab, Tesla, CHECK24, ddownload and Xentra in the browser – with requirements.
+description: The recipes of Abgeholt – Cloudflare and Bitwarden via API, GitHub, Skool, Xentra, Amazon.de, eBay.de, smartmobil.de, handyvertrag.de, Google, Claude, AliExpress, Temu, Bambu Lab, Tesla, CHECK24 and ddownload in the browser – with requirements.
 ---
 
 # Recipes
@@ -33,6 +33,7 @@ For accounts from any country: these recipes don't depend on the language of the
 | [GitHub](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/global/github) | Browser | Invoices from the payment history, the receipt for refunds | Login window or automatically with password and TOTP |
 | [Claude](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/global/claude) | Browser | Invoices of the Claude subscription (Pro, Max), PDF from Stripe | Login window |
 | [Skool](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/global/skool) | Browser | Invoices of paid community memberships from the payment history, printed as PDF | Login window |
+| [Xentra](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/global/xentra) | Browser | Invoices Xentra issues to you (subscription, insurance) and credit notes | Login window |
 | [Bitwarden](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/global/bitwarden) | API | Invoices of the subscription | Personal API key (client_id, client_secret), no master password |
 
 ## Germany { #de }
@@ -53,7 +54,6 @@ account from another country.
 | [Tesla](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/de/tesla) | Browser | Deposit and final invoice, credit note, subscription invoices per vehicle | Login window |
 | [CHECK24](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/de/check24) | Browser | Insurance policy and premium invoice (car), invoices and installments (electricity, gas) | Login window |
 | [ddownload](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/de/ddownload) | Browser | Invoices for premium purchases | Login window |
-| [Xentra](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/de/xentra) | Browser | Invoices Xentra issues to you (subscription, insurance) and credit notes | Login window |
 
 **API recipes** use an interface of the portal and rarely break. **Browser recipes** go where you would click
 yourself; if the portal changes its page, the recipe has to follow – the fetch then tells you in which step.
