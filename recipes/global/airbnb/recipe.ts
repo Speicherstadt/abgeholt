@@ -1,0 +1,250 @@
+/**
+ * Airbnb für Gastgeber: die Rechnungen und Gutschriften, die Airbnb dem Gastgeber über die Servicegebühr stellt.
+ * Konto › Steuern › Steuerdokumente › Rechnungen (`/account-settings/taxes/tax-documents/`): Der Dialog liefert je
+ * Monat eine CSV mit einer Zeile je Dokument; die erste Spalte verlinkt die Einzelrechnung (`/invoice/<Kennung>`).
+ * Sie ist eine Webseite, das Rezept druckt sie als PDF.
+ *
+ * Ohne Sprache: Das Rezept wählt über IDs und Werte der Felder und liest die CSV nach Spaltenposition. Welche
+ * Airbnb-Adresse (airbnb.de, airbnb.co.uk …) und welche Sprache das Konto bekommt, ist damit egal.
+ *
+ * Die CSV enthält auch Buchungscode, Inserat und Anschriften; davon verlässt nichts diese Datei.
+ *
+ * Nur lesen: Das Rezept öffnet den Dialog, wählt darin Referenzdatum, Dateiart und Monat und lädt herunter.
+ */
+import type { Locator, Page } from "playwright";
+import type { BrowserContextForRecipe, InvoiceRef } from "../../../src/recipe/contract.ts";
+import { defineBrowserRecipe } from "../../../src/recipe/contract.ts";
+
+const START = "https://www.airbnb.com";
+const DOCUMENTS = "/account-settings/taxes/tax-documents/";
+/** Seiten, auf die Airbnb ohne gültige Sitzung umleitet */
+const SIGNED_OUT = /^\/(login|signup_login|authenticate|account-verification)/;
+const MONTH_TOGGLE = "#bulk-vat-download_month-select_selector-toggle-button";
+const DIALOG = `[role='dialog']:has(${MONTH_TOGGLE})`;
+/** Monatsauswahl nach Buchungsdatum: Darin steht jedes Dokument im Monat seines Ausstellungsdatums */
+const BY_BOOKING_DATE = "input[name='dateType'][value='HOST_RESPONDED_AT']";
+const AS_CSV = "input[name='fileType'][value='CSV']";
+
+/** So lange darf eine Seite brauchen, bis sie bedienbar ist */
+const PAGE_MS = 30_000;
+
+/** Airbnbs Cookie-Hinweis liegt über der Rechnung: nur im Druck ausblenden, nichts anklicken oder zustimmen */
+const PRINT_STYLE =
+  "@media print { [data-testid='main-cookies-banner-container'] { display: none !important; } }";
+
+interface AirbnbInvoiceData {
+  url: string;
+  number: string;
+}
+
+function isAirbnbHost(host: string): boolean {
+  return /^www\.airbnb\.(com?\.)?[a-z]{2,3}$/.test(host);
+}
+
+/** CSV → Zeilen mit Feldern; Felder in Anführungszeichen dürfen Kommas und Zeilenumbrüche enthalten */
+export function parseCsv(text: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let field = "";
+  let quoted = false;
+  const input = text.replace(/^\uFEFF/, "");
+  for (let i = 0; i < input.length; i++) {
+    const char = input[i]!;
+    if (quoted) {
+      if (char !== '"') field += char;
+      else if (input[i + 1] === '"') field += input[++i];
+      else quoted = false;
+    } else if (char === '"') quoted = true;
+    else if (char === ",") {
+      row.push(field);
+      field = "";
+    } else if (char === "\n") {
+      rows.push([...row, field]);
+      row = [];
+      field = "";
+    } else if (char !== "\r") field += char;
+  }
+  if (field !== "" || row.length > 0) rows.push([...row, field]);
+  return rows;
+}
+
+/** Spalten der CSV, gezählt ab 0; die Überschriften stehen in der Sprache des Kontos */
+const COLUMN = { number: 0, date: 2, gross: 16, currency: 17 };
+
+/**
+ * Zeile der CSV → Rechnung oder Gutschrift (negativer Betrag). Ohne Link zur Einzelrechnung (ältere Einträge)
+ * null. Passen Datum, Betrag oder Währung nicht, hat Airbnb die CSV umgebaut: Fehler statt falscher Werte.
+ */
+export function toInvoiceRef(row: string[], origin: string): InvoiceRef | null {
+  const date = row[COLUMN.date] ?? "";
+  const gross = row[COLUMN.gross] ?? "";
+  const currency = row[COLUMN.currency] ?? "";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^-?\d+(\.\d+)?$/.test(gross)) {
+    throw new Error("The export has an unexpected layout (date or amount column)");
+  }
+  if (!/^[A-Z]{3}$/.test(currency)) {
+    throw new Error("The export has an unexpected layout (currency column)");
+  }
+  const link = row[COLUMN.number]?.match(/^=HYPERLINK\("([^"]+)",\s*"([^"]+)"\)$/i);
+  if (!link) return null;
+  const url = new URL(link[1]!);
+  const key = url.pathname.match(/^\/invoice\/([\w-]+)$/)?.[1];
+  if (url.protocol !== "https:" || !isAirbnbHost(url.host) || !key) {
+    throw new Error("The export links to an unexpected address");
+  }
+  const number = link[2]!;
+  const total = Math.round(Number(gross) * 100);
+  return {
+    // Der Link ist je Dokument eigen, auch wenn Rechnung und Gutschrift dieselbe Nummer tragen
+    id: key,
+    date,
+    total,
+    currency,
+    title: `Airbnb host service fee ${total < 0 ? "credit note" : "invoice"} ${number}`,
+    // Geöffnet wird die Rechnung auf der Airbnb-Adresse der Sitzung; nur dort gelten ihre Cookies
+    data: { url: `${origin}${url.pathname}`, number } satisfies AirbnbInvoiceData,
+  };
+}
+
+/** Lädt eine Seite; Airbnb braucht manchmal lange und hält Verbindungen offen, „load“ ist deshalb keine Pflicht */
+async function open(page: Page, url: string) {
+  const response = await page.goto(url, { waitUntil: "domcontentloaded", timeout: 60_000 });
+  await page.waitForLoadState("load", { timeout: PAGE_MS }).catch(() => {});
+  return response;
+}
+
+/** Zweiter Versuch von vorn, wenn Airbnb hängt oder die Seite einen Klick verschluckt */
+async function twice<T>(signal: AbortSignal, task: () => Promise<T>): Promise<T> {
+  try {
+    return await task();
+  } catch (error) {
+    if (signal.aborted) throw error;
+    return task();
+  }
+}
+
+/** Öffnet die Steuerdokumente; false, wenn Airbnb stattdessen zur Anmeldung leitet */
+export async function openTaxDocuments(page: Page, pageMs = PAGE_MS): Promise<boolean> {
+  await open(page, `${START}${DOCUMENTS}`);
+  const tab = page.locator("[data-testid='tax-documents']");
+  for (let waited = 0; waited <= pageMs; waited += 250) {
+    const url = new URL(page.url());
+    if (SIGNED_OUT.test(url.pathname)) return false;
+    if (isAirbnbHost(url.host) && (await tab.count()) > 0) return true;
+    await page.waitForTimeout(250);
+  }
+  throw new Error("The tax documents page did not load");
+}
+
+/** Öffnet den Dialog „Steuerrechnungen“: der einzige Knopf der Seite, der kein Reiter ist */
+async function openDialog(page: Page, pageMs: number): Promise<Locator> {
+  const button = page.locator("main button:not([role='tab'])");
+  await button.first().waitFor({ timeout: pageMs });
+  if ((await button.count()) !== 1) {
+    throw new Error("There is no unambiguous button for the invoice download");
+  }
+  const dialog = page.locator(DIALOG);
+  // Direkt nach dem Laden nimmt die Seite Klicks noch nicht an: bis zu dreimal versuchen
+  for (let attempt = 1; ; attempt++) {
+    await button.click();
+    try {
+      await dialog.waitFor({ timeout: pageMs / 3 });
+      return dialog;
+    } catch (error) {
+      if (attempt === 3) throw error;
+    }
+  }
+}
+
+/** Lädt die CSV des Monats an Stelle `index` der Auswahl; liefert auch die Zahl der angebotenen Monate */
+async function readMonth(
+  ctx: BrowserContextForRecipe,
+  index: number,
+  pageMs: number,
+): Promise<{ months: number; csv: string }> {
+  const { page } = ctx;
+  if (!(await openTaxDocuments(page, pageMs))) {
+    throw new Error("Session expired: please log in again");
+  }
+  const dialog = await openDialog(page, pageMs);
+  await dialog.locator(BY_BOOKING_DATE).check();
+  await dialog.locator(AS_CSV).check();
+  await dialog.locator(MONTH_TOGGLE).click();
+  const options = page.getByRole("option");
+  await options.first().waitFor({ timeout: pageMs });
+  const months = await options.count();
+  await options.nth(index).click();
+
+  // Die Seite lässt Airbnb die CSV erzeugen und lädt sie dann selbst herunter. Der Knopf steht als letzter im Dialog.
+  const file = await ctx.download(() => dialog.locator("button").last().click());
+  return { months, csv: new TextDecoder().decode(file.bytes) };
+}
+
+/**
+ * Alle Monate, die Airbnb anbietet (die letzten zwölf abgeschlossenen), neueste zuerst. Auch Monate vor `since`:
+ * Eine späte Gutschrift könnte im Monat ihrer Buchung stehen.
+ */
+export async function loadInvoices(
+  ctx: BrowserContextForRecipe,
+  since: string,
+  pageMs = PAGE_MS,
+): Promise<InvoiceRef[]> {
+  const invoices = new Map<string, InvoiceRef>();
+  let withoutLink = 0;
+  let months = 1;
+  for (let index = 0; index < months; index++) {
+    await ctx.step(`Read invoice export, month ${index + 1}`, async () => {
+      const month = await twice(ctx.signal, () => readMonth(ctx, index, pageMs));
+      months = month.months;
+      for (const row of parseCsv(month.csv).slice(1)) {
+        const invoice = toInvoiceRef(row, new URL(ctx.page.url()).origin);
+        if (!invoice) withoutLink++;
+        else if (invoice.date >= since) invoices.set(invoice.id, invoice);
+      }
+    });
+  }
+  if (withoutLink > 0) {
+    ctx.log(`${withoutLink} entries without a single invoice at Airbnb were left out`);
+  }
+  return [...invoices.values()];
+}
+
+/** Öffnet die Einzelrechnung; nie eine Anmelde-, Fehler- oder Zwischenseite drucken */
+async function openInvoice(page: Page, url: string, number: string): Promise<void> {
+  const response = await open(page, url);
+  if (SIGNED_OUT.test(new URL(page.url()).pathname)) {
+    throw new Error("Session expired: please log in again");
+  }
+  if (response && !response.ok()) throw new Error(`Airbnb answered ${response.status()}`);
+  await page.getByText(number).first().waitFor({ timeout: PAGE_MS });
+}
+
+export default defineBrowserRecipe({
+  id: "airbnb",
+  name: "Airbnb",
+  version: "1.0.0",
+  loginUrl: `${START}/login?redirect_url=${encodeURIComponent(DOCUMENTS)}`,
+  // Außerdem die Länderadresse des Kontos (airbnb.de …) und der Speicher bei Amazon, aus dem die CSV kommt
+  hosts: ["www.airbnb.com", "www.airbnb.de", "airbnb-ender-chest-public.s3.amazonaws.com"],
+
+  async isLoggedIn({ page }) {
+    return openTaxDocuments(page);
+  },
+
+  async listInvoices(ctx, { since }) {
+    return loadInvoices(ctx, since);
+  },
+
+  async download({ page, step, signal }, invoice) {
+    const { url, number } = invoice.data as AirbnbInvoiceData;
+    await step("Open invoice", () => twice(signal, () => openInvoice(page, url, number)));
+    return step("Print invoice as PDF", async () => {
+      await page.addStyleTag({ content: PRINT_STYLE });
+      await page.emulateMedia({ media: "print" });
+      // page.pdf() geht nur headless; Abgeholt ruft headless ab
+      const pdf = await page.pdf({ format: "A4", printBackground: true });
+      await page.emulateMedia({ media: null });
+      return { bytes: new Uint8Array(pdf), filename: `airbnb-${number}.pdf` };
+    });
+  },
+});

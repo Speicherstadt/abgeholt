@@ -1,0 +1,233 @@
+/**
+ * Rezept airbnb im echten Chromium, ohne Portal: Steuerdokumente, Dialog, CSV und Einzelrechnung sind eine erfundene
+ * Seite mit demselben Aufbau. Alle Werte sind erfunden.
+ */
+import { type Browser, type BrowserContext, chromium } from "playwright";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import recipe, { loadInvoices, parseCsv, toInvoiceRef } from "../recipes/global/airbnb/recipe.ts";
+import { baseContext, browserContext } from "../src/recipe/execute.ts";
+
+const HEADER = Array.from({ length: 21 }, (_, i) => `Spalte ${i}`).join(",");
+const GUEST_DATA = ["HMTESTCODE", "Erika Beispielgast", "Loft am Beispielplatz"];
+
+/** Eine Zeile der CSV wie bei Airbnb: Link als Formel, Datum Spalte 2, Brutto 16, Währung 17 */
+function row({ key = "", number = "TEST-1000-DE-1", date = "2026-05-04", gross = "12.30" }) {
+  const cells = Array.from({ length: 21 }, () => "");
+  cells[0] = key ? `=HYPERLINK("https://www.airbnb.de/invoice/${key}", "${number}")` : number;
+  cells[1] = GUEST_DATA[0]!;
+  cells[2] = date;
+  cells[3] = GUEST_DATA[1]!;
+  cells[7] = `${GUEST_DATA[2]},\nzweite Zeile`;
+  cells[16] = gross;
+  cells[17] = "EUR";
+  return cells.map((c) => `"${c.replaceAll('"', '""')}"`).join(",");
+}
+
+const csv = (...rows: string[]) => `\uFEFF${[HEADER, ...rows].join("\r\n")}\r\n`;
+
+interface FakePortal {
+  /** CSV je Monat der Auswahl, neuester zuerst */
+  months?: string[];
+  signedIn?: boolean;
+  /** Land, auf dessen Adresse airbnb.com angemeldet weiterleitet */
+  domain?: string;
+  /** Weitere Knöpfe neben „Rechnungen“ */
+  extraButtons?: string;
+}
+
+function documentsPage({ months = [], extraButtons = "" }: FakePortal) {
+  return `<!doctype html><main>
+<button role="tab" data-testid="tax-documents">Documents</button>
+<button type="button" id="open">Invoices</button>${extraButtons}</main>
+<template id="dialog"><div role="dialog">
+  <button type="button">Close</button>
+  <input type="radio" name="dateType" value="CHECK_IN" checked>
+  <input type="radio" name="dateType" value="HOST_RESPONDED_AT">
+  <input type="radio" name="fileType" value="CSV">
+  <input type="radio" name="fileType" value="PDF" checked>
+  <button type="button" id="bulk-vat-download_month-select_selector-toggle-button">Month</button>
+  <ul></ul>
+  <button type="button" id="submit">Download</button>
+</div></template>
+<script>
+  const months = ${months.length};
+  document.getElementById("open").onclick = () => {
+    document.body.append(document.getElementById("dialog").content.cloneNode(true));
+    let chosen;
+    document.getElementById("bulk-vat-download_month-select_selector-toggle-button").onclick = () => {
+      for (let i = 0; i < months; i++) {
+        const li = document.createElement("li");
+        li.setAttribute("role", "option");
+        li.textContent = "Month " + i;
+        li.onclick = () => (chosen = i);
+        document.querySelector("ul").append(li);
+      }
+    };
+    document.getElementById("submit").onclick = () => {
+      const picked = (name) => document.querySelector("input[name=" + name + "]:checked").value;
+      location.href = "/export?month=" + chosen + "&by=" + picked("dateType") + "&as=" + picked("fileType");
+    };
+  };
+</script>`;
+}
+
+/** Kontext mit der erfundenen Seite; `requests` sammelt alles, was der Browser abruft */
+async function openPortal(portal: FakePortal) {
+  const context = await browser.newContext({ acceptDownloads: true });
+  const requests: string[] = [];
+  const { signedIn = true, domain = "com", months = [] } = portal;
+  await context.route("**/*", async (route) => {
+    const url = new URL(route.request().url());
+    requests.push(`${route.request().method()} ${url.host}${url.pathname}${url.search}`);
+    const html = (body: string) => route.fulfill({ contentType: "text/html", body });
+    if (url.pathname === "/login") return html("<h1>Log in</h1>");
+    if (!signedIn) {
+      return html(`<script>location.replace("https://${url.host}/login")</script>`);
+    }
+    if (url.host !== `www.airbnb.${domain}`) {
+      return html(
+        `<script>location.replace("https://www.airbnb.${domain}${url.pathname}")</script>`,
+      );
+    }
+    if (url.pathname === "/export") {
+      return route.fulfill({
+        contentType: "application/octet-stream",
+        headers: { "content-disposition": "attachment; filename=export.csv" },
+        body: months[Number(url.searchParams.get("month"))] ?? csv(),
+      });
+    }
+    if (url.pathname.startsWith("/invoice/")) {
+      return html(`<main>TEST-1000-DE-1 Service fee</main>
+<div data-testid="main-cookies-banner-container">Cookies <button>Accept all</button></div>`);
+    }
+    return html(documentsPage(portal));
+  });
+  const page = await context.newPage();
+  const lines: string[] = [];
+  const base = baseContext(recipe, { secrets: {}, log: (line) => lines.push(line) });
+  return { context, page, lines, requests, ctx: browserContext(base, page, context) };
+}
+
+let browser: Browser;
+const open: BrowserContext[] = [];
+async function portal(options: FakePortal) {
+  const opened = await openPortal(options);
+  open.push(opened.context);
+  return opened;
+}
+beforeAll(async () => {
+  browser = await chromium.launch();
+});
+afterAll(async () => {
+  await Promise.all(open.map((c) => c.close()));
+  await browser?.close();
+});
+
+const TWO_MONTHS = [
+  csv(
+    row({ key: "aaa111", gross: "12.30" }),
+    row({ key: "bbb222", gross: "-12.30", date: "2026-05-20" }),
+  ),
+  csv(row({ key: "ccc333", number: "TEST-0900-DE-1", date: "2026-04-02" }), row({})),
+];
+
+describe("Rezept airbnb: Liste", () => {
+  it("liefert Rechnung und Gutschrift mit derselben Nummer als zwei Einträge", async () => {
+    const { ctx } = await portal({ months: TWO_MONTHS });
+    const invoices = await loadInvoices(ctx, "2026-05-01", 3000);
+    expect(invoices.map((i) => [i.id, i.date, i.total, i.title])).toEqual([
+      ["aaa111", "2026-05-04", 1230, "Airbnb host service fee invoice TEST-1000-DE-1"],
+      ["bbb222", "2026-05-20", -1230, "Airbnb host service fee credit note TEST-1000-DE-1"],
+    ]);
+  });
+
+  it("liest jeden angebotenen Monat nach Buchungsdatum als CSV und klickt sonst nichts", async () => {
+    const { ctx, requests } = await portal({ months: TWO_MONTHS });
+    await loadInvoices(ctx, "2020-01-01", 3000);
+    expect(requests.filter((r) => r.includes("/export"))).toEqual([
+      "GET www.airbnb.com/export?month=0&by=HOST_RESPONDED_AT&as=CSV",
+      "GET www.airbnb.com/export?month=1&by=HOST_RESPONDED_AT&as=CSV",
+    ]);
+    expect(requests.filter((r) => !r.startsWith("GET "))).toEqual([]);
+  });
+
+  it("gibt keine Buchungscodes, Namen oder Inserate in Einträge oder Protokoll", async () => {
+    const { ctx, lines } = await portal({ months: TWO_MONTHS });
+    const invoices = await loadInvoices(ctx, "2020-01-01", 3000);
+    expect(invoices).toHaveLength(3);
+    const seen = JSON.stringify([invoices, lines]);
+    for (const secret of GUEST_DATA) expect(seen).not.toContain(secret);
+    expect(lines).toContain("1 entries without a single invoice at Airbnb were left out");
+  });
+
+  it("öffnet die Rechnungen auf der Länderadresse, auf die Airbnb weiterleitet", async () => {
+    const { ctx } = await portal({ months: [TWO_MONTHS[0]!], domain: "co.uk" });
+    const [invoice] = await loadInvoices(ctx, "2020-01-01", 3000);
+    expect(invoice?.data).toMatchObject({ url: "https://www.airbnb.co.uk/invoice/aaa111" });
+  });
+
+  it("klickt nichts an, wenn der Knopf für die Rechnungen nicht eindeutig ist", async () => {
+    const { ctx, page } = await portal({
+      months: TWO_MONTHS,
+      extraButtons: `<button type="button" onclick="window.deleted = true">Delete</button>`,
+    });
+    await expect(loadInvoices(ctx, "2020-01-01", 900)).rejects.toThrow("unambiguous");
+    expect(await page.locator("[role=dialog]").count()).toBe(0);
+    expect(await page.evaluate(() => "deleted" in window)).toBe(false);
+  });
+});
+
+describe("Rezept airbnb: abgelaufene Sitzung", () => {
+  it("meldet nicht angemeldet, damit der Abruf „Anmeldung nötig“ sagt", async () => {
+    const { ctx } = await portal({ signedIn: false });
+    expect(await recipe.isLoggedIn(ctx)).toBe(false);
+  });
+
+  it("ist angemeldet, wenn die Steuerdokumente erscheinen", async () => {
+    const { ctx } = await portal({ domain: "de" });
+    expect(await recipe.isLoggedIn(ctx)).toBe(true);
+  });
+
+  it("scheitert beim Lesen, statt „keine Rechnungen“ zu melden", async () => {
+    const { ctx } = await portal({ signedIn: false });
+    await expect(loadInvoices(ctx, "2020-01-01", 900)).rejects.toThrow("Session expired");
+  });
+
+  it("druckt nie die Anmeldeseite", async () => {
+    const { ctx } = await portal({ signedIn: false });
+    const invoice = toInvoiceRef(
+      parseCsv(csv(row({ key: "aaa111" })))[1]!,
+      "https://www.airbnb.com",
+    )!;
+    await expect(recipe.download(ctx, invoice)).rejects.toThrow("Session expired");
+  });
+});
+
+describe("Rezept airbnb: Einzelrechnung", () => {
+  it("druckt die Rechnung als PDF ohne den Cookie-Hinweis", async () => {
+    const { ctx, page } = await portal({});
+    const invoice = toInvoiceRef(
+      parseCsv(csv(row({ key: "aaa111" })))[1]!,
+      "https://www.airbnb.com",
+    )!;
+    const file = await recipe.download(ctx, invoice);
+    expect(new TextDecoder().decode(file.bytes.slice(0, 5))).toBe("%PDF-");
+    expect(file.filename).toBe("airbnb-TEST-1000-DE-1.pdf");
+    const banner = page.getByTestId("main-cookies-banner-container");
+    await page.emulateMedia({ media: "print" });
+    expect(await banner.isVisible()).toBe(false);
+  });
+});
+
+describe("Rezept airbnb: CSV", () => {
+  it("meldet einen Fehler, wenn Airbnb die Spalten umbaut", () => {
+    const shifted = ["x", ...parseCsv(csv(row({ key: "aaa111" })))[1]!];
+    expect(() => toInvoiceRef(shifted, "https://www.airbnb.com")).toThrow("unexpected layout");
+  });
+
+  it("folgt keinem Link, der nicht zu Airbnb führt", () => {
+    const cells = parseCsv(csv(row({ key: "aaa111" })))[1]!;
+    cells[0] = `=HYPERLINK("https://www.airbnb.example.org/invoice/aaa111", "TEST-1")`;
+    expect(() => toInvoiceRef(cells, "https://www.airbnb.com")).toThrow("unexpected address");
+  });
+});
