@@ -96,8 +96,8 @@ Abgeholt fills in the fields (`{{address}}`, `{{token}}`) once when the destinat
 - a field is named like a placeholder of the invoice, or a placeholder is neither a field nor a placeholder of the
   invoice;
 - a field does not appear in the webhook, or a `secret` field appears anywhere but in a header;
-- the URL (with `url` fields filled in) does not start with `http://` or `https://`, contains credentials (`@`) or
-  puts a placeholder of the invoice in the host, a text is missing a language, or there is an unknown key.
+- the URL (with `url` fields filled in) breaks the [rules for the URL](#ein-ziel-anlegen) of another destination, a
+  text is missing a language, or there is an unknown key.
 
 A template describes exactly one upload per invoice, without scripts, follow-up requests or reading the response, and
 never contains credentials. In the review of a new template, its URL must follow from the fields or be the documented
@@ -114,9 +114,9 @@ Under **Add destination › Other destination (webhook)**:
 | File field | Name of the form field with the file, for example `datei` or `file` |
 | Parameters | More form fields, one field per line, `name=value` |
 
-The URL starts with `http://` or `https://` and contains no credentials (`@`); a token belongs in a header.
-Placeholders go in the path or query, not in the host: their values come from the portals and must not decide where
-the invoice and the token are sent. A destination saved before this check keeps working; it applies once the URL
+The URL starts with `http://` or `https://` and contains no credentials (`user@` before the host); a token belongs in a
+header. Placeholders go in the path or query, not in the host: their values come from the portals and must not decide
+where the invoice and the token are sent. A destination saved before this check keeps working; it applies once the URL
 changes.
 
 ## By e-mail { #per-e-mail }
