@@ -293,7 +293,7 @@
   "submit_done": "Submitted. After review, the recipe reaches everyone with a release.",
   "submit_retry": "Try again",
   "smtp_title": "Sending by e-mail",
-  "smtp_intro": "For e-mail destinations: Abgeholt sends each invoice as an attachment through this account (SMTP). User and password are stored encrypted in the database and are never shown again.",
+  "smtp_intro": "For e-mail destinations: Abgeholt sends the invoices as attachments through this account (SMTP). User and password are stored encrypted in the database and are never shown again.",
   "smtp_none": "No account for sending yet.",
   "smtp_source": "Account",
   "smtp_source_mailbox": "Same as the mailbox for one-time codes",

@@ -43,7 +43,8 @@ const deleteAccountsId = createRoute({
   method: "delete",
   path: "/accounts/{id}",
   tags: ["Accounts"],
-  summary: "Konto löschen (abgeholte Rechnungen bleiben)",
+  summary:
+    "Konto löschen (abgeholte Rechnungen bleiben; seine wartenden und gescheiterten Zustellungen an Ziele ohne „alle Konten“ fallen weg)",
   request: { params: idParam },
   responses: { 204: { description: "Gelöscht" }, ...errors },
 });

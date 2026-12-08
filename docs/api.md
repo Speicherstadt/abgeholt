@@ -36,7 +36,7 @@ the complete description as OpenAPI 3.1 under `/api/v1/openapi.json`.
 | `POST /accounts` | Add an account, optionally with `startDate` ([start date](#startdatum)) |
 | `GET /accounts/{id}` | Read an account, with `startDate` |
 | `PATCH /accounts/{id}` | Change an account (empty secrets stay unchanged; not the start date) |
-| `DELETE /accounts/{id}` | Delete an account (fetched invoices stay) |
+| `DELETE /accounts/{id}` | Delete an account (fetched invoices stay; its waiting and failed deliveries to destinations without `"all"` are [discarded](#konten-je-ziel)) |
 | `POST /accounts/{id}/login` | Open the login window; the user signs in there themselves |
 | `PUT /accounts/{id}/session` | Take over a session (Playwright `storageState`: `cookies`, `origins`) |
 | `DELETE /accounts/{id}/session` | Forget the stored session |
@@ -118,12 +118,11 @@ A list stays a list even if it names every account.
   the account list does: unticking one from `"all"` keeps all other accounts, and ticking the last missing one turns
   the list into `"all"`. An unknown account gives `400` as above, an unknown destination `404` (`not_found`).
 - If a new choice drops deliveries that are waiting or failed, the answer is `409` with `code` `conflict`,
-  `messageCode` `target_discards_open_deliveries` and their number in `params.count`, and nothing changes. Repeat the
-  request with `"discardOpen": true` to discard them; delivered ones stay. Only what this change takes away counts:
-  leaving `"all"` drops the deliveries of invoices the new choice doesn't get (also those without an account);
-  unticking accounts drops only the deliveries of their invoices; ticking never drops anything. Between the `409` and
-  the repeat a fetch may add deliveries, which are then discarded too.
-- Deleting an account discards its waiting and failed deliveries to destinations without `"all"`.
+  `messageCode` `target_discards_open_deliveries`, their number in `params.count` and, of these, the number of
+  invoices without an account in `params.withoutAccount`; nothing changes. Repeat the request with
+  `"discardOpen": true` to discard them; delivered ones stay. Which deliveries drop, also when an account is deleted,
+  is described under [Forwarding](weitergabe.md#konten-je-ziel). Between the `409` and the repeat a fetch may add
+  deliveries, which are then discarded too.
 
 ```sh
 curl -s -X PUT localhost:4317/api/v1/webhooks/<id>/accounts/<account-id> \

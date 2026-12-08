@@ -90,7 +90,7 @@ Eigene Komponenten in `src/ui/components/`, ohne Bibliothek, auf nativen Element
 | Badge | `<span>` | Ton `neutral`, `success`, `warning`, `danger`, immer mit Wort |
 | Eingabe, Auswahl | `<input>`, `<select>` mit `<label>` | Hinweis und Fehler darunter, per `aria-describedby` verbunden |
 | Dialog | `<dialog>` mit `showModal()` | Fokusfalle und Esc vom Browser; Hauptaktion rechts unten, Löschen links; `width="wide"` für Vorschau und Protokoll |
-| Rückfrage | Dialog `ConfirmDialog` | vor Löschen und Entfernen (Knopf `danger`), vor dem Verwerfen offener Zustellungen beim Abwählen eines Kontos (mit Anzahl) und vor vielen Mails auf einmal (`primary`), nie `confirm()` |
+| Rückfrage | Dialog `ConfirmDialog` | vor Löschen und Entfernen (Knopf `danger`), vor dem Verwerfen offener Zustellungen beim Abwählen eines Kontos (Knopf `danger`, mit Anzahl) und vor vielen Mails auf einmal (`primary`), nie `confirm()` |
 | Haken mit drei Zuständen | `<input type="checkbox">` mit `indeterminate` (`TriCheckbox` in `pages/TargetAccounts.tsx`) | voll = alle, Strich = einige, leer = keins; in der Legende `inert` statt `disabled`, damit es aussieht wie der echte Haken |
 | Mehrzeiliges Feld | `<textarea>` mit `<label>` | Mono, ohne Rechtschreibprüfung; für Header und Parameter |
 | Tabelle | `<table>` mit `<caption>` (unsichtbar) | dicht, Zeilen mit Linie, waagerecht scrollbar |

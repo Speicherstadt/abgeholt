@@ -12,7 +12,7 @@ For every new invoice, Abgeholt sends the file to every enabled destination that
   [fields](#ein-ziel-anlegen);
 - **E-mail**, one e-mail per invoice to an address, for example the sevDesk [Autobox](#an-sevdesk).
 
-![Forwarding in Abgeholt: destinations and the deliveries with state and last response](assets/screenshots/weitergabe-hell.png#only-light)
+![Forwarding in Abgeholt: destinations with the accounts each one gets and the deliveries with state and last response](assets/screenshots/weitergabe-hell.png#only-light)
 ![Forwarding in Abgeholt, dark theme](assets/screenshots/weitergabe-dunkel.png#only-dark)
 
 **Send existing** sends all invoices fetched so far from the destination's accounts to it. For an e-mail destination
@@ -34,7 +34,8 @@ right away. The tick at the top of a column has three states:
 | dash | some accounts; new accounts aren't added | ticks all accounts |
 | empty | no account: the destination gets nothing | ticks all accounts |
 
-Unticking one account from “all” gives the dash: the other accounts stay ticked, future ones no longer come along.
+Unticking one account from “all” gives the dash: the other accounts stay ticked, future ones no longer come along
+(with only one account, it gives an empty tick).
 Ticking every account one by one gives the full tick again. The row **Destination receives** at the bottom shows “all
 accounts”, the number of accounts or “no account”. On a phone, every account shows **Goes to** with a tick per
 destination, and **All accounts to this destination** stands once above the list.
@@ -43,7 +44,7 @@ destination, and **All accounts to this destination** stands once above the list
   destination that are still waiting or failed. If there are any, Abgeholt first asks with their number; cancelling
   changes nothing. Delivered ones stay in the list. Ticking an account never asks.
 - **Leaving “all accounts”** also discards the waiting and failed deliveries of invoices without an account (their
-  account was deleted); they count in the number.
+  account was deleted); they count in the number, and the question says how many of them have no account.
 - **A deleted account** drops out of every choice, and its waiting and failed deliveries to destinations without all
   accounts are discarded. If it was the only one, the destination shows “No account selected” and gets nothing. Its
   invoices stay in Abgeholt without an account and go only to destinations with all accounts.
@@ -115,7 +116,8 @@ Under **Add destination › Other destination (webhook)**:
 
 ## By e-mail { #per-e-mail }
 
-Under **Add destination › E-mail** Abgeholt sends every invoice as its own e-mail to one address, the file attached:
+Under **Add destination › E-mail** Abgeholt sends every invoice of the selected accounts as its own e-mail to one
+address, the file attached:
 
 | Field | Meaning |
 |---|---|
