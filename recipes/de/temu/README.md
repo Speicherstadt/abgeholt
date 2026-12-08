@@ -8,12 +8,17 @@ der Bestellung): Artikel, Händler, Versand, Einfuhrabgaben und enthaltene Umsat
 - **Keine Quittung:** für unbezahlte und stornierte Bestellungen; das Protokoll nennt ihre Anzahl.
 - **Bestellungen unvollständig:** Meldet Temu ältere Bestellungen, die das Rezept nicht laden kann, endet der Abruf
   mit einem Fehler statt als erfolgreich. Bei „beim Scrollen kommen keine neuen“ noch einmal abrufen; kommt der Fehler
-  wieder, ein Issue melden.
+  wieder, ein [Issue melden](https://github.com/Speicherstadt/abgeholt/issues/new?template=fehler.yml).
+- **„Das Rezept erkennt die Bestellliste nicht“:** Uhrzeit des Rechners prüfen und noch einmal abrufen; kommt die
+  Meldung wieder, hat Temu seine Antwort geändert: ein
+  [Issue melden](https://github.com/Speicherstadt/abgeholt/issues/new?template=fehler.yml).
 - **Nach 60 Runden Nachladen:** Erneut abrufen hilft nicht, und das Startdatum eines Kontos lässt sich nicht ändern.
-  Rufe einmal ab einem späteren Datum ab, über einen KI-Assistenten („Temu ab 2026-06-01 abrufen“) oder die
-  [REST-API](https://speicherstadt.org/abgeholt/api.html#startdatum) mit `since`; danach laufen die Abrufe normal.
-  Oder lege in Abgeholt ein neues Konto für Temu mit späterem Startdatum an, melde dich dort an und lösche das alte.
-  Quittungen von vor diesem Datum holt Abgeholt dann nicht.
+  Rufe einmal ab einem späteren Datum ab, über einen
+  [KI-Assistenten](https://speicherstadt.org/abgeholt/ki-assistenten.html#einrichten) („Temu ab
+  2026-06-01 abrufen“) oder die [REST-API](https://speicherstadt.org/abgeholt/api.html#startdatum) mit `since`; danach
+  laufen die Abrufe normal.
+  Oder lege in Abgeholt ein neues Konto für Temu mit späterem Startdatum an, melde dich dort an, hake es in
+  Weitergabe-Zielen mit Kontenauswahl an und lösche das alte. Quittungen von vor diesem Datum holt Abgeholt dann nicht.
 - **Rechnung des Händlers:** Die Artikel verkaufen Dritthändler; eine Rechnung des Händlers gibt es nur auf Anfrage.
 
 Zuletzt geprüft: 2026-12-01
