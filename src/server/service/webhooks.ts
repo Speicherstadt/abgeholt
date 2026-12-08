@@ -258,7 +258,8 @@ export async function updateWebhook(c: Ctx, id: string, input: TargetUpdate) {
   const { accounts: selection, discardOpen, ...fields } = input;
   // Felder der anderen Art zählen alle, der Inhalt nur, soweit er sich ändert
   rejectForeign(row.kind, fields);
-  validate(row.kind, changedOnly(row, fields));
+  const headers = fields.headers ? await c.cipher.decrypt(row.headersCiphertext) : {};
+  validate(row.kind, changedOnly(row, headers, fields));
   const patch = await patchFor(c, row, fields);
   // Eine Transaktion: lehnt saveSelection ab (409), bleiben auch die übrigen Felder, wie sie waren
   c.db.transaction((tx) => {

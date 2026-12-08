@@ -239,3 +239,21 @@ describe("changedOnly: Parameter", () => {
     expect(await service.updateWebhook(id, { params: next })).toMatchObject({ params: next });
   });
 });
+
+describe("Doku: „A destination saved earlier keeps sending such text literally until you change that value“", () => {
+  it("nimmt einen unveränderten Headerwert per API an, sonst scheitert ein PATCH, der nichts ändert", async () => {
+    const hook = await service.createWebhook({ name: "Alt", url: "https://example.org/x" });
+    db.$client.run("UPDATE webhooks SET headers_ciphertext = ? WHERE id = ?", [
+      await cipher.encrypt({ A: "{{Recipe}}" }),
+      hook.id,
+    ]);
+    const renamed = await service.updateWebhook(hook.id, {
+      name: "Neu",
+      headers: { A: "{{Recipe}}" },
+    });
+    expect(renamed).toMatchObject({ name: "Neu" });
+    await expect(
+      service.updateWebhook(hook.id, { headers: { A: "{{Recipe}}", B: "{{doc_id}}" } }),
+    ).rejects.toMatchObject({ status: 400, params: { placeholders: "{{doc_id}}" } });
+  });
+});
