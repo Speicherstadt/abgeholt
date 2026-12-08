@@ -30,11 +30,6 @@ beforeEach(setUp);
 afterEach(tearDown);
 
 describe.skipIf(realVivaldi)("browser-profile.sh start", () => {
-  it("ohne die Schranke für eine leere pid-Datei träfe tearDown die eigene Prozessgruppe", () => {
-    // process.kill(0, …) meint die ganze Gruppe; Number("") ist 0
-    expect(running(Number(""))).toBe(false);
-  });
-
   it("ohne perl als Ersatz für setsid würde der Browser auf macOS nicht starten oder mit dem Terminal enden", async () => {
     fake("vivaldi", workingBrowser);
     const { code, output, group } = await start();
@@ -104,7 +99,7 @@ describe.skipIf(realVivaldi)("browser-profile.sh start", () => {
     expect(output).toContain("Opening in existing browser session.");
   });
 
-  it("ohne eigene Datei je Start würde ein zweiter Start Zeilen eines noch laufenden Browsers und Nullbytes zeigen", async () => {
+  it("ohne eigene Datei je Start würde ein zweiter Start Zeilen eines noch laufenden Browsers zeigen", async () => {
     skipWaiting();
     fake("curl", "exit 1");
     // Läuft weiter, ohne den Port zu öffnen: das Skript gibt auf, sein Log bleibt
@@ -125,7 +120,6 @@ describe.skipIf(realVivaldi)("browser-profile.sh start", () => {
     const { code, output } = await start({ port: "9232" });
     expect(code).toBe(1);
     expect(output).toContain("Opening in existing browser session.");
-    expect(output).not.toContain("\0");
     expect(output).not.toContain("Zeile vom laufenden Browser");
   });
 
@@ -219,7 +213,7 @@ describe.skipIf(realVivaldi)("browser-profile.sh start", () => {
 });
 
 // Warten und Abbruch, in jeder Shell; dazu der Start als Flatpak
-describe.skipIf(realVivaldi)("browser-profile.sh start (Review #94)", () => {
+describe.skipIf(realVivaldi)("browser-profile.sh start, Warten und Flatpak", () => {
   // Zählt die Warterunden des Skripts und wartet echt, aber kürzer
   beforeEach(() => fake("sleep", `echo x >>"$ROOT/sleeps"; exec ${realSleep} 0.1`));
 

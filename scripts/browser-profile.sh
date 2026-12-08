@@ -1,6 +1,7 @@
 #!/bin/sh
 # Eigenes Browserprofil für Abgeholt: startet einen Chromium-Browser (Brave, Chrome, Chromium, Edge,
-# Vivaldi; nativ, als Flatpak oder unter macOS) mit einem getrennten Profil und Remote-Debugging nur auf 127.0.0.1.
+# Vivaldi; nativ, als Flatpak oder unter macOS) mit einem getrennten Profil und Remote-Debugging
+# nur auf 127.0.0.1.
 # Der Nutzer meldet sich in diesem Profil selbst bei den Portalen an; Abgeholt und der Playwright
 # MCP verbinden sich über CDP (http://127.0.0.1:<Port>).
 #

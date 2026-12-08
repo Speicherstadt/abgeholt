@@ -97,7 +97,6 @@ export function setUp() {
     "cut",
     "dirname",
     "grep",
-    "ln",
     "mkdir",
     "mktemp",
     "perl",
