@@ -98,8 +98,8 @@ need_curl() {
 }
 
 # Ersetzt die Shell durch $@ in einer eigenen Sitzung: so läuft der Browser weiter, wenn Skript und
-# Terminal enden. macOS hat den Befehl setsid nicht, aber perl, das denselben Aufruf setsid(2) macht.
-# nohup reicht nicht: Chromium behandelt SIGHUP selbst und beendet sich (SIGHUPHandler in
+# Terminal enden. macOS hat den Befehl setsid nicht, aber perl, das denselben Aufruf setsid(2)
+# macht. nohup reicht nicht: Chromium behandelt SIGHUP selbst und beendet sich (SIGHUPHandler in
 # https://chromium.googlesource.com/chromium/src/+/158.0.8127.108/chrome/browser/shutdown_signal_handlers_posix.cc).
 detached() {
   if command -v setsid >/dev/null 2>&1; then exec setsid "$@"; fi
@@ -127,7 +127,8 @@ case $cmd in
       --class="abgeholt-$name"
     # Die Ausgabe des Browsers nennt den Grund, wenn er nicht startet; je Start eine neue Datei.
     # Nicht im Profil und nicht in /tmp: dorthin dürfen Flatpak-Sandboxen schreiben (Brave hat
-    # --filesystem=/tmp) und könnten das Log durch einen Verweis auf eine Datei des Nutzers ersetzen.
+    # --filesystem=/tmp) und könnten das Log durch einen Verweis auf eine Datei des Nutzers
+    # ersetzen.
     state="${XDG_STATE_HOME:-$HOME/.local/state}/abgeholt"
     mkdir -p "$state"
     chmod 700 "$state"
@@ -143,7 +144,8 @@ case $cmd in
       if alive; then
         echo "$browser mit Profil $profile"
         echo "CDP: http://127.0.0.1:$port"
-        rm -f "$log" # bis er endet, schreibt der Browser in die gelöschte Datei; mit ihm verschwindet sie
+        # Bis er endet, schreibt der Browser in die gelöschte Datei; mit ihm verschwindet sie
+        rm -f "$log"
         exit 0
       fi
       # Nach einem Fehler hilft Warten nicht; ohne Fehler kann ein Starter weitergereicht haben
@@ -161,8 +163,9 @@ case $cmd in
     fi
     if [ -s "$log" ]; then
       echo "Ausgabe des Browsers (ganz in $log):" >&2
-      # Ohne Steuerzeichen: der Browser soll das Terminal nicht fernsteuern können. Erst die einzelnen
-      # Bytes, dann C1 in UTF-8 (C2 80 bis C2 9F), wiederholt, weil beim Entfernen neue Paare entstehen
+      # Ohne Steuerzeichen: der Browser soll das Terminal nicht fernsteuern können. Erst die
+      # einzelnen Bytes, dann C1 in UTF-8 (C2 80 bis C2 9F), wiederholt, weil beim Entfernen neue
+      # Paare entstehen
       c1=$(printf '\302[\200-\237]')
       tail -n 20 "$log" | LC_ALL=C tr -d '\000-\010\013-\037\177' |
         LC_ALL=C sed -e :again -e "s/$c1//g" -e 't again' >&2
