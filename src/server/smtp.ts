@@ -11,7 +11,10 @@ export interface SmtpSettings {
   host: string;
   port: number;
   user: string;
+  /** Leer bei einem Microsoft-Konto: dort meldet das Access-Token an */
   password: string;
+  /** Access-Token eines mit Microsoft verbundenen Kontos (XOAUTH2), statt des Passworts */
+  accessToken?: string;
 }
 
 export interface OutgoingMail {
@@ -38,12 +41,17 @@ export type SendResult =
 
 type SmtpFailureCode = Extract<
   ServiceErrorCode,
+  | "microsoft_smtp_refused"
   | "smtp_app_password_required"
   | "smtp_auth_refused"
   | "smtp_rejected"
   | "smtp_starttls_missing"
   | "smtp_unreachable"
 >;
+
+/** Satz zu 535 bei einem mit Microsoft verbundenen Konto: Token abgelehnt oder SMTP AUTH für das Postfach aus (5.7.139) */
+const MICROSOFT_SMTP_REFUSED =
+  "Microsoft hat die Anmeldung zum Senden abgelehnt. Bitte das Konto unter Einstellungen → Abrufen → Postfach erneut verbinden; hilft das nicht, ist das Senden per SMTP für dieses Postfach bei Microsoft abgeschaltet";
 
 /** Nur für Tests: ohne TLS an einen lokalen Testserver */
 interface TransportOptions {
@@ -74,7 +82,7 @@ function explain(
 }
 
 /** Fehler von nodemailer auf Code und Antwort des Servers zurückführen; nodemailer nimmt keine Zugangsdaten in die Meldung auf */
-function failure(error: unknown): SendResult {
+function failure(error: unknown, oauth: boolean): SendResult {
   const e = error as { responseCode?: number; response?: string; code?: string; message?: string };
   const responseCode =
     typeof e.responseCode === "number" && e.responseCode > 0 ? e.responseCode : null;
@@ -93,6 +101,17 @@ function failure(error: unknown): SendResult {
     };
   }
   if (responseCode !== null && raw !== undefined) {
+    // Mit Microsoft verbunden (#85): Token abgelehnt oder SMTP AUTH aus (5.7.139, learn.microsoft.com/en-us/exchange/
+    // clients-and-mobile-in-exchange-online/authenticated-client-smtp-submission); eigener Code für die Oberfläche
+    if (responseCode === 535 && oauth) {
+      return {
+        ok: false,
+        code: 535,
+        error: `${MICROSOFT_SMTP_REFUSED} (SMTP ${raw})`,
+        messageCode: "microsoft_smtp_refused",
+        detail: raw,
+      };
+    }
     const explanation = explain(responseCode, response);
     return {
       ok: false,
@@ -123,6 +142,8 @@ export function smtpTransportOptions(settings: SmtpSettings, options: TransportO
         security: options.plain ? "none" : settings.port === 465 ? "tls" : "starttls",
         user: settings.user,
         password: settings.password,
+        // Mit Microsoft verbunden (#85): das Paket setzt OAuth2 mit dem Token, ohne Passwort
+        ...(settings.accessToken ? { accessToken: settings.accessToken } : {}),
       },
       { connectMs: 30_000, socketMs: 60_000 },
     ),
@@ -163,7 +184,7 @@ export async function sendMail(
     });
     return { ok: true };
   } catch (error) {
-    return failure(error);
+    return failure(error, Boolean(settings.accessToken));
   } finally {
     transport.close();
   }

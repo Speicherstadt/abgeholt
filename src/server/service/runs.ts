@@ -9,7 +9,7 @@ import { storeInvoiceFile } from "../storage.ts";
 import { accountRow, loadSession, saveSession } from "./accounts.ts";
 import { type Ctx, LOGIN_KEYS, runView, ServiceError } from "./context.ts";
 import { processDueDeliveries } from "./deliveries.ts";
-import { loadMailSettings } from "./mail.ts";
+import { mailboxForUse } from "./mail.ts";
 import { enqueueDeliveries } from "./webhooks.ts";
 
 type AccountRow = ReturnType<typeof accountRow>;
@@ -184,11 +184,12 @@ function notifyAccount(c: Ctx, runId: string, text: string) {
 /** Code aus dem hinterlegten Postfach; null ohne Postfach oder bei einem Fehler (dann fragt der Abruf) */
 export function mailCodeFor(c: Ctx, log: string[], t: RunTexts): ExecuteOptions["mailCode"] {
   return async (mailOptions, signal) => {
-    const mail = await loadMailSettings(c);
-    if (!mail) return null;
     // Etwas vor jetzt: die Mail kann schon unterwegs sein, und die Uhren gehen auseinander
     const since = new Date(c.now().getTime() - 60_000);
     try {
+      // Bei Microsoft erneuert das ein abgelaufenes Access-Token; scheitert das, steht die Meldung im Protokoll
+      const mail = await mailboxForUse(c);
+      if (!mail) return null;
       return await waitForCode((c.options.mailSource ?? imapSource)(mail), mailOptions, {
         since,
         signal,

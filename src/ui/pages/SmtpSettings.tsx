@@ -58,19 +58,24 @@ const Group = (props: { title: string; children: JSX.Element }) => (
   </fieldset>
 );
 
-/** Die aus dem Postfach übernommene Anmeldung, nicht bearbeitbar; das Passwort nur als „übernommen“ */
-const MailboxLogin = (props: { user: string }) => (
+/**
+ * Die aus dem Postfach übernommene Anmeldung, nicht bearbeitbar; das Passwort nur als „übernommen“, ein mit Microsoft
+ * verbundenes Konto als „mit Microsoft verbunden“
+ */
+const MailboxLogin = (props: { user: string; microsoft: boolean }) => (
   <div class="flex flex-col gap-2 rounded-lg border border-border bg-muted px-4 py-3">
     <dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1">
       <dt class="text-muted-foreground">{m.mailbox_user()}</dt>
       <dd class="truncate font-mono text-meta leading-5" translate="no">
         {props.user}
       </dd>
-      <dt class="text-muted-foreground">{m.mailbox_password()}</dt>
-      <dd>{m.smtp_mailbox_password()}</dd>
+      <dt class="text-muted-foreground">
+        {props.microsoft ? m.smtp_mailbox_login() : m.mailbox_password()}
+      </dt>
+      <dd>{props.microsoft ? m.smtp_mailbox_microsoft() : m.smtp_mailbox_password()}</dd>
     </dl>
     <p class="text-meta text-muted-foreground">
-      {m.smtp_mailbox_user()}{" "}
+      {props.microsoft ? m.smtp_mailbox_microsoft_hint() : m.smtp_mailbox_user()}{" "}
       <a href="#settings/fetching" class="text-foreground underline underline-offset-4">
         {m.smtp_mailbox_change()}
       </a>
@@ -125,8 +130,13 @@ const ServerGroup = (props: {
   onHost: (host: string) => void;
   onPort: (port: string) => void;
 }) => {
+  // Microsoft sendet nur über das verbundene Postfach, nie mit Passwort: keine Vorlage für den eigenen Zugang
   const smtpPresets = () =>
-    Object.fromEntries(Object.entries(props.presets).map(([key, p]) => [key, p.smtp]));
+    Object.fromEntries(
+      Object.entries(props.presets)
+        .filter(([key]) => key !== "microsoft")
+        .map(([key, p]) => [key, p.smtp]),
+    );
   return (
     <Group title={m.smtp_server_title()}>
       <Show
@@ -191,7 +201,7 @@ export const SmtpForm = (props: {
   presets: Record<string, MailPreset>;
   onChanged: () => void;
 }) => {
-  const fromMailbox = () => presetOf(props.presets, props.mailbox?.host);
+  const fromMailbox = () => presetOf(props.presets, props.mailbox?.host, props.mailbox?.user);
   const [source, setSource] = createSignal<Source>(
     () => props.saved?.source ?? (props.mailbox ? "mailbox" : "own"),
   );
@@ -232,7 +242,12 @@ export const SmtpForm = (props: {
       <Group title={m.smtp_login_title()}>
         <Show
           when={source() === "own"}
-          fallback={<MailboxLogin user={props.mailbox?.user ?? ""} />}
+          fallback={
+            <MailboxLogin
+              user={props.mailbox?.user ?? ""}
+              microsoft={Boolean(props.mailbox?.microsoft)}
+            />
+          }
         >
           <OwnLogin saved={props.saved} />
         </Show>

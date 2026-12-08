@@ -5,11 +5,25 @@
  */
 import type { MailPreset, SmtpSettings } from "./api.ts";
 
+/**
+ * Bei Microsoft sendet ein Konto von Microsoft 365 über smtp.office365.com, private Adressen (Outlook.com, Hotmail,
+ * Live, MSN) über den Server der Vorlage; dieselbe Regel wie microsoftSmtpServer auf dem Server (src/server/mail.ts).
+ */
+const MICROSOFT_PERSONAL = /@(outlook|hotmail|live)\.[a-z.]+$|@(msn|windowslive|passport)\.com$/i;
+
 /** Vorlage, deren IMAP-Server im Postfach steht, mit ihrem Schlüssel (wie smtpPresetFor auf dem Server) */
-export function presetOf(presets: Record<string, MailPreset>, imapHost: string | undefined) {
+export function presetOf(
+  presets: Record<string, MailPreset>,
+  imapHost: string | undefined,
+  user = "",
+) {
   const host = imapHost?.trim().toLowerCase();
   const entry = Object.entries(presets).find(([, p]) => p.host === host);
-  return entry ? { key: entry[0], ...entry[1].smtp } : undefined;
+  if (!entry) return undefined;
+  if (entry[0] === "microsoft" && !MICROSOFT_PERSONAL.test(user.trim())) {
+    return { key: entry[0], host: "smtp.office365.com", port: 587 };
+  }
+  return { key: entry[0], ...entry[1].smtp };
 }
 
 /**
