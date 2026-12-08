@@ -70,7 +70,14 @@ export function running(pid: number) {
   if (!(pid > 0)) return false;
   try {
     process.kill(pid, 0);
-    return true;
+  } catch {
+    return false;
+  }
+  // Ein beendeter Browser bleibt als Zombie sichtbar, wenn niemand ihn abholt (etwa ein Container,
+  // dessen PID 1 keine Kinder abholt); er läuft dann nicht mehr
+  try {
+    const state = execFileSync("ps", ["-o", "stat=", "-p", String(pid)], { encoding: "utf8" });
+    return !state.trim().startsWith("Z");
   } catch {
     return false;
   }
