@@ -9,8 +9,8 @@ der Bestellung): Artikel, Händler, Versand, Einfuhrabgaben und enthaltene Umsat
 - **Bestellungen unvollständig:** Meldet Temu ältere Bestellungen, die das Rezept nicht laden kann, endet der Abruf
   mit einem Fehler statt als erfolgreich. Bei „beim Scrollen kommen keine neuen“ noch einmal abrufen; kommt der Fehler
   wieder, ein [Issue melden](https://github.com/Speicherstadt/abgeholt/issues/new?template=fehler.yml).
-- **„Das Rezept erkennt die Bestellliste nicht“:** Uhrzeit des Rechners prüfen und noch einmal abrufen; kommt die
-  Meldung wieder, hat Temu seine Antwort geändert: ein
+- **„Temu antwortet, aber das Rezept erkennt die Bestellliste nicht“:** Datum und Uhrzeit des Rechners prüfen und noch
+  einmal abrufen; kommt die Meldung wieder, hat Temu seine Antwort geändert: ein
   [Issue melden](https://github.com/Speicherstadt/abgeholt/issues/new?template=fehler.yml).
 - **Nach 60 Runden Nachladen:** Erneut abrufen hilft nicht, und das Startdatum eines Kontos lässt sich nicht ändern.
   Rufe einmal ab einem späteren Datum ab, über einen

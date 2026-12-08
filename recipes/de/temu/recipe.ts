@@ -69,10 +69,10 @@ function isOrder(value: unknown): value is Order {
 
 /**
  * Antwort → Bestellliste. Keine Antwort ist vertrauenswürdig: Sie kann unlesbar, eine Fehlerantwort, fremd oder
- * unerwartet geformt sein. Nur eine, die wirklich eine Bestellliste enthält, zählt; ohne Liste null, mit Einträgen,
- * die keine Bestellungen sind, "unrecognized". Eine verspätete Antwort einer früheren Seitenladung (etwa aus
- * `isLoggedIn`) mit gültiger Liste kommt hier durch; dass jede Bestellung nur einmal zählt, regelt `loadOrders`.
- * `hasMore` fehlt, wenn Temu dazu nichts sagt.
+ * unerwartet geformt sein. Nur eine, die wirklich eine Bestellliste enthält, zählt. Fehlerantwort, unlesbar oder ohne
+ * Liste: null; Liste mit Einträgen, die keine Bestellungen sind: "unrecognized". Eine verspätete Antwort einer
+ * früheren Seitenladung (etwa aus `isLoggedIn`) mit gültiger Liste kommt hier durch; dass jede Bestellung nur einmal
+ * zählt, regelt `loadOrders`. `hasMore` fehlt, wenn Temu dazu nichts sagt.
  */
 async function readOrderList(response: Response) {
   if (!response.ok()) return null;
@@ -121,7 +121,8 @@ async function loadOlder(
 /**
  * Bestellungen der Seite, jede einmal (nach `parent_order_sn`), auch wenn Temu eine Seite doppelt schickt; ältere lädt
  * `loadOlder` nach. Kommt keine Bestellung an, ist das ein Fehler: Kamen nur Bestelllisten mit unbekannten Einträgen,
- * erkennt das Rezept die Liste nicht, sonst ist die Anmeldung abgelaufen oder Temu prüft.
+ * erkennt das Rezept die Liste nicht, sonst zeigt Temu keine Bestellungen (keine vorhanden, Anmeldung abgelaufen oder
+ * Prüfung).
  */
 export async function loadOrders(
   page: Page,
