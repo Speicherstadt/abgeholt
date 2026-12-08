@@ -71,10 +71,10 @@ function isoDay(timestamp: string): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin" }).format(time);
 }
 
-/** Eintrag der Liste → Rechnung für Abgeholt; ohne Kennung, storniert oder vorläufig null */
+/** Eintrag der Liste → Rechnung für Abgeholt; storniert oder vorläufig null */
 function toInvoiceRef(document: XentraDocument, kind: DocumentKind): InvoiceRef | null {
   const number = String(document.id ?? "");
-  if (!number || NO_DOCUMENT.has(document.status ?? "")) return null;
+  if (NO_DOCUMENT.has(document.status ?? "")) return null;
   const isCredit = kind === "creditNote";
   const cents = typeof document.total === "number" ? Math.round(document.total * 100) : undefined;
   const currency = (document.currency || "EUR").toUpperCase();
@@ -123,6 +123,16 @@ async function readList(page: Page, waitMs = 30_000): Promise<XentraList> {
   if (!response.ok() || !list?.success || !Array.isArray(list.subscriptionInvoices)) {
     throw new Error(`Xentra did not return the invoice list (HTTP ${response.status()})`);
   }
+  // Chargebee vergibt jedem Beleg eine Nummer: Fehlt sie, hat sich die Liste geändert, und ohne Fehler endete der
+  // Abruf still ohne Rechnungen
+  const documents = [
+    list.subscriptionInvoices,
+    list.insuranceInvoices ?? [],
+    list.creditNotes ?? [],
+  ].flat();
+  if (documents.some((d) => !d?.id)) {
+    throw new Error("Xentra listed an entry without a number (has the list changed?)");
+  }
   const { authorization, apikey } = await response.request().allHeaders();
   if (!authorization || !apikey) throw new Error("Credentials for the PDF request not found");
   apiHeaders.set(page, { authorization, apikey });
@@ -159,7 +169,7 @@ export default defineBrowserRecipe({
     const skipped = all.filter((i) => i === null).length;
     const [billed, insurance, credits] = entries.map(([, documents]) => documents.length);
     log(
-      `In Xentra: ${billed} invoices, ${insurance} for insurance, ${credits} credit notes; ${skipped} of them skipped (voided, pending or without a number)`,
+      `In Xentra: ${billed} invoices, ${insurance} for insurance, ${credits} credit notes; ${skipped} of them skipped (voided or pending)`,
     );
     return invoices;
   },
