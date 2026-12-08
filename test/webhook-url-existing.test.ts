@@ -257,3 +257,10 @@ describe("Doku: „A destination saved earlier keeps sending such text literally
     ).rejects.toMatchObject({ status: 400, params: { placeholders: "{{doc_id}}" } });
   });
 });
+
+describe("Doku: „anything made of ASCII letters, digits, _ and - in double braces counts as a placeholder“", () => {
+  it("hält {{Empfänger}} (Umlaut) nicht für einen Platzhalter und lässt es wie fremde Syntax stehen", async () => {
+    const url = "https://example.org/{{Empfänger}}";
+    expect(await service.createWebhook({ name: "W", url })).toMatchObject({ url });
+  });
+});
