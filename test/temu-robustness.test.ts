@@ -91,6 +91,21 @@ describe("Rezept temu-de: eine nicht erkannte Bestellliste heißt nicht „Anmel
     await page.close();
   });
 
+  it.each([
+    ["eine gültige, aber leere Liste", ["leer"]],
+    ["eine leere Liste nach einer verworfenen Antwort", ["fremd", "leer"]],
+  ])(
+    "%s ist ein Konto ohne Bestellungen, nicht eine unbekannte Bestellliste",
+    async (_kind, onLoad) => {
+      const page = await openFakeOrders(browser, {
+        responses: { leer: list([], false), fremd: { body: JSON.stringify({ success: true }) } },
+        onLoad,
+      });
+      await expect(loadOrders(page, "2020-01-01")).rejects.toThrow(/Temu zeigt keine Bestellungen/);
+      await page.close();
+    },
+  );
+
   it("ohne jede Antwort der Bestellliste bleibt es bei Anmeldung oder Prüfung durch Temu", async () => {
     const page = await openFakeOrders(browser, { responses: {}, onLoad: [] });
     await expect(loadOrders(page, "2020-01-01")).rejects.toThrow(/Anmeldung abgelaufen/);
