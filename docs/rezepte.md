@@ -1,5 +1,5 @@
 ---
-description: The recipes of Abgeholt – Cloudflare and Bitwarden via API, GitHub, Skool, Xentra, Amazon.de, eBay.de, smartmobil.de, handyvertrag.de, Google, Claude, AliExpress, Temu, Bambu Lab, Tesla, CHECK24 and ddownload in the browser – with requirements.
+description: The recipes of Abgeholt – Cloudflare and Bitwarden via API, GitHub, Skool, Xentra, Booking.com, Amazon.de, eBay.de, smartmobil.de, handyvertrag.de, Google, Claude, AliExpress, Temu, Bambu Lab, Tesla, CHECK24 and ddownload in the browser – with requirements.
 ---
 
 # Recipes
@@ -34,6 +34,7 @@ For accounts from any country: these recipes don't depend on the language of the
 | [Claude](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/global/claude) | Browser | Invoices of the Claude subscription (Pro, Max), PDF from Stripe | Login window |
 | [Skool](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/global/skool) | Browser | Invoices of paid community memberships from the payment history, printed as PDF | Login window |
 | [Xentra](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/global/xentra) | Browser | Invoices Xentra issues to you (subscription, insurance) and credit notes | Login window |
+| [Booking.com](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/global/booking) | Browser | The commission invoices from the extranet (Finance), not yet the payout statements and payouts | Login window; needs the Finance permission |
 | [Bitwarden](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/global/bitwarden) | API | Invoices of the subscription | Personal API key (client_id, client_secret), no master password |
 
 ## Germany { #de }

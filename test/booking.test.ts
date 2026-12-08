@@ -1,0 +1,287 @@
+/**
+ * Rezept booking im echten Chromium, ohne Portal: Das Extranet ist eine erfundene Seite, die ihre Rechnungen wie
+ * Booking.com als JSON im HTML mitbringt. Alle Werte sind erfunden.
+ */
+import { type Browser, chromium } from "playwright";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import recipe, { waitForExtranet } from "../recipes/global/booking/recipe.ts";
+import type { InvoiceRef } from "../src/recipe/contract.ts";
+import { baseContext, browserContext, executeRecipe } from "../src/recipe/execute.ts";
+
+const SES = "0123456789abcdeferfunden";
+const ORIGIN = "https://admin.booking.com";
+const EXTRANET = `${ORIGIN}/hotel/hoteladmin/extranet_ng/manage`;
+const PDF = new TextEncoder().encode("%PDF-1.4 erfunden");
+
+function entry(hotelId: number, number: string, invoiceDate: string, dateUntil: string) {
+  return {
+    invoiceName: `1000-${number}`,
+    invoiceDate,
+    dateUntil,
+    hotelId,
+    invoiceAmount: 123.45,
+    currencyCode: "EUR",
+  };
+}
+
+/** Zwei Unterkünfte; die Rechnung für Dezember 2025 trägt ein Datum im Januar 2026 */
+const INVOICES: Record<string, ReturnType<typeof entry>[]> = {
+  "111": [
+    entry(111, "9000000001", "2026-02-03", "2026-01-31"),
+    entry(111, "9000000002", "2026-01-03", "2025-12-31"),
+    entry(111, "9000000003", "2025-12-03", "2025-11-30"),
+  ],
+  "222": [entry(222, "9000000004", "2026-02-03", "2026-01-31")],
+};
+
+function invoicesPage(property: string, invoices: unknown[]) {
+  const apollo: Record<string, unknown> = {};
+  const refs = invoices.map((invoice, i) => {
+    apollo[`FinanceInvoice:${i}`] = invoice;
+    return { __ref: `FinanceInvoice:${i}` };
+  });
+  apollo.ROOT_QUERY = {
+    [`partnerInvoices({"input":{"debtorId":${property}}})`]: { invoices: refs, extraInfo: {} },
+  };
+  return `<!doctype html><a href="${EXTRANET}/home.html?hotel_id=${property}&ses=${SES}">Home</a>
+<button>Download all PDFs</button>
+<script type="application/json" data-capla-store-data="apollo-vuex">${JSON.stringify({ apollo })}</script>`;
+}
+
+const HOME = (property: string) => `<!doctype html>
+<a href="${EXTRANET}/search_reservations.html?hotel_id=${property}&ses=${SES}">Reservations</a>
+<a href="${EXTRANET}/home.html?hotel_id=999&ses=${SES}">Fremde Nummer</a>`;
+
+const GROUP = `<!doctype html>${["111", "222"]
+  .map((id) => `<a href="${EXTRANET}/home.html?hotel_id=${id}&ses=${SES}">Haus ${id}</a>`)
+  .join("")}`;
+
+const CONFIRM = `<!doctype html><h1>Confirm it's you</h1><input autocomplete="one-time-code">`;
+const DENIED = "<!doctype html><p>You don't have access to this page.</p>";
+
+interface Fake {
+  /** Mehrere Unterkünfte: Nach der Anmeldung kommt die Gruppen-Startseite */
+  group?: boolean;
+  /** Antwort der Rechnungsseite je Unterkunft statt der Rechnungen: HTML oder Umleitung zur Anmeldung */
+  invoices?: Record<string, string | "sign-in">;
+  /** Ab so vielen geladenen PDFs ist die Sitzung weg */
+  expireAfter?: number;
+  /** Die Startseite zeigt eine Bestätigung statt der Unterkünfte */
+  signedOut?: boolean;
+}
+
+let browser: Browser;
+beforeAll(async () => {
+  browser = await chromium.launch();
+});
+afterAll(async () => {
+  await browser?.close();
+});
+
+const html = (body: string, status = 200) => ({
+  status,
+  contentType: "text/html; charset=utf-8",
+  body,
+});
+const redirect = (to: string) => html(`<script>location.replace(${JSON.stringify(to)})</script>`);
+
+/** Erfundenes Extranet; `requests` sammelt alle Aufrufe */
+async function openFake(fake: Fake = {}) {
+  const context = await browser.newContext();
+  const requests: { method: string; path: string }[] = [];
+  let downloads = 0;
+  const expired = () => fake.expireAfter !== undefined && downloads >= fake.expireAfter;
+  await context.route("https://account.booking.com/**", (route) =>
+    route.fulfill(html('<!doctype html><input type="password">')),
+  );
+  await context.route(`${ORIGIN}/**`, (route) => {
+    const url = new URL(route.request().url());
+    requests.push({ method: route.request().method(), path: url.pathname });
+    const property = url.searchParams.get("hotel_id") ?? "";
+    if (expired()) return route.fulfill(redirect("https://account.booking.com/sign-in"));
+    if (url.pathname === "/") {
+      const start = fake.group
+        ? `${ORIGIN}/hotel/hoteladmin/groups/home/index.html?lang=en&ses=${SES}`
+        : `${EXTRANET}/home.html?hotel_id=111&lang=en&ses=${SES}`;
+      return route.fulfill(redirect(start));
+    }
+    if (fake.signedOut) return route.fulfill(html(CONFIRM));
+    if (url.pathname.includes("/groups/")) return route.fulfill(html(GROUP));
+    if (url.pathname.endsWith("finance_invoices.html")) {
+      const answer = fake.invoices?.[property];
+      if (answer === "sign-in")
+        return route.fulfill(redirect("https://account.booking.com/sign-in"));
+      return route.fulfill(html(answer ?? invoicesPage(property, INVOICES[property] ?? [])));
+    }
+    return route.fulfill(html(HOME(property)));
+  });
+  // Abrufe mit Sitzung gehen an `route` vorbei
+  const fetchFile = async (address: string) => {
+    requests.push({ method: "GET", path: new URL(address).pathname });
+    if (expired()) {
+      return { status: 200, contentType: "text/html", bytes: new TextEncoder().encode("<html>") };
+    }
+    downloads++;
+    return { status: 200, contentType: "application/pdf", bytes: PDF };
+  };
+  const page = await context.newPage();
+  const log: string[] = [];
+  const base = baseContext(recipe, { secrets: {}, log: (line) => log.push(line) });
+  const ctx = { ...browserContext(base, page, context), fetchFile };
+  return { ctx, page, context, log, requests };
+}
+
+async function list(fake: Fake, since = "2020-01-01") {
+  const opened = await openFake(fake);
+  expect(await recipe.isLoggedIn(opened.ctx)).toBe(true);
+  const invoices = await recipe.listInvoices(opened.ctx, { since });
+  return { ...opened, invoices };
+}
+
+/** Wie die App: laden, scheitern festhalten */
+async function downloadAll(ctx: Awaited<ReturnType<typeof openFake>>["ctx"], all: InvoiceRef[]) {
+  const loaded: string[] = [];
+  const errors: string[] = [];
+  for (const invoice of all) {
+    await recipe.download(ctx, invoice).then(
+      () => loaded.push(invoice.id),
+      (error: Error) => errors.push(error.message),
+    );
+  }
+  return { loaded, errors };
+}
+
+describe("Rezept booking: Liste", () => {
+  it("nimmt ab dem Datum auch die Dezember-Rechnung, die ein Datum im Januar trägt", async () => {
+    const { invoices, context } = await list({}, "2026-01-01");
+    expect(invoices.map(({ id, date, total, title }) => ({ id, date, total, title }))).toEqual([
+      {
+        id: "111-1000-9000000001",
+        date: "2026-02-03",
+        total: 12345,
+        title: "Booking.com invoice 2026-01",
+      },
+      {
+        id: "111-1000-9000000002",
+        date: "2026-01-03",
+        total: 12345,
+        title: "Booking.com invoice 2025-12",
+      },
+    ]);
+    await context.close();
+  });
+
+  it("holt bei mehreren Unterkünften alle, mit eindeutigen Kennungen", async () => {
+    const { invoices, context } = await list({ group: true });
+    expect(invoices.map((i) => i.id)).toEqual([
+      "111-1000-9000000001",
+      "111-1000-9000000002",
+      "111-1000-9000000003",
+      "222-1000-9000000004",
+    ]);
+    expect(invoices.at(-1)?.title).toBe("Booking.com invoice 2026-01 (property 222)");
+    await context.close();
+  });
+
+  it("nennt die Sitzungskennung weder in Rechnungen noch im Protokoll und klickt nichts", async () => {
+    const { ctx, invoices, log, requests, context } = await list({ group: true });
+    await downloadAll(ctx, invoices);
+    expect(JSON.stringify({ invoices, log })).not.toContain(SES);
+    expect(requests.every((r) => r.method === "GET")).toBe(true);
+    await context.close();
+  });
+});
+
+describe("Rezept booking: Anmeldung und Rechte", () => {
+  it("hält eine Bestätigungsseite auf der Extranet-Adresse nicht für angemeldet", async () => {
+    const { page, context } = await openFake({ signedOut: true });
+    await page.goto(`${EXTRANET}/home.html?hotel_id=111&ses=${SES}`);
+    expect(await waitForExtranet(page, { waitMs: 500 })).toBe(false);
+    await page.goto("https://account.booking.com/sign-in");
+    expect(await waitForExtranet(page, { waitMs: 500 })).toBe(false);
+    await context.close();
+  });
+
+  it.each([
+    ["eine Umleitung zur Anmeldung", "sign-in"],
+    ["eine neue Bestätigung (zweiter Faktor)", CONFIRM],
+  ])("meldet %s mitten in der Liste als Fehler, nicht als leere Liste", async (_, answer) => {
+    await expect(list({ group: true, invoices: { "222": answer } })).rejects.toThrow(
+      "sign in or confirm again",
+    );
+  });
+
+  it("meldet beim Herunterladen eine abgelaufene Anmeldung statt eines kaputten PDFs", async () => {
+    const { ctx, invoices, context } = await list({ expireAfter: 1 });
+    const { loaded, errors } = await downloadAll(ctx, invoices);
+    expect(loaded).toEqual(["111-1000-9000000001"]);
+    expect(errors).toHaveLength(2);
+    for (const message of errors) {
+      expect(message).toContain("sign in or confirm again");
+      expect(message).not.toContain(SES);
+    }
+    await context.close();
+  });
+
+  it("meldet fehlendes Finanzrecht als Fehler", async () => {
+    await expect(list({ invoices: { "111": DENIED } })).rejects.toThrow("No access to Finance");
+  });
+
+  it("holt die übrigen Unterkünfte, wenn nur einer das Finanzrecht fehlt, und meldet sie", async () => {
+    const { ctx, invoices, context } = await list({ group: true, invoices: { "222": DENIED } });
+    const { loaded, errors } = await downloadAll(ctx, invoices);
+    expect(loaded).toHaveLength(3);
+    expect(errors).toEqual([expect.stringContaining("No access to Finance")]);
+    await context.close();
+  });
+
+  it("meldet eine Seite ohne Rechnungsdaten als Fehler", async () => {
+    const opened = await openFake({ invoices: { "111": "<!doctype html><p>New design</p>" } });
+    await recipe.isLoggedIn(opened.ctx);
+    await expect(recipe.listInvoices(opened.ctx, { since: "2020-01-01" })).rejects.toThrow(
+      "No invoice data",
+    );
+    await opened.context.close();
+  });
+});
+
+describe("Rezept booking: Fehlermeldungen von Playwright", () => {
+  it("enthalten weder Adresse noch Sitzungskennung", async () => {
+    const opened = await openFake();
+    await recipe.isLoggedIn(opened.ctx);
+    await opened.context.route(`${ORIGIN}/**`, (route) => route.abort("connectionrefused"));
+    const error = await recipe.listInvoices(opened.ctx, { since: "2020-01-01" }).then(
+      () => null,
+      (e: Error) => e,
+    );
+    expect(error?.message).toBeTruthy();
+    expect(error?.message).not.toContain(SES);
+    expect(error?.message).not.toContain("https://");
+    await opened.context.close();
+  });
+});
+
+describe("Rezept booking: zweiter Abruf", () => {
+  it("lädt nichts doppelt", async () => {
+    const known = new Set<string>();
+    const run = () =>
+      executeRecipe({
+        recipe: {
+          ...recipe,
+          isLoggedIn: async () => true,
+          listInvoices: async () => {
+            const { invoices, context } = await list({ group: true });
+            await context.close();
+            return invoices;
+          },
+          download: async () => ({ bytes: PDF }),
+        },
+        secrets: {},
+        since: "2020-01-01",
+        isKnown: (id) => known.has(id),
+        onInvoice: async (invoice) => void known.add(invoice.id),
+      });
+    expect(await run()).toMatchObject({ status: "ok", downloaded: 4, skipped: 0 });
+    expect(await run()).toMatchObject({ status: "ok", downloaded: 0, skipped: 4 });
+  });
+});
