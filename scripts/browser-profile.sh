@@ -97,6 +97,14 @@ need_curl() {
     { echo "$1: curl fehlt (damit wird der Port geprüft)" >&2; exit 1; }
 }
 
+# Fremde Ausgabe (Browser, Antwort am Port) geht ohne Steuerzeichen ins Terminal. Erst die
+# einzelnen Bytes, dann C1 in UTF-8 (C2 80 bis C2 9F), wiederholt, weil beim Entfernen neue Paare
+# entstehen
+printable() {
+  c1=$(printf '\302[\200-\237]')
+  LC_ALL=C tr -d '\000-\010\013-\037\177' | LC_ALL=C sed -e :again -e "s/$c1//g" -e 't again'
+}
+
 # Ersetzt die Shell durch $@ in einer eigenen Sitzung: so läuft der Browser weiter, wenn Skript und
 # Terminal enden. macOS hat den Befehl setsid nicht, aber perl, das denselben Aufruf setsid(2)
 # macht. nohup reicht nicht: Chromium behandelt SIGHUP selbst und beendet sich (SIGHUPHandler in
@@ -111,7 +119,7 @@ case $cmd in
   status)
     need_curl "Port nicht geprüft"
     if alive; then
-      curl -s "http://127.0.0.1:$port/json/version" | grep -E '"Browser"' || true
+      curl -s "http://127.0.0.1:$port/json/version" | grep -E '"Browser"' | printable || true
       echo "CDP: http://127.0.0.1:$port"
     else
       echo "Kein Browser auf Port $port"; exit 1
@@ -163,12 +171,7 @@ case $cmd in
     fi
     if [ -s "$log" ]; then
       echo "Ausgabe des Browsers (ganz in $log):" >&2
-      # Ohne Steuerzeichen: der Browser soll das Terminal nicht fernsteuern können. Erst die
-      # einzelnen Bytes, dann C1 in UTF-8 (C2 80 bis C2 9F), wiederholt, weil beim Entfernen neue
-      # Paare entstehen
-      c1=$(printf '\302[\200-\237]')
-      tail -n 20 "$log" | LC_ALL=C tr -d '\000-\010\013-\037\177' |
-        LC_ALL=C sed -e :again -e "s/$c1//g" -e 't again' >&2
+      tail -n 20 "$log" | printable >&2
     fi
     exit 1
     ;;

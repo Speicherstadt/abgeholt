@@ -73,14 +73,6 @@ describe.skipIf(realVivaldi)("browser-profile.sh start", () => {
     expect(existsSync(join(root, "pid"))).toBe(false);
   });
 
-  it("ohne die Prüfung auf curl würde status „Kein Browser“ melden statt des fehlenden Befehls", async () => {
-    rmSync(join(bin, "curl"));
-    const { code, output } = await start({ command: "status" });
-    expect(code).toBe(1);
-    expect(output).toContain("curl fehlt");
-    expect(output).not.toContain("Kein Browser");
-  });
-
   it("ohne die Fehlerausgabe im Log würde ein fehlender Befehl ungenannt bleiben", async () => {
     rmSync(join(bin, "perl"));
     fake("vivaldi", workingBrowser);
@@ -209,6 +201,25 @@ describe.skipIf(realVivaldi)("browser-profile.sh start", () => {
     expect(code).toBe(1);
     expect(output).toContain("Exit-Code");
     expect(output).toContain(`${join(bin, "vivaldi")}: `);
+  });
+});
+
+describe("browser-profile.sh status", () => {
+  it("ohne die Prüfung auf curl würde status „Kein Browser“ melden statt des fehlenden Befehls", async () => {
+    rmSync(join(bin, "curl"));
+    const { code, output } = await start({ command: "status" });
+    expect(code).toBe(1);
+    expect(output).toContain("curl fehlt");
+    expect(output).not.toContain("Kein Browser");
+  });
+
+  it("ohne den Filter für Steuerzeichen gäbe status die Zeile vom Port unverändert aus", async () => {
+    // Härtung: auch die Antwort am Port ist fremde Ausgabe
+    fake("curl", `printf '"Browser": "Chrome/1\\033[2J\\302\\2332J\\177.0",\\n'`);
+    const { code, output } = await start({ command: "status" });
+    expect(code).toBe(0);
+    expect(output).toContain('"Browser": "Chrome/1[2J2J.0",\n');
+    expect(output).toContain("CDP: http://127.0.0.1:9231");
   });
 });
 
