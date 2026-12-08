@@ -25,9 +25,9 @@ account holds its invoices back up to and including its first successful fetch, 
 that failed. Abgeholt stores them, but sends them to no destination, e-mail or webhook, until you answer. Under
 **Accounts**, the account then shows:
 
-> Fetched 3 invoices from Telekom. Send them to “Tax advisor” and “Bookkeeping”?
+> Fetched 3 invoices from Telekom. Send them to “Bookkeeping” and “Tax advisor”?
 
-- The question names exactly the enabled destinations that get the account right now. Without one it doesn't show;
+- The question names exactly the enabled destinations that get the account right now, sorted by name. Without one it doesn't show;
   the invoices wait, and the question appears as soon as such a destination is added or enabled.
 - **Send** sends every held invoice once to each of these destinations, as they are at the moment of the click.
   An invoice that already has a delivery there (for example through **Send existing**) isn't sent again.
@@ -39,8 +39,9 @@ that failed. Abgeholt stores them, but sends them to no destination, e-mail or w
   held ones wait for the answer.
 - **Send existing** while the question is open sends everything to that destination, as always; the question stays,
   and **Send** afterwards only adds what is still missing.
-- While the question shows, the dot next to **Accounts** in the navigation is on. When a fetch creates the
-  question, also a scheduled one, a desktop notification appears once.
+- While the question shows, the dot next to **Accounts** in the navigation is on. A desktop notification appears
+  once per account, at the end of the first fetch (also a scheduled one) after which the question shows. If it
+  only shows because a destination was added or enabled later, the notification comes at the end of the next fetch.
 - You can also answer through the [API](api.md#erster-abruf); AI assistants see the question with the number in the
   account list but can't answer it.
 - Accounts from before this question are released and send as before, also those without a successful fetch.

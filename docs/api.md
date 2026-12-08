@@ -115,7 +115,8 @@ curl -s -X POST localhost:4317/api/v1/accounts -H 'Content-Type: application/jso
 ## First fetch of a new account { #erster-abruf }
 
 A new account holds its invoices back up to and including its first successful fetch and asks before they go to the
-destinations ([Forwarding](weitergabe.md#erster-abruf)). The account shows the open question as `heldInvoices`:
+destinations; the rules are under [Forwarding](weitergabe.md#erster-abruf). The account shows the open question as
+`heldInvoices`:
 
 ```json
 "heldInvoices": { "count": 3, "targets": [{ "id": "…", "name": "Tax advisor" }] }
@@ -125,15 +126,13 @@ destinations ([Forwarding](weitergabe.md#erster-abruf)). The account shows the o
 a held invoice, without such a destination, or once answered, `heldInvoices` is `null`. Such an account counts in
 `accountsNeedingAttention` of `GET /overview`.
 
-- `POST /accounts/{id}/release` with `{ "send": true }` sends every held invoice once to each destination in
-  `targets` (as they are at that moment) and answers `{ "queued": n }`, the number of new deliveries; an invoice that
-  already has a delivery to a destination is skipped there. `{ "send": false }` sends nothing (`queued` is `0`).
-  Both release the account for good: from then on every new invoice goes out at once.
+- `POST /accounts/{id}/release` answers it: `{ "send": true }` is **Send**, `{ "send": false }` is **Don't send,
+  only future ones**. The response is `{ "queued": n }`, the number of new deliveries (`0` for `false`). Either
+  answer releases the account for good; new invoices then go out as usual.
 - An unknown account gives `404` (`not_found`, `messageCode` `account_not_found`), an account already released
-  `409` (`conflict`, `messageCode` `account_already_released`); neither sends anything. Accounts from before this
-  field are released.
-- Like everything that changes accounts, only without a token from the interface or a local script; with a token
-  the answer is `403`. The MCP tool `accounts` shows the question but has no tool to answer it.
+  `409` (`conflict`, `messageCode` `account_already_released`); neither sends anything.
+- With a token the answer is `403`, as for everything that changes accounts (see above). The MCP tool `accounts`
+  shows the question but has no tool to answer it.
 
 ```sh
 curl -s -X POST localhost:4317/api/v1/accounts/<id>/release \
