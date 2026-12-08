@@ -1,6 +1,6 @@
 #!/bin/sh
-# Eigenes Browserprofil für Abgeholt: startet einen Chromium-Browser (Brave, Chrome, Chromium, Edge;
-# nativ oder als Flatpak) mit einem getrennten Profil und Remote-Debugging nur auf 127.0.0.1.
+# Eigenes Browserprofil für Abgeholt: startet einen Chromium-Browser (Brave, Chrome, Chromium, Edge,
+# Vivaldi; nativ, als Flatpak oder unter macOS) mit einem getrennten Profil und Remote-Debugging nur auf 127.0.0.1.
 # Der Nutzer meldet sich in diesem Profil selbst bei den Portalen an; Abgeholt und der Playwright
 # MCP verbinden sich über CDP (http://127.0.0.1:<Port>).
 #
@@ -91,6 +91,14 @@ pick() {
 
 alive() { curl -sf "http://127.0.0.1:$port/json/version" >/dev/null 2>&1; }
 
+# Ersetzt die Shell durch $@ in einer eigenen Sitzung: so läuft der Browser weiter, wenn Skript und
+# Terminal enden. macOS hat den Befehl setsid nicht, aber perl, das denselben Aufruf setsid(2) macht.
+# nohup reicht nicht: Chromium behandelt SIGHUP selbst und beendet sich.
+detached() {
+  if command -v setsid >/dev/null 2>&1; then exec setsid "$@"; fi
+  exec perl -MPOSIX -e 'POSIX::setsid(); exec { $ARGV[0] } @ARGV or die "$ARGV[0]: $!\n"' -- "$@"
+}
+
 case $cmd in
   detect) detect ;;
   status)
@@ -108,10 +116,14 @@ case $cmd in
     set -- --remote-debugging-address=127.0.0.1 --remote-debugging-port="$port" \
       --user-data-dir="$profile" --no-first-run --no-default-browser-check \
       --class="abgeholt-$name"
+    # Die Ausgabe des Browsers nennt den Grund, wenn er nicht startet
+    log="$profile/start.log"
     case $kind in
-      flatpak) setsid flatpak run --branch=stable "$exe" "$@" </dev/null >/dev/null 2>&1 & ;;
-      *) setsid "$exe" "$@" </dev/null >/dev/null 2>&1 & ;;
+      flatpak) detached flatpak run --branch=stable "$exe" "$@" </dev/null >"$log" 2>&1 & ;;
+      *) detached "$exe" "$@" </dev/null >"$log" 2>&1 & ;;
     esac
+    pid=$!
+    status=0
     i=0
     while [ $i -lt 40 ]; do
       if alive; then
@@ -119,9 +131,23 @@ case $cmd in
         echo "CDP: http://127.0.0.1:$port"
         exit 0
       fi
+      # Nach einem Fehler hilft Warten nicht; ohne Fehler kann ein Starter weitergereicht haben
+      if [ -n "$pid" ] && ! kill -0 "$pid" 2>/dev/null; then
+        wait "$pid" || status=$?
+        pid=""
+        [ "$status" -eq 0 ] || break
+      fi
       sleep 0.5; i=$((i + 1))
     done
-    echo "Browser hat Port $port nicht geöffnet (läuft dasselbe Profil schon ohne Debug-Port?)" >&2
+    if [ "$status" -ne 0 ]; then
+      echo "Browser ließ sich nicht starten (Exit-Code $status)" >&2
+    else
+      echo "Browser hat Port $port nicht geöffnet (läuft dasselbe Profil schon ohne Debug-Port?)" >&2
+    fi
+    if [ -s "$log" ]; then
+      echo "Ausgabe des Browsers (ganz in $log):" >&2
+      tail -n 20 "$log" >&2
+    fi
     exit 1
     ;;
   desktop)
