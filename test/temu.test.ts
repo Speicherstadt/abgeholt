@@ -32,9 +32,9 @@ const list = (orders: unknown[], hasNext: boolean): FakeResponse => ({
 });
 
 interface FakeOrders {
-  /** Antworten der Bestellliste, nach dem Namen im Aufruf (`?p=…`) */
+  /** Antworten, nach dem Namen im Aufruf (`?p=…`) */
   responses: Record<string, FakeResponse>;
-  /** Diese Antworten lädt die Seite beim Öffnen, nacheinander */
+  /** Diese Antworten lädt die Seite beim Öffnen, nacheinander: Name (Bestellliste von Temu) oder volle Adresse */
   onLoad: string[];
   /** Je Scrollen die nächste Gruppe von Antworten; danach lädt Scrollen nichts mehr */
   onWheel?: string[][];
@@ -42,16 +42,21 @@ interface FakeOrders {
 
 async function openFakeOrders(browser: Browser, fake: FakeOrders): Promise<Page> {
   const page = await browser.newPage();
-  await page.route("https://www.temu.com/api/**", (route) => {
-    const name = new URL(route.request().url()).searchParams.get("p") ?? "";
-    const response = fake.responses[name];
-    if (!response) return route.fulfill({ status: 404, body: "" });
-    return route.fulfill({
-      status: response.status ?? 200,
-      contentType: response.contentType ?? "application/json",
-      body: response.body,
-    });
-  });
+  // Jeder Aufruf mit `?p=` wird hier beantwortet, auch an fremde Hosts: nichts geht ins Netz
+  await page.route(
+    (url) => url.searchParams.has("p"),
+    (route) => {
+      const name = new URL(route.request().url()).searchParams.get("p") ?? "";
+      const response = fake.responses[name];
+      if (!response) return route.fulfill({ status: 404, body: "" });
+      return route.fulfill({
+        status: response.status ?? 200,
+        contentType: response.contentType ?? "application/json",
+        headers: { "access-control-allow-origin": "*" },
+        body: response.body,
+      });
+    },
+  );
   await page.route("https://www.temu.com/bgt_orders.html", (route) =>
     route.fulfill({
       contentType: "text/html",
@@ -59,7 +64,7 @@ async function openFakeOrders(browser: Browser, fake: FakeOrders): Promise<Page>
 <script>
   const pause = () => new Promise((resolve) => setTimeout(resolve, 100));
   const load = (names) => names.reduce((prev, name) => prev
-    .then(() => fetch("/api/bg/aristotle/user_order_list?p=" + name))
+    .then(() => fetch(name.startsWith("https:") ? name : "/api/bg/aristotle/user_order_list?p=" + name))
     .then((r) => r.text(), () => {})
     .then(pause), Promise.resolve());
   load(${JSON.stringify(fake.onLoad)});
@@ -119,6 +124,86 @@ describe("Rezept temu-de: nur Antworten mit Bestellliste zählen", () => {
       await page.close();
     },
   );
+});
+
+describe("Rezept temu-de: nur die Bestellliste von Temu zählt", () => {
+  const foreign = {
+    "eines fremden Hosts mit dem Pfad in der Adresse":
+      "https://tracker.example/collect?ref=/api/bg/aristotle/user_order_list&p=fremd",
+    "eines fremden Hosts mit demselben Pfad":
+      "https://temu.com.example/api/bg/aristotle/user_order_list?p=fremd",
+    "eines Hosts, der nur auf temu.com endet":
+      "https://nottemu.com/api/bg/aristotle/user_order_list?p=fremd",
+    "eines anderen Pfads bei Temu":
+      "https://www.temu.com/api/bg/aristotle/user_order_list_unpaid?p=fremd",
+  };
+
+  it.each(Object.entries(foreign))(
+    "eine Antwort %s zählt nicht, sonst kommen fremde Bestellungen dazu und ältere fehlen",
+    async (_kind, url) => {
+      const page = await openFakeOrders(browser, {
+        responses: {
+          "1": list([fakeOrder(1), fakeOrder(2), fakeOrder(3)], true),
+          fremd: list([fakeOrder(900)], false),
+          "2": list([fakeOrder(4), fakeOrder(5)], false),
+        },
+        onLoad: ["1", url],
+        onWheel: [["2"]],
+      });
+      const { ids } = await fetchInvoices(page);
+      expect(ids).toEqual(sn(1, 2, 3, 4, 5));
+      await page.close();
+    },
+  );
+
+  it("liest die Bestellliste auch von einer anderen Subdomain von temu.com, sonst käme dort nichts an", async () => {
+    const page = await openFakeOrders(browser, {
+      responses: { "1": list([fakeOrder(1)], false) },
+      onLoad: ["https://eu.temu.com/api/bg/aristotle/user_order_list?p=1"],
+    });
+    const { ids } = await fetchInvoices(page);
+    expect(ids).toEqual(sn(1));
+    await page.close();
+  });
+});
+
+describe("Rezept temu-de: nur plausible Bestellzeiten", () => {
+  const withTime = (n: number, time: number) => ({ ...fakeOrder(n), parent_order_time: time });
+  const implausible = {
+    "eine Zeit von 1970": 1,
+    "eine Zeit außerhalb jedes Kalenders": 1e13,
+  };
+
+  it.each(Object.entries(implausible))(
+    "%s macht die Antwort ungültig, sonst endet das Nachladen zu früh oder mit „Invalid Date“",
+    async (_kind, time) => {
+      const page = await openFakeOrders(browser, {
+        responses: {
+          "1": list([fakeOrder(1), fakeOrder(2), fakeOrder(3)], true),
+          bad: list([withTime(9, time)], true),
+          "2": list([fakeOrder(4), fakeOrder(5)], false),
+        },
+        onLoad: ["1", "bad"],
+        onWheel: [["2"]],
+      });
+      const { ids } = await fetchInvoices(page);
+      expect(ids).toEqual(sn(1, 2, 3, 4, 5));
+      await page.close();
+    },
+  );
+
+  it("eine Zeit in Millisekunden ist ein Fehler, sonst fällt die Bestellung ohne Hinweis weg", async () => {
+    const ms = withTime(3, fakeOrder(3).parent_order_time * 1000);
+    const page = await openFakeOrders(browser, {
+      responses: { "1": list([fakeOrder(1), fakeOrder(2)], true), "2": list([ms], false) },
+      onLoad: ["1"],
+      onWheel: [["2"]],
+    });
+    await expect(loadOrders(page, "2020-01-01", { waitMs: 1_000 })).rejects.toThrow(
+      /ältere Bestellungen/,
+    );
+    await page.close();
+  });
 });
 
 describe("Rezept temu-de: jede Bestellung zählt einmal", () => {
