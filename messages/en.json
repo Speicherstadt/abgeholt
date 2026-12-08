@@ -475,8 +475,18 @@
       "declarations": ["input count", "local countPlural = count: plural"],
       "selectors": ["countPlural"],
       "match": {
-        "countPlural=one": "One of the discarded deliveries belongs to an invoice without an account (its account was deleted).",
-        "countPlural=other": "{count} of the discarded deliveries belong to invoices without an account (their account was deleted)."
+        "countPlural=one": "One of the deliveries to be discarded belongs to an invoice without an account (its account was deleted).",
+        "countPlural=other": "{count} of the deliveries to be discarded belong to invoices without an account (their account was deleted)."
+      }
+    }
+  ],
+  "target_accounts_discard_without_account_all": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "It belongs to an invoice without an account (its account was deleted).",
+        "countPlural=other": "All of them belong to invoices without an account (their account was deleted)."
       }
     }
   ]

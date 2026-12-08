@@ -15,6 +15,7 @@ import { resolveSmtp, senderFor } from "./smtp.ts";
 export function listDeliveries(
   c: Ctx,
   filter: {
+    id?: string;
     webhookId?: string;
     invoiceId?: string;
     status?: string;
@@ -45,6 +46,7 @@ export function listDeliveries(
     .leftJoin(accounts, eq(accounts.id, invoices.accountId))
     .where(
       and(
+        filter.id ? eq(deliveries.id, filter.id) : undefined,
         filter.webhookId ? eq(deliveries.webhookId, filter.webhookId) : undefined,
         filter.invoiceId ? eq(deliveries.invoiceId, filter.invoiceId) : undefined,
         filter.status
@@ -69,9 +71,9 @@ export async function retryDelivery(c: Ctx, id: string) {
     .where(eq(deliveries.id, id))
     .run();
   await processDueDeliveries(c);
-  // Neu gelesen über Ziel und Rechnung (je Paar eine Zustellung), nicht aus den neuesten 100. Wurde sie währenddessen
-  // verworfen (Konto abgewählt oder gelöscht, Ziel gelöscht), gibt es sie nicht mehr: 404 statt einer leeren Antwort
-  const after = listDeliveries(c, { webhookId: row.webhookId, invoiceId: row.invoiceId })[0];
+  // Neu gelesen über die Kennung, nicht aus den neuesten 100. Wurde sie währenddessen verworfen (Konto abgewählt oder
+  // gelöscht, Ziel gelöscht), gibt es sie nicht mehr: 404, auch wenn für dasselbe Paar schon eine neue entstanden ist
+  const after = listDeliveries(c, { id })[0];
   if (!after) throw new ServiceError(404, "delivery_not_found", "Zustellung nicht gefunden");
   return after;
 }

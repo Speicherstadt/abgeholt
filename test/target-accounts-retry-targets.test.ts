@@ -1,8 +1,6 @@
 /**
- * Nachprüfung 4 zu #64 (TDD, Gegenprobe): retryDelivery liest die Zustellung nach dem Durchlauf über Ziel und Rechnung
- * neu (service/deliveries.ts). Fehlte die Einschränkung auf das Ziel, blieben alle vorhandenen Tests grün, weil sie
- * nur ein Ziel je Rechnung haben; zurück käme dann die neueste Zustellung derselben Rechnung an irgendein Ziel.
- * Absicherung: auf dem geprüften Stand grün.
+ * Konten je Ziel (#64), „Erneut versuchen“ bei einer Rechnung an zwei Ziele: Die Antwort ist die angefragte
+ * Zustellung, nicht eine neuere derselben Rechnung an ein anderes Ziel. Aus der Nachprüfung 4 (Absicherung).
  */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { defineApiRecipe } from "../src/recipe/contract.ts";
@@ -32,7 +30,7 @@ let dir: string;
 let cleanup: () => Promise<void>;
 
 beforeEach(async () => {
-  const t = await testDir("pruef4-64-tdd-erneut-versuchen");
+  const t = await testDir("target-accounts-retry-targets");
   dir = t.dir;
   cleanup = t.cleanup;
   db = openDb(`${dir}/abgeholt.db`);
@@ -52,8 +50,8 @@ afterEach(async () => {
   await cleanup();
 });
 
-describe("Nachprüfung 4 #64: Erneut versuchen bei einer Rechnung an zwei Ziele", () => {
-  it("Absicherung: „Erneut versuchen“ antwortet mit der Zustellung an genau dieses Ziel, nicht mit der neueren derselben Rechnung an ein anderes Ziel", async () => {
+describe("Erneut versuchen bei einer Rechnung an zwei Ziele", () => {
+  it("„Erneut versuchen“ antwortet mit der Zustellung an genau dieses Ziel, nicht mit der neueren derselben Rechnung an ein anderes Ziel, damit die Antwort zur angefragten Zustellung gehört", async () => {
     const first = await service.createWebhook({
       name: "Erstes",
       url: "https://eins.example/upload",

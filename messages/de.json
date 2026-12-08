@@ -475,8 +475,18 @@
       "declarations": ["input count", "local countPlural = count: plural"],
       "selectors": ["countPlural"],
       "match": {
-        "countPlural=one": "Eine der verworfenen Zustellungen gehört zu einer Rechnung ohne Konto (ihr Konto wurde gelöscht).",
-        "countPlural=other": "{count} der verworfenen Zustellungen gehören zu Rechnungen ohne Konto (ihr Konto wurde gelöscht)."
+        "countPlural=one": "Eine der Zustellungen, die verworfen würden, gehört zu einer Rechnung ohne Konto (ihr Konto wurde gelöscht).",
+        "countPlural=other": "{count} der Zustellungen, die verworfen würden, gehören zu Rechnungen ohne Konto (ihr Konto wurde gelöscht)."
+      }
+    }
+  ],
+  "target_accounts_discard_without_account_all": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Sie gehört zu einer Rechnung ohne Konto (ihr Konto wurde gelöscht).",
+        "countPlural=other": "Alle gehören zu Rechnungen ohne Konto (ihr Konto wurde gelöscht)."
       }
     }
   ]

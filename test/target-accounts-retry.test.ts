@@ -1,7 +1,7 @@
 /**
- * Nachprüfung 4 zu #64, Sicherheit: „Erneut versuchen“ (REST `POST /deliveries/{id}/retry`, MCP `resend`) an einer
- * Zustellung, die während des Durchlaufs verworfen wird. Der zweite Aufruf kommt in die Lücke des Entschlüsselns der
- * Header, wie eine zweite HTTP-Anfrage sie trifft.
+ * Konten je Ziel (#64), „Erneut versuchen“ (REST `POST /deliveries/{id}/retry`, MCP `resend`) an einer Zustellung,
+ * die während des Durchlaufs verworfen wird: Der zweite Aufruf kommt in die Lücke des Entschlüsselns der Header, wie
+ * eine zweite HTTP-Anfrage sie trifft. Aus der Nachprüfung 4 übernommen.
  */
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -41,7 +41,7 @@ let trigger: string | null;
 let race: () => unknown;
 
 beforeEach(async () => {
-  const t = await testDir("pruef4-64-erneut");
+  const t = await testDir("target-accounts-retry");
   dir = t.dir;
   cleanup = t.cleanup;
   clock = new Date("2026-12-01T10:00:00Z");
@@ -143,7 +143,7 @@ async function mcp(token: string, name: string, args: unknown) {
 }
 
 describe("REST: POST /deliveries/{id}/retry während des Verwerfens", () => {
-  it("antwortet mit 404 delivery_not_found im Fehlerformat der API, ohne Header des Ziels und ohne Senden", async () => {
+  it("antwortet mit 404 delivery_not_found im Fehlerformat der API, ohne Header des Ziels und ohne Senden, damit Programme eine verständliche Antwort bekommen", async () => {
     const { b, hook, delivery, headersCiphertext } = await pendingDelivery();
     trigger = headersCiphertext;
     race = () => service.setWebhookAccount(hook.id, b.id, { selected: false, discardOpen: true });
@@ -157,7 +157,7 @@ describe("REST: POST /deliveries/{id}/retry während des Verwerfens", () => {
     expect(response.text).not.toContain("geheim-pruef4");
   });
 
-  it("sieht 404 für den Pfad in der OpenAPI-Beschreibung vor", async () => {
+  it("sieht 404 für den Pfad in der OpenAPI-Beschreibung vor, damit Programme damit rechnen", async () => {
     const doc = (await rest("GET", "/openapi.json")).json;
     expect(Object.keys(doc.paths["/deliveries/{id}/retry"].post.responses)).toContain("404");
   });
@@ -179,7 +179,7 @@ describe("REST: POST /deliveries/{id}/retry während des Verwerfens", () => {
 });
 
 describe("MCP resend während des Verwerfens", () => {
-  it("meldet mit Recht fetch einen verständlichen Werkzeugfehler statt eines TypeError, ohne interne Daten", async () => {
+  it("meldet mit Recht fetch einen verständlichen Werkzeugfehler statt eines TypeError, ohne interne Daten, damit KI-Assistenten nicht abstürzen", async () => {
     const { b, hook, delivery, headersCiphertext } = await pendingDelivery();
     await service.setAccessEnabled(true);
     const { token } = await service.createAccessToken({ name: "Agent", scopes: ["fetch"] });
@@ -196,7 +196,7 @@ describe("MCP resend während des Verwerfens", () => {
 });
 
 describe("Weitere Eingänge von retryDelivery", () => {
-  it("ein ausgeschaltetes Ziel bekommt nichts; die Antwort ist die angefragte, wartende Zustellung", async () => {
+  it("ein ausgeschaltetes Ziel bekommt nichts; die Antwort ist die angefragte, wartende Zustellung, damit „Aus“ auch für „Jetzt senden“ gilt", async () => {
     const { hook, delivery } = await pendingDelivery();
     await service.updateWebhook(hook.id, { enabled: false });
     const response = await rest("POST", `/deliveries/${delivery.id}/retry`);
@@ -205,7 +205,7 @@ describe("Weitere Eingänge von retryDelivery", () => {
     expect(calls).toEqual([]);
   });
 
-  it("unbekannte Kennung, gelöschtes Ziel und schon Zugestelltes antworten mit 404 bzw. 409 ohne Senden", async () => {
+  it("unbekannte Kennung, gelöschtes Ziel und schon Zugestelltes antworten mit 404 bzw. 409 ohne Senden, damit nichts doppelt oder ins Leere geht", async () => {
     expect((await rest("POST", "/deliveries/gibt-es-nicht/retry")).status).toBe(404);
     const { hook, delivery } = await pendingDelivery();
     await service.processDueDeliveries();
