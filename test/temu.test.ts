@@ -132,7 +132,7 @@ describe("Rezept temu-de: nur die Bestellliste von Temu zählt", () => {
       "https://tracker.example/collect?ref=/api/bg/aristotle/user_order_list&p=fremd",
     "eines fremden Hosts mit demselben Pfad":
       "https://temu.com.example/api/bg/aristotle/user_order_list?p=fremd",
-    "eines Hosts, der nur auf temu.com endet":
+    "eines Hosts, der nur auf temu.com endet,":
       "https://nottemu.com/api/bg/aristotle/user_order_list?p=fremd",
     "eines anderen Pfads bei Temu":
       "https://www.temu.com/api/bg/aristotle/user_order_list_unpaid?p=fremd",
@@ -240,7 +240,9 @@ describe("Rezept temu-de: unvollständiger Abruf ist ein Fehler", () => {
       responses: { "1": list([fakeOrder(1), fakeOrder(2)], true) },
       onLoad: ["1"],
     });
-    await expect(fetchInvoices(page)).rejects.toThrow(/ältere Bestellungen/);
+    await expect(loadOrders(page, "2020-01-01", { waitMs: 1_000 })).rejects.toThrow(
+      /ältere Bestellungen/,
+    );
     await page.close();
   });
 
@@ -250,7 +252,9 @@ describe("Rezept temu-de: unvollständiger Abruf ist ein Fehler", () => {
       onLoad: ["1"],
       onWheel: [["1"]],
     });
-    await expect(fetchInvoices(page)).rejects.toThrow(/ältere Bestellungen/);
+    await expect(loadOrders(page, "2020-01-01", { waitMs: 1_000 })).rejects.toThrow(
+      /ältere Bestellungen/,
+    );
     await page.close();
   });
 

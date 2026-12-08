@@ -36,16 +36,35 @@ export function parseAmount(text: string | undefined): number | undefined {
 
 const isoDay = (seconds: number) => new Date(seconds * 1000).toISOString().slice(0, 10);
 
-/** Eine Bestellung mit dem, was das Rezept zum Erkennen und Einordnen braucht */
+/** Nur die Bestellliste von Temu, nicht jede Adresse, in der ihr Pfad irgendwo vorkommt */
+function isOrderListUrl(url: string): boolean {
+  const { hostname, pathname } = new URL(url);
+  const temu = hostname === "temu.com" || hostname.endsWith(".temu.com");
+  return temu && pathname === "/api/bg/aristotle/user_order_list";
+}
+
+/** Früheste glaubhafte Bestellzeit (Sekunden seit 1970) */
+const EARLIEST_ORDER_TIME = Date.UTC(2015, 0, 1) / 1000;
+
+/** So weit darf eine Bestellzeit in der Zukunft liegen (Uhr des Rechners) */
+const CLOCK_SKEW_SECONDS = 2 * 86_400;
+
+/**
+ * Eine Bestellung mit dem, was das Rezept zum Erkennen und Einordnen braucht: Nummer und eine glaubhafte Zeit in
+ * Sekunden. Millisekunden oder Ausreißer ließen Bestellungen still wegfallen oder das Nachladen zu früh enden.
+ */
 function isOrder(value: unknown): value is Order {
   const order = value as Partial<Order> | null;
-  return Boolean(order?.parent_order_sn) && Number(order?.parent_order_time) > 0;
+  const time = Number(order?.parent_order_time);
+  const latest = Date.now() / 1000 + CLOCK_SKEW_SECONDS;
+  return Boolean(order?.parent_order_sn) && time >= EARLIEST_ORDER_TIME && time <= latest;
 }
 
 /**
- * Antwort → Bestellliste. Keine Antwort ist vertrauenswürdig: Sie kann verspätet von einer früheren Seitenladung
- * kommen (etwa aus `isLoggedIn`), unlesbar, eine Fehlerantwort, fremd oder unerwartet geformt sein. Nur eine, die
- * wirklich eine Bestellliste enthält, zählt; sonst null. `hasMore` fehlt, wenn Temu dazu nichts sagt.
+ * Antwort → Bestellliste. Keine Antwort ist vertrauenswürdig: Sie kann unlesbar, eine Fehlerantwort, fremd oder
+ * unerwartet geformt sein. Nur eine, die wirklich eine Bestellliste enthält, zählt; sonst null. Eine verspätete
+ * Antwort einer früheren Seitenladung (etwa aus `isLoggedIn`) mit gültiger Liste kommt hier durch; dass jede
+ * Bestellung nur einmal zählt, regelt `loadOrders`. `hasMore` fehlt, wenn Temu dazu nichts sagt.
  */
 async function readOrderList(response: Response) {
   if (!response.ok()) return null;
@@ -74,7 +93,7 @@ export async function loadOrders(
   const orders = new Map<string, Order>();
   let hasMore = false;
   page.on("response", async (r) => {
-    if (!r.url().includes("aristotle/user_order_list")) return;
+    if (!isOrderListUrl(r.url())) return;
     const list = await readOrderList(r);
     if (!list) return;
     const before = orders.size;
