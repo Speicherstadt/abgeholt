@@ -26,8 +26,6 @@ export const realMktemp = which("mktemp");
 
 export let root: string;
 export let bin: string;
-/** Flatpak-Profil; die Sandbox des Browsers darf hier schreiben */
-export let flatpakProfile: string;
 
 /** Legt ein Ersatzprogramm in den PATH des Skripts. */
 export function fake(name: string, body: string) {
@@ -48,7 +46,6 @@ export function start({ shell = "/bin/sh", port = "9231", env = {} } = {}) {
         // Steht für /tmp: dorthin darf etwa der Flatpak-Brave schreiben
         TMPDIR: join(root, "tmp"),
         ROOT: root,
-        PROFILE: flatpakProfile,
         ...env,
       },
       detached: true,
@@ -69,6 +66,8 @@ export const read = (file: string) => readFileSync(join(root, file), "utf8").tri
 export const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export function running(pid: number) {
+  // Aus einer leeren pid-Datei wird 0, und das träfe die eigene Prozessgruppe
+  if (!(pid > 0)) return false;
   try {
     process.kill(pid, 0);
     return true;
@@ -77,8 +76,11 @@ export function running(pid: number) {
   }
 }
 
-/** Das Skript soll nicht 20 s auf einen Port warten, der zu bleibt. */
-export const skipWaiting = () => fake("sleep", "exit 0");
+/**
+ * Statt 20 s nur rund 4 s auf einen Port warten, der zu bleibt. Nicht gar nicht: sonst endet das
+ * Warten, bevor der Ersatzbrowser unter Last überhaupt geschrieben hat.
+ */
+export const skipWaiting = () => fake("sleep", `exec ${realSleep} 0.1`);
 
 // Ein Browser, der seinen Port „öffnet“ (Marke für das Ersatz-curl) und weiterläuft
 export const workingBrowser = `echo $$ >"$ROOT/pid"; echo "$*" >"$ROOT/args"; : >"$ROOT/open"; exec ${realSleep} 30`;
@@ -87,7 +89,6 @@ export const flatpak = (body: string) => fake("flatpak", `[ "$1" = info ] && exi
 export function setUp() {
   root = mkdtempSync(join(tmpdir(), "browser-profile-"));
   bin = join(root, "bin");
-  flatpakProfile = join(root, "home/.var/app/com.vivaldi.Vivaldi/config/vivaldi/Abgeholt-test");
   mkdirSync(bin);
   mkdirSync(join(root, "tmp"));
   // Nur diese Werkzeuge, damit setsid je Test da ist oder fehlt wie auf macOS
@@ -101,6 +102,7 @@ export function setUp() {
     "mktemp",
     "perl",
     "rm",
+    "sed",
     "sleep",
     "tail",
     "tr",

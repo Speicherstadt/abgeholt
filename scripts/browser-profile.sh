@@ -153,8 +153,11 @@ case $cmd in
     fi
     if [ -s "$log" ]; then
       echo "Ausgabe des Browsers (ganz in $log):" >&2
-      # Ohne Steuerzeichen: der Browser soll das Terminal nicht fernsteuern können
-      tail -n 20 "$log" | LC_ALL=C tr -d '\000-\010\013-\037\177' >&2
+      # Ohne Steuerzeichen: der Browser soll das Terminal nicht fernsteuern können. Erst die einzelnen
+      # Bytes, dann C1 in UTF-8 (C2 80 bis C2 9F), wiederholt, weil beim Entfernen neue Paare entstehen
+      c1=$(printf '\302[\200-\237]')
+      tail -n 20 "$log" | LC_ALL=C tr -d '\000-\010\013-\037\177' |
+        LC_ALL=C sed -e :again -e "s/$c1//g" -e 't again' >&2
     fi
     exit 1
     ;;

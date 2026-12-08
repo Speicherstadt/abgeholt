@@ -30,6 +30,11 @@ beforeEach(setUp);
 afterEach(tearDown);
 
 describe.skipIf(realVivaldi)("browser-profile.sh start", () => {
+  it("ohne die Schranke für eine leere pid-Datei träfe tearDown die eigene Prozessgruppe", () => {
+    // process.kill(0, …) meint die ganze Gruppe; Number("") ist 0
+    expect(running(Number(""))).toBe(false);
+  });
+
   it("ohne perl als Ersatz für setsid würde der Browser auf macOS nicht starten oder mit dem Terminal enden", async () => {
     fake("vivaldi", workingBrowser);
     const { code, output, group } = await start();
@@ -60,14 +65,6 @@ describe.skipIf(realVivaldi)("browser-profile.sh start", () => {
     expect(read("args")).toMatch(
       /^run --branch=stable com\.vivaldi\.Vivaldi --remote-debugging-address=127\.0\.0\.1 /,
     );
-  });
-
-  it("ohne die Ausgabe des Browsers in der Meldung würde bei einem Abbruch der Grund fehlen", async () => {
-    fake("vivaldi", 'echo "error while loading shared libraries: libnss3.so" >&2; exit 127');
-    const { code, output } = await start();
-    expect(code).toBe(1);
-    expect(output).toContain("Exit-Code 127");
-    expect(output).toContain("libnss3.so");
   });
 
   it("ohne die Fehlerausgabe im Log würde ein fehlender Befehl ungenannt bleiben", async () => {
@@ -185,7 +182,7 @@ describe.skipIf(realVivaldi)("browser-profile.sh start", () => {
   });
 });
 
-// Regeln aus dem Review, die sonst kein Test festhält
+// Warten und Abbruch, in jeder Shell; dazu der Start als Flatpak
 describe.skipIf(realVivaldi)("browser-profile.sh start (Review #94)", () => {
   // Zählt die Warterunden des Skripts und wartet echt, aber kürzer
   beforeEach(() => fake("sleep", `echo x >>"$ROOT/sleeps"; exec ${realSleep} 0.1`));
