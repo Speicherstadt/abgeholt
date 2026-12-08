@@ -274,4 +274,25 @@ describe("Gespeicherte Altziele über die REST-API, so wie das Formular speicher
     });
     expect(renamed.status, JSON.stringify(renamed.json)).toBe(200);
   });
+
+  it("E-Mail-Ziel mit CRLF und Zeilenumbruch am Ende im Text bleibt umbenennbar, wie das Textfeld es zurückschickt", async () => {
+    const created = await call("POST", "/webhooks", {
+      kind: "email",
+      name: "Alt",
+      to: "belege@example.org",
+      subject: "Rechnung",
+    });
+    const id = created.json.id;
+    sqlite.run("UPDATE webhooks SET email_text = ? WHERE id = ?", ["Hallo {{Recipe}}\r\n", id]);
+    // Ein Textfeld gibt Zeilenenden als LF zurück, das Formular schneidet den Text nicht ab
+    const renamed = await call("PATCH", `/webhooks/${id}`, {
+      name: "Neu",
+      to: "belege@example.org",
+      subject: "Rechnung",
+      text: "Hallo {{Recipe}}\n",
+      from: "",
+      enabled: true,
+    });
+    expect(renamed.status, JSON.stringify(renamed.json)).toBe(200);
+  });
 });

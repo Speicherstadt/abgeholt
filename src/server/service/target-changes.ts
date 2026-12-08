@@ -12,10 +12,12 @@ type Fields = {
   text?: string;
 };
 
-/** Wie die Formulare einen Wert zurückschicken: ohne Leerraum am Rand, Zeilenenden als LF */
-const asSent = (value: string) => value.replace(/\r\n?/g, "\n").trim();
-/** Unverändert ist genau der gespeicherte Wert oder der, den ein Formular daraus macht */
-const unchanged = (next: string, stored: string) => next === stored || next === asSent(stored);
+/**
+ * Unverändert ist der gespeicherte Wert oder das, was ein Formular daraus macht: Zeilenenden als LF (Textfeld) und,
+ * unabhängig davon, ohne Leerraum am Rand (die Dialoge schneiden Adresse, Betreff und Parameter ab, den Text nicht).
+ */
+const unchanged = (next: string, stored: string) =>
+  [stored, stored.replace(/\r\n?/g, "\n")].some((v) => next === v || next === v.trim());
 
 /** Die Einträge, die keinem gespeicherten entsprechen, jeder für sich verglichen */
 const changedEntries = (next: Record<string, string>, stored: Record<string, string>) => {
