@@ -7,11 +7,13 @@ der Bestellung): Artikel, Händler, Versand, Einfuhrabgaben und enthaltene Umsat
   Anmeldungen oft ein Captcha oder einen Code ab.
 - **Keine Quittung:** für unbezahlte und stornierte Bestellungen; das Protokoll nennt ihre Anzahl.
 - **Bestellungen unvollständig:** Meldet Temu ältere Bestellungen, die das Rezept nicht laden kann, endet der Abruf
-  mit einem Fehler statt als erfolgreich.
-  - Kommen beim Scrollen keine neuen: noch einmal abrufen.
-  - Hört das Rezept nach 60 Runden Nachladen auf, hilft das nicht. Lege ein neues Konto mit späterem Startdatum an,
-    oder starte den Abruf über die API (`POST /accounts/{id}/runs`) mit späterem `since`. Quittungen von vor diesem
-    Datum holt der Abruf dann nicht.
+  mit einem Fehler statt als erfolgreich. Bei „beim Scrollen kommen keine neuen“ noch einmal abrufen; kommt der Fehler
+  wieder, ein Issue melden.
+- **Nach 60 Runden Nachladen:** Erneut abrufen hilft nicht, und das Startdatum eines Kontos lässt sich nicht ändern.
+  Rufe einmal ab einem späteren Datum ab, über einen KI-Assistenten („Temu ab 2026-06-01 abrufen“) oder die
+  [REST-API](https://speicherstadt.org/abgeholt/api.html#startdatum) mit `since`; danach laufen die Abrufe normal.
+  Oder lege in Abgeholt ein neues Konto für Temu mit späterem Startdatum an, melde dich dort an und lösche das alte.
+  Quittungen von vor diesem Datum holt Abgeholt dann nicht.
 - **Rechnung des Händlers:** Die Artikel verkaufen Dritthändler; eine Rechnung des Händlers gibt es nur auf Anfrage.
 
 Zuletzt geprüft: 2026-12-01
