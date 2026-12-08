@@ -14,8 +14,13 @@ import { defineBrowserRecipe } from "../../../src/recipe/contract.ts";
 const APP = "https://app.myxentra.com";
 const BILLING = `${APP}/billing`;
 const API = "https://api.myxentra.com/functions/v1";
-/** Reiter „Rechnungen“, unabhängig von der Sprache, die im Xentra-Konto eingestellt ist */
+/**
+ * Reiter „Rechnungen“, unabhängig von der Sprache, die im Xentra-Konto eingestellt ist: Die Seite nutzt Radix-Tabs,
+ * die die Kennung eines Reiters aus seinem Wert bilden (`…-trigger-<Wert>`), hier `invoices`
+ */
 const INVOICE_TAB = '[role="tab"][id$="-trigger-invoices"]';
+/** Von hier liefert Chargebee die PDFs; eine andere Adresse ruft das Rezept nicht auf */
+const PDF_HOST = "cb-prod-eu-c1-downloads.s3.eu-central-1.amazonaws.com";
 
 /** Eintrag der Liste, nur die Felder, die das Rezept braucht */
 interface XentraDocument {
@@ -69,12 +74,13 @@ function toInvoiceRef(document: XentraDocument, kind: DocumentKind): InvoiceRef 
   if (!number || NO_DOCUMENT.has(document.status ?? "")) return null;
   const isCredit = kind === "creditNote";
   const cents = typeof document.total === "number" ? Math.round(document.total * 100) : undefined;
+  const currency = (document.currency || "EUR").toUpperCase();
   return {
     // Gutschriften zählt Chargebee eigens: Vorsatz, damit sich die Kennungen nicht treffen
     id: isCredit ? `gutschrift-${number}` : number,
     date: isoDay(document.date),
     total: cents !== undefined && isCredit ? -cents : cents,
-    currency: (document.currency || "EUR").toUpperCase(),
+    currency: currency === "EUR" ? undefined : currency,
     title: `${TITLES[kind]} ${number}`,
     data: (isCredit ? { creditNoteId: number } : { invoiceId: number }) satisfies DownloadBody,
   };
@@ -132,11 +138,7 @@ export default defineBrowserRecipe({
   name: "Xentra",
   version: "1.0.0",
   loginUrl: `${APP}/auth/login`,
-  hosts: [
-    "app.myxentra.com",
-    "api.myxentra.com",
-    "cb-prod-eu-c1-downloads.s3.eu-central-1.amazonaws.com",
-  ],
+  hosts: ["app.myxentra.com", "api.myxentra.com", PDF_HOST],
 
   async isLoggedIn({ page }) {
     return openBilling(page);
@@ -154,7 +156,7 @@ export default defineBrowserRecipe({
     const skipped = all.filter((i) => i === null).length;
     const [billed, insurance, credits] = entries.map(([, documents]) => documents.length);
     log(
-      `In Xentra: ${billed} Rechnungen, ${insurance} zu Versicherungen, ${credits} Gutschriften; ${skipped} davon storniert oder vorläufig`,
+      `In Xentra: ${billed} Rechnungen, ${insurance} zu Versicherungen, ${credits} Gutschriften; ${skipped} davon übersprungen (storniert, vorläufig oder ohne Nummer)`,
     );
     return invoices;
   },
@@ -170,10 +172,16 @@ export default defineBrowserRecipe({
         }),
         "Xentra ist für den PDF-Abruf nicht erreichbar",
       );
+      if (response.status() === 401 || response.status() === 403) {
+        throw new Error(`Anmeldung abgelaufen: bitte neu anmelden (HTTP ${response.status()})`);
+      }
       const answer = (await response.json().catch(() => null)) as { downloadUrl?: string } | null;
       const url = answer?.downloadUrl;
-      if (!response.ok() || !url?.startsWith("https://")) {
+      if (!response.ok() || !url) {
         throw new Error(`Xentra nennt keine Adresse für das PDF (HTTP ${response.status()})`);
+      }
+      if (!url.startsWith(`https://${PDF_HOST}/`)) {
+        throw new Error("Xentra nennt für das PDF eine unerwartete Adresse");
       }
       const file = await quiet(fetchFile(url), "Das PDF ließ sich nicht laden");
       if (file.status !== 200)

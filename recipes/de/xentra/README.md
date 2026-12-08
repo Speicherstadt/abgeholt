@@ -8,12 +8,14 @@ erscheinen mit negativem Betrag.
   (die Anmeldeseite prüft mit Cloudflare auf Bots). „Mit E-Mail-Link anmelden“ geht hier nicht, weil der Link in
   deinem normalen Browser aufgeht.
 - **Konto:** das Hauptkonto. Ein Unterkonto sieht in Xentra keine Abrechnung.
-- **Nur lesen:** Das Rezept öffnet die Abrechnung, klickt den Reiter „Rechnungen“ an und lädt die PDFs wie der Knopf
-  „PDF herunterladen“. An Abonnement, Zahlungsart und Einstellungen ändert es nichts.
+- **Nur lesen:** Außer dem Reiter „Rechnungen“ klickt das Rezept nichts an. An Abonnement, Zahlungsart und
+  Einstellungen ändert es nichts.
+- **Lange Listen:** Xentra liefert die Liste in einem Stück, ohne Blättern. Ob bei vielen Rechnungen alle kommen, ist
+  nicht geprüft (Stand: wenige Rechnungen, alle da): beim ersten Abruf die Anzahl mit Xentra vergleichen.
 - **Gästenamen:** Positionen einer Rechnung können Namen von Gästen nennen. Das Rezept übernimmt sie nicht in Titel
   oder Protokoll; im PDF selbst stehen sie so, wie Xentra es ausstellt.
 - **Stornierte und vorläufige Rechnungen** lädt es nicht.
-- **Nicht abgedeckt:** die beiden Archive im selben Reiter („Transaktionsgebühren (Stellar-Archiv)“ und die älteren
-  Provisionsrechnungen) sowie die Rechnungen, die du selbst an Gäste stellst.
+- **Nicht abgedeckt:** die beiden Archive im selben Reiter („Transaktionsgebühren (Stellar-Archiv)“ und
+  „Provisions-Rechnungen“) sowie die Rechnungen, die du selbst an Gäste stellst.
 
 Zuletzt geprüft: 2026-12-08

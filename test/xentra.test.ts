@@ -28,6 +28,7 @@ const LIST = {
     entry("9001", "2026-10-31T23:30:00.000Z", 59.29),
     entry("9002", "2026-10-15T10:00:00.000Z", 20, "voided"),
     entry("9003", "2026-05-01T10:00:00.000Z", 10),
+    entry("9005", "2026-10-20T10:00:00.000Z", 30, "pending"),
   ],
   insuranceInvoices: [entry("9004", "2026-10-02T10:00:00.000Z", 4.5, "payment_due")],
   creditNotes: [entry("9001", "2026-10-03T10:00:00.000Z", 5, "refunded")],
@@ -64,6 +65,7 @@ afterAll(async () => {
 async function openFake(
   html: string,
   list: unknown = LIST,
+  listStatus = 200,
 ): Promise<{ page: Page; context: BrowserContext; ctx: BrowserContextForRecipe; log: string[] }> {
   const context = await browser.newContext();
   const page = await context.newPage();
@@ -72,6 +74,7 @@ async function openFake(
   );
   await page.route("https://api.myxentra.com/**", (route) =>
     route.fulfill({
+      status: listStatus,
       contentType: "application/json",
       headers: { "access-control-allow-origin": "*" },
       body: JSON.stringify(list),
@@ -82,10 +85,14 @@ async function openFake(
   return { page, context, ctx: browserContext(base, page, context), log };
 }
 
+const PDF_URL =
+  "https://cb-prod-eu-c1-downloads.s3.eu-central-1.amazonaws.com/beleg.pdf?token=geheim";
+
 /** Ersetzt die Abrufe mit Sitzung (die gehen an `page.route` vorbei) und merkt sich den Aufruf */
 function fakeDownload(
   ctx: BrowserContextForRecipe,
   fetchFile: BrowserContextForRecipe["fetchFile"],
+  { status = 200, downloadUrl = PDF_URL } = {},
 ) {
   const posts: { url: string; headers: unknown; data: unknown }[] = [];
   const context = {
@@ -93,9 +100,9 @@ function fakeDownload(
       post: async (url: string, options: { headers: unknown; data: unknown }) => {
         posts.push({ url, ...options });
         return {
-          ok: () => true,
-          status: () => 200,
-          json: async () => ({ downloadUrl: "https://example.org/beleg.pdf?token=geheim" }),
+          ok: () => status < 400,
+          status: () => status,
+          json: async () => ({ downloadUrl }),
         };
       },
     },
@@ -122,7 +129,7 @@ describe("Rezept xentra-de: Anmeldung", () => {
 });
 
 describe("Rezept xentra-de: Liste und PDF", () => {
-  it("liest Rechnungen und Gutschriften ab dem Datum, ohne Stornierte und ohne Gästenamen", async () => {
+  it("liest Rechnungen und Gutschriften ab dem Datum, ohne Stornierte, Vorläufige und Gästenamen", async () => {
     const { page, context, ctx, log } = await openFake(BILLING_PAGE);
     const invoices = await recipe.listInvoices(ctx, { since: "2026-10-01" });
     expect(invoices.map(({ id, date, total, title }) => ({ id, date, total, title }))).toEqual([
@@ -130,6 +137,8 @@ describe("Rezept xentra-de: Liste und PDF", () => {
       { id: "9004", date: "2026-10-02", total: 450, title: "Xentra Versicherung 9004" },
       { id: "gutschrift-9001", date: "2026-10-03", total: -500, title: "Xentra Gutschrift 9001" },
     ]);
+    // Euro ist die Vorgabe der App und bleibt weg
+    expect(invoices.map((i) => i.currency)).toEqual([undefined, undefined, undefined]);
     expect(JSON.stringify({ invoices, log })).not.toContain(GUEST);
     expect(await page.evaluate(() => (window as unknown as { clicked: string[] }).clicked)).toEqual(
       ["Rechnungen"],
@@ -142,6 +151,38 @@ describe("Rezept xentra-de: Liste und PDF", () => {
     await expect(recipe.listInvoices(ctx, { since: "2026-01-01" })).rejects.toThrow(
       "Rechnungsliste",
     );
+    await context.close();
+  });
+
+  it("meldet die abgelaufene Sitzung, wenn Xentra beim Lesen der Liste auf die Anmeldung umleitet", async () => {
+    const { context, ctx } = await openFake(REDIRECT_PAGE);
+    await expect(recipe.listInvoices(ctx, { since: "2026-01-01" })).rejects.toThrow(
+      "Sitzung abgelaufen",
+    );
+    await context.close();
+  });
+
+  it("meldet den HTTP-Status, wenn Xentra die Liste ablehnt", async () => {
+    const { context, ctx } = await openFake(BILLING_PAGE, { message: "Unauthorized" }, 401);
+    await expect(recipe.listInvoices(ctx, { since: "2026-01-01" })).rejects.toThrow("HTTP 401");
+    await context.close();
+  });
+
+  it("verlangt beim PDF eine neue Anmeldung bei 401 und 403 und ruft keine fremde Adresse auf", async () => {
+    const { context, ctx } = await openFake(BILLING_PAGE);
+    const [invoice] = await recipe.listInvoices(ctx, { since: "2026-10-01" });
+    const called: string[] = [];
+    const fetchFile = async (url: string) => {
+      called.push(url);
+      return { status: 200, contentType: "application/pdf", bytes: new Uint8Array() };
+    };
+    for (const status of [401, 403]) {
+      const denied = fakeDownload(ctx, fetchFile, { status });
+      await expect(recipe.download(denied.ctx, invoice!)).rejects.toThrow("neu anmelden");
+    }
+    const foreign = fakeDownload(ctx, fetchFile, { downloadUrl: "https://example.org/a.pdf" });
+    await expect(recipe.download(foreign.ctx, invoice!)).rejects.toThrow("unerwartete Adresse");
+    expect(called).toEqual([]);
     await context.close();
   });
 
