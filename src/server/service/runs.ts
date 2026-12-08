@@ -9,12 +9,7 @@ import { storeInvoiceFile } from "../storage.ts";
 import { accountRow, loadSession, saveSession } from "./accounts.ts";
 import { type Ctx, LOGIN_KEYS, runView, ServiceError } from "./context.ts";
 import { processDueDeliveries } from "./deliveries.ts";
-import {
-  accountsWithQuestion,
-  holdsInvoices,
-  questionFor,
-  questionNotice,
-} from "./held-invoices.ts";
+import { accountsWithQuestion, holdsInvoices, questionNoticeOnce } from "./held-invoices.ts";
 import { mailboxForUse } from "./mail.ts";
 import { enqueueDeliveries } from "./webhooks.ts";
 
@@ -54,8 +49,6 @@ type Scope = {
   recipe: Recipe;
   since: string;
   log: string[];
-  /** Stand beim Start schon eine Frage „An die Ziele senden?“ am Konto (#84)? Dann meldet das Ende sie nicht neu */
-  asked: boolean;
 };
 
 /** Startet einen Abruf im Hintergrund und gibt ihn sofort zurück. */
@@ -81,9 +74,8 @@ export async function startRun(c: Ctx, accountId: string, input: { since?: strin
       startedAt: iso(),
     })
     .run();
-  const asked = questionFor(db, accountId) !== null;
-  const task = executeRun(c, { id, accountId, account, recipe, since, log: [], asked }).finally(
-    () => running.delete(accountId),
+  const task = executeRun(c, { id, accountId, account, recipe, since, log: [] }).finally(() =>
+    running.delete(accountId),
   );
   running.set(accountId, task);
   return getRun(c, id);
@@ -283,8 +275,8 @@ function finishRun(c: Ctx, scope: Scope, result: ExecuteResult) {
     .where(eq(runs.id, scope.id))
     .run();
   if (result.downloaded > 0) void processDueDeliveries(c);
-  // Entstand mit diesem Abruf die Frage „An die Ziele senden?“ (#84): einmal melden
-  const notice = scope.asked ? null : questionNotice(c.db, scope.accountId);
+  // Steht die Frage „An die Ziele senden?“ (#84) und wurde noch nicht gemeldet: einmal je Konto melden
+  const notice = questionNoticeOnce(c, scope.accountId);
   if (notice) notifyAccount(c, scope.id, notice);
   if (result.status === "login_required")
     notifyAccount(c, scope.id, "Anmeldung nötig: in Abgeholt auf „Anmelden“ klicken");

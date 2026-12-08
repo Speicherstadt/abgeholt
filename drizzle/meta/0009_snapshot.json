@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "7c422449-fc91-45e3-a67d-3c37141cca3c",
+  "id": "23d64f5f-553e-4936-85dd-5b1bf4df4456",
   "prevId": "235996b7-2f4a-4cae-8d34-8bb9084e79f0",
   "tables": {
     "accounts": {
@@ -63,6 +63,13 @@
           "notNull": true,
           "autoincrement": false,
           "default": false
+        },
+        "question_notified_at": {
+          "name": "question_notified_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         },
         "created_at": {
           "name": "created_at",

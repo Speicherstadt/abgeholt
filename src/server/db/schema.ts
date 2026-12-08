@@ -31,6 +31,8 @@ export const accounts = sqliteTable("accounts", {
    * das Merkmal endgültig. Konten von vor dieser Spalte sind freigegeben.
    */
   released: integer("released", { mode: "boolean" }).notNull().default(false),
+  /** Wann die Desktop-Meldung zur Frage kam (#84); je Konto höchstens einmal, null: noch nicht gemeldet */
+  questionNotifiedAt: text("question_notified_at"),
   createdAt: text("created_at").notNull().default(now),
 });
 

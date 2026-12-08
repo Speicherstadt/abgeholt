@@ -66,20 +66,34 @@ export function heldInvoices(db: Reader, account: { id: string; released: boolea
   return { count, targets };
 }
 
-/** Die offene Frage des Kontos `accountId`; null auch, wenn es das Konto nicht gibt */
-export function questionFor(db: Reader, accountId: string) {
-  const account = db
-    .select({ id: accounts.id, released: accounts.released })
-    .from(accounts)
-    .where(eq(accounts.id, accountId))
-    .get();
-  return account ? heldInvoices(db, account) : null;
+/**
+ * Text der Desktop-Meldung zur offenen Frage des Kontos, je Konto genau einmal: null ohne Frage oder wenn schon
+ * gemeldet. Gerufen am Ende eines Abrufs; entstand die Frage durch ein später angelegtes oder eingeschaltetes Ziel,
+ * kommt die Meldung also am Ende des nächsten Abrufs. Prüfen und Merken laufen in einer Transaktion.
+ */
+export function questionNoticeOnce(c: Ctx, accountId: string) {
+  return c.db.transaction((tx) => {
+    const account = tx
+      .select({
+        id: accounts.id,
+        released: accounts.released,
+        notifiedAt: accounts.questionNotifiedAt,
+      })
+      .from(accounts)
+      .where(eq(accounts.id, accountId))
+      .get();
+    if (!account || account.notifiedAt) return null;
+    const question = heldInvoices(tx, account);
+    if (!question) return null;
+    tx.update(accounts)
+      .set({ questionNotifiedAt: c.iso() })
+      .where(eq(accounts.id, accountId))
+      .run();
+    return noticeText(question);
+  });
 }
 
-/** Text der Desktop-Meldung zur offenen Frage des Kontos; null ohne Frage */
-export function questionNotice(db: Reader, accountId: string) {
-  const question = questionFor(db, accountId);
-  if (!question) return null;
+function noticeText(question: NonNullable<ReturnType<typeof heldInvoices>>) {
   const n = question.count === 1 ? "1 Rechnung" : `${question.count} Rechnungen`;
   const names = question.targets.map((t) => t.name).join(", ");
   return `${n} abgeholt. An ${names} senden? Antwort in Abgeholt unter „Konten“`;
