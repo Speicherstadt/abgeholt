@@ -294,6 +294,20 @@ describe("Rezept booking: nichts still auslassen", () => {
     await context.close();
   });
 
+  it("meldet eine leere Liste mit Verweis auf eine andere Seite als Fehler", async () => {
+    const apollo = {
+      ROOT_QUERY: {
+        'partnerInvoices({"input":{"debtorId":111}})': {
+          invoices: [],
+          extraInfo: { redirectUrl: "/elsewhere" },
+        },
+      },
+    };
+    const store = `<script type="application/json" data-capla-store-data="apollo-vuex">${JSON.stringify({ apollo })}</script>`;
+    const moved = `<!doctype html><a href="${EXTRANET}/home.html?hotel_id=111">Home</a>${store}`;
+    await expect(list({ invoices: { "111": moved } })).rejects.toThrow("on another page");
+  });
+
   it("führt mehrere Abfragen derselben Unterkunft zusammen, jede Rechnung einmal", async () => {
     const other = entry(111, "9000000002", "2025-12-03", "2025-11-30");
     const query = (year: number) => `partnerInvoices({"input":{"debtorId":111,"year":${year}}})`;
