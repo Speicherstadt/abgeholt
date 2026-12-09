@@ -194,7 +194,7 @@ const MailboxCredentials = (props: { saved: MailSettings | null }) => (
       name="user"
       required
       autocomplete="off"
-      spellcheck={false}
+      spellcheck="false"
       autocapitalize="off"
       value={props.saved?.user ?? ""}
     />
@@ -209,7 +209,7 @@ const MailboxCredentials = (props: { saved: MailSettings | null }) => (
     <Input
       label={m.mailbox_folder()}
       name="folder"
-      spellcheck={false}
+      spellcheck="false"
       autocapitalize="off"
       value={props.saved?.folder ?? "INBOX"}
     />
