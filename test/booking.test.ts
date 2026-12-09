@@ -4,7 +4,11 @@
  */
 import { type Browser, chromium } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import recipe, { reachesInvoices, waitForExtranet } from "../recipes/global/booking/recipe.ts";
+import recipe, {
+  reachesInvoices,
+  WAITS,
+  waitForExtranet,
+} from "../recipes/global/booking/recipe.ts";
 import type { InvoiceRef } from "../src/recipe/contract.ts";
 import { baseContext, browserContext, executeRecipe } from "../src/recipe/execute.ts";
 
@@ -142,6 +146,17 @@ async function list(fake: Fake, since = "2020-01-01") {
   return { ...opened, invoices };
 }
 
+/** Für Fälle, die sonst die vollen Wartezeiten absitzen; die Seiten dort ändern sich nicht mehr */
+async function withShortWaits(fn: () => Promise<void>) {
+  const before = { ...WAITS };
+  Object.assign(WAITS, { financeMs: 500, dataMs: 500 });
+  try {
+    await fn();
+  } finally {
+    Object.assign(WAITS, before);
+  }
+}
+
 /** Wie die App: laden, scheitern festhalten */
 async function downloadAll(ctx: Awaited<ReturnType<typeof openFake>>["ctx"], all: InvoiceRef[]) {
   const loaded: string[] = [];
@@ -219,9 +234,11 @@ describe("Rezept booking: Anmeldung und Rechte", () => {
     ["Umleitung zur Anmeldung", "sign-in"],
     ["Bestätigung", CONFIRM],
   ])("gilt nicht als angemeldet, wenn nur die Finanzen eine %s verlangen", async (_, answer) => {
-    const { ctx, context } = await openFake({ invoices: { "111": answer } });
-    expect(await recipe.isLoggedIn(ctx)).toBe(false);
-    await context.close();
+    await withShortWaits(async () => {
+      const { ctx, context } = await openFake({ invoices: { "111": answer } });
+      expect(await recipe.isLoggedIn(ctx)).toBe(false);
+      await context.close();
+    });
   });
 
   it("wartet im Login-Fenster, bis die Bestätigung für die Finanzen erledigt ist", async () => {
@@ -277,8 +294,10 @@ describe("Rezept booking: Anmeldung und Rechte", () => {
   });
 
   it("meldet eine Seite ohne Rechnungsdaten als Fehler", async () => {
-    const changed = `<!doctype html><a href="${EXTRANET}/home.html?hotel_id=111">Home</a><p>New design</p>`;
-    await expect(list({ invoices: { "111": changed } })).rejects.toThrow("No invoice data");
+    await withShortWaits(async () => {
+      const changed = `<!doctype html><a href="${EXTRANET}/home.html?hotel_id=111">Home</a><p>New design</p>`;
+      await expect(list({ invoices: { "111": changed } })).rejects.toThrow("No invoice data");
+    });
   });
 });
 

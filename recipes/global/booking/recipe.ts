@@ -26,6 +26,8 @@ const NO_ACCESS =
 
 const SIGN_IN_AGAIN =
   "Booking.com asks you to sign in or confirm again (second factor): click “Sign in again” on the account";
+/** Wartezeiten im Abruf auf die Rechnungsseite und ihre Daten; Tests kürzen sie */
+export const WAITS = { financeMs: 10_000, dataMs: 5_000 };
 const noFinance = (denied: number, total: number) =>
   `No access to Finance for ${denied} of ${total} properties: ask the owner for the “Finance” permission, or use a login that has it`;
 
@@ -228,8 +230,7 @@ async function readInvoicesPage(
 
 function gotoInvoices(page: Page, property: string) {
   const params = { hotel_id: property, lang: "en", ses: sessionKey(page) };
-  const url = extranetUrl(INVOICES_PATH, params);
-  return page.goto(url, { waitUntil: "domcontentloaded" });
+  return page.goto(extranetUrl(INVOICES_PATH, params), { waitUntil: "domcontentloaded" });
 }
 
 /**
@@ -268,7 +269,7 @@ export async function reachesInvoices(
 async function openInvoices(page: Page, property: string): Promise<BookingInvoice[] | null> {
   const status = (await gotoInvoices(page, property))?.status();
   let state = await readInvoicesPage(page, property, status);
-  for (let waited = 0; state.kind === "unknown" && waited < 5_000; waited += 500) {
+  for (let waited = 0; state.kind === "unknown" && waited < WAITS.dataMs; waited += 500) {
     await page.waitForTimeout(500);
     state = await readInvoicesPage(page, property, status);
   }
@@ -376,13 +377,14 @@ export default defineBrowserRecipe({
       // Beim Abruf ist der Tab leer. Im Login-Fenster steht er schon irgendwo: dann nur zusehen, nicht wegnavigieren
       const fresh = page.url() === "about:blank";
       if (fresh) await page.goto(`${ORIGIN}/`);
+      const until = Date.now() + 5 * 60_000; // gemeinsame Frist für beide Wartezeiten im Fenster
       if (!(await waitForExtranet(page, { codeWaitMs: fresh ? 30_000 : 5 * 60_000 }))) return false;
       const url = new URL(page.url());
       const property = isGroupPage(url.href)
         ? (await propertyIds(page))[0]
         : url.searchParams.get("hotel_id");
       if (!property) return true; // Den Fehler meldet die Liste
-      return reachesInvoices(page, property, fresh ? 10_000 : 5 * 60_000);
+      return reachesInvoices(page, property, fresh ? WAITS.financeMs : until - Date.now());
     });
   },
 

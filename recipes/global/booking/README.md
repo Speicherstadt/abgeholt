@@ -4,16 +4,17 @@ Fetches the commission invoices Booking.com issues to your property, as PDF from
 Invoices**, tab **Payments to Booking.com**); not yet the payout statements and payouts.
 
 - **Sign-in:** in the login window, including the second factor. Automatic login is not built in. Booking.com asks
-  for confirmation again from time to time, possibly only for Finance; the window stays open until the invoices are
-  reachable. If it happens in the middle of a fetch, the fetch fails: sign in again; the next fetch picks up what is
-  missing.
+  for confirmation again from time to time, possibly only for Finance; the window waits until the invoices are
+  reachable, at most as long as the login window stays open. If it happens in the middle of a fetch, the fetch
+  fails: sign in again; the next fetch picks up what is missing.
 - **Permission:** the login needs access to **Finance** for the property. Without it the fetch fails with a message
   instead of reporting “no invoices”.
 - **Several properties:** the recipe fetches the invoices of every property linked on the group homepage. If the
   Finance permission is missing for any of them, the fetch fails, says for how many, and downloads nothing. Compare
   the number of properties in the log on your first fetch: this has only been checked with a single property.
-- **Years and language:** all years the invoice page holds are covered. The language of the PDF does not follow the
-  extranet language (checked with a property in Germany: German).
+- **Years and language:** all years the invoice page holds are covered; invoices from before 2024 have not been
+  checked on a real account (Booking.com treats “2018 and earlier” separately). The language of the PDF does not
+  follow the extranet language (checked with a property in Germany: German).
 - **Read only:** the recipe opens pages and downloads PDFs; it clicks nothing and changes nothing.
 
 Last checked: 2026-12-09
