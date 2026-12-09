@@ -40,7 +40,7 @@ den Weg einmal, das Rezept spielt ihn danach immer gleich ab. Vertrag: `src/reci
 - **Datum** als `JJJJ-MM-TT`, **Betrag** in ganzen Cent (`total`), Währung nur, wenn nicht EUR.
 - **Fehlende Pflichtfelder sind ein Fehler, kein „0 Rechnungen“:** Fehlen in der Antwort des Portals die Liste
   oder bei einem Eintrag im Abrufzeitraum `id`, Datum oder ein Betrag, den das Portal in der Liste sonst zeigt,
-  bricht der Schritt mit einer Meldung ab. Einträge mit lesbarem Datum vor `since` darf das Rezept überspringen;
+  bricht der Schritt mit einem Fehler ab. Einträge mit lesbarem Datum vor `since` darf das Rezept überspringen;
   ein Eintrag ohne lesbares Datum ist ein Fehler. Eine ausdrücklich leere Liste darf leer bleiben. Dazu ein
   Test und die Gegenprobe: ohne die Prüfung wird der Test rot.
 - **Gutschriften sind immer negativ** (`-Math.abs(total)`, egal wie das Portal das Vorzeichen liefert). Im Pull
