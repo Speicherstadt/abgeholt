@@ -133,17 +133,53 @@ describe("Frage nach dem ersten Abruf in der Oberfläche (#84)", () => {
     await send.focus();
     await page.keyboard.press("Enter");
     await expect.poll(() => send.count(), POLL).toBe(0);
+    // Den Rahmen zeichnet ein eigenes Element in der Zeile (AccountList.tsx, FocusRing), nicht ihre outline
     const ring = await page.evaluate(() => {
       const el = document.activeElement as HTMLElement;
-      const style = getComputedStyle(el);
+      const frame = el.querySelector("[data-focus-ring]") as HTMLElement;
+      const style = getComputedStyle(frame);
+      const probe = document.createElement("span");
+      probe.style.color = "var(--foreground)";
+      document.body.append(probe);
+      const foreground = getComputedStyle(probe).color;
+      probe.remove();
+      const sides = ["Top", "Right", "Bottom", "Left"] as const;
       return {
         tag: el.tagName,
-        visible: el.matches(":focus-visible"),
-        style: style.outlineStyle,
-        width: style.outlineWidth,
+        visible: el.matches(":focus-visible") && frame.getClientRects().length > 0,
+        style: [
+          ...new Set(sides.map((s) => style.getPropertyValue(`border-${s.toLowerCase()}-style`))),
+        ],
+        width: [
+          ...new Set(sides.map((s) => style.getPropertyValue(`border-${s.toLowerCase()}-width`))),
+        ],
+        foreground: [
+          ...new Set(sides.map((s) => style.getPropertyValue(`border-${s.toLowerCase()}-color`))),
+        ].every((c) => c === foreground),
       };
     });
-    expect(ring).toEqual({ tag: "LI", visible: true, style: "solid", width: "2px" });
+    expect(ring).toEqual({
+      tag: "LI",
+      visible: true,
+      style: ["solid"],
+      width: ["2px"],
+      foreground: true,
+    });
+  });
+
+  it("nach einer Antwort mit der Maus zeigt die Kontozeile keinen Fokusrahmen, damit ein Klick keinen Rahmen hinterlässt", async () => {
+    await heldAccount("Telekom", 1);
+    await app.service.createWebhook({ name: "Steuerberatung", url: "https://stb.example/upload" });
+    const page = await open();
+    const send = page.getByRole("button", { name: "Senden", exact: true });
+    await send.click();
+    await expect.poll(() => send.count(), POLL).toBe(0);
+    const ring = await page.evaluate(() => {
+      const el = document.activeElement as HTMLElement;
+      const frame = el.querySelector("[data-focus-ring]") as HTMLElement | null;
+      return { tag: el.tagName, shown: frame !== null && frame.getClientRects().length > 0 };
+    });
+    expect(ring).toEqual({ tag: "LI", shown: false });
   });
 
   it("nach „Nicht senden, nur künftige“ steht der Fokus auf der Zeile und die Live-Region sagt, dass künftige Rechnungen rausgehen, damit die Antwort nicht stumm verschwindet", async () => {

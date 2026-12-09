@@ -78,7 +78,7 @@ describe("Nachprüfung 2 #84 (TDD): Fokusrahmen der Kontozeile", () => {
     return page;
   }
 
-  it("der Fokusrahmen der Kontozeile liegt innen (Versatz −2px), damit ihn der Rand der Liste nicht abschneidet", async () => {
+  it("der Fokusrahmen der Kontozeile liegt innen (in der Zeile und im sichtbaren Teil der Liste), damit ihn der Rand der Liste nicht abschneidet", async () => {
     await heldAccount("Telekom", 1);
     await app.service.createWebhook({ name: "Steuerberatung", url: "https://stb.example/upload" });
     const page = await open();
@@ -86,11 +86,27 @@ describe("Nachprüfung 2 #84 (TDD): Fokusrahmen der Kontozeile", () => {
     await send.focus();
     await page.keyboard.press("Enter");
     await expect.poll(() => send.count(), POLL).toBe(0);
+    // Früher: outline-offset −2px an der Zeile. Jetzt zeichnet ein eigenes Element den Rahmen; geprüft wird, dass
+    // es ganz in der Zeile und im sichtbaren Teil der Liste liegt
     const ring = await page.evaluate(() => {
       const el = document.activeElement as HTMLElement;
-      const style = getComputedStyle(el);
-      return { tag: el.tagName, offset: style.outlineOffset };
+      const frame = (el.querySelector("[data-focus-ring]") as HTMLElement).getBoundingClientRect();
+      const row = el.getBoundingClientRect();
+      const list = el.parentElement?.parentElement as HTMLElement;
+      const box = list.getBoundingClientRect();
+      const visibleLeft = box.left + list.clientLeft;
+      const visibleRight = visibleLeft + list.clientWidth;
+      return {
+        tag: el.tagName,
+        inRow:
+          frame.left >= row.left &&
+          frame.right <= row.right &&
+          frame.top >= row.top &&
+          frame.bottom <= row.bottom,
+        inList: frame.left >= visibleLeft && frame.right <= visibleRight,
+        drawn: frame.width > 0 && frame.height > 0,
+      };
     });
-    expect(ring).toEqual({ tag: "LI", offset: "-2px" });
+    expect(ring).toEqual({ tag: "LI", inRow: true, inList: true, drawn: true });
   });
 });
