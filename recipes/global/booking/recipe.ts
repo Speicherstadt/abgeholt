@@ -1,16 +1,11 @@
 /**
- * Booking.com für Unterkünfte: die Rechnungen, die Booking an die Unterkunft stellt (Kommission), aus dem Extranet
- * unter Finanzen › Rechnungen. Die Seite `finance_invoices.html` bringt alle Rechnungen aller Jahre schon im HTML mit
- * (JSON in `script[data-capla-store-data]`, Abfrage `partnerInvoices`); der Jahresfilter der Seite blendet nur aus.
- * Das Rezept liest dieses JSON und braucht deshalb weder Jahresfilter noch Seitentexte. Die Dezember-Rechnung trägt
- * ein Datum im Januar und steht im Filter beim Vorjahr; hier zählt allein ihr Rechnungsdatum.
+ * Booking.com für Unterkünfte: die Kommissionsrechnungen aus dem Extranet (Finanzen › Rechnungen). Die Seite
+ * `finance_invoices.html` bringt alle Jahre schon als JSON im HTML mit (`partnerInvoices`), der Jahresfilter blendet
+ * nur aus; deshalb ohne Filter und Seitentexte. Die Dezember-Rechnung ist im Januar datiert, hier zählt nur das Datum.
  *
- * Mehrere Unterkünfte: Dann landet man auf der Gruppen-Startseite; das Rezept holt jede dort verlinkte Unterkunft.
- *
- * Die Sitzungskennung (`ses=`) steht in jeder Adresse des Extranets. Sie darf weder ins Protokoll noch in
- * Fehlermeldungen, Titel oder `data`: Jeder Schritt läuft deshalb durch `scrubbed`.
- *
- * Nur lesen: Das Rezept öffnet Seiten und lädt PDFs, es klickt nichts an.
+ * Booking fragt je nach Bereich erneut nach dem zweiten Faktor: Angemeldet ist erst, wer die Rechnungsseite erreicht.
+ * Die Sitzungskennung (`ses=`) steht in jeder Adresse und darf weder ins Protokoll noch in Meldungen, Titel oder
+ * `data` (`scrubbed`). Nur lesen: Das Rezept öffnet Seiten und lädt PDFs, es klickt nichts an.
  */
 import type { Page } from "playwright";
 import type { BrowserContextForRecipe, InvoiceRef } from "../../../src/recipe/contract.ts";
@@ -19,28 +14,27 @@ import { defineBrowserRecipe, errorMessage } from "../../../src/recipe/contract.
 const ORIGIN = "https://admin.booking.com";
 const INVOICES_PATH = "/hotel/hoteladmin/extranet_ng/manage/finance_invoices.html";
 const DOCUMENT_PATH = "/fresa/extranet/finance/invoices/get_document";
+const GROUP_PATH = "/hotel/hoteladmin/groups/";
 const PROPERTY_LINKS = "a[href*='hotel_id=']";
-const GROUP_LINKS = "a[href*='/hoteladmin/groups/']";
 const STORE = "script[data-capla-store-data]";
 /** Felder für Passwort oder Code: Anmelde- oder Bestätigungsseite */
 const CHALLENGE_FIELDS =
   "input[type='password'], input[autocomplete='one-time-code'], input[name*='code' i], input[inputmode='numeric']";
-/** Hinweis „kein Zugriff“, englisch und deutsch (Booking zeigt die Sprache des Kontos) */
+/** Hinweis „kein Zugriff“; die Rechnungsseite ruft das Rezept auf Englisch ab */
 const NO_ACCESS =
-  /\b(no access|access denied|not authori[sz]ed|(don't|don’t|do not) have (access|permission)|keinen zugriff|keine berechtigung|nicht berechtigt|zugriff verweigert)\b/i;
+  /\b(no access|access denied|not authori[sz]ed|(don't|don’t|do not) have (access|permission))\b/i;
 
 const SIGN_IN_AGAIN =
-  "Booking.com asks you to sign in or confirm again (second factor): click “Sign in” on the account";
-const NO_FINANCE =
-  "No access to Finance: ask the property owner for the “Finance” permission, or use a login that has it";
+  "Booking.com asks you to sign in or confirm again (second factor): click “Sign in again” on the account";
+const noFinance = (denied: number, total: number) =>
+  `No access to Finance for ${denied} of ${total} properties: ask the owner for the “Finance” permission, or use a login that has it`;
 
 /** Eine Rechnung aus `partnerInvoices`, nur die Felder, die das Rezept braucht */
 interface BookingInvoice {
   /** z. B. „1000-0000000000“, so heißt sie auch beim Herunterladen */
   invoiceName: string;
-  /** JJJJ-MM-TT */
+  /** Rechnungsdatum und Ende des abgerechneten Zeitraums, JJJJ-MM-TT */
   invoiceDate: string;
-  /** Ende des abgerechneten Zeitraums, JJJJ-MM-TT */
   dateUntil?: string;
   /** Unterkunft, an die die Rechnung geht */
   hotelId: number;
@@ -49,11 +43,10 @@ interface BookingInvoice {
   currencyCode?: string;
 }
 
+/** Zum Herunterladen: die Unterkunft der Seite und `invoiceName` */
 interface BookingData {
-  /** Unterkunft, mit deren Seite die PDF geladen wird */
   property: string;
-  /** `invoiceName`; fehlt bei einer Unterkunft ohne Finanzrecht */
-  name?: string;
+  name: string;
 }
 
 /** Entfernt Adressen und die Sitzungskennung aus einer Meldung */
@@ -76,15 +69,15 @@ function isExtranet(url: string): boolean {
 }
 
 /**
- * Sitzungskennung und Sprache aus der Adresse des Tabs. Zeigt er eine Seite ohne sie (etwa „kein Zugriff“), gilt
- * die zuletzt gesehene; ist die inzwischen abgelaufen, leitet Booking beim nächsten Aufruf auf die Anmeldung um.
+ * Sitzungskennung aus der Adresse des Tabs. Zeigt er eine Seite ohne sie (etwa „kein Zugriff“), gilt die zuletzt
+ * gesehene; ist die inzwischen abgelaufen, leitet Booking beim nächsten Aufruf auf die Anmeldung um.
  */
-const sessions = new WeakMap<Page, { ses: string; lang: string }>();
+const sessions = new WeakMap<Page, string>();
 
-function session(page: Page): { ses: string; lang: string } {
+function sessionKey(page: Page): string {
   const url = new URL(page.url());
   const ses = isExtranet(url.href) ? url.searchParams.get("ses") : null;
-  if (ses) sessions.set(page, { ses, lang: url.searchParams.get("lang") ?? "en" });
+  if (ses) sessions.set(page, ses);
   const known = sessions.get(page);
   if (!known) throw new Error(SIGN_IN_AGAIN);
   return known;
@@ -127,27 +120,37 @@ async function propertyIds(page: Page): Promise<string[]> {
   return [...new Set(ids)];
 }
 
+function isGroupPage(url: string): boolean {
+  return isExtranet(url) && new URL(url).pathname.startsWith(GROUP_PATH);
+}
+
+/** Wechselt von der Startseite einer Unterkunft zur Gruppen-Startseite, wenn sie eine verlinkt */
+async function openGroupPage(page: Page): Promise<boolean> {
+  const hrefs = await page
+    .locator(`a[href*='${GROUP_PATH}']`)
+    .evaluateAll((links) => links.map((a) => (a as HTMLAnchorElement).href));
+  const href = hrefs.find(isGroupPage);
+  if (!href) return false;
+  await page.goto(href);
+  if (!(await waitForExtranet(page))) throw new Error(SIGN_IN_AGAIN);
+  return isGroupPage(page.url());
+}
+
 /**
  * Die Unterkünfte des Zugangs, von der Seite nach der Anmeldung aus. Mit einer Unterkunft nennt deren Adresse sie
- * (die Links dieser Seite nicht: Dort stehen auch fremde Nummern). Mit mehreren ist es die Gruppen-Startseite ohne
- * `hotel_id`, oder die Seite verlinkt sie; dann zählen alle Unterkünfte, die sie verlinkt.
+ * (die Links dieser Seite nicht: Dort stehen auch fremde Nummern). Mit mehreren ist es die Gruppen-Startseite, oder
+ * die Startseite verlinkt sie; nur dort zählen alle verlinkten Unterkünfte.
  */
 async function findProperties(page: Page): Promise<string[]> {
   const own = new URL(page.url()).searchParams.get("hotel_id");
-  const group = page.locator(GROUP_LINKS);
-  if (own && (await group.count()) > 0) {
-    const href = await group.first().evaluate((a) => (a as HTMLAnchorElement).href);
-    if (isExtranet(href)) {
-      await page.goto(href);
-      if (!(await waitForExtranet(page))) throw new Error(SIGN_IN_AGAIN);
-    }
-  } else if (own) {
-    return [own];
+  if (!isGroupPage(page.url()) && !(await openGroupPage(page))) {
+    if (own) return [own];
+    throw new Error("No property found on the extranet start page");
   }
   // Die Liste der Gruppen-Startseite baut sich nach und nach auf
   await page.waitForLoadState("networkidle", { timeout: 10_000 }).catch(() => {});
   const ids = await propertyIds(page);
-  if (ids.length === 0) throw new Error("No property found on the extranet start page");
+  if (ids.length === 0) throw new Error("No property found on the group homepage");
   return ids;
 }
 
@@ -174,7 +177,13 @@ function readStore({ selector, property }: { selector: string; property: string 
     }
     for (const [key, value] of Object.entries(apollo.ROOT_QUERY ?? {})) {
       const args = /^partnerInvoices\((.*)\)$/.exec(key)?.[1];
-      if (!args || String(JSON.parse(args)?.input?.debtorId) !== property) continue;
+      let debtor: unknown;
+      try {
+        debtor = JSON.parse(args ?? "null")?.input?.debtorId;
+      } catch {
+        continue;
+      }
+      if (String(debtor) !== property) continue;
       if (!Array.isArray(value?.invoices)) continue;
       // Nur die Felder des Rezepts: Das JSON enthält auch Anschrift und Bankdaten
       const invoices = value.invoices.map((ref) => {
@@ -188,52 +197,105 @@ function readStore({ selector, property }: { selector: string; property: string 
   return null;
 }
 
+type PageState =
+  | { kind: "data"; invoices: BookingInvoice[]; redirected: boolean }
+  | { kind: "denied" | "challenge" | "signed-out" | "blocked" | "unknown" };
+
+/** Was die Rechnungsseite gerade zeigt */
+async function readInvoicesPage(
+  page: Page,
+  property: string,
+  status: number | undefined,
+): Promise<PageState> {
+  if (!isExtranet(page.url())) return { kind: "signed-out" };
+  // Lädt die Seite gerade neu (Umleitung per Skript), gibt es noch nichts zu lesen
+  const found = await page.evaluate(readStore, { selector: STORE, property }).catch(() => null);
+  if (found && found.invoices.length > 0) return { kind: "data", ...found };
+  if (!found && (await page.locator(CHALLENGE_FIELDS).count()) > 0) return { kind: "challenge" };
+  // innerText, nicht textContent: Sonst zählten auch die Texte im JSON der Seite
+  const text = await page
+    .locator("body")
+    // biome-ignore lint/performance/useDomNodeTextContent: nur der sichtbare Text zählt
+    .innerText({ timeout: 2_000 })
+    .catch(() => "");
+  // Sperrseite eines Netzwerkdienstes, kein Rechteproblem
+  if (!found && /Reference\s+#|errors\.edgesuite\.net|Ray ID/i.test(text)) {
+    return { kind: "blocked" };
+  }
+  if (status === 403 || NO_ACCESS.test(text)) return { kind: "denied" };
+  return found ? { kind: "data", ...found } : { kind: "unknown" };
+}
+
+function gotoInvoices(page: Page, property: string) {
+  const params = { hotel_id: property, lang: "en", ses: sessionKey(page) };
+  const url = extranetUrl(INVOICES_PATH, params);
+  return page.goto(url, { waitUntil: "domcontentloaded" });
+}
+
+/**
+ * Ist die Rechnungsseite erreichbar, also ohne weitere Anmeldung oder Bestätigung? Wartet bis `patienceMs`, solange
+ * etwas anderes zu sehen ist (im Login-Fenster bestätigt der Nutzer dort gerade), und kehrt danach zur Seite zurück.
+ * Eine geänderte Seite mit dem Menü des Extranets gilt als erreichbar: Den Fehler meldet dann die Liste.
+ */
+export async function reachesInvoices(
+  page: Page,
+  property: string,
+  patienceMs: number,
+): Promise<boolean> {
+  const onInvoices = () => new URL(page.url()).pathname === INVOICES_PATH;
+  let status = onInvoices() ? undefined : (await gotoInvoices(page, property))?.status();
+  let returned = false;
+  for (let waited = 0; ; waited += 500) {
+    if (new URL(page.url()).hostname === "account.booking.com") return false;
+    const { kind } = await readInvoicesPage(page, property, status);
+    if (kind === "data" || kind === "denied" || kind === "blocked") return true;
+    const menu = kind === "unknown" && (await page.locator(PROPERTY_LINKS).count()) > 0;
+    if (menu && !onInvoices() && !returned) {
+      returned = true;
+      status = (await gotoInvoices(page, property))?.status();
+      continue;
+    }
+    if (menu && waited >= Math.min(3_000, patienceMs)) return true;
+    if (waited >= patienceMs) return false;
+    await page.waitForTimeout(500);
+  }
+}
+
 /**
  * Öffnet die Rechnungen einer Unterkunft. `null`: Dieser Zugang darf deren Finanzen nicht sehen. Alles andere ohne
  * Rechnungsdaten ist ein Fehler (Anmeldung, zweite Bestätigung, geänderte Seite), nie eine leere Liste.
  */
-async function openInvoices(
-  page: Page,
-  property: string,
-  { waitMs = 5_000 }: { waitMs?: number } = {},
-): Promise<BookingInvoice[] | null> {
-  const { ses, lang } = session(page);
-  const response = await page.goto(extranetUrl(INVOICES_PATH, { hotel_id: property, lang, ses }), {
-    waitUntil: "domcontentloaded",
-  });
-  if (!isExtranet(page.url())) throw new Error(SIGN_IN_AGAIN);
-  // Lädt die Seite gerade neu (Umleitung per Skript), gibt es noch nichts zu lesen
-  const data = () => page.evaluate(readStore, { selector: STORE, property }).catch(() => null);
-  let found = await data();
-  for (let waited = 0; !found && waited < waitMs; waited += 500) {
-    if (response?.status() === 403) break;
+async function openInvoices(page: Page, property: string): Promise<BookingInvoice[] | null> {
+  const status = (await gotoInvoices(page, property))?.status();
+  let state = await readInvoicesPage(page, property, status);
+  for (let waited = 0; state.kind === "unknown" && waited < 5_000; waited += 500) {
     await page.waitForTimeout(500);
-    if (!isExtranet(page.url())) throw new Error(SIGN_IN_AGAIN);
-    found = await data();
+    state = await readInvoicesPage(page, property, status);
   }
-  if (found && found.invoices.length > 0) return found.invoices;
-  if ((await page.locator(CHALLENGE_FIELDS).count()) > 0 && !found) throw new Error(SIGN_IN_AGAIN);
-  // innerText, nicht textContent: Sonst zählten auch die Texte im JSON der Seite
-  // biome-ignore lint/performance/useDomNodeTextContent: nur der sichtbare Text zählt
-  const text = await page.locator("body").innerText();
-  // Sperrseite eines Netzwerkdienstes, kein Rechteproblem
-  if (/Reference\s+#|errors\.edgesuite\.net|Ray ID/i.test(text)) {
-    throw new Error("Booking.com blocked the page; try again later");
+  switch (state.kind) {
+    case "signed-out":
+    case "challenge":
+      throw new Error(SIGN_IN_AGAIN);
+    case "blocked":
+      throw new Error("Booking.com blocked the page; try again later");
+    case "denied":
+      return null;
+    case "unknown":
+      throw new Error(
+        "No invoice data on the Finance page (missing permission, a confirmation request or a changed page)",
+      );
+    default:
+      if (state.invoices.length === 0 && state.redirected) {
+        throw new Error("Booking.com keeps the invoices of this property on another page");
+      }
+      return state.invoices;
   }
-  if (response?.status() === 403 || NO_ACCESS.test(text)) return null;
-  if (found?.redirected) {
-    throw new Error("Booking.com keeps the invoices of this property on another page");
-  }
-  if (found) return found.invoices;
-  throw new Error(
-    "No invoice data on the Finance page (missing permission, a confirmation request or a changed page)",
-  );
 }
 
 /** Eintrag aus `partnerInvoices` → Rechnung für Abgeholt; fehlt etwas, ist das ein Fehler, kein Auslassen */
 function toInvoiceRef(invoice: BookingInvoice, property: string, several: boolean): InvoiceRef {
   const { invoiceName: name, invoiceDate: date, hotelId, invoiceAmount, currencyCode } = invoice;
-  if (!/^[A-Za-z0-9_-]+$/.test(name ?? "") || !date || !hotelId) {
+  if (!/^[A-Za-z0-9_-]+$/.test(name ?? "") || !/^\d{4}-\d{2}-\d{2}$/.test(date ?? "") || !hotelId) {
     throw new Error("An invoice has no number, date or property: Booking.com changed its data");
   }
   const month = (invoice.dateUntil || date).slice(0, 7);
@@ -249,56 +311,56 @@ function toInvoiceRef(invoice: BookingInvoice, property: string, several: boolea
 }
 
 /**
- * Alle Rechnungen ab `since` über alle Unterkünfte. Fehlt nur bei einzelnen das Finanzrecht, steht für jede ein
- * Platzhalter in der Liste, dessen „Download“ scheitert: So kommen die übrigen an, und der Abruf meldet trotzdem
- * einen Fehler (der Vertrag kennt keinen Teilerfolg). Fehlt es überall, scheitert gleich die Liste.
+ * Alle Rechnungen ab `since` über alle Unterkünfte. Fehlt bei einer das Finanzrecht, scheitert die Liste: Der Vertrag
+ * kennt keinen Teilerfolg, und ein Erfolg ohne diese Unterkunft sähe vollständig aus.
  */
 async function listAll(
   ctx: Pick<BrowserContextForRecipe, "page" | "log">,
   since: string,
 ): Promise<InvoiceRef[]> {
-  session(ctx.page); // vor dem ersten Seitenwechsel merken
+  // Von der Startseite aus: Nur sie sagt, welche Unterkünfte der Zugang hat
+  await ctx.page.goto(`${ORIGIN}/`);
+  if (!(await waitForExtranet(ctx.page))) throw new Error(SIGN_IN_AGAIN);
+  sessionKey(ctx.page); // vor dem nächsten Seitenwechsel merken
   const properties = await findProperties(ctx.page);
   const several = properties.length > 1;
   const invoices = new Map<string, InvoiceRef>();
-  const denied: string[] = [];
+  let denied = 0;
   for (const property of properties) {
     const entries = await openInvoices(ctx.page, property);
-    if (!entries) {
-      denied.push(property);
-      continue;
-    }
-    for (const entry of entries) {
+    if (!entries) denied++;
+    for (const entry of entries ?? []) {
       const invoice = toInvoiceRef(entry, property, several);
       if (invoice.date >= since) invoices.set(invoice.id, invoice);
     }
   }
-  if (denied.length === properties.length) throw new Error(NO_FINANCE);
-  ctx.log(`${invoices.size} invoices from ${properties.length - denied.length} properties`);
-  const today = new Date().toISOString().slice(0, 10);
-  const placeholders = denied.map((property) => ({
-    id: `no-finance-access-${property}`,
-    date: today > since ? today : since,
-    title: `No access to Finance (property ${property})`,
-    data: { property } satisfies BookingData,
-  }));
-  return [...invoices.values(), ...placeholders];
+  if (denied > 0) throw new Error(noFinance(denied, properties.length));
+  ctx.log(`${invoices.size} invoices from ${properties.length} properties`);
+  return [...invoices.values()];
 }
+
+/** Tabs, deren Anmeldung beim Herunterladen abgelaufen ist: Weitere Versuche wären sinnlos */
+const expired = new WeakSet<Page>();
 
 async function downloadPdf(
   ctx: Pick<BrowserContextForRecipe, "page" | "fetchFile">,
   { property, name }: BookingData,
 ) {
-  if (!name) throw new Error(NO_FINANCE);
-  const { ses, lang } = session(ctx.page);
-  const url = extranetUrl(DOCUMENT_PATH, { ses, hotel_id: property, lang, invoice_name: name });
+  if (expired.has(ctx.page)) throw new Error(SIGN_IN_AGAIN);
+  // `lang` ändert die Sprache der PDF nicht
+  const params = { ses: sessionKey(ctx.page), hotel_id: property, lang: "en", invoice_name: name };
+  const url = extranetUrl(DOCUMENT_PATH, params);
   const file = await ctx.fetchFile(url);
   const isPdf = new TextDecoder().decode(file.bytes.subarray(0, 5)) === "%PDF-";
   if (file.status === 200 && isPdf) {
     return { bytes: file.bytes, filename: `booking-${name}.pdf` };
   }
   // Warum? Die Rechnungsseite sagt, ob die Anmeldung oder das Recht fehlt
-  if (!(await openInvoices(ctx.page, property))) throw new Error(NO_FINANCE);
+  const entries = await openInvoices(ctx.page, property).catch((error) => {
+    if (errorMessage(error) === SIGN_IN_AGAIN) expired.add(ctx.page);
+    throw error;
+  });
+  if (!entries) throw new Error(noFinance(1, 1));
   throw new Error(`Booking.com did not return a PDF (status ${file.status})`);
 }
 
@@ -314,7 +376,13 @@ export default defineBrowserRecipe({
       // Beim Abruf ist der Tab leer. Im Login-Fenster steht er schon irgendwo: dann nur zusehen, nicht wegnavigieren
       const fresh = page.url() === "about:blank";
       if (fresh) await page.goto(`${ORIGIN}/`);
-      return waitForExtranet(page, { codeWaitMs: fresh ? 30_000 : 5 * 60_000 });
+      if (!(await waitForExtranet(page, { codeWaitMs: fresh ? 30_000 : 5 * 60_000 }))) return false;
+      const url = new URL(page.url());
+      const property = isGroupPage(url.href)
+        ? (await propertyIds(page))[0]
+        : url.searchParams.get("hotel_id");
+      if (!property) return true; // Den Fehler meldet die Liste
+      return reachesInvoices(page, property, fresh ? 10_000 : 5 * 60_000);
     });
   },
 
