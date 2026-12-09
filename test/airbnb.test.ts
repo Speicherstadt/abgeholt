@@ -3,7 +3,7 @@
  * Seite mit demselben Aufbau. Alle Werte sind erfunden.
  */
 import { type Browser, type BrowserContext, chromium } from "playwright";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import recipe, { loadInvoices, parseCsv, toInvoiceRef } from "../recipes/global/airbnb/recipe.ts";
 import { baseContext, browserContext } from "../src/recipe/execute.ts";
 
@@ -218,19 +218,26 @@ describe("Rezept airbnb: Liste", () => {
     await expect(loadInvoices(ctx, "2026-05-01", 3000)).rejects.toThrow("issue date");
   });
 
-  /** Heute plus `days` als JJJJ-MM-TT in Ortszeit */
-  const inDays = (days: number) =>
-    new Intl.DateTimeFormat("en-CA").format(Date.now() + days * 86_400_000);
+  describe("mit fester Uhr: heute ist der 15.06.2026, mittags", () => {
+    // Nur `Date` im Testprozess, in dem das Rezept läuft; Zeitgeber und Chromium bleiben echt
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date(2026, 5, 15, 12));
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
 
-  it("nimmt ein Datum von morgen noch an", async () => {
-    const { ctx } = await portal({ ...oneInvoice, issued: { aaa111: inDays(1) } });
-    const [invoice] = await loadInvoices(ctx, "2026-05-01", 3000);
-    expect(invoice?.date).toBe(inDays(1));
-  });
+    it("nimmt ein Datum von morgen noch an", async () => {
+      const { ctx } = await portal({ ...oneInvoice, issued: { aaa111: "2026-06-16" } });
+      const [invoice] = await loadInvoices(ctx, "2026-05-01", 3000);
+      expect(invoice?.date).toBe("2026-06-16");
+    });
 
-  it("meldet einen Fehler bei einem Datum von übermorgen", async () => {
-    const { ctx } = await portal({ ...oneInvoice, issued: { aaa111: inDays(2) } });
-    await expect(loadInvoices(ctx, "2026-05-01", 3000)).rejects.toThrow("issue date");
+    it("meldet einen Fehler bei einem Datum von übermorgen", async () => {
+      const { ctx } = await portal({ ...oneInvoice, issued: { aaa111: "2026-06-17" } });
+      await expect(loadInvoices(ctx, "2026-05-01", 3000)).rejects.toThrow("issue date");
+    });
   });
 
   it("öffnet Rechnungen, deren Buchung höchstens 31 Tage vor dem Zeitraum liegt", async () => {

@@ -247,7 +247,10 @@ async function readIssueDate(page: Page, url: string, number: string, booked: st
   });
   const [issued] = dates;
   // Ein Tag Spielraum: Airbnb kann in einer Zeitzone datieren, in der schon der nächste Tag ist
-  const tomorrow = new Intl.DateTimeFormat("en-CA").format(Date.now() + 86_400_000);
+  // Nach Kalender gerechnet: An Tagen mit Zeitumstellung sind 24 Stunden nicht ein Tag
+  const next = new Date();
+  next.setDate(next.getDate() + 1);
+  const tomorrow = new Intl.DateTimeFormat("en-CA").format(next);
   if (dates.length !== 1 || !issued || issued < booked || issued > tomorrow) {
     throw new Error("The invoice page has an unexpected layout (issue date)");
   }
