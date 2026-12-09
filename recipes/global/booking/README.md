@@ -4,9 +4,9 @@ Fetches the commission invoices Booking.com issues to your property, as PDF from
 Invoices**, tab **Payments to Booking.com**); not yet the payout statements and payouts.
 
 - **Sign-in:** in the login window, including the second factor. Automatic login is not built in. Booking.com asks
-  for confirmation again from time to time, possibly only for Finance; the window waits until the invoices are
-  reachable, at most as long as the login window stays open. If it happens in the middle of a fetch, the fetch
-  fails: sign in again; the next fetch picks up what is missing.
+  for confirmation again from time to time, possibly only for Finance; the window waits for the invoices to become
+  reachable, up to five minutes per check, then returns to the sign-in page and checks again. If it happens in the
+  middle of a fetch, the fetch fails: sign in again; the next fetch picks up what is missing.
 - **Permission:** the login needs access to **Finance** for the property. Without it the fetch fails with a message
   instead of reporting “no invoices”.
 - **Several properties:** the recipe fetches the invoices of every property linked on the group homepage. If the
