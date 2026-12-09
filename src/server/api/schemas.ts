@@ -147,7 +147,9 @@ const Delivery = z.object({
   lastErrorDetail: z
     .string()
     .nullable()
-    .describe("Einzelheiten zum Fehler, etwa die rohe Antwort des Ziels; null, wenn es keine gibt"),
+    .describe(
+      "Kann Einzelheiten zum Fehler enthalten, etwa die rohe Antwort des Ziels; sonst null",
+    ),
 });
 
 export const Invoice = z

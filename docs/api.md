@@ -25,10 +25,10 @@ the complete description as OpenAPI 3.1 under `/api/v1/openapi.json`.
   paths (`not_found`), `invalid_json`, `internal_error`, `unauthorized` and `forbidden`. The codes are listed in
   `src/server/service/error-codes.ts`.
 - **Stored errors** carry the same parts. A delivery has its German `lastError` and next to it `lastErrorCode`,
-  `lastErrorParams` (such as the HTTP `status`) and `lastErrorDetail`, details of the error such as the raw answer of
-  the destination, or `null` if there are none; deliveries that failed before these fields existed have `null` there.
-  The state of the login window at an account (`login`) has `message`, `messageCode`, `params` and `detail`, the raw
-  message of an unexpected error.
+  `lastErrorParams` (such as the HTTP `status`) and `lastErrorDetail`, which can hold details of the error such as the
+  raw answer of the destination, otherwise `null`; deliveries that failed before these fields existed have `null`
+  there. The state of the login window at an account (`login`) has `message`, `messageCode`, `params` and `detail`,
+  the raw message of an unexpected error.
 
 | Endpoint | |
 |---|---|
