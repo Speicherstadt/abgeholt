@@ -19,8 +19,9 @@ PDF. A credit note (Airbnb books it with a negative amount) is saved as a docume
 - **An entry without a link** to its invoice in the export, an export of a different layout, or a document that
   turns up in two monthly exports makes the fetch fail with a message, so nothing is left out unnoticed.
 - **Read only:** in the download dialog the recipe only chooses reference date, file type and month.
-- **Fails rather than finds nothing:** for a host who has no completed month yet, and for an account without
-  Airbnb's tax documents page for hosts, the fetch fails with a message.
+- **Fails rather than finds nothing:** for a host who has no completed month yet, the fetch fails with a message.
+  An account without Airbnb's tax documents page for hosts can't be used: the sign-in check fails with “The tax
+  documents page did not load”, so the fetch asks you to sign in.
 - **Not covered:** documents you get as a co-host, payout and earnings reports, and your own trips as a guest.
 
 Last checked: 2026-12-09
