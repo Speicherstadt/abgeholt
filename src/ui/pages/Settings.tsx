@@ -343,16 +343,6 @@ const MailboxForm = (props: {
 
   return (
     <form class="flex flex-col gap-4" onSubmit={submit}>
-      {/* „Verbindung gilt nicht mehr“ sagt der Alarm darunter; kein zweiter roter Kasten, andere Fehler bleiben */}
-      <ErrorMessage
-        text={
-          save.error() ??
-          (test.code() === "microsoft_reconnect" && props.saved?.microsoft?.needsReconnect
-            ? null
-            : test.error())
-        }
-      />
-      <StatusMessage text={notice()} />
       <Show when={!props.saved}>
         <p class="text-muted-foreground">{m.mailbox_none()}</p>
       </Show>
@@ -378,6 +368,16 @@ const MailboxForm = (props: {
           props.onChanged();
         }}
       />
+      {/* „Verbindung gilt nicht mehr“ sagt der Alarm darüber; kein zweiter roter Kasten, andere Fehler bleiben */}
+      <ErrorMessage
+        text={
+          save.error() ??
+          (test.code() === "microsoft_reconnect" && props.saved?.microsoft?.needsReconnect
+            ? null
+            : test.error())
+        }
+      />
+      <StatusMessage text={notice()} />
       {/* Bei Microsoft gibt es erst nach dem Verbinden etwas zu speichern oder zu testen */}
       <Show when={!microsoft() || props.saved?.microsoft}>
         <MailboxActions
