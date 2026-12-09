@@ -147,7 +147,9 @@ const Delivery = z.object({
   lastErrorDetail: z
     .string()
     .nullable()
-    .describe("Rohe Antwort des Ziels oder die Fehlermeldung, wenn keine Antwort kam"),
+    .describe(
+      "Rohe Antwort des Ziels oder, wenn es nicht erreichbar war oder die Zustellung sich nicht vorbereiten ließ, die Fehlermeldung",
+    ),
 });
 
 export const Invoice = z

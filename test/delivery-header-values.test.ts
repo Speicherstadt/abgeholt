@@ -138,6 +138,11 @@ describe("Header-Werte gegen einen echten HTTP-Server", () => {
     expect(received[0]?.headers["x-title"]).toBe("A B C D E F\tG");
   });
 
+  it("lässt auch Tabs am Rand fallen, damit der Wert beim Empfänger nicht mit Leerraum beginnt oder endet", async () => {
+    await attemptDelivery(target(server.url.origin), file, values("\tA\tB\t "));
+    expect(received[0]?.headers["x-title"]).toBe("A\tB");
+  });
+
   it("schickt ein einzelnes Surrogat als Ersatzzeichen U+FFFD in UTF-8, damit auch so ein Titel die Zustellung nicht anhält", async () => {
     const result = await attemptDelivery(target(server.url.origin), file, values("A\ud800B"), {});
     expect(result.outcome).toBe("sent");
