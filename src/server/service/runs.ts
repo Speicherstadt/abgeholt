@@ -377,5 +377,6 @@ export async function idle(c: Ctx) {
   const { running, logins } = c.state;
   await Promise.all(running.values());
   await Promise.all([...logins.values()].map((l) => l.done));
-  await c.state.delivering;
+  // Auch auf Durchläufe, die während des Wartens angehängt werden (#120)
+  while (c.state.delivering) await c.state.delivering.catch(() => {});
 }
