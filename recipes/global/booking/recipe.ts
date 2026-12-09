@@ -198,7 +198,7 @@ function readStore({ selector, property }: { selector: string; property: string 
       redirected ||= Boolean(value.extraInfo?.redirectUrl);
       for (const ref of value.invoices) {
         const i = (apollo[ref.__ref] ?? {}) as BookingInvoice;
-        found.set(i.invoiceName ?? `#${found.size}`, {
+        found.set(i.invoiceName ? `${i.hotelId}-${i.invoiceName}` : `#${found.size}`, {
           invoiceName: i.invoiceName,
           invoiceDate: i.invoiceDate,
           dateUntil: i.dateUntil,

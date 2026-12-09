@@ -318,6 +318,28 @@ describe("Rezept booking: nichts still auslassen", () => {
     await context.close();
   });
 
+  it("ignoriert Abfragen einer anderen Unterkunft auf derselben Seite, auch mit gleicher Rechnungsnummer", async () => {
+    const foreign = { ...good, hotelId: 999 };
+    const query = (debtor: number) => `partnerInvoices({"input":{"debtorId":${debtor}}})`;
+    const apollo = {
+      "FinanceInvoice:1": good,
+      "FinanceInvoice:2": foreign,
+      "FinanceInvoice:3": { ...foreign, invoiceName: "1000-9000000009" },
+      ROOT_QUERY: {
+        [query(111)]: { invoices: [{ __ref: "FinanceInvoice:1" }] },
+        [query(999)]: { invoices: [{ __ref: "FinanceInvoice:2" }, { __ref: "FinanceInvoice:3" }] },
+      },
+    };
+    const store = `<script type="application/json" data-capla-store-data="apollo-vuex">${JSON.stringify({ apollo })}</script>`;
+    const { invoices, context } = await list({
+      invoices: {
+        "111": `<!doctype html><a href="${EXTRANET}/home.html?hotel_id=111">Home</a>${store}`,
+      },
+    });
+    expect(invoices.map((i) => i.id)).toEqual(["111-1000-9000000001"]);
+    await context.close();
+  });
+
   it("nennt eine unlesbare Art nicht im Text", async () => {
     const odd = { ...good, invoiceName: "1000-9000000002", invoiceType: "credit\nnote\u0007 <b>" };
     await expect(list({ invoices: page(good, odd) })).rejects.toThrow(
