@@ -8,6 +8,7 @@ import { type Accessor, For, Show } from "solid-js";
 import type { Account, Recipe, Webhook } from "../api.ts";
 import { formatDateTime } from "../api.ts";
 import { Button } from "../components/button.tsx";
+import { cn } from "../components/cn.ts";
 import { Icon } from "../components/icon.tsx";
 import { m } from "../paraglide/messages.js";
 import { LoginState, RunSummary } from "./AccountDialogs.tsx";
@@ -74,8 +75,19 @@ const AccountRow = (props: {
       tabindex={-1}
       class="group grid gap-x-6 gap-y-2 px-4 py-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground md:col-span-full md:grid-cols-subgrid md:items-center"
     >
-      {/* Die stehende Spalte deckt den linken Fokusrahmen der Zeile zu und zeichnet ihn darum selbst nach */}
-      <div class="flex min-w-0 flex-col md:sticky md:start-0 md:z-[1] md:-ms-4 md:self-stretch md:justify-center md:bg-background md:ps-4 md:group-focus-visible:shadow-[inset_2px_0_0_var(--color-foreground)]">
+      {/*
+        Die stehende Spalte reicht über die volle Höhe der Zeile (auch beim seitlichen Scrollen scheint nichts durch)
+        und deckt dort den Fokusrahmen der Zeile zu; sie zeichnet ihn darum selbst nach. Steht die Frage darunter,
+        endet sie über deren Fläche, und der untere Rand der Zeile liegt frei
+      */}
+      <div
+        class={cn(
+          "flex min-w-0 flex-col md:sticky md:start-0 md:z-[1] md:-ms-4 md:-mt-3 md:self-stretch md:justify-center md:bg-background md:ps-4 md:pt-3",
+          a().heldInvoices
+            ? "md:-mb-2 md:pb-2 md:group-focus-visible:shadow-[inset_2px_0_0_var(--color-foreground),inset_0_2px_0_var(--color-foreground)]"
+            : "md:-mb-3 md:pb-3 md:group-focus-visible:shadow-[inset_2px_0_0_var(--color-foreground),inset_0_2px_0_var(--color-foreground),inset_0_-2px_0_var(--color-foreground)]",
+        )}
+      >
         <span class="truncate font-medium">{a().name}</span>
         <span class="truncate text-meta text-muted-foreground">
           {props.recipe?.name ?? a().recipeId} ·{" "}
