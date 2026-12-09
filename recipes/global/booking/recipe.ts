@@ -17,6 +17,7 @@ const DOCUMENT_PATH = "/fresa/extranet/finance/invoices/get_document";
 const GROUP_PATH = "/hotel/hoteladmin/groups/";
 const PROPERTY_LINKS = "a[href*='hotel_id=']";
 const STORE = "script[data-capla-store-data]";
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 /** Felder für Passwort oder Code: Anmelde- oder Bestätigungsseite */
 const CHALLENGE_FIELDS =
   "input[type='password'], input[autocomplete='one-time-code'], input[name*='code' i], input[inputmode='numeric']";
@@ -266,7 +267,7 @@ function toInvoiceRef(invoice: BookingInvoice, property: string, several: boolea
   const { invoiceName: name, invoiceDate: date, hotelId, invoiceAmount: amount } = invoice;
   const valid =
     /^[A-Za-z0-9_-]+$/.test(name ?? "") &&
-    /^\d{4}-\d{2}-\d{2}$/.test(date ?? "") &&
+    ISO_DATE.test(date ?? "") &&
     hotelId &&
     typeof amount === "number" &&
     invoice.currencyCode;
@@ -307,8 +308,10 @@ async function listAll(page: Page, log: (line: string) => void, since: string) {
     const entries = await openInvoices(page, property);
     if (!entries) denied++;
     for (const entry of entries ?? []) {
+      // Vor `since` zählt nichts, auch keine Gutschrift; ohne lesbares Datum entscheidet toInvoiceRef
+      if (ISO_DATE.test(entry.invoiceDate ?? "") && entry.invoiceDate < since) continue;
       const invoice = toInvoiceRef(entry, property, several);
-      if (invoice.date >= since) invoices.set(invoice.id, invoice);
+      invoices.set(invoice.id, invoice);
     }
   }
   if (denied > 0) throw new Error(noFinance(denied, properties.length));
