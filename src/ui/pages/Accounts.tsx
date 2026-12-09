@@ -33,7 +33,12 @@ export const Accounts = () => {
   const recipes = createMemo(() => api.recipes());
   const accounts = createMemo(() => api.accounts());
   const targets = createMemo(() => api.webhooks().then((r) => r.data));
-  const selection = createTargetSelection(() => refresh(targets));
+  // Ein Haken an einem Ziel kann die Frage nach dem ersten Abruf (#84) erscheinen oder verschwinden lassen
+  const selection = createTargetSelection(() => {
+    refresh(targets);
+    refresh(accounts);
+    void refreshOverview();
+  });
   const pending = takePendingRecipe();
   const [form, setForm] = createSignal<{
     account: Account | null;
