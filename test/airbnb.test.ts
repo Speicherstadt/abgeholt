@@ -42,6 +42,8 @@ interface FakePortal {
   /** CSV je Monat der Auswahl, neuester zuerst */
   months?: string[];
   signedIn?: boolean;
+  /** Angemeldet, aber ohne Steuerdokumente für Gastgeber: Die Seite zeigt keinen Reiter */
+  noTaxDocuments?: boolean;
   /** Land, auf dessen Adresse airbnb.com angemeldet weiterleitet */
   domain?: string;
   /** Weitere Knöpfe neben „Rechnungen“ */
@@ -127,6 +129,7 @@ async function openPortal(portal: FakePortal) {
     if (url.pathname.startsWith("/invoice/")) {
       return html(invoicePage(url.pathname.slice("/invoice/".length), portal));
     }
+    if (portal.noTaxDocuments) return html("<main><h1>Nothing to see here</h1></main>");
     return html(documentsPage(portal));
   });
   const page = await context.newPage();
@@ -323,6 +326,18 @@ describe("Rezept airbnb: abgelaufene Sitzung", () => {
   it("scheitert beim Lesen, statt „keine Rechnungen“ zu melden", async () => {
     const { ctx } = await portal({ signedIn: false });
     await expect(loadInvoices(ctx, "2020-01-01", 900)).rejects.toThrow("Session expired");
+  });
+
+  it("ist angemeldet, auch wenn das Konto keine Steuerdokumente hat", async () => {
+    const { ctx } = await portal({ noTaxDocuments: true });
+    expect(await recipe.isLoggedIn(ctx)).toBe(true);
+  }, 20_000);
+
+  it("meldet beim Lesen verständlich, dass das Konto keine Steuerdokumente hat", async () => {
+    const { ctx } = await portal({ noTaxDocuments: true });
+    await expect(loadInvoices(ctx, "2020-01-01", 900)).rejects.toThrow(
+      /no tax documents for hosts/,
+    );
   });
 
   it("druckt nie die Anmeldeseite", async () => {
