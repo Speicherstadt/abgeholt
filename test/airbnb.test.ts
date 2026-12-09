@@ -392,6 +392,16 @@ describe("Rezept airbnb: Vorzeichen und Monate", () => {
     await expect(loadInvoices(ctx, "2020-01-01", 3000)).rejects.toThrow("document type");
   });
 
+  it("meldet einen Fehler, wenn Gutschriften positiv geführt werden, auch über zwei Monate", async () => {
+    // Rechnung in Monat 1, Gutschrift in Monat 2: Die Zuordnung gilt für alle Exporte zusammen, nicht je Monat
+    const months = [
+      csv(row({ key: "aaa111", type: "Invoice" })),
+      csv(row({ key: "bbb222", type: "Credit note", gross: "12.30", date: "2026-04-02" })),
+    ];
+    const { ctx } = await portal({ months });
+    await expect(loadInvoices(ctx, "2020-01-01", 3000)).rejects.toThrow("document type");
+  });
+
   it("meldet einen Fehler, wenn ein Monat zweimal exportiert wird", async () => {
     // Etwa wenn ein Klick auf einen Monat verschluckt wird: Ein Dokument gehört zu genau einem Buchungsmonat
     const month = csv(row({ key: "aaa111" }));
