@@ -336,7 +336,7 @@ describe("Rezept airbnb: abgelaufene Sitzung", () => {
   it("ist angemeldet, auch wenn das Konto keine Steuerdokumente hat", async () => {
     const { ctx } = await portal({ noTaxDocuments: true });
     expect(await recipe.isLoggedIn(ctx)).toBe(true);
-  }, 20_000);
+  }, 45_000);
 
   it("meldet beim Lesen verständlich, dass das Konto keine Steuerdokumente hat", async () => {
     const { ctx } = await portal({ noTaxDocuments: true });
