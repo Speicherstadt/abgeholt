@@ -12,6 +12,7 @@ import { type Db, openDb } from "../src/server/db/index.ts";
 import { invoices, webhooks } from "../src/server/db/schema.ts";
 import { type Cipher, loadCipher } from "../src/server/secrets.ts";
 import { createService, type Service } from "../src/server/service.ts";
+import type { OutgoingMail } from "../src/server/smtp.ts";
 import { storedErrorText } from "../src/ui/errors.ts";
 import { testDir } from "./helpers.ts";
 
@@ -40,6 +41,8 @@ let cleanup: () => Promise<void>;
 let clock: Date;
 let answer: () => number;
 let calls: string[];
+/** Betreffe der Mails, die beim Mailserver ankamen */
+let mails: string[];
 let service: Service;
 /** Header-Chiffrat, dessen Entschlüsseln scheitert */
 let broken: string | null;
@@ -51,6 +54,7 @@ beforeEach(async () => {
   clock = new Date("2026-12-01T10:00:00Z");
   answer = () => 500;
   calls = [];
+  mails = [];
   broken = null;
   db = openDb(`${dir}/abgeholt.db`);
   const real = await loadCipher(dir);
@@ -71,7 +75,12 @@ beforeEach(async () => {
       calls.push(String(url));
       return new Response("{}", { status: answer() });
     }) as unknown as typeof fetch,
-  });
+    // Der Mailserver antwortet wie die Webhook-Ziele: erst vorübergehend nicht, dann ja
+    sendMail: async (_settings: unknown, mail: OutgoingMail) => {
+      mails.push(mail.subject);
+      return answer() < 300 ? { ok: true } : { ok: false, code: 451, error: "451 Try again later" };
+    },
+  } as Parameters<typeof createService>[0]);
 });
 
 afterEach(async () => {
@@ -81,7 +90,7 @@ afterEach(async () => {
 });
 
 /** Zwei Ziele, beide Rechnungen warten nach einem 500 auf die Wiederholung; danach antworten die Ziele mit 201 */
-async function pendingDeliveries() {
+async function pendingDeliveries(pending = 4) {
   const first = await service.createWebhook({
     name: "Eins",
     url: "https://eins.example/upload?r={{invoice_id}}",
@@ -97,7 +106,7 @@ async function pendingDeliveries() {
   });
   await service.startRun(account.id, { since: "2026-01-01" });
   await service.idle();
-  expect(service.listDeliveries({ status: "pending" })).toHaveLength(4);
+  expect(service.listDeliveries({ status: "pending" })).toHaveLength(pending);
   answer = () => 201;
   calls = [];
   clock = new Date("2026-12-02T10:00:00Z");
@@ -182,5 +191,37 @@ describe("Vorbereitung einer Zustellung scheitert", () => {
     expect(storedErrorText(stored, "en")).toBe(
       "The delivery could not be prepared: Entschlüsseln gescheitert",
     );
+  });
+
+  it("eine fehlende Rechnungsdatei lässt auch eine Zustellung per E-Mail sofort scheitern, damit sie die anderen Ziele nicht aufhält", async () => {
+    await service.saveSmtpSettings({
+      source: "own",
+      host: "127.0.0.1",
+      port: 2525,
+      user: "abgeholt-test@example.invalid",
+      password: "Pw-beispiel",
+    });
+    const mail = await service.createWebhook({
+      kind: "email",
+      name: "Mail",
+      to: "belege@example.invalid",
+      subject: "Rechnung {{invoice_id}}",
+    });
+    // Zwei Rechnungen an drei Ziele
+    const { first } = await pendingDeliveries(6);
+    mails = [];
+    const row = db.select().from(invoices).where(eq(invoices.invoiceId, "r-2")).get()!;
+    await rename(join(dir, row.path), join(dir, `${row.path}.weg`));
+
+    await expect(service.processDueDeliveries()).resolves.toBeUndefined();
+    expect(statusOf(mail.id)).toEqual([
+      ["r-1", "sent", 2, null],
+      ["r-2", "failed", 2, "delivery_preparation_failed"],
+    ]);
+    expect(mails).toEqual(["Rechnung r-1"]);
+    expect(statusOf(first.id)).toEqual([
+      ["r-1", "sent", 2, null],
+      ["r-2", "failed", 2, "delivery_preparation_failed"],
+    ]);
   });
 });

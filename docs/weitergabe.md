@@ -167,9 +167,10 @@ around the name are allowed: `{{ recipe }}` is replaced, `{{ Recipe }}` is rejec
 `{{Empfänger}}` or `{{$json.id}}`, is not a placeholder and stays as it is. A destination saved earlier with a
 misspelled placeholder keeps sending it literally until you change that value.
 
-In a header, line breaks and other control characters become a space once the placeholders are filled in, because a
-header cannot carry them. A header value with characters beyond Latin-1, such as `€` or an emoji, is sent entirely as
-UTF-8, so a destination that reads UTF-8 sees the original text; any other value is sent as Latin-1.
+In a header, line breaks and other control characters except tabs become a space once the placeholders are filled in,
+because a header cannot carry them; spaces at the start and end of the value are dropped. A header value with
+characters beyond Latin-1, such as `€` or an emoji, is sent entirely as UTF-8, so a destination that reads UTF-8 sees
+the original text; any other value is sent as Latin-1.
 
 ## Retries { #wiederholung }
 
@@ -179,11 +180,14 @@ UTF-8, so a destination that reads UTF-8 sees the original text; any other value
 | 409 | delivered: the destination already has the file (this is how Belegt and Haben report the same file) |
 | 5xx, 408, 425, 429, no connection | new attempt after 1 min, 5 min, 30 min, 2 h, 6 h, 24 h; then failed |
 | other 4xx (for example 401: token expired) | failed, with no further attempt |
-| not prepared: invoice file missing, headers not decryptable, URL or request cannot be built | failed, with no further attempt; the other deliveries go on |
 
 For e-mail destinations the SMTP response decides (RFC 5321): `250` is delivered, a temporary error (`4xx`, no
 connection, no account for sending yet) is retried on the same schedule, a permanent one (`5xx`, for example `550`
 unknown recipient or `535` wrong password) fails right away. The response shows only the code and the server's text.
+
+If a delivery cannot be prepared, for either kind of destination, it fails right away with no further attempt and the
+other deliveries go on: for example when the invoice file is missing, the headers cannot be decrypted or the URL or
+request cannot be built.
 
 Under **Deliveries** every delivery is listed with the last response; **Send now** retries a waiting or failed one
 right away.

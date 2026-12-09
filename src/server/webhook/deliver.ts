@@ -68,7 +68,10 @@ function headerValue(value: string): string {
     if (code > 0xff) latin1 = false;
   }
   if (latin1) return carriable;
-  return String.fromCharCode(...new TextEncoder().encode(carriable));
+  // Ohne Spread: String.fromCharCode(...bytes) wirft bei sehr langen Werten (zu viele Argumente)
+  let utf8 = "";
+  for (const byte of new TextEncoder().encode(carriable)) utf8 += String.fromCharCode(byte);
+  return utf8;
 }
 
 /** Adresse, Header und Formular einer Zustellung; wirft, wenn sich daraus keine Anfrage bauen lässt */
