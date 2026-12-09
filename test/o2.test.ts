@@ -7,6 +7,7 @@ import {
   fileName,
   type O2Invoice,
   type O2InvoiceInfo,
+  sessionState,
   subscriptionsPerAccount,
   toInvoices,
 } from "../recipes/de/o2/recipe.ts";
@@ -85,10 +86,12 @@ describe("Rezept o2-de: Rechnungen", () => {
   });
 
   it("scheitert, wenn die Liste in einer Antwort fehlt", () => {
-    expect(() => toInvoices([{}], SINCE)).toThrow(/keine Liste/);
-    expect(() => toInvoices([{ invoices: null }], SINCE)).toThrow(/keine Liste/);
-    // Auch neben einer Antwort mit Rechnungen
-    expect(() => toInvoices([answer(invoice()), {}], SINCE)).toThrow(/keine Liste/);
+    expect(() => toInvoices([{}], SINCE)).toThrow(/Kundenkonto 1: keine Rechnungsliste/);
+    expect(() => toInvoices([{ invoices: null }], SINCE)).toThrow(/keine Rechnungsliste/);
+    // Auch neben einer Antwort mit Rechnungen, mit dem Kundenkonto in der Meldung
+    expect(() => toInvoices([answer(invoice()), {}], SINCE)).toThrow(
+      /Kundenkonto 2: keine Rechnungsliste/,
+    );
   });
 
   it("scheitert an einer Rechnung ohne gültiges Datum", () => {
@@ -102,6 +105,20 @@ describe("Rezept o2-de: Rechnungen", () => {
     );
     expect(() => toInvoices([answer(invoice({ date: [2026, 11, null] }))], SINCE)).toThrow(
       /kein Datum/,
+    );
+    // Kein Kalendertag, auch wenn er vor since läge
+    expect(() => toInvoices([answer(invoice({ date: [2026, 2, 30] }))], "2026-03-01")).toThrow(
+      /kein Datum/,
+    );
+    expect(() => toInvoices([answer(invoice({ date: [2026, 2, 29] }))], SINCE)).toThrow(
+      /kein Datum/,
+    );
+    expect(() => toInvoices([answer(invoice(), invoice({ date: null }))], SINCE)).toThrow(
+      /Kundenkonto 1, Rechnung 2: kein Datum/,
+    );
+    // Gegenprobe: ein Schalttag geht durch
+    expect(toInvoices([answer(invoice({ date: [2028, 2, 29] }))], SINCE)[0]?.date).toBe(
+      "2028-02-29",
     );
   });
 
@@ -147,8 +164,10 @@ describe("Rezept o2-de: Kundenkonten", () => {
     expect(subscriptionsPerAccount(startup(account(null, 333)))).toEqual(["333"]);
   });
 
-  it("lässt eine ausdrücklich leere Liste leer", () => {
+  it("lässt ausdrücklich leere Listen leer", () => {
     expect(subscriptionsPerAccount(startup())).toEqual([]);
+    // Ein Kundenkonto ohne Verträge fällt weg, die anderen bleiben
+    expect(subscriptionsPerAccount(startup(account(), account(444)))).toEqual(["444"]);
   });
 
   it("scheitert, wenn Kundenkonten oder der Vertrag eines Kundenkontos fehlen", () => {
@@ -157,9 +176,17 @@ describe("Rezept o2-de: Kundenkonten", () => {
     expect(() =>
       subscriptionsPerAccount({ customerData: { customerInfo: { accountInfos: null } } }),
     ).toThrow(/keine Kundenkonten/);
-    expect(() => subscriptionsPerAccount(startup(account(111), account()))).toThrow(
-      /Kundenkonto 2: kein Vertrag/,
-    );
+    expect(() =>
+      subscriptionsPerAccount({
+        customerData: {
+          customerInfo: { accountInfos: [account(111), { subscriptionInfos: null }] },
+        },
+      }),
+    ).toThrow(/Kundenkonto 2: kein Vertrag/);
+    expect(() =>
+      subscriptionsPerAccount({ customerData: { customerInfo: { accountInfos: [{}] } } }),
+    ).toThrow(/Kundenkonto 1: kein Vertrag/);
+    expect(() => subscriptionsPerAccount(startup(account(null)))).toThrow(/kein Vertrag/);
     expect(() => subscriptionsPerAccount(startup(account("abc")))).toThrow(/kein Vertrag/);
   });
 });
@@ -178,5 +205,27 @@ describe("Rezept o2-de: PDF", () => {
   it("nennt die Datei nach der Rechnungsnummer ohne Schrägstrich", () => {
     expect(fileName("1234567890/01")).toBe("o2-1234567890-01.pdf");
     expect(fileName("../x")).toBe("o2--x.pdf");
+  });
+});
+
+describe("Rezept o2-de: Sitzung", () => {
+  it("erkennt eine gültige Antwort", () => {
+    expect(sessionState(200)).toBe("ok");
+  });
+
+  it("erkennt die Abmeldung an 401, 403 und der Weiterleitung zum Login", () => {
+    expect(sessionState(401)).toBe("loggedOut");
+    expect(sessionState(403)).toBe("loggedOut");
+    expect(sessionState(302, "https://login.o2online.de/signin/?goto=x")).toBe("loggedOut");
+  });
+
+  it("hält Ausfälle und fremde Weiterleitungen für Fehler, nicht für eine Abmeldung", () => {
+    expect(sessionState(500)).toBe("error");
+    expect(sessionState(503)).toBe("error");
+    expect(sessionState(302)).toBe("error");
+    expect(sessionState(302, "/ecareng/fehler")).toBe("error");
+    expect(sessionState(302, "https://evil.example/login.o2online.de")).toBe("error");
+    expect(sessionState(302, "https://login.o2online.de.evil.example/")).toBe("error");
+    expect(sessionState(302, "http://[")).toBe("error");
   });
 });

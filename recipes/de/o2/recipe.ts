@@ -52,43 +52,48 @@ export interface O2InvoiceInfo {
 }
 
 /**
- * Je Kundenkonto ein Vertrag: Mein o2 liefert die Rechnungen eines Kundenkontos zu jedem seiner Verträge. Fehlt einem
- * Kundenkonto der Vertrag, ist das ein Fehler statt einer stillen Lücke.
+ * Je Kundenkonto ein Vertrag: Mein o2 liefert die Rechnungen eines Kundenkontos zu jedem seiner Verträge. Ein
+ * Kundenkonto mit ausdrücklich leerer Vertragsliste fällt weg; fehlt die Liste oder die Kennung, ist das ein Fehler
+ * statt einer stillen Lücke.
  */
 export function subscriptionsPerAccount(info: O2StartupInfo): string[] {
   const accounts = info.customerData?.customerInfo?.accountInfos;
   if (!Array.isArray(accounts)) throw new Error("Mein o2: keine Kundenkonten in der Antwort");
-  return accounts.map((account, index) => {
-    const id = account?.subscriptionInfos?.find((s) => s?.subscriptionId != null)?.subscriptionId;
+  return accounts.flatMap((account, index) => {
+    const subscriptions = account?.subscriptionInfos;
+    if (Array.isArray(subscriptions) && subscriptions.length === 0) return [];
+    const id = subscriptions?.find((s) => s?.subscriptionId != null)?.subscriptionId;
     if (id == null || !/^\d+$/.test(String(id))) {
       throw new Error(`Kundenkonto ${index + 1}: kein Vertrag`);
     }
-    return String(id);
+    return [String(id)];
   });
 }
 
-/** [2026, 11, 13] → "2026-11-13"; alles andere ist kein Datum */
+/** [2026, 11, 13] → "2026-11-13"; alles andere, auch ein 30. Februar, ist kein Datum */
 function isoDate(parts: O2Invoice["date"]): string | null {
   if (!Array.isArray(parts) || parts.length !== 3) return null;
   const [y, m, d] = parts;
   if (!Number.isInteger(y) || !Number.isInteger(m) || !Number.isInteger(d)) return null;
-  if ((y as number) < 2000 || (m as number) < 1 || (m as number) > 12) return null;
-  if ((d as number) < 1 || (d as number) > 31) return null;
-  return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+  const date = new Date(Date.UTC(y as number, (m as number) - 1, d as number));
+  if ((y as number) < 2000 || date.getUTCMonth() !== (m as number) - 1) return null;
+  if (date.getUTCDate() !== d) return null;
+  return date.toISOString().slice(0, 10);
 }
 
 /**
- * Rechnungen ab `since` aus den Antworten von `invoiceinfo`, je Rechnungsnummer einmal. Fehlen einer Rechnung im
- * Zeitraum Datum, Betrag oder das Rechnungsdokument, ist das ein Fehler statt einer stillen Lücke. Gutschriften (ein
- * negativer Betrag) bleiben negativ.
+ * Rechnungen ab `since` aus den Antworten von `invoiceinfo` (eine je Kundenkonto), je Rechnungsnummer einmal. Fehlen
+ * einer Rechnung im Zeitraum Datum, Betrag oder das Rechnungsdokument, ist das ein Fehler statt einer stillen Lücke.
+ * Eine Rechnung mit negativem Betrag (Guthaben) bleibt negativ.
  */
 export function toInvoices(answers: O2InvoiceInfo[], since: string): InvoiceRef[] {
   const invoices = new Map<string, InvoiceRef>();
-  for (const answer of answers) {
-    if (!Array.isArray(answer?.invoices)) throw new Error("Rechnungen: keine Liste in der Antwort");
+  for (const [account, answer] of answers.entries()) {
+    const where = `Kundenkonto ${account + 1}`;
+    if (!Array.isArray(answer?.invoices)) throw new Error(`${where}: keine Rechnungsliste`);
     for (const [index, invoice] of answer.invoices.entries()) {
       const date = isoDate(invoice?.date);
-      if (!date) throw new Error(`Rechnung ${index + 1}: kein Datum`);
+      if (!date) throw new Error(`${where}, Rechnung ${index + 1}: kein Datum`);
       if (date < since) continue;
       const amount = invoice.total?.amount;
       if (typeof amount !== "number" || !Number.isFinite(amount)) {
@@ -125,19 +130,43 @@ export function fileName(billNumber: string): string {
   return `o2-${billNumber.replace(/[^\w-]+/g, "-")}.pdf`;
 }
 
-/** JSON-Endpunkt von Mein o2 mit den Cookies der Sitzung; 401/403 heißt abgemeldet */
-async function getJson<T>(
+/**
+ * Was eine Antwort von Mein o2 über die Sitzung sagt: 401/403 oder eine Weiterleitung zum Login heißt abgemeldet,
+ * jede andere Weiterleitung oder jeder andere Status ist ein Fehler (Weiterleitungen folgt das Rezept nie).
+ */
+export function sessionState(status: number, location?: string): "ok" | "loggedOut" | "error" {
+  if (status === 200) return "ok";
+  if (status === 401 || status === 403) return "loggedOut";
+  if (status >= 300 && status < 400 && location) {
+    try {
+      if (new URL(location, SITE).host === LOGIN_HOST) return "loggedOut";
+    } catch {
+      // Keine gültige Adresse: ein Fehler
+    }
+  }
+  return "error";
+}
+
+const LOGGED_OUT = "Nicht bei o2 angemeldet: bitte erneut anmelden";
+
+/** Ruft eine Adresse von Mein o2 mit den Cookies der Sitzung ab, ohne Weiterleitungen */
+async function get(
   { context }: BrowserContextForRecipe,
   url: string,
+  accept: string,
   subscription?: string,
-): Promise<T> {
-  const headers: Record<string, string> = { accept: "application/json" };
+) {
+  const headers: Record<string, string> = { accept };
   if (subscription) headers["ecareng-selected-subscription"] = subscription;
   const response = await context.request.get(url, { headers, maxRedirects: 0 });
-  if (response.status() === 401 || response.status() === 403) {
-    throw new Error("Nicht bei o2 angemeldet: bitte erneut anmelden");
-  }
-  if (response.status() !== 200) throw new Error(`Mein o2: HTTP ${response.status()}`);
+  return { response, state: sessionState(response.status(), response.headers().location) };
+}
+
+/** JSON-Endpunkt von Mein o2; abgemeldet oder ein anderer Status ist ein Fehler */
+async function getJson<T>(ctx: BrowserContextForRecipe, url: string, subscription?: string) {
+  const { response, state } = await get(ctx, url, "application/json", subscription);
+  if (state === "loggedOut") throw new Error(LOGGED_OUT);
+  if (state === "error") throw new Error(`Mein o2: HTTP ${response.status()}`);
   return (await response.json()) as T;
 }
 
@@ -150,25 +179,23 @@ async function declineCookies(page: Page): Promise<void> {
     .catch(() => {});
 }
 
-/** Kurzbeschreibung der Login-Seite für Fehlermeldungen, ohne eingegebene Daten */
-async function describeLogin(page: Page): Promise<string> {
-  const labels = await page
-    .locator("label")
-    .allInnerTexts()
-    .catch(() => []);
-  const buttons = await page
-    .locator("one-button")
-    .allInnerTexts()
-    .catch(() => []);
-  const clean = (list: string[]) =>
-    list
-      .map((t) => t.trim().replace(/\s+/g, " ").slice(0, 60))
-      .filter((t) => t && !t.includes("@") && !t.includes("|"))
-      .slice(0, 6);
-  return `Felder ${JSON.stringify(clean(labels))}; Knöpfe ${JSON.stringify(clean(buttons))}`;
+/** Zugangsdaten und Code gehen nur an die Login-Seite von o2, nie an eine Seite, auf die sie umgeleitet hat */
+function assertLoginPage(page: Page): void {
+  const url = new URL(page.url());
+  if (url.protocol !== "https:" || url.host !== LOGIN_HOST) {
+    throw new Error(`Login: unerwartete Seite ${url.host}, Zugangsdaten nicht eingegeben`);
+  }
 }
 
 const onSite = (page: Page) => new URL(page.url()).host === SITE_HOST;
+const onLogin = (page: Page) => new URL(page.url()).host === LOGIN_HOST;
+const toSite = (page: Page) =>
+  page
+    .waitForURL((url) => url.host === SITE_HOST, { timeout: 30_000 })
+    .then(
+      () => true,
+      () => false,
+    );
 
 export default defineBrowserRecipe({
   id: "o2-de",
@@ -178,15 +205,17 @@ export default defineBrowserRecipe({
   hosts: [SITE_HOST, LOGIN_HOST],
 
   async isLoggedIn(ctx) {
-    await ctx.page.goto(BILLING_PAGE);
-    if (!onSite(ctx.page)) return false;
-    const response = await ctx.context.request.get(STARTUP_INFO, {
-      headers: { accept: "application/json" },
-      maxRedirects: 0,
-    });
-    if (response.status() === 401 || response.status() === 403) return false;
-    // Ein Ausfall ist ein Fehler, keine Abmeldung
-    if (response.status() !== 200) throw new Error(`Anmeldung prüfen: HTTP ${response.status()}`);
+    const page = await ctx.page.goto(BILLING_PAGE);
+    if (onLogin(ctx.page)) return false;
+    // Ein Ausfall oder eine fremde Seite ist ein Fehler, keine Abmeldung
+    if (!onSite(ctx.page) || (page && page.status() >= 400)) {
+      throw new Error(`Mein o2 nicht erreichbar: HTTP ${page?.status() ?? "?"}`);
+    }
+    const { response, state } = await get(ctx, STARTUP_INFO, "application/json");
+    if (state === "loggedOut") return false;
+    if (state === "error") throw new Error(`Anmeldung prüfen: HTTP ${response.status()}`);
+    const info = (await response.json().catch(() => null)) as O2StartupInfo | null;
+    if (!info?.customerData) throw new Error("Anmeldung prüfen: unerwartete Antwort");
     return true;
   },
 
@@ -196,59 +225,57 @@ export default defineBrowserRecipe({
       await declineCookies(page);
     });
     await step("Nutzername eingeben", async () => {
-      await page.getByLabel("Rufnummer, Nutzername oder E-Mail-Adresse").fill(username);
+      const field = page.getByLabel("Rufnummer, Nutzername oder E-Mail-Adresse");
+      await field.waitFor({ timeout: 20_000 });
+      assertLoginPage(page);
+      await field.fill(username);
       await page.getByText("Weiter", { exact: true }).click();
     });
     await step("Kennwort eingeben", async () => {
       const field = page.getByLabel("Kennwort", { exact: true });
-      await field.waitFor({ timeout: 20_000 }).catch(async () => {
+      await field.waitFor({ timeout: 20_000 }).catch(() => {
         throw new Error(
-          `o2 fragt nicht nach dem Kennwort (Captcha?): bitte im Login-Fenster anmelden [${await describeLogin(page)}]`,
+          "o2 fragt nicht nach dem Kennwort (Captcha?): bitte im Login-Fenster anmelden",
         );
       });
+      assertLoginPage(page);
       await field.fill(password);
       await page.getByText("Einloggen", { exact: true }).click();
     });
     await step("Anmeldung abschließen", async () => {
       // Entweder zurück zu Mein o2 oder die Sicherheitsabfrage mit Code per E-Mail
       const sendMail = page.getByText("Jetzt E-Mail senden", { exact: true });
-      await Promise.race([
-        page.waitForURL((url) => url.host === SITE_HOST, { timeout: 30_000 }),
-        sendMail.waitFor({ timeout: 30_000 }),
-      ]).catch(() => {});
+      await Promise.race([toSite(page), sendMail.waitFor({ timeout: 30_000 })]).catch(() => {});
       if (onSite(page)) return;
       if (!(await sendMail.isVisible())) {
-        throw new Error(
-          `o2 hat die Anmeldung nicht angenommen: bitte im Login-Fenster anmelden [${await describeLogin(page)}]`,
-        );
+        throw new Error("o2 hat die Anmeldung nicht angenommen: bitte im Login-Fenster anmelden");
       }
       await sendMail.click();
-      const digits = page.locator('input[inputmode="numeric"]');
-      await digits.first().waitFor({ timeout: 20_000 });
-      const code = await mail.code({
-        from: "o2.de",
-        pattern: /\b\d{6}\b/,
-        label: "Sicherheitscode aus der E-Mail von o2",
-      });
+      const code = (
+        await mail.code({
+          from: "noreply@o2.de",
+          pattern: /\b\d{6}\b/,
+          label: "Sicherheitscode aus der E-Mail von o2",
+        })
+      ).replace(/\D/g, "");
       // Ein Feld je Ziffer; mit der letzten Ziffer schickt o2 den Code selbst ab
+      const digits = page.locator('input[inputmode="numeric"]');
+      await digits
+        .nth(Math.max(code.length - 1, 0))
+        .waitFor({ timeout: 20_000 })
+        .catch(() => {});
       const count = await digits.count();
       if (count !== code.length) {
         throw new Error(`o2 erwartet ${count} Ziffern, der Code hat ${code.length}`);
       }
+      assertLoginPage(page);
       for (const [i, digit] of [...code].entries()) await digits.nth(i).fill(digit);
-      await page
-        .waitForURL((url) => url.host === SITE_HOST, { timeout: 30_000 })
-        .catch(async () => {
-          const next = page.getByText("Weiter", { exact: true });
-          if (await next.isVisible()) await next.click();
-          await page
-            .waitForURL((url) => url.host === SITE_HOST, { timeout: 30_000 })
-            .catch(async () => {
-              throw new Error(
-                `o2 hat den Code nicht angenommen: bitte im Login-Fenster anmelden [${await describeLogin(page)}]`,
-              );
-            });
-        });
+      if (await toSite(page)) return;
+      const next = page.getByText("Weiter", { exact: true });
+      if (await next.isVisible()) await next.click();
+      if (!(await toSite(page))) {
+        throw new Error("o2 hat den Code nicht angenommen: bitte im Login-Fenster anmelden");
+      }
     });
   },
 
@@ -256,7 +283,7 @@ export default defineBrowserRecipe({
     const { page, step, log } = ctx;
     await step("Rechnungen öffnen", async () => {
       await page.goto(BILLING_PAGE);
-      if (!onSite(page)) throw new Error("Nicht bei o2 angemeldet: bitte erneut anmelden");
+      if (!onSite(page)) throw new Error(LOGGED_OUT);
     });
     const subscriptions = await step("Kundenkonten lesen", async () =>
       subscriptionsPerAccount(await getJson<O2StartupInfo>(ctx, STARTUP_INFO)),
@@ -273,17 +300,16 @@ export default defineBrowserRecipe({
     return invoices;
   },
 
-  async download({ step, fetchFile }, invoice) {
-    return step("Rechnung herunterladen", async () => {
-      const file = await fetchFile(documentUrl(invoice.id));
-      if (file.status === 401 || file.status === 403) {
-        throw new Error("Nicht bei o2 angemeldet: bitte erneut anmelden");
-      }
-      if (file.status !== 200) throw new Error(`Rechnung: HTTP ${file.status}`);
-      if (new TextDecoder().decode(file.bytes.slice(0, 5)) !== "%PDF-") {
+  async download(ctx, invoice) {
+    return ctx.step("Rechnung herunterladen", async () => {
+      const { response, state } = await get(ctx, documentUrl(invoice.id), "application/pdf");
+      if (state === "loggedOut") throw new Error(LOGGED_OUT);
+      if (state === "error") throw new Error(`Rechnung: HTTP ${response.status()}`);
+      const bytes = new Uint8Array(await response.body());
+      if (new TextDecoder().decode(bytes.slice(0, 5)) !== "%PDF-") {
         throw new Error("Rechnung: Antwort ist kein PDF");
       }
-      return { bytes: file.bytes, filename: fileName(invoice.id) };
+      return { bytes, filename: fileName(invoice.id) };
     });
   },
 });
