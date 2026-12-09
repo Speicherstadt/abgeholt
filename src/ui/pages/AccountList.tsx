@@ -74,7 +74,8 @@ const AccountRow = (props: {
       tabindex={-1}
       class="grid gap-x-6 gap-y-2 px-4 py-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground md:col-span-full md:grid-cols-subgrid md:items-center"
     >
-      <div class="flex min-w-0 flex-col md:sticky md:start-0 md:z-[1] md:-ms-4 md:self-stretch md:justify-center md:bg-background md:ps-4">
+      {/* Die stehende Spalte lässt links 2 px frei: Dort liegt der Fokusrahmen der Zeile (nach innen versetzt) */}
+      <div class="flex min-w-0 flex-col md:sticky md:start-0.5 md:z-[1] md:-ms-3.5 md:self-stretch md:justify-center md:bg-background md:ps-3.5">
         <span class="truncate font-medium">{a().name}</span>
         <span class="truncate text-meta text-muted-foreground">
           {props.recipe?.name ?? a().recipeId} ·{" "}
