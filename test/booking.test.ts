@@ -4,11 +4,7 @@
  */
 import { type Browser, chromium } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import recipe, {
-  reachesInvoices,
-  WAITS,
-  waitForExtranet,
-} from "../recipes/global/booking/recipe.ts";
+import recipe, { WAITS, waitForExtranet } from "../recipes/global/booking/recipe.ts";
 import type { InvoiceRef } from "../src/recipe/contract.ts";
 import { baseContext, browserContext, executeRecipe } from "../src/recipe/execute.ts";
 
@@ -150,7 +146,7 @@ async function list(fake: Fake, since = "2020-01-01") {
 /** Für Fälle, die sonst die vollen Wartezeiten absitzen; die Seiten dort ändern sich nicht mehr */
 async function withShortWaits(fn: () => Promise<void>) {
   const before = { ...WAITS };
-  Object.assign(WAITS, { financeMs: 500, dataMs: 500 });
+  Object.assign(WAITS, { dataMs: 500 });
   try {
     await fn();
   } finally {
@@ -229,39 +225,6 @@ describe("Rezept booking: Anmeldung und Rechte", () => {
     await expect(list({ group: true, invoices: { "222": answer } })).rejects.toThrow(
       "sign in or confirm again",
     );
-  });
-
-  it.each([
-    ["Umleitung zur Anmeldung", "sign-in"],
-    ["Bestätigung", CONFIRM],
-  ])("gilt nicht als angemeldet, wenn nur die Finanzen eine %s verlangen", async (_, answer) => {
-    await withShortWaits(async () => {
-      const { ctx, context } = await openFake({ invoices: { "111": answer } });
-      expect(await recipe.isLoggedIn(ctx)).toBe(false);
-      await context.close();
-    });
-  });
-
-  it("wartet im Login-Fenster, bis die Bestätigung für die Finanzen erledigt ist", async () => {
-    const { page, context } = await openFake({ invoices: { "111": CONFIRM } });
-    await page.goto(`${EXTRANET}/home.html?hotel_id=111&lang=en&ses=${SES}`);
-    const reached = reachesInvoices(page, "111", 20_000);
-    await page.locator("input[autocomplete='one-time-code']").waitFor();
-    // Der Nutzer bestätigt: Booking zeigt wieder die Startseite
-    await context.unroute(`${ORIGIN}/**`);
-    await context.route(`${ORIGIN}/**`, (route) =>
-      route.fulfill(
-        html(
-          route.request().url().includes("finance_invoices")
-            ? invoicesPage("111", INVOICES["111"] ?? [])
-            : HOME("111"),
-        ),
-      ),
-    );
-    await page.goto(`${EXTRANET}/home.html?hotel_id=111&lang=en&ses=${SES}`);
-    expect(await reached).toBe(true);
-    expect(new URL(page.url()).pathname).toContain("finance_invoices");
-    await context.close();
   });
 
   it("meldet beim Herunterladen eine abgelaufene Anmeldung und fragt danach nicht weiter nach", async () => {

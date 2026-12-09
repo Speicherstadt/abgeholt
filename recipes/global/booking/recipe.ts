@@ -3,7 +3,7 @@
  * `finance_invoices.html` bringt alle Jahre schon als JSON im HTML mit (`partnerInvoices`), der Jahresfilter blendet
  * nur aus; deshalb ohne Filter und Seitentexte. Die Dezember-Rechnung ist im Januar datiert, hier zählt nur das Datum.
  *
- * Booking fragt je nach Bereich erneut nach dem zweiten Faktor: Angemeldet ist erst, wer die Rechnungsseite erreicht.
+ * Verlangt Booking mitten im Abruf erneut den zweiten Faktor, scheitert der Abruf mit einer Meldung (nie still).
  * Die Sitzungskennung (`ses=`) steht in jeder Adresse und darf weder ins Protokoll noch in Meldungen, Titel oder
  * `data` (`scrubbed`). Nur lesen: Das Rezept öffnet Seiten und lädt PDFs, es klickt nichts an.
  */
@@ -26,8 +26,8 @@ const NO_ACCESS =
 
 const SIGN_IN_AGAIN =
   "Booking.com asks you to sign in or confirm again (second factor): click “Sign in again” on the account";
-/** Wartezeiten im Abruf auf die Rechnungsseite und ihre Daten; Tests kürzen sie */
-export const WAITS = { financeMs: 10_000, dataMs: 5_000 };
+/** So lange wartet der Abruf auf die Daten der Rechnungsseite; Tests kürzen es */
+export const WAITS = { dataMs: 5_000 };
 /** Was die Rechnungsseite zeigt, wenn keine Rechnungen zu lesen sind (außer „kein Zugriff“) */
 const FAILURES = {
   "signed-out": SIGN_IN_AGAIN,
@@ -243,31 +243,6 @@ function gotoInvoices(page: Page, property: string) {
 }
 
 /**
- * Ist die Rechnungsseite erreichbar, also ohne weitere Anmeldung oder Bestätigung? Wartet bis `patienceMs`, solange
- * etwas anderes zu sehen ist (im Login-Fenster bestätigt der Nutzer dort gerade), und kehrt danach zur Seite zurück.
- * Eine geänderte Seite mit dem Menü des Extranets gilt als erreichbar: Den Fehler meldet dann die Liste.
- */
-export async function reachesInvoices(page: Page, property: string, patienceMs: number) {
-  const onInvoices = () => new URL(page.url()).pathname === INVOICES_PATH;
-  let status = onInvoices() ? undefined : (await gotoInvoices(page, property))?.status();
-  let returned = false;
-  for (let waited = 0; ; waited += 500) {
-    if (new URL(page.url()).hostname === "account.booking.com") return false;
-    const { kind } = await readInvoicesPage(page, property, status);
-    if (kind === "data" || kind === "denied" || kind === "blocked") return true;
-    const menu = kind === "unknown" && (await page.locator(PROPERTY_LINKS).count()) > 0;
-    if (menu && !onInvoices() && !returned) {
-      returned = true;
-      status = (await gotoInvoices(page, property))?.status();
-      continue;
-    }
-    if (menu && waited >= Math.min(3_000, patienceMs)) return true;
-    if (waited >= patienceMs) return false;
-    await page.waitForTimeout(500);
-  }
-}
-
-/**
  * Öffnet die Rechnungen einer Unterkunft. `null`: Dieser Zugang darf deren Finanzen nicht sehen. Alles andere ohne
  * Rechnungsdaten ist ein Fehler (Anmeldung, zweite Bestätigung, geänderte Seite), nie eine leere Liste.
  */
@@ -377,13 +352,7 @@ export default defineBrowserRecipe({
       // Beim Abruf ist der Tab leer; im Login-Fenster steht er schon irgendwo: dann nicht wegnavigieren
       const fresh = page.url() === "about:blank";
       if (fresh) await page.goto(`${ORIGIN}/`);
-      const until = Date.now() + 5 * 60_000; // gemeinsame Frist für beide Wartezeiten im Fenster
-      if (!(await waitForExtranet(page, { codeWaitMs: fresh ? 30_000 : 5 * 60_000 }))) return false;
-      const property = isGroupPage(page.url())
-        ? (await propertyIds(page))[0]
-        : new URL(page.url()).searchParams.get("hotel_id");
-      if (!property) return true; // Den Fehler meldet die Liste
-      return reachesInvoices(page, property, fresh ? WAITS.financeMs : until - Date.now());
+      return waitForExtranet(page, { codeWaitMs: fresh ? 30_000 : 5 * 60_000 });
     });
   },
 
