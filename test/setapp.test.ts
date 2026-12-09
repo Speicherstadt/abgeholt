@@ -32,8 +32,8 @@ function fakeRequest(status: number, location?: string) {
   return { request, calls };
 }
 
-describe("setapp: toInvoices", () => {
-  it("maps a paid receipt to date, cents and currency", () => {
+describe("Rezept setapp: Liste", () => {
+  it("wandelt eine bezahlte Quittung in Datum, Cent und Währung", () => {
     expect(toInvoices([receipt()], SINCE)).toEqual([
       {
         id: "SA0000000X1",
@@ -45,26 +45,26 @@ describe("setapp: toInvoices", () => {
     ]);
   });
 
-  it("rounds amounts to whole cents", () => {
+  it("rundet Beträge auf ganze Cent", () => {
     expect(toInvoices([receipt({ amount: 9.99 })], SINCE)[0]?.total).toBe(999);
     expect(toInvoices([receipt({ amount: 0.29 })], SINCE)[0]?.total).toBe(29);
   });
 
-  it("skips receipts that are not paid", () => {
+  it("überspringt Quittungen, die nicht bezahlt sind", () => {
     expect(
       toInvoices([receipt({ status: "refunded" }), receipt({ id: "SA0000000X2" })], SINCE),
     ).toHaveLength(1);
   });
 
-  it("skips receipts before since", () => {
+  it("überspringt Quittungen vor since", () => {
     expect(toInvoices([receipt()], "2026-12-02")).toEqual([]);
   });
 
-  it("keeps an explicitly empty list empty", () => {
+  it("lässt eine ausdrücklich leere Liste leer", () => {
     expect(toInvoices([], SINCE)).toEqual([]);
   });
 
-  it("fails on a receipt in the period without ID, date, amount or currency", () => {
+  it("scheitert an einer Quittung im Zeitraum ohne Kennung, Datum, Betrag oder Währung", () => {
     const broken = (over: Record<string, unknown>) => [receipt(over as Partial<SetappInvoice>)];
     expect(() => toInvoices(broken({ id: "" }), SINCE)).toThrow(/no ID/);
     expect(() => toInvoices(broken({ payment_date: undefined }), SINCE)).toThrow(/no date/);
@@ -73,8 +73,8 @@ describe("setapp: toInvoices", () => {
   });
 });
 
-describe("setapp: receiptUrl", () => {
-  it("follows the redirect to Paddle and sends the token as a header, not in the URL", async () => {
+describe("Rezept setapp: Weg zur Paddle-Seite", () => {
+  it("folgt der Umleitung zu Paddle und schickt das Token als Header, nicht in der Adresse", async () => {
     const paddle = "https://my.paddle.com/receipt/1-2/3-abc";
     const { request, calls } = fakeRequest(301, paddle);
     expect(await receiptUrl(request, "SA0000000X1", "secret-token")).toBe(paddle);
@@ -82,14 +82,14 @@ describe("setapp: receiptUrl", () => {
     expect(calls[0]?.headers?.authorization).toBe("Bearer secret-token");
   });
 
-  it("fails without the token in the message when Setapp does not redirect to Paddle", async () => {
+  it("scheitert ohne Token in der Meldung, wenn Setapp nicht zu Paddle umleitet", async () => {
     const { request } = fakeRequest(401);
     await expect(receiptUrl(request, "SA0000000X1", "secret-token")).rejects.toThrow(
       /^Receipt does not lead to Paddle \(HTTP 401\)$/,
     );
   });
 
-  it("rejects a redirect to another host", async () => {
+  it("lehnt eine Umleitung zu einem anderen Host ab", async () => {
     const { request } = fakeRequest(302, "https://example.com/receipt");
     await expect(receiptUrl(request, "SA0000000X1", "t")).rejects.toThrow(/Paddle/);
   });

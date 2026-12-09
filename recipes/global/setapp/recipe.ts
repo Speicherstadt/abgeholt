@@ -250,7 +250,7 @@ export default defineBrowserRecipe({
       // page.pdf() geht nur headless; Abgeholt ruft headless ab
       const pdf = await page.pdf({ format: "A4", printBackground: true });
       await page.emulateMedia({ media: null });
-      return { bytes: new Uint8Array(pdf), filename: `setapp-${invoice.date}.pdf` };
+      return { bytes: new Uint8Array(pdf), filename: `setapp-${invoice.id}.pdf` };
     });
   },
 });
