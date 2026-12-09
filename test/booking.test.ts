@@ -340,6 +340,17 @@ describe("Rezept booking: nichts still auslassen", () => {
     await context.close();
   });
 
+  it.each([
+    ["eine Gutschrift", { invoiceType: "credit_note" }],
+    ["einen Eintrag ohne Betrag", { invoiceAmount: undefined }],
+  ])("lässt %s vor dem gewählten Datum den Abruf nicht scheitern", async (_, old) => {
+    // Vor `since` will niemand etwas laden (ein Abruf geht sonst 31 Tage oder ein Jahr zurück)
+    const before = { ...entry(111, "9000000007", "2019-05-03", "2019-04-30"), ...old };
+    const { invoices, context } = await list({ invoices: page(good, before) }, "2026-01-01");
+    expect(invoices.map((i) => i.id)).toEqual(["111-1000-9000000001"]);
+    await context.close();
+  });
+
   it("nennt eine unlesbare Art nicht im Text", async () => {
     const odd = { ...good, invoiceName: "1000-9000000002", invoiceType: "credit\nnote\u0007 <b>" };
     await expect(list({ invoices: page(good, odd) })).rejects.toThrow(
