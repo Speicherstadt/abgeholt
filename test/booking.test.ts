@@ -25,6 +25,7 @@ function entry(hotelId: number, number: string, invoiceDate: string, dateUntil: 
     hotelId,
     invoiceAmount: 123.45,
     currencyCode: "EUR",
+    invoiceType: "reservations_statement",
   };
 }
 
@@ -330,11 +331,17 @@ describe("Rezept booking: nichts still auslassen", () => {
     await context.close();
   });
 
-  it("zählt Gutschriften negativ, auch wenn Booking den Betrag ohne Vorzeichen liefert", async () => {
-    const credit = { ...good, invoiceName: "1000-9000000002", invoiceType: "credit_note" };
-    const { invoices, context } = await list({ invoices: page(good, credit) });
-    expect(invoices.map((i) => i.total)).toEqual([12345, -12345]);
-    await context.close();
+  it.each([
+    ["eine Gutschrift", "credit_note"],
+    ["eine fehlende Art", undefined],
+  ])("meldet %s als unbekannte Art, mit der Art im Text", async (_, invoiceType) => {
+    const error = await list({
+      invoices: page(good, { ...good, invoiceName: "1000-9000000002", invoiceType }),
+    }).then(
+      () => null,
+      (e: Error) => e,
+    );
+    expect(error?.message).toContain(`Unknown invoice type: ${invoiceType}`);
   });
 });
 

@@ -286,7 +286,7 @@ async function openInvoices(page: Page, property: string): Promise<BookingInvoic
   }
 }
 
-/** Eintrag aus `partnerInvoices` → Rechnung für Abgeholt; fehlt etwas, ist das ein Fehler, kein Auslassen */
+/** Eintrag aus `partnerInvoices` → Rechnung für Abgeholt; fehlt etwas, ist das ein Fehler. Die ID nennt die Unterkunft der Rechnung: eindeutig über Unterkünfte */
 function toInvoiceRef(invoice: BookingInvoice, property: string, several: boolean): InvoiceRef {
   const { invoiceName: name, invoiceDate: date, hotelId, invoiceAmount: amount } = invoice;
   const valid =
@@ -299,13 +299,13 @@ function toInvoiceRef(invoice: BookingInvoice, property: string, several: boolea
     throw new Error(
       "An invoice lacks number, date, property, amount or currency: Booking.com changed its data",
     );
-  const cents = Math.round(amount * 100);
+  // Nur diese Art ist belegt; Gutschriften und anderes meldet das Rezept, bis es jemand einbaut
+  if (invoice.invoiceType !== "reservations_statement")
+    throw new Error(`Unknown invoice type: ${String(invoice.invoiceType).slice(0, 40)}`);
   return {
-    // Über Unterkünfte eindeutig; die Unterkunft der Rechnung, nicht der Seite, damit nichts doppelt kommt
     id: `${hotelId}-${name}`,
     date,
-    // Eine Gutschrift ist negativ, auch wenn Booking den Betrag ohne Vorzeichen liefert
-    total: /credit/i.test(invoice.invoiceType ?? "") ? -Math.abs(cents) : cents,
+    total: Math.round(amount * 100),
     currency: invoice.currencyCode,
     title: `Booking.com invoice ${(invoice.dateUntil || date).slice(0, 7)}${several ? ` (property ${hotelId})` : ""}`,
     data: { property, name } satisfies BookingData,
