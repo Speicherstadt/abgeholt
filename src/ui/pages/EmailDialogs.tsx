@@ -56,6 +56,7 @@ const EmailFields = (props: { target: EmailTarget | null }) => (
       label={m.email_text()}
       name="text"
       rows={4}
+      spellcheck="true"
       value={
         props.target?.text ??
         m.email_text_default({

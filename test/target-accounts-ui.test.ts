@@ -301,6 +301,19 @@ describe("Konten je Ziel in der Oberfläche (#64)", () => {
     expect((await app.service.listWebhooks())[0]).toMatchObject({ kind: "email", accounts: "all" });
   });
 
+  it('E-Mail-Dialog: der Nachrichtentext behält die Rechtschreibprüfung (spellcheck="true"), Empfänger und Absender nicht; sonst gäbe es beim Text keine Prüfung und bei den Adressen rote Wellen', async () => {
+    await account("Konto A");
+    const page = await open("forwarding");
+    await page.getByRole("button", { name: "Ziel hinzufügen" }).click();
+    await page.getByRole("button", { name: /^E-Mail/ }).click();
+    const dialog = page.getByRole("dialog");
+    expect(await dialog.getByLabel("Text", { exact: true }).getAttribute("spellcheck")).toBe(
+      "true",
+    );
+    expect(await dialog.getByLabel("Empfänger").getAttribute("spellcheck")).toBe("false");
+    expect(await dialog.getByLabel("Absender").getAttribute("spellcheck")).toBe("false");
+  });
+
   it("Ziel bearbeiten zeigt die Auswahl nur an, mit Verweis in die Kontenliste, damit sie an einer Stelle geändert wird", async () => {
     const a = await account("Konto A");
     await account("Konto B");
