@@ -38,11 +38,11 @@ den Weg einmal, das Rezept spielt ihn danach immer gleich ab. Vertrag: `src/reci
 - **Stabile IDs:** `id` ist die Rechnungsnummer oder eine andere Kennung, die sich nie ändert; Abgeholt lädt
   jede ID je Rezept nur einmal und gibt sie als `externalId` `<rezept>:<id>` an Haben (höchstens 100 Zeichen).
 - **Datum** als `JJJJ-MM-TT`, **Betrag** in ganzen Cent (`total`), Währung nur, wenn nicht EUR.
-- **Fehlende Pflichtfelder sind ein Fehler, kein „0 Rechnungen“:** Fehlen in der Antwort die Liste oder bei
-  einem Eintrag im Abrufzeitraum `id`, Datum oder Betrag, bricht der Schritt mit einer Meldung ab; ein Eintrag
-  ohne `id` wird nie still übersprungen. Ältere Einträge vor `since` darf das Rezept überspringen, eine
-  ausdrücklich leere Liste des Portals darf leer bleiben. Dazu ein Test und die Gegenprobe: ohne die Prüfung
-  wird der Test rot.
+- **Fehlende Pflichtfelder sind ein Fehler, kein „0 Rechnungen“:** Fehlen in der Antwort des Portals die Liste
+  oder bei einem Eintrag im Abrufzeitraum `id`, Datum oder ein Betrag, den das Portal in der Liste sonst zeigt,
+  bricht der Schritt mit einer Meldung ab. Einträge mit lesbarem Datum vor `since` darf das Rezept überspringen;
+  ein Eintrag ohne lesbares Datum ist ein Fehler. Eine ausdrücklich leere Liste darf leer bleiben. Dazu ein
+  Test und die Gegenprobe: ohne die Prüfung wird der Test rot.
 - **Gutschriften sind immer negativ** (`-Math.abs(total)`, egal wie das Portal das Vorzeichen liefert). Im Pull
   Request steht, ob das an einem echten Konto geprüft wurde oder nur an erfundenen Daten.
 - `download` liefert PDF oder E-Rechnungs-XML; bietet das Portal XRechnung/ZUGFeRD an, die nehmen.
