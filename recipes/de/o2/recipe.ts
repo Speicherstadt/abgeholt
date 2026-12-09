@@ -236,17 +236,19 @@ export default defineBrowserRecipe({
         throw new Error(`o2 erwartet ${count} Ziffern, der Code hat ${code.length}`);
       }
       for (const [i, digit] of [...code].entries()) await digits.nth(i).fill(digit);
-      await page.waitForURL((url) => url.host === SITE_HOST, { timeout: 30_000 }).catch(async () => {
-        const next = page.getByText("Weiter", { exact: true });
-        if (await next.isVisible()) await next.click();
-        await page
-          .waitForURL((url) => url.host === SITE_HOST, { timeout: 30_000 })
-          .catch(async () => {
-            throw new Error(
-              `o2 hat den Code nicht angenommen: bitte im Login-Fenster anmelden [${await describeLogin(page)}]`,
-            );
-          });
-      });
+      await page
+        .waitForURL((url) => url.host === SITE_HOST, { timeout: 30_000 })
+        .catch(async () => {
+          const next = page.getByText("Weiter", { exact: true });
+          if (await next.isVisible()) await next.click();
+          await page
+            .waitForURL((url) => url.host === SITE_HOST, { timeout: 30_000 })
+            .catch(async () => {
+              throw new Error(
+                `o2 hat den Code nicht angenommen: bitte im Login-Fenster anmelden [${await describeLogin(page)}]`,
+              );
+            });
+        });
     });
   },
 
