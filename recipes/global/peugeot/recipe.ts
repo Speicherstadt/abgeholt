@@ -273,12 +273,7 @@ export default defineBrowserRecipe({
       // Feldnamen statt Beschriftungen: die Seite folgt der Sprache des Landes
       await page.locator('input[name="username"]:visible').fill(username);
       await page.locator('input[name="password"]:visible').fill(password);
-      // „Keep me logged-in“: die Anmeldung gilt dann länger als 30 Tage; ohne das Häkchen geht es auch
-      await page
-        .locator("#gigya-checkbox-remember")
-        .first()
-        .check({ force: true, timeout: 5000 })
-        .catch(() => {});
+      // „Keep me logged-in“ bleibt aus: die Login-Cookies laufen mit und ohne Häkchen gleich lange
       await page.locator('input[type="submit"]:visible').first().click();
     });
     await step("Wait for account", async () => {
