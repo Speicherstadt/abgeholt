@@ -101,7 +101,12 @@ describe("Nachprüfung 2 #84: Fokusrahmen der Kontozeile", () => {
         ctx.drawImage(img, 0, 0);
         const scale = img.width / window.innerWidth;
         const at = (x: number, y: number) => {
-          const [r, g, b] = ctx.getImageData(Math.round(x * scale), Math.round(y * scale), 1, 1).data;
+          const [r = 0, g = 0, b = 0] = ctx.getImageData(
+            Math.round(x * scale),
+            Math.round(y * scale),
+            1,
+            1,
+          ).data;
           return Math.round((r + g + b) / 3);
         };
         const midX = box.x + box.w / 2;
@@ -121,13 +126,18 @@ describe("Nachprüfung 2 #84: Fokusrahmen der Kontozeile", () => {
   for (const theme of ["light", "dark"] as const) {
     it(`der Fokusrahmen nach „Senden“ mit der Tastatur ist auch am linken Rand zu sehen (${theme === "light" ? "hell" : "dunkel"}), nicht von der stehenden Spalte Name verdeckt`, async () => {
       await heldAccount("Telekom");
-      await app.service.createWebhook({ name: "Steuerberatung", url: "https://stb.example/upload" });
+      await app.service.createWebhook({
+        name: "Steuerberatung",
+        url: "https://stb.example/upload",
+      });
       const page = await open(theme);
       const send = page.getByRole("button", { name: "Senden", exact: true });
       await send.focus();
       await page.keyboard.press("Enter");
       await expect.poll(() => send.count(), POLL).toBe(0);
-      await expect.poll(() => page.evaluate(() => document.activeElement?.tagName), POLL).toBe("LI");
+      await expect
+        .poll(() => page.evaluate(() => document.activeElement?.tagName), POLL)
+        .toBe("LI");
       const px = await ringPixels(page);
       // Rahmen in --foreground: hell fast schwarz, dunkel fast weiß; die Fläche innen ist der Hintergrund
       const isRing = (v: number) => (theme === "light" ? v < 60 : v > 195);
