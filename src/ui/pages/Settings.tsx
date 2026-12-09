@@ -368,7 +368,7 @@ const MailboxForm = (props: {
           props.onChanged();
         }}
       />
-      {/* „Verbindung gilt nicht mehr“ sagt der Alarm darunter; kein zweiter roter Kasten, andere Fehler bleiben */}
+      {/* „Verbindung gilt nicht mehr“ sagt der Alarm darüber; kein zweiter roter Kasten, andere Fehler bleiben */}
       <ErrorMessage
         text={
           save.error() ??

@@ -118,6 +118,24 @@ describe("Rückmeldung der Einstellungsformulare (Oberfläche)", () => {
     );
   });
 
+  it("Versand: „Gespeichert.“ steht bei den Knöpfen; ohne die Regel stünde es über den Feldern", async () => {
+    await app.service.saveSmtpSettings({
+      source: "own",
+      host: "smtp.beispiel-a.test",
+      port: 587,
+      user: "ich@beispiel.test",
+      password: "Pw-versand-4k8x",
+    });
+    const page = await open("forwarding");
+    const form = page.locator("form").filter({ has: page.getByLabel("SMTP-Server") });
+    await form.getByRole("button", { name: "Speichern" }).click();
+    await expectAboveButtons(
+      form,
+      form.getByRole("status").getByText("Gespeichert."),
+      form.getByRole("button", { name: "Speichern" }),
+    );
+  });
+
   it("Zeitplan: „Gespeichert.“ steht bei dem Knopf; ohne die Regel stünde es über den Feldern", async () => {
     const page = await open("fetching");
     const form = page
