@@ -8,7 +8,6 @@ import { type Accessor, For, Show } from "solid-js";
 import type { Account, Recipe, Webhook } from "../api.ts";
 import { formatDateTime } from "../api.ts";
 import { Button } from "../components/button.tsx";
-import { cn } from "../components/cn.ts";
 import { Icon } from "../components/icon.tsx";
 import { m } from "../paraglide/messages.js";
 import { LoginState, RunSummary } from "./AccountDialogs.tsx";
@@ -95,16 +94,7 @@ const AccountRow = (props: {
       tabindex={-1}
       class="group relative grid gap-x-6 gap-y-2 px-4 py-3 outline-none md:col-span-full md:grid-cols-subgrid md:items-center"
     >
-      {/*
-        Die stehende Spalte reicht über die volle Höhe der Zeile, damit beim seitlichen Scrollen nichts durchscheint;
-        steht die Frage darunter, endet sie über deren Fläche
-      */}
-      <div
-        class={cn(
-          "flex min-w-0 flex-col md:sticky md:start-0 md:z-[1] md:-ms-4 md:-mt-3 md:self-stretch md:justify-center md:bg-background md:ps-4 md:pt-3",
-          a().heldInvoices ? "md:-mb-2 md:pb-2" : "md:-mb-3 md:pb-3",
-        )}
-      >
+      <div class="flex min-w-0 flex-col md:sticky md:start-0 md:z-[1] md:-ms-4 md:self-stretch md:justify-center md:bg-background md:ps-4">
         <span class="truncate font-medium">{a().name}</span>
         <span class="truncate text-meta text-muted-foreground">
           {props.recipe?.name ?? a().recipeId} ·{" "}
