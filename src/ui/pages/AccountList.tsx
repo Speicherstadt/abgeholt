@@ -53,6 +53,26 @@ const STEP_TEXT: Record<Step, () => string> = {
 
 const STEP_ICON = { code: KeyRound, login: LogIn, retry: RefreshCw, fetch: RefreshCw };
 
+/**
+ * Fokusrahmen der Zeile (nach einer Antwort auf die Frage, #84), am sichtbaren Ausschnitt gezeichnet: Die Hülle liegt
+ * über der ganzen Zeile samt Frage, darin steht der Rahmen sticky am linken Rand der Liste und ist höchstens so breit
+ * wie ihr sichtbarer Teil (die Liste ist Container, 100cqw). So bleibt er beim seitlichen Scrollen auf allen vier
+ * Seiten geschlossen, über der stehenden Spalte und unabhängig von Innenabständen. Die Hülle füllt den Kasten der
+ * Zeile samt ihrer Trennlinie unten: divide-y an der Liste gibt jeder Zeile außer der letzten eine 1-px-Linie
+ * (border-bottom), die außerhalb des Innenkastens liegt.
+ */
+const FocusRing = () => (
+  <span
+    aria-hidden="true"
+    class="pointer-events-none absolute inset-0 z-[2] hidden group-focus-visible:block [li:not(:last-child)>&]:-bottom-px"
+  >
+    <span
+      data-focus-ring
+      class="sticky start-0 block h-full w-[min(100%,100cqw)] border-2 border-foreground"
+    />
+  </span>
+);
+
 const AccountRow = (props: {
   account: Accessor<Account>;
   recipe: Recipe | undefined;
@@ -73,19 +93,16 @@ const AccountRow = (props: {
     <li
       id={accountRowId(a().id)}
       tabindex={-1}
-      class="group grid gap-x-6 gap-y-2 px-4 py-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground md:col-span-full md:grid-cols-subgrid md:items-center"
+      class="group relative grid gap-x-6 gap-y-2 px-4 py-3 outline-none md:col-span-full md:grid-cols-subgrid md:items-center"
     >
       {/*
-        Die stehende Spalte reicht über die volle Höhe der Zeile (auch beim seitlichen Scrollen scheint nichts durch)
-        und deckt dort den Fokusrahmen der Zeile zu; sie zeichnet ihn darum selbst nach. Steht die Frage darunter,
-        endet sie über deren Fläche, und der untere Rand der Zeile liegt frei
+        Die stehende Spalte reicht über die volle Höhe der Zeile, damit beim seitlichen Scrollen nichts durchscheint;
+        steht die Frage darunter, endet sie über deren Fläche
       */}
       <div
         class={cn(
           "flex min-w-0 flex-col md:sticky md:start-0 md:z-[1] md:-ms-4 md:-mt-3 md:self-stretch md:justify-center md:bg-background md:ps-4 md:pt-3",
-          a().heldInvoices
-            ? "md:-mb-2 md:pb-2 md:group-focus-visible:shadow-[inset_2px_0_0_var(--color-foreground),inset_0_2px_0_var(--color-foreground)]"
-            : "md:-mb-3 md:pb-3 md:group-focus-visible:shadow-[inset_2px_0_0_var(--color-foreground),inset_0_2px_0_var(--color-foreground),inset_0_-2px_0_var(--color-foreground)]",
+          a().heldInvoices ? "md:-mb-2 md:pb-2" : "md:-mb-3 md:pb-3",
         )}
       >
         <span class="truncate font-medium">{a().name}</span>
@@ -183,6 +200,7 @@ const AccountRow = (props: {
         )}
       </Show>
       {props.mobileTargets}
+      <FocusRing />
     </li>
   );
 };
@@ -207,8 +225,8 @@ export const AccountList = (props: {
   <Panel
     class={
       props.targets.length > 0
-        ? "md:grid md:overflow-x-auto"
-        : "md:grid md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1.6fr)_auto]"
+        ? "@container md:grid md:overflow-x-auto"
+        : "@container md:grid md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1.6fr)_auto]"
     }
     style={{ "grid-template-columns": columns(props.targets.length) }}
   >
