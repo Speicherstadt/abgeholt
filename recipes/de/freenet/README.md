@@ -6,10 +6,10 @@ Den Einzelverbindungsnachweis und die CSV-Dateien lässt es weg.
 
 - **Anmelden:** im Login-Fenster mit E-Mail-Adresse und Passwort des Online-Service (id.freenet.de), oder
   automatisch mit den am Konto hinterlegten Zugangsdaten. Fragt freenet nach einem zweiten Faktor, nimmt das Rezept
-  einen Code aus der Authenticator-App (TOTP am Konto), aus der E-Mail von freenet oder fragt nach dem Code aus der
-  SMS. Ein Captcha löst es nicht: dann im Login-Fenster anmelden.
-- **Zeitraum:** freenet zeigt die Rechnungen der letzten 36 Monate.
-- Das Rezept liest die Rechnungsliste über dieselbe Schnittstelle wie die Seite „Meine Rechnungen“ und lädt die
-  PDFs mit der Sitzung des Kontos. Es ändert nichts am Vertrag.
+  den Code aus der Authenticator-App (TOTP-Geheimnis am Konto; ohne bricht die Anmeldung ab), liest den Code aus der
+  E-Mail von freenet aus dem Postfach für Einmalcodes (Einstellungen; ohne Postfach fragt es) oder fragt nach dem
+  Code aus SMS oder Anruf. Ein Captcha löst es nicht: dann im Login-Fenster anmelden.
+- **Zeitraum:** Laut freenet stehen im Online-Service die Rechnungen der letzten 36 Monate.
+- Es ändert nichts am Vertrag.
 
 Zuletzt geprüft: 2026-12-10

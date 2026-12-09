@@ -153,8 +153,10 @@ function callInPage(page: Page, call: ApiCall | null): Promise<ApiResult> {
           // Ein kaputter Eintrag zählt nicht
         }
       }
-      // Das Token, das auch die Seite nutzt (Audience "default")
-      const token = (tokens.find((t) => t.key.includes("::default::")) ?? tokens[0])?.token;
+      // Das Token, das auch die Seite nutzt (Audience "default"); ist es abgelaufen, gilt keines
+      const isDefault = (key: string) => key.includes("::default::");
+      const hasDefault = Object.keys(localStorage).some(isDefault);
+      const token = (hasDefault ? tokens.filter((t) => isDefault(t.key)) : tokens)[0]?.token;
       if (!token) return { status: 0 };
       if (!call) return { status: 200 };
       const headers: Record<string, string> = {
@@ -362,7 +364,7 @@ export default defineBrowserRecipe({
         throw new Error("Nicht bei freenet angemeldet: bitte erneut anmelden");
       }
     });
-    const list = await step("Rechnungen lesen", async () => {
+    const invoices = await step("Rechnungen lesen", async () => {
       const result = await api(
         page,
         graphqlCall(INVOICES_QUERY, {
@@ -370,17 +372,16 @@ export default defineBrowserRecipe({
           endDate: new Date().toISOString(),
         }),
       );
-      return collectInvoices(graphqlData<FreenetInvoicesData>(result));
+      return toInvoices(collectInvoices(graphqlData<FreenetInvoicesData>(result)), since);
     });
-    const invoices = toInvoices(list, since);
     log(`${invoices.length} Rechnungen`);
     return invoices;
   },
 
   async download({ page, step }, invoice) {
     const { pdf } = invoice.data as FreenetInvoiceData;
-    if (!isPdfUrl(pdf)) throw new Error("Rechnung: unerwartete Adresse des PDFs");
     return step("Rechnung herunterladen", async () => {
+      if (!isPdfUrl(pdf)) throw new Error("Rechnung: unerwartete Adresse des PDFs");
       const result = await api(page, {
         url: pdf,
         method: "GET",

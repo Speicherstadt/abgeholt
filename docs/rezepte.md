@@ -51,7 +51,7 @@ account from another country.
 | [CHECK24](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/de/check24) | Browser | Insurance policy and premium invoice (car), invoices and installments (electricity, gas) | Login window |
 | [ddownload](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/de/ddownload) | Browser | Invoices for premium purchases | Login window |
 | [eBay.de](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/de/ebay) | Browser | Invoices from business sellers, printed as PDF | Login window |
-| [freenet](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/de/freenet) | Browser | Monthly mobile invoices from the Online-Service (Meine Rechnungen), all customer accounts of the login | Login window or automatically with email and password |
+| [freenet](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/de/freenet) | Browser | Monthly mobile invoices and credit notes from the Online-Service (Mein Konto › Meine Rechnungen), for all customer accounts of the login | Login window or automatically with email and password (second factor by TOTP, email code, SMS or call) |
 | [Google](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/de/google) | Browser | Invoices from the payments center (pay.google.com): Google One with Gemini, Play, Store | Login window |
 | [handyvertrag.de](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/de/handyvertrag) | Browser | Monthly invoices from the customer account | Login window |
 | [smartmobil.de](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/de/smartmobil) | Browser | Monthly invoices from the Servicewelt | Login window (Servicewelt login) |
