@@ -11,7 +11,19 @@ const HEADER = Array.from({ length: 21 }, (_, i) => `Spalte ${i}`).join(",");
 const GUEST_DATA = ["HMTESTCODE", "Erika Beispielgast", "Loft am Beispielplatz"];
 
 /** Eine Zeile der CSV wie bei Airbnb: Link als Formel, Datum Spalte 2, Brutto 16, Währung 17 */
-function row({ key = "", number = "TEST-1000-DE-1", date = "2026-05-04", gross = "12.30" }) {
+function row({
+  key = "",
+  number = "TEST-1000-DE-1",
+  date = "2026-05-04",
+  gross = "12.30",
+  type = gross.startsWith("-") ? "Credit note" : "Invoice",
+}: {
+  key?: string;
+  number?: string;
+  date?: string;
+  gross?: string;
+  type?: string;
+}) {
   const cells = Array.from({ length: 21 }, () => "");
   cells[0] = key ? `=HYPERLINK("https://www.airbnb.de/invoice/${key}", "${number}")` : number;
   cells[1] = GUEST_DATA[0]!;
@@ -20,6 +32,7 @@ function row({ key = "", number = "TEST-1000-DE-1", date = "2026-05-04", gross =
   cells[7] = `${GUEST_DATA[2]},\nzweite Zeile`;
   cells[16] = gross;
   cells[17] = "EUR";
+  cells[19] = type;
   return cells.map((c) => `"${c.replaceAll('"', '""')}"`).join(",");
 }
 
@@ -142,7 +155,10 @@ const TWO_MONTHS = [
     row({ key: "aaa111", gross: "12.30" }),
     row({ key: "bbb222", gross: "-12.30", date: "2026-05-20" }),
   ),
-  csv(row({ key: "ccc333", number: "TEST-0900-DE-1", date: "2026-04-02" }), row({})),
+  csv(
+    row({ key: "ccc333", number: "TEST-0900-DE-1", date: "2026-04-02" }),
+    row({ key: "ddd444", number: "TEST-0800-DE-1", date: "2026-04-01" }),
+  ),
 ];
 
 describe("Rezept airbnb: Liste", () => {
@@ -263,10 +279,9 @@ describe("Rezept airbnb: Liste", () => {
   it("gibt keine Buchungscodes, Namen oder Inserate in Einträge oder Protokoll", async () => {
     const { ctx, lines } = await portal({ months: TWO_MONTHS });
     const invoices = await loadInvoices(ctx, "2020-01-01", 3000);
-    expect(invoices).toHaveLength(3);
+    expect(invoices).toHaveLength(4);
     const seen = JSON.stringify([invoices, lines]);
     for (const secret of GUEST_DATA) expect(seen).not.toContain(secret);
-    expect(lines).toContain("Left out, because Airbnb links no single invoice: 1");
   });
 
   it("öffnet die Rechnungen auf der Länderadresse, auf die Airbnb weiterleitet", async () => {
@@ -333,6 +348,34 @@ describe("Rezept airbnb: Einzelrechnung", () => {
     const banner = page.getByTestId("main-cookies-banner-container");
     await page.emulateMedia({ media: "print" });
     expect(await banner.isVisible()).toBe(false);
+  });
+});
+
+describe("Rezept airbnb: nie still überspringen", () => {
+  it("meldet einen Fehler bei einer Zeile ohne Link zur Einzelrechnung", async () => {
+    // Ein alter Eintrag lässt sich nicht von einem kaputten Format unterscheiden: nicht stumm weglassen
+    const { ctx } = await portal({ months: [csv(row({ key: "aaa111" }), row({}))] });
+    await expect(loadInvoices(ctx, "2020-01-01", 3000)).rejects.toThrow("link column");
+  });
+
+  it.each([
+    ["leer", ""],
+    ["eine Fehlerseite statt der CSV", "<html><body>Error</body></html>"],
+  ])("meldet einen Fehler, wenn die Datei eines Monats %s ist", async (_, file) => {
+    const { ctx } = await portal({ months: [file] });
+    await expect(loadInvoices(ctx, "2020-01-01", 3000)).rejects.toThrow("header");
+  });
+
+  it("meldet einen Fehler, wenn dieselbe Dokumentart Rechnungen und Gutschriften mischt", async () => {
+    // Das Vorzeichen allein sagt, was eine Gutschrift ist: Die Dokumentart der CSV muss dazu passen
+    const months = [
+      csv(
+        row({ key: "aaa111", type: "Document" }),
+        row({ key: "bbb222", type: "Document", gross: "-12.30" }),
+      ),
+    ];
+    const { ctx } = await portal({ months });
+    await expect(loadInvoices(ctx, "2020-01-01", 3000)).rejects.toThrow("document type");
   });
 });
 

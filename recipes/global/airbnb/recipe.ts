@@ -78,14 +78,14 @@ export function parseCsv(text: string): string[][] {
 }
 
 /** Spalten der CSV, gezählt ab 0; die Überschriften stehen in der Sprache des Kontos */
-const COLUMN = { number: 0, booked: 2, gross: 16, currency: 17 };
+const COLUMN = { number: 0, booked: 2, gross: 16, currency: 17, type: 19 };
 
 /**
- * Zeile der CSV → Rechnung oder Gutschrift (negativer Betrag), `date` ist hier noch der Buchungstag. Ohne Link zur
- * Einzelrechnung (ältere Einträge) null. Passen Datum, Betrag, Währung oder die Link-Formel nicht, hat Airbnb die
- * CSV umgebaut: Fehler statt falscher Werte oder stillem „keine Rechnungen“.
+ * Zeile der CSV → Rechnung oder Gutschrift, `date` ist hier noch der Buchungstag. Passen Datum, Betrag, Währung oder
+ * die Link-Formel nicht oder fehlt der Link, hat Airbnb die CSV umgebaut (oder es ist ein alter Eintrag, den wir
+ * nicht davon unterscheiden können): Fehler statt falscher Werte oder stillem „keine Rechnungen“.
  */
-export function toInvoiceRef(row: string[], origin: string): InvoiceRef | null {
+export function toInvoiceRef(row: string[], origin: string): InvoiceRef {
   const date = row[COLUMN.booked] ?? "";
   const gross = row[COLUMN.gross] ?? "";
   const currency = row[COLUMN.currency] ?? "";
@@ -95,9 +95,7 @@ export function toInvoiceRef(row: string[], origin: string): InvoiceRef | null {
   if (!/^[A-Z]{3}$/.test(currency)) {
     throw new Error("The export has an unexpected layout (currency column)");
   }
-  const cell = row[COLUMN.number] ?? "";
-  if (!cell.startsWith("=")) return null;
-  const link = cell.match(/^=HYPERLINK\("([^"]+)",\s*"([^"]+)"\)$/i);
+  const link = (row[COLUMN.number] ?? "").match(/^=HYPERLINK\("([^"]+)",\s*"([^"]+)"\)$/i);
   if (!link) throw new Error("The export has an unexpected layout (link column)");
   const url = new URL(link[1]!);
   const key = url.pathname.match(/^\/invoice\/([\w-]+)$/)?.[1];
@@ -105,7 +103,10 @@ export function toInvoiceRef(row: string[], origin: string): InvoiceRef | null {
     throw new Error("The export links to an unexpected address");
   }
   const number = link[2]!;
-  const total = Math.round(Number(gross) * 100);
+  // Eine Gutschrift ist, was Airbnb negativ führt (die Dokumentart steht nur in der Sprache des Kontos da); ihr
+  // Betrag ist immer negativ, eine Rechnung immer positiv
+  const cents = Math.round(Math.abs(Number(gross)) * 100);
+  const total = Number(gross) < 0 ? -cents : cents;
   return {
     // Der Link ist je Dokument eigen, auch wenn Rechnung und Gutschrift dieselbe Nummer tragen
     id: key,
@@ -204,21 +205,28 @@ async function readMonth(
  */
 async function readExports(ctx: BrowserContextForRecipe, pageMs: number): Promise<InvoiceRef[]> {
   const invoices = new Map<string, InvoiceRef>();
-  let withoutLink = 0;
+  // Ob eine Dokumentart (Wortlaut je nach Sprache) Gutschriften sind, sagt das Vorzeichen: beides muss zusammenpassen
+  const creditByType = new Map<string, boolean>();
   let months = 1;
   for (let index = 0; index < months; index++) {
     await ctx.step(`Read invoice export, month ${index + 1}`, async () => {
       const month = await twice(ctx.signal, () => readMonth(ctx, index, pageMs));
       months = month.months;
-      for (const row of parseCsv(month.csv).slice(1)) {
+      const [header, ...rows] = parseCsv(month.csv);
+      if ((header?.length ?? 0) <= COLUMN.type) {
+        throw new Error("The export has an unexpected layout (header)");
+      }
+      for (const row of rows.filter((r) => r.length > 1 || r[0] !== "")) {
         const invoice = toInvoiceRef(row, new URL(ctx.page.url()).origin);
-        if (!invoice) withoutLink++;
-        else invoices.set(invoice.id, invoice);
+        const type = row[COLUMN.type] ?? "";
+        const credit = (invoice.total ?? 0) < 0;
+        if (!type || (creditByType.get(type) ?? credit) !== credit) {
+          throw new Error("The export has an unexpected layout (document type column)");
+        }
+        creditByType.set(type, credit);
+        invoices.set(invoice.id, invoice);
       }
     });
-  }
-  if (withoutLink > 0) {
-    ctx.log(`Left out, because Airbnb links no single invoice: ${withoutLink}`);
   }
   return [...invoices.values()];
 }
