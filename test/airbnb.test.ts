@@ -379,6 +379,27 @@ describe("Rezept airbnb: nie still überspringen", () => {
   });
 });
 
+describe("Rezept airbnb: Vorzeichen und Monate", () => {
+  it("meldet einen Fehler, wenn Gutschriften künftig positiv geführt werden", async () => {
+    // Zwei Dokumentarten mit demselben Vorzeichen: Das Vorzeichen sagt nicht mehr, was eine Gutschrift ist
+    const months = [
+      csv(
+        row({ key: "aaa111", type: "Invoice" }),
+        row({ key: "bbb222", type: "Credit note", gross: "12.30" }),
+      ),
+    ];
+    const { ctx } = await portal({ months });
+    await expect(loadInvoices(ctx, "2020-01-01", 3000)).rejects.toThrow("document type");
+  });
+
+  it("meldet einen Fehler, wenn ein Monat zweimal exportiert wird", async () => {
+    // Etwa wenn ein Klick auf einen Monat verschluckt wird: Ein Dokument gehört zu genau einem Buchungsmonat
+    const month = csv(row({ key: "aaa111" }));
+    const { ctx } = await portal({ months: [month, month] });
+    await expect(loadInvoices(ctx, "2020-01-01", 3000)).rejects.toThrow("two months");
+  });
+});
+
 describe("Rezept airbnb: CSV", () => {
   it("meldet einen Fehler, wenn Airbnb die Spalten umbaut", () => {
     const shifted = ["x", ...parseCsv(csv(row({ key: "aaa111" })))[1]!];

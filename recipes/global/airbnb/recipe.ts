@@ -103,8 +103,8 @@ export function toInvoiceRef(row: string[], origin: string): InvoiceRef {
     throw new Error("The export links to an unexpected address");
   }
   const number = link[2]!;
-  // Eine Gutschrift ist, was Airbnb negativ führt (die Dokumentart steht nur in der Sprache des Kontos da); ihr
-  // Betrag ist immer negativ, eine Rechnung immer positiv
+  // Eine Gutschrift ist, was Airbnb negativ führt: Ihr Betrag ist immer negativ, der einer Rechnung immer positiv.
+  // Eine zweite Quelle dafür ist die Dokumentart (readExports): je Vorzeichen genau eine, je Art genau ein Vorzeichen
   const cents = Math.round(Math.abs(Number(gross)) * 100);
   const total = Number(gross) < 0 ? -cents : cents;
   return {
@@ -205,8 +205,12 @@ async function readMonth(
  */
 async function readExports(ctx: BrowserContextForRecipe, pageMs: number): Promise<InvoiceRef[]> {
   const invoices = new Map<string, InvoiceRef>();
-  // Ob eine Dokumentart (Wortlaut je nach Sprache) Gutschriften sind, sagt das Vorzeichen: beides muss zusammenpassen
+  // Der Wortlaut der Dokumentart hängt von der Sprache ab, ihre Zuordnung zum Vorzeichen nicht: Je Art ein
+  // Vorzeichen und je Vorzeichen eine Art, sonst hat Airbnb etwas umgebaut
   const creditByType = new Map<string, boolean>();
+  const typeByCredit = new Map<boolean, string>();
+  // Ein Dokument gehört zu genau einem Buchungsmonat: Steht es in zwei Exporten, kam ein Monat doppelt an
+  const monthByKey = new Map<string, number>();
   let months = 1;
   for (let index = 0; index < months; index++) {
     await ctx.step(`Read invoice export, month ${index + 1}`, async () => {
@@ -220,10 +224,19 @@ async function readExports(ctx: BrowserContextForRecipe, pageMs: number): Promis
         const invoice = toInvoiceRef(row, new URL(ctx.page.url()).origin);
         const type = row[COLUMN.type] ?? "";
         const credit = (invoice.total ?? 0) < 0;
-        if (!type || (creditByType.get(type) ?? credit) !== credit) {
+        if (
+          !type ||
+          (creditByType.get(type) ?? credit) !== credit ||
+          (typeByCredit.get(credit) ?? type) !== type
+        ) {
           throw new Error("The export has an unexpected layout (document type column)");
         }
         creditByType.set(type, credit);
+        typeByCredit.set(credit, type);
+        if ((monthByKey.get(invoice.id) ?? index) !== index) {
+          throw new Error("The export lists a document in two months");
+        }
+        monthByKey.set(invoice.id, index);
         invoices.set(invoice.id, invoice);
       }
     });
