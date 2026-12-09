@@ -1,22 +1,25 @@
 # Airbnb
 
-For hosts: the invoices and credit notes Airbnb issues to you for its host service fee. Airbnb issues no invoice for
-the stay itself, so there is none to fetch, and nothing for guests.
+Fetches Airbnb's host service fee invoices and credit notes for hosts – not the stay itself, which Airbnb doesn't
+invoice.
 
-They come from **Account › Taxes › Tax documents › Invoices** (“Steuerdokumente › Rechnungen” in German). Airbnb
-shows each one only as a web page; the recipe prints it as PDF. A credit note has a negative amount and is kept
-besides its invoice.
+The recipe saves no receipts of your guests. Airbnb shows each invoice only as a web page, under
+**Account › Taxes › Tax documents › Invoices** (“Steuerdokumente › Rechnungen” in German); the recipe prints it as
+PDF. A credit note has a negative amount and is saved as a document of its own, alongside its invoice.
 
 - **Sign-in:** in the login window. Automatic login is not built in.
-- **Period:** at most the last 12 **completed** months, which is all Airbnb offers. Invoices of the current month
-  arrive with the first fetch after it has ended.
-- **How it reads:** for every offered month the recipe orders the table export (CSV, by booking date) in the dialog,
-  as you would by hand, and opens each new invoice linked there. Reading twelve months takes a few minutes, Airbnb is
-  slow at times.
+- **Period:** Airbnb offers the last 12 **completed** months, by booking date. Every fetch reads all of them, so
+  documents of bookings made in the current month arrive after it has ended, and credit notes for bookings made more
+  than 12 months ago can be missing.
+- **How it reads:** for every offered month the recipe downloads the table export (CSV, by booking date), as you
+  would by hand. The export names the booking date, not the issue date; for the issue date the recipe opens the
+  invoice. A fetch takes a few minutes, longer with many bookings, and Airbnb is slow at times.
 - **Guest data:** the export also lists booking codes, listings and addresses. The recipe keeps none of it; only
   the invoice as Airbnb shows it (which names the booking code) is saved.
 - **Older entries without a link** to a single invoice are left out; the fetch log says how many.
-- **Read only:** the recipe only chooses reference date, file type and month in the download dialog.
+- **Read only:** in the download dialog the recipe only chooses reference date, file type and month.
+- **Fails rather than finds nothing:** for a host who has no completed month yet, and for an account without
+  Airbnb's tax documents page for hosts, the fetch fails with a message.
 - **Not covered:** documents you get as a co-host, payout and earnings reports, and your own trips as a guest.
 
 Last checked: 2026-12-09

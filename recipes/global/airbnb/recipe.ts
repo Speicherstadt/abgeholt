@@ -4,6 +4,9 @@
  * Monat eine CSV mit einer Zeile je Dokument; die erste Spalte verlinkt die Einzelrechnung (`/invoice/<Kennung>`).
  * Sie ist eine Webseite, das Rezept druckt sie als PDF.
  *
+ * Monat und Datum der CSV meinen die Buchung. Ausgestellt wird eine Rechnung manchmal Tage, eine Gutschrift auch
+ * später; das Ausstellungsdatum steht nur auf der Einzelrechnung (am echten Export gesehen, 12/2026).
+ *
  * Ohne Sprache: Das Rezept wählt über IDs und Werte der Felder und liest die CSV nach Spaltenposition. Welche
  * Airbnb-Adresse (airbnb.de, airbnb.co.uk …) und welche Sprache das Konto bekommt, ist damit egal.
  *
@@ -21,12 +24,16 @@ const DOCUMENTS = "/account-settings/taxes/tax-documents/";
 const SIGNED_OUT = /^\/(login|signup_login|authenticate|account-verification)/;
 const MONTH_TOGGLE = "#bulk-vat-download_month-select_selector-toggle-button";
 const DIALOG = `[role='dialog']:has(${MONTH_TOGGLE})`;
-/** Monatsauswahl nach Buchungsdatum: Darin steht jedes Dokument im Monat seines Ausstellungsdatums */
+/** Monatsauswahl nach Buchungsdatum: Jedes Dokument steht im Monat seiner Buchung */
 const BY_BOOKING_DATE = "input[name='dateType'][value='HOST_RESPONDED_AT']";
 const AS_CSV = "input[name='fileType'][value='CSV']";
 
 /** So lange darf eine Seite brauchen, bis sie bedienbar ist */
 const PAGE_MS = 30_000;
+/** So lange darf Airbnb für die CSV eines Monats brauchen; sie wird in eine Warteschlange gestellt */
+const EXPORT_MS = 90_000;
+/** So viele Tage nach der Buchung kann eine Rechnung ausgestellt sein; Gutschriften werden immer nachgesehen */
+const ISSUED_LATE_DAYS = 31;
 
 /** Airbnbs Cookie-Hinweis liegt über der Rechnung: nur im Druck ausblenden, nichts anklicken oder zustimmen */
 const PRINT_STYLE =
@@ -38,7 +45,8 @@ interface AirbnbInvoiceData {
 }
 
 function isAirbnbHost(host: string): boolean {
-  return /^www\.airbnb\.(com?\.)?[a-z]{2,3}$/.test(host);
+  // Länderadressen (airbnb.co.uk) und Sprach-Subdomains (de.airbnb.ch, nl.airbnb.be)
+  return /^(www|[a-z]{2}(-[a-z]+)?)\.airbnb\.(com?\.)?[a-z]{2,3}$/.test(host);
 }
 
 /** CSV → Zeilen mit Feldern; Felder in Anführungszeichen dürfen Kommas und Zeilenumbrüche enthalten */
@@ -69,14 +77,15 @@ export function parseCsv(text: string): string[][] {
 }
 
 /** Spalten der CSV, gezählt ab 0; die Überschriften stehen in der Sprache des Kontos */
-const COLUMN = { number: 0, date: 2, gross: 16, currency: 17 };
+const COLUMN = { number: 0, booked: 2, gross: 16, currency: 17 };
 
 /**
- * Zeile der CSV → Rechnung oder Gutschrift (negativer Betrag). Ohne Link zur Einzelrechnung (ältere Einträge)
- * null. Passen Datum, Betrag oder Währung nicht, hat Airbnb die CSV umgebaut: Fehler statt falscher Werte.
+ * Zeile der CSV → Rechnung oder Gutschrift (negativer Betrag), `date` ist hier noch der Buchungstag. Ohne Link zur
+ * Einzelrechnung (ältere Einträge) null. Passen Datum, Betrag, Währung oder die Link-Formel nicht, hat Airbnb die
+ * CSV umgebaut: Fehler statt falscher Werte oder stillem „keine Rechnungen“.
  */
 export function toInvoiceRef(row: string[], origin: string): InvoiceRef | null {
-  const date = row[COLUMN.date] ?? "";
+  const date = row[COLUMN.booked] ?? "";
   const gross = row[COLUMN.gross] ?? "";
   const currency = row[COLUMN.currency] ?? "";
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^-?\d+(\.\d+)?$/.test(gross)) {
@@ -85,8 +94,10 @@ export function toInvoiceRef(row: string[], origin: string): InvoiceRef | null {
   if (!/^[A-Z]{3}$/.test(currency)) {
     throw new Error("The export has an unexpected layout (currency column)");
   }
-  const link = row[COLUMN.number]?.match(/^=HYPERLINK\("([^"]+)",\s*"([^"]+)"\)$/i);
-  if (!link) return null;
+  const cell = row[COLUMN.number] ?? "";
+  if (!cell.startsWith("=")) return null;
+  const link = cell.match(/^=HYPERLINK\("([^"]+)",\s*"([^"]+)"\)$/i);
+  if (!link) throw new Error("The export has an unexpected layout (link column)");
   const url = new URL(link[1]!);
   const key = url.pathname.match(/^\/invoice\/([\w-]+)$/)?.[1];
   if (url.protocol !== "https:" || !isAirbnbHost(url.host) || !key) {
@@ -175,20 +186,22 @@ async function readMonth(
   const months = await options.count();
   await options.nth(index).click();
 
-  // Die Seite lässt Airbnb die CSV erzeugen und lädt sie dann selbst herunter. Der Knopf steht als letzter im Dialog.
-  const file = await ctx.download(() => dialog.locator("button").last().click());
-  return { months, csv: new TextDecoder().decode(file.bytes) };
+  // Die Seite lässt Airbnb die CSV erzeugen und lädt sie dann selbst herunter. Nicht `ctx.download`: Das wartet
+  // nur 30 Sekunden auf die Datei
+  const [download] = await Promise.all([
+    page.waitForEvent("download", { timeout: EXPORT_MS }),
+    dialog.locator("footer button[data-variant='primary']").click(),
+  ]);
+  const chunks: Buffer[] = [];
+  for await (const chunk of await download.createReadStream()) chunks.push(chunk as Buffer);
+  return { months, csv: Buffer.concat(chunks).toString("utf8") };
 }
 
 /**
  * Alle Monate, die Airbnb anbietet (die letzten zwölf abgeschlossenen), neueste zuerst. Auch Monate vor `since`:
- * Eine späte Gutschrift könnte im Monat ihrer Buchung stehen.
+ * Eine später ausgestellte Gutschrift steht im Monat ihrer Buchung.
  */
-export async function loadInvoices(
-  ctx: BrowserContextForRecipe,
-  since: string,
-  pageMs = PAGE_MS,
-): Promise<InvoiceRef[]> {
+async function readExports(ctx: BrowserContextForRecipe, pageMs: number): Promise<InvoiceRef[]> {
   const invoices = new Map<string, InvoiceRef>();
   let withoutLink = 0;
   let months = 1;
@@ -199,14 +212,49 @@ export async function loadInvoices(
       for (const row of parseCsv(month.csv).slice(1)) {
         const invoice = toInvoiceRef(row, new URL(ctx.page.url()).origin);
         if (!invoice) withoutLink++;
-        else if (invoice.date >= since) invoices.set(invoice.id, invoice);
+        else invoices.set(invoice.id, invoice);
       }
     });
   }
   if (withoutLink > 0) {
-    ctx.log(`${withoutLink} entries without a single invoice at Airbnb were left out`);
+    ctx.log(`Left out, because Airbnb links no single invoice: ${withoutLink}`);
   }
   return [...invoices.values()];
+}
+
+/** Das Ausstellungsdatum: das späteste Datum auf der Einzelrechnung (das andere nennt den Buchungstag) */
+async function readIssueDate(page: Page, url: string, number: string): Promise<string> {
+  await openInvoice(page, url, number);
+  // biome-ignore lint/performance/useDomNodeTextContent: nur sichtbarer Text, in Skripten stehen weitere Daten
+  const text = await page.evaluate(() => document.body.innerText);
+  const issued = (text.match(/\b\d{4}-\d{2}-\d{2}\b/g) ?? []).sort().at(-1);
+  if (!issued) throw new Error("The invoice page has an unexpected layout (issue date)");
+  return issued;
+}
+
+/**
+ * Rechnungen und Gutschriften, die seit `since` ausgestellt wurden. Dafür öffnet das Rezept jede Gutschrift und jede
+ * Rechnung, deren Buchung höchstens `ISSUED_LATE_DAYS` vor `since` liegt.
+ */
+export async function loadInvoices(
+  ctx: BrowserContextForRecipe,
+  since: string,
+  pageMs = PAGE_MS,
+): Promise<InvoiceRef[]> {
+  const entries = await readExports(ctx, pageMs);
+  const earliest = new Date(Date.parse(since) - ISSUED_LATE_DAYS * 86_400_000)
+    .toISOString()
+    .slice(0, 10);
+  const invoices: InvoiceRef[] = [];
+  await ctx.step("Read issue dates", async () => {
+    for (const entry of entries) {
+      if (entry.total! >= 0 && entry.date < earliest) continue;
+      const { url, number } = entry.data as AirbnbInvoiceData;
+      const date = await twice(ctx.signal, () => readIssueDate(ctx.page, url, number));
+      if (date >= since) invoices.push({ ...entry, date });
+    }
+  });
+  return invoices;
 }
 
 /** Öffnet die Einzelrechnung; nie eine Anmelde-, Fehler- oder Zwischenseite drucken */
@@ -224,8 +272,8 @@ export default defineBrowserRecipe({
   name: "Airbnb",
   version: "1.0.0",
   loginUrl: `${START}/login?redirect_url=${encodeURIComponent(DOCUMENTS)}`,
-  // Außerdem die Länderadresse des Kontos (airbnb.de …) und der Speicher bei Amazon, aus dem die CSV kommt
-  hosts: ["www.airbnb.com", "www.airbnb.de", "airbnb-ender-chest-public.s3.amazonaws.com"],
+  // Außerdem die Länderdomains (airbnb.de, de.airbnb.ch …); bei Amazon liegt die CSV
+  hosts: ["www.airbnb.com", "airbnb-ender-chest-public.s3.amazonaws.com"],
 
   async isLoggedIn({ page }) {
     return openTaxDocuments(page);
