@@ -23,7 +23,7 @@ with you.</p>
 
 [Try the demo](https://speicherstadt.org/abgeholt/demo/){ .md-button .md-button--primary } [Install](schnellstart.md){ .md-button } [Tour](#rundgang){ .md-button }
 
-<p class="showcase-hinweis">Abgeholt is young: check the first fetches of a new recipe by hand.</p>
+<p class="showcase-hinweis">Abgeholt is in beta: check the first fetches of a new recipe by hand.</p>
 
 </div>
 
