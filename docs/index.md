@@ -102,8 +102,8 @@ agent, the same every month.
 
 Every new invoice goes as a file to the destinations you chose for its account: audit-proof into the document archive [Belegt](https://belegt.store/)
 and as a receipt into the bookkeeping app [Haben](https://haben.app/) or Lexware Office, each with a ready-made
-template, by e-mail, or to any other service that accepts files. Only the first fetch of a new account asks first whether its invoices
-should go to the destinations. If a delivery fails, Abgeholt tries again later.
+template, by e-mail, or to any other service that accepts files. A new account asks before its first invoices go to the
+destinations ([first fetch](weitergabe.md#erster-abruf)). If a delivery fails, Abgeholt tries again later.
 
 [Forwarding](weitergabe.md)
 </div>
