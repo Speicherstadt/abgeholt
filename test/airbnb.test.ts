@@ -416,6 +416,31 @@ describe("Rezept airbnb: CSV", () => {
     expect(() => toInvoiceRef(shifted, "https://www.airbnb.com")).toThrow("unexpected layout");
   });
 
+  it.each([
+    ["einen Betrag mit Dezimalkomma", 16, "12,30", "amount column"],
+    ["keinen Betrag", 16, "", "amount column"],
+    ["keine Währung", 17, "", "currency column"],
+    ["eine Währung, die kein ISO-Code ist", 17, "€", "currency column"],
+  ])(
+    "meldet einen Fehler bei einer Zeile mit %s, statt einen falschen Wert zu speichern",
+    (_, column, value, message) => {
+      const cells = parseCsv(csv(row({ key: "aaa111" })))[1]!;
+      cells[column] = value;
+      expect(() => toInvoiceRef(cells, "https://www.airbnb.com")).toThrow(message);
+    },
+  );
+
+  it("meldet einen Fehler bei einer Zeile ohne Dokumentart, statt sie einzuordnen", async () => {
+    const { ctx } = await portal({ months: [csv(row({ key: "aaa111", type: "" }))] });
+    await expect(loadInvoices(ctx, "2020-01-01", 3000)).rejects.toThrow("document type");
+  });
+
+  it("folgt keinem Link ohne HTTPS", () => {
+    const cells = parseCsv(csv(row({ key: "aaa111" })))[1]!;
+    cells[0] = `=HYPERLINK("http://www.airbnb.de/invoice/aaa111", "TEST-1")`;
+    expect(() => toInvoiceRef(cells, "https://www.airbnb.com")).toThrow("unexpected address");
+  });
+
   it("meldet einen Fehler, wenn die Link-Formel anders aussieht, statt den Eintrag wegzulassen", () => {
     const cells = parseCsv(csv(row({ key: "aaa111" })))[1]!;
     cells[0] = `=HYPERLINK("https://www.airbnb.de/invoice/aaa111";"TEST-1")`;
