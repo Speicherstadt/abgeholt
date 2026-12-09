@@ -79,7 +79,9 @@ function invoicePage(key: string, { months = [], issued = {} }: FakePortal) {
   const cells = months.flatMap(parseCsv).find((c) => c[0]?.includes(`/invoice/${key}"`));
   const number = cells?.[0]?.match(/, "([^"]+)"/)?.[1] ?? "TEST-1000-DE-1";
   const booked = cells?.[2] ?? "2026-05-04";
-  return `<main><p>Issued ${issued[key] ?? booked}</p><p>${number}</p><p>Fee for the booking on ${booked}</p></main>
+  // Wie bei Airbnb: Datum und Nummer in Spalten des Kopfes, der Buchungstag darunter in der Beschreibung
+  return `<main><div><div>Issue date<div>${issued[key] ?? booked}</div></div><div>Invoice number<div>${number}</div></div></div>
+<div><p>Fee for the booking on ${booked}</p><p>Stay from 2026-07-01 to 2026-07-08</p></div></main>
 <div data-testid="main-cookies-banner-container">Cookies <button>Accept all</button></div>`;
 }
 
@@ -171,6 +173,29 @@ describe("Rezept airbnb: Liste", () => {
     ]);
     // Die lange vorher gebuchte Rechnung wird nicht erst geöffnet
     expect(requests.some((r) => r.endsWith("/invoice/aaa111"))).toBe(false);
+  });
+
+  it.each([
+    ["kein Datum im Format JJJJ-MM-TT", "May 6, 2026"],
+    ["zwei Daten", "2026-05-06 2026-05-07"],
+    ["ein Datum in der Zukunft", "2999-01-01"],
+    ["ein Datum vor der Buchung", "2026-05-03"],
+  ])("meldet einen Fehler, wenn im Kopf der Rechnung %s steht", async (_, header) => {
+    const { ctx } = await portal({
+      months: [csv(row({ key: "aaa111" }))],
+      issued: { aaa111: header },
+    });
+    await expect(loadInvoices(ctx, "2026-05-01", 3000)).rejects.toThrow("issue date");
+  });
+
+  it("öffnet Rechnungen, deren Buchung höchstens 31 Tage vor dem Zeitraum liegt", async () => {
+    const months = [
+      csv(row({ key: "aaa111", date: "2026-03-31" }), row({ key: "bbb222", date: "2026-03-30" })),
+    ];
+    const { ctx, requests } = await portal({ months, issued: { aaa111: "2026-05-01" } });
+    const invoices = await loadInvoices(ctx, "2026-05-01", 3000);
+    expect(invoices.map((i) => i.id)).toEqual(["aaa111"]);
+    expect(requests.some((r) => r.endsWith("/invoice/bbb222"))).toBe(false);
   });
 
   it("liest jeden angebotenen Monat nach Buchungsdatum als CSV und klickt sonst nichts", async () => {

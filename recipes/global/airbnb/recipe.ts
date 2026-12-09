@@ -5,7 +5,8 @@
  * Sie ist eine Webseite, das Rezept druckt sie als PDF.
  *
  * Monat und Datum der CSV meinen die Buchung. Ausgestellt wird eine Rechnung manchmal Tage, eine Gutschrift auch
- * später; das Ausstellungsdatum steht nur auf der Einzelrechnung (am echten Export gesehen, 12/2026).
+ * später; das Ausstellungsdatum steht nur auf der Einzelrechnung, auf Deutsch wie auf Englisch als JJJJ-MM-TT (am
+ * echten Konto gesehen, 12/2026).
  *
  * Ohne Sprache: Das Rezept wählt über IDs und Werte der Felder und liest die CSV nach Spaltenposition. Welche
  * Airbnb-Adresse (airbnb.de, airbnb.co.uk …) und welche Sprache das Konto bekommt, ist damit egal.
@@ -222,13 +223,28 @@ async function readExports(ctx: BrowserContextForRecipe, pageMs: number): Promis
   return [...invoices.values()];
 }
 
-/** Das Ausstellungsdatum: das späteste Datum auf der Einzelrechnung (das andere nennt den Buchungstag) */
-async function readIssueDate(page: Page, url: string, number: string): Promise<string> {
+/**
+ * Das Ausstellungsdatum steht im Kopf der Rechnung neben ihrer Nummer: das einzige Datum höchstens zwei Ebenen über
+ * der Nummer. Der Buchungstag steht außerhalb, in der Beschreibung. Fehlt es dort, stehen dort mehrere oder liegt es
+ * vor der Buchung oder in der Zukunft, ist das ein Fehler: Nie wird ein anderes Datum still zum Belegdatum.
+ */
+async function readIssueDate(page: Page, url: string, number: string, booked: string) {
   await openInvoice(page, url, number);
-  // biome-ignore lint/performance/useDomNodeTextContent: nur sichtbarer Text, in Skripten stehen weitere Daten
-  const text = await page.evaluate(() => document.body.innerText);
-  const issued = (text.match(/\b\d{4}-\d{2}-\d{2}\b/g) ?? []).sort().at(-1);
-  if (!issued) throw new Error("The invoice page has an unexpected layout (issue date)");
+  const leaf = page.getByText(number, { exact: true }).first();
+  const dates = await leaf.evaluate((element) => {
+    let block: HTMLElement | null = element as HTMLElement;
+    for (let level = 0; block && level <= 2; level++, block = block.parentElement) {
+      // biome-ignore lint/performance/useDomNodeTextContent: nur sichtbarer Text, mit Umbrüchen zwischen den Spalten
+      const found = block.innerText.match(/\b\d{4}-\d{2}-\d{2}\b/g);
+      if (found) return [...new Set(found)];
+    }
+    return [];
+  });
+  const [issued] = dates;
+  const today = new Intl.DateTimeFormat("en-CA").format(new Date());
+  if (dates.length !== 1 || !issued || issued < booked || issued > today) {
+    throw new Error("The invoice page has an unexpected layout (issue date)");
+  }
   return issued;
 }
 
@@ -250,7 +266,7 @@ export async function loadInvoices(
     for (const entry of entries) {
       if (entry.total! >= 0 && entry.date < earliest) continue;
       const { url, number } = entry.data as AirbnbInvoiceData;
-      const date = await twice(ctx.signal, () => readIssueDate(ctx.page, url, number));
+      const date = await twice(ctx.signal, () => readIssueDate(ctx.page, url, number, entry.date));
       if (date >= since) invoices.push({ ...entry, date });
     }
   });

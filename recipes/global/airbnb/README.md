@@ -1,16 +1,16 @@
 # Airbnb
 
 Fetches Airbnb's host service fee invoices and credit notes for hosts – not the stay itself, which Airbnb doesn't
-invoice.
+invoice, and no receipts of your guests.
 
-The recipe saves no receipts of your guests. Airbnb shows each invoice only as a web page, under
+Airbnb shows each invoice only as a web page, under
 **Account › Taxes › Tax documents › Invoices** (“Steuerdokumente › Rechnungen” in German); the recipe prints it as
 PDF. A credit note has a negative amount and is saved as a document of its own, alongside its invoice.
 
 - **Sign-in:** in the login window. Automatic login is not built in.
-- **Period:** Airbnb offers the last 12 **completed** months, by booking date. Every fetch reads all of them, so
-  documents of bookings made in the current month arrive after it has ended, and credit notes for bookings made more
-  than 12 months ago can be missing.
+- **Period:** Airbnb offers only the last 12 **completed** months, by booking date, and every fetch reads all of
+  them. Bookings of the current month are therefore not there yet. Credit notes for bookings made more than 12 months
+  ago can be missing, and so can invoices issued more than 31 days after their booking.
 - **How it reads:** for every offered month the recipe downloads the table export (CSV, by booking date), as you
   would by hand. The export names the booking date, not the issue date; for the issue date the recipe opens the
   invoice. A fetch takes a few minutes, longer with many bookings, and Airbnb is slow at times.
