@@ -1,5 +1,5 @@
 ---
-description: The recipes of Abgeholt – Bitwarden and Cloudflare via API, Airbnb, AliExpress, Amazon.de, Bambu Lab, CHECK24, Claude, ddownload, eBay.de, GitHub, Google, handyvertrag.de, Skool, smartmobil.de, Temu, Tesla and Xentra in the browser – with requirements.
+description: The recipes of Abgeholt – Bitwarden and Cloudflare via API, Airbnb, AliExpress, Amazon.de, Bambu Lab, Booking.com, CHECK24, Claude, ddownload, eBay.de, GitHub, Google, handyvertrag.de, Skool, smartmobil.de, Temu, Tesla and Xentra in the browser – with requirements.
 ---
 
 # Recipes
@@ -31,6 +31,7 @@ For accounts from any country: these recipes don't depend on the language of the
 |---|---|---|---|
 | [Airbnb](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/global/airbnb) | Browser | For hosts: invoices and credit notes for Airbnb's service fee (none for the stay itself), printed as PDF, up to 12 months back | Login window |
 | [Bitwarden](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/global/bitwarden) | API | Invoices of the subscription | Personal API key (client_id, client_secret), no master password |
+| [Booking.com](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/global/booking) | Browser | The commission invoices from the extranet (Finance), not yet the payout statements and payouts | Login window; needs the Finance permission |
 | [Claude](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/global/claude) | Browser | Invoices of the Claude subscription (Pro, Max), PDF from Stripe | Login window |
 | [Cloudflare](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/global/cloudflare) | API | Invoices of all accounts the token can see | API token with “Read billing info” (Account › Billing › Read) |
 | [GitHub](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/global/github) | Browser | Invoices from the payment history, the receipt for refunds | Login window or automatically with password and TOTP |
