@@ -226,8 +226,8 @@ async function readExports(ctx: BrowserContextForRecipe, pageMs: number): Promis
 /**
  * Das Ausstellungsdatum steht im Kopf der Rechnung neben ihrer Nummer: das Datum höchstens zwei Ebenen über der
  * Nummer. Der Buchungstag steht außerhalb, in der Beschreibung. Steht die Nummer mehrmals da (Verweis, zweites Layout),
- * müssen alle Stellen dasselbe Datum ergeben. Fehlt es, sind es mehrere oder liegt es vor der Buchung oder in der
- * Zukunft, ist das ein Fehler: Nie wird ein anderes Datum still zum Belegdatum.
+ * müssen alle Stellen dasselbe Datum ergeben. Fehlt es, sind es mehrere oder liegt es vor der Buchung oder nach
+ * morgen, ist das ein Fehler: Nie wird ein anderes Datum still zum Belegdatum.
  */
 async function readIssueDate(page: Page, url: string, number: string, booked: string) {
   await openInvoice(page, url, number);
@@ -240,7 +240,8 @@ async function readIssueDate(page: Page, url: string, number: string, booked: st
         const near = block.innerText.match(/\b\d{4}-\d{2}-\d{2}\b/g);
         if (near) return [...near];
       }
-      return [];
+      // Eine Nennung ohne Datum zählt mit: Sonst gäbe allein eine andere (ein Verweis) das Datum vor
+      return [""];
     });
     return [...new Set(found)];
   });

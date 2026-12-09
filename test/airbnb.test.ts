@@ -195,10 +195,10 @@ describe("Rezept airbnb: Liste", () => {
     (date: string, style = "") =>
     (number: string) =>
       `<div style="${style}"><div>Related<div>${date}</div></div><div>Invoice<div>${number}</div></div></div>`;
-  const booked = { months: [csv(row({ key: "aaa111" }))], issued: { aaa111: "2026-05-06" } };
+  const oneInvoice = { months: [csv(row({ key: "aaa111" }))], issued: { aaa111: "2026-05-06" } };
 
   it("meldet einen Fehler, wenn die Nummer mehrmals mit verschiedenem Datum dasteht", async () => {
-    const { ctx } = await portal({ ...booked, before: reference("2026-05-05") });
+    const { ctx } = await portal({ ...oneInvoice, before: reference("2026-05-05") });
     await expect(loadInvoices(ctx, "2026-05-01", 3000)).rejects.toThrow("issue date");
   });
 
@@ -206,9 +206,31 @@ describe("Rezept airbnb: Liste", () => {
     ["dasselbe Datum nennt", reference("2026-05-06")],
     ["nicht zu sehen ist", reference("2026-05-05", "display: none")],
   ])("liest das Datum, wenn die zweite Nennung %s", async (_, before) => {
-    const { ctx } = await portal({ ...booked, before });
+    const { ctx } = await portal({ ...oneInvoice, before });
     const [invoice] = await loadInvoices(ctx, "2026-05-01", 3000);
     expect(invoice?.date).toBe("2026-05-06");
+  });
+
+  it("meldet einen Fehler, wenn neben einer Nennung der Nummer kein Datum steht", async () => {
+    // Etwa wenn Airbnb das Datum im Kopf verschiebt und nur noch ein Verweis eines daneben hat
+    const bare = (number: string) => `<div><div><p>${number}</p></div></div>`;
+    const { ctx } = await portal({ ...oneInvoice, before: bare });
+    await expect(loadInvoices(ctx, "2026-05-01", 3000)).rejects.toThrow("issue date");
+  });
+
+  /** Heute plus `days` als JJJJ-MM-TT in Ortszeit */
+  const inDays = (days: number) =>
+    new Intl.DateTimeFormat("en-CA").format(Date.now() + days * 86_400_000);
+
+  it("nimmt ein Datum von morgen noch an", async () => {
+    const { ctx } = await portal({ ...oneInvoice, issued: { aaa111: inDays(1) } });
+    const [invoice] = await loadInvoices(ctx, "2026-05-01", 3000);
+    expect(invoice?.date).toBe(inDays(1));
+  });
+
+  it("meldet einen Fehler bei einem Datum von übermorgen", async () => {
+    const { ctx } = await portal({ ...oneInvoice, issued: { aaa111: inDays(2) } });
+    await expect(loadInvoices(ctx, "2026-05-01", 3000)).rejects.toThrow("issue date");
   });
 
   it("öffnet Rechnungen, deren Buchung höchstens 31 Tage vor dem Zeitraum liegt", async () => {
