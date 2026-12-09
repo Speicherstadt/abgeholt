@@ -2,7 +2,8 @@
  * Peugeot: Rechnungen der vernetzten Dienste (Connect One, Connect Plus …) aus dem Services Store, Bereich „My account“
  * (account.services-store.peugeot.com/myaccountpeugeot, eine Salesforce-Community für alle Länder). Anmeldung über die
  * Peugeot-ID (id-dcr.peugeot.com, Gigya). Die Seite holt Liste und PDF über Aura-Aktionen des Komponents
- * `SAMS_LCC009_MyInvoices`: `getMyInvoices` liefert die Liste, `getInvoicePDF` das PDF als Base64.
+ * `SAMS_LCC009_MyInvoices`: `getMyInvoices` liefert die Liste, `getInvoicePDF` das PDF als Base64. Das Rezept ruft sie
+ * mit dem Sitzungstoken der Seite selbst auf.
  */
 import type { APIRequestContext, BrowserContext, Page } from "playwright";
 import { defineBrowserRecipe, type InvoiceRef } from "../../../src/recipe/contract.ts";
@@ -45,13 +46,21 @@ const CURRENCIES: [RegExp, string][] = [
   [/zł|PLN/, "PLN"],
   [/Kč|CZK/, "CZK"],
   [/Ft|HUF/, "HUF"],
+  [/lei|RON/, "RON"],
+  [/SEK/, "SEK"],
+  [/DKK/, "DKK"],
+  [/NOK/, "NOK"],
 ];
 
-/** „10.11.2026“ oder „10/11/2026“ als JJJJ-MM-TT; sonst null */
+/** „10.11.2026“, „10/11/2026“, „10. 11. 2026“ oder „2026. 11. 10.“ als JJJJ-MM-TT; sonst null */
 export function parseDate(text: string | undefined): string | null {
-  const m = /^\s*(\d{1,2})[./-](\d{1,2})[./-](\d{4})\s*$/.exec(text ?? "");
-  if (!m) return null;
-  const [, day, month, year] = m;
+  const value = (text ?? "").trim();
+  const dayFirst = /^(\d{1,2})[./-]\s?(\d{1,2})[./-]\s?(\d{4})$/.exec(value);
+  const yearFirst = /^(\d{4})\.\s?(\d{1,2})\.\s?(\d{1,2})\.?$/.exec(value);
+  if (!dayFirst && !yearFirst) return null;
+  const [day, month, year] = dayFirst
+    ? [dayFirst[1], dayFirst[2], dayFirst[3]]
+    : [yearFirst![3], yearFirst![2], yearFirst![1]];
   const iso = `${year}-${month!.padStart(2, "0")}-${day!.padStart(2, "0")}`;
   const check = new Date(`${iso}T00:00:00Z`);
   return Number.isNaN(check.getTime()) || check.toISOString().slice(0, 10) !== iso ? null : iso;
@@ -68,7 +77,9 @@ export function parseAmount(
   const text = `${integer ?? ""}${decimal ?? ""}`;
   const total = Number(whole) * 100 + Number(cents);
   const currency = CURRENCIES.find(([pattern]) => pattern.test(text))?.[1] ?? null;
-  return { total: /[-−]/.test(text) ? -total : total, currency };
+  // Minus nur vor der ersten Ziffer: „CHF 15.-“ ist ein Betrag ohne Rappen, keine Gutschrift
+  const negative = /^[^\d]*[-−]/.test(integer ?? "");
+  return { total: negative ? -total : total, currency };
 }
 
 /**
@@ -99,19 +110,21 @@ export function toInvoices(list: PeugeotInvoice[], since: string): InvoiceRef[] 
   return invoices;
 }
 
-/** Antwort einer Aura-Anfrage: ein Rückgabewert je Aktion; Fehler des Frameworks als Meldung ohne Inhalte */
-export function auraReturnValue(body: string): unknown {
+/**
+ * Rückgabewert der Aktion `id` aus der Antwort einer Aura-Anfrage; Fehler des Frameworks als Meldung ohne Inhalte
+ */
+export function auraReturnValue(body: string, id: string): unknown {
   const text = body.replace(/^\s*while\(1\);/, "").trim();
   if (text.startsWith("*/") || text.endsWith("/*ERROR*/")) {
     throw new Error("Peugeot: session expired or page updated, please fetch again");
   }
-  let json: { actions?: { state?: string; returnValue?: unknown }[] };
+  let json: { actions?: { id?: string; state?: string; returnValue?: unknown }[] };
   try {
     json = JSON.parse(text);
   } catch {
     throw new Error("Peugeot: unexpected answer");
   }
-  const action = json.actions?.[0];
+  const action = json.actions?.find((a) => a.id === id);
   if (action?.state !== "SUCCESS") {
     throw new Error(`Peugeot: action ${action?.state ?? "missing"}`);
   }
@@ -131,7 +144,7 @@ export function pdfFromBase64(value: unknown): Uint8Array {
 export async function callInvoiceAction(
   request: APIRequestContext,
   session: AuraSession,
-  action: "getInvoicePDF",
+  action: "getMyInvoices" | "getInvoicePDF",
   params: Record<string, string>,
 ): Promise<unknown> {
   const message = JSON.stringify({
@@ -153,27 +166,28 @@ export async function callInvoiceAction(
     },
   });
   if (!response.ok()) throw new Error(`Peugeot: HTTP ${response.status()}`);
-  return auraReturnValue(await response.text());
+  return auraReturnValue(await response.text(), "1;a");
 }
 
 /**
- * Öffnet „My account“ und liest die Rechnungen aus der Anfrage, mit der die Seite sie selbst lädt; merkt sich deren
- * Aura-Felder für die PDFs.
+ * Öffnet „My account“ und liest Sitzungstoken und Framework-Stand aus der Anfrage, mit der die Seite selbst die
+ * Rechnungen lädt. Die Antwort darauf liest das Rezept nicht: Salesforce lädt die Seite manchmal neu, dann ist sie
+ * nicht mehr lesbar.
  */
-async function openAccount(page: Page): Promise<PeugeotInvoice[]> {
-  const loaded = page.waitForResponse((r) => r.url().includes("MyInvoices.getMyInvoices=1"), {
+async function openAccount(page: Page): Promise<AuraSession> {
+  const sent = page.waitForRequest((r) => r.url().includes("MyInvoices.getMyInvoices=1"), {
     timeout: 60_000,
   });
-  // Ohne Antwort bleibt die Ablehnung nicht unbehandelt
-  loaded.catch(() => {});
+  // Ohne Anfrage bleibt die Ablehnung nicht unbehandelt
+  sent.catch(() => {});
   await page.goto(HOME);
-  if (new URL(page.url()).host !== ACCOUNT_HOST) {
+  if (!isAccountPage(new URL(page.url()))) {
     throw new Error("Not signed in to Peugeot: please log in again");
   }
-  const response = await loaded.catch(() => {
+  const request = await sent.catch(() => {
     throw new Error("Peugeot: the invoice list did not load");
   });
-  const form = new URLSearchParams(response.request().postData() ?? "");
+  const form = new URLSearchParams(request.postData() ?? "");
   const session = {
     context: form.get("aura.context") ?? "",
     token: form.get("aura.token") ?? "",
@@ -181,9 +195,7 @@ async function openAccount(page: Page): Promise<PeugeotInvoice[]> {
   };
   if (!session.context || !session.token) throw new Error("Peugeot: no session token on the page");
   sessions.set(page.context(), session);
-  const list = auraReturnValue(await response.text());
-  if (!Array.isArray(list)) throw new Error("Invoices: unexpected answer");
-  return list as PeugeotInvoice[];
+  return session;
 }
 
 /** Schließt das Cookie-Banner von Peugeot, falls es die Seite verdeckt (lehnt alle optionalen Cookies ab) */
@@ -222,19 +234,21 @@ async function describeLogin(page: Page): Promise<string> {
   ].join("; ");
 }
 
+/** Eine Seite von „My account“, nicht die Anmeldung (`/services/auth/…`, `/s/login/…`) */
+export function isAccountPage(url: URL): boolean {
+  return (
+    url.host === ACCOUNT_HOST &&
+    /^\/myaccountpeugeot\/s(\/|$)/.test(url.pathname) &&
+    !url.pathname.startsWith("/myaccountpeugeot/s/login")
+  );
+}
+
 /** Wartet, bis die Anmeldung zurück in „My account“ führt */
 const backInAccount = (page: Page, timeout: number) =>
-  page
-    .waitForURL(
-      (url) => url.host === ACCOUNT_HOST && url.pathname.startsWith("/myaccountpeugeot/s"),
-      {
-        timeout,
-      },
-    )
-    .then(
-      () => true,
-      () => false,
-    );
+  page.waitForURL(isAccountPage, { timeout }).then(
+    () => true,
+    () => false,
+  );
 
 export default defineBrowserRecipe({
   id: "peugeot",
@@ -259,18 +273,23 @@ export default defineBrowserRecipe({
       // Feldnamen statt Beschriftungen: die Seite folgt der Sprache des Landes
       await page.locator('input[name="username"]:visible').fill(username);
       await page.locator('input[name="password"]:visible').fill(password);
-      // „Keep me logged-in“: die Anmeldung gilt dann länger als 30 Tage
-      await page.locator("#gigya-checkbox-remember").check({ force: true });
+      // „Keep me logged-in“: die Anmeldung gilt dann länger als 30 Tage; ohne das Häkchen geht es auch
+      await page
+        .locator("#gigya-checkbox-remember")
+        .first()
+        .check({ force: true, timeout: 5000 })
+        .catch(() => {});
       await page.locator('input[type="submit"]:visible').first().click();
     });
     await step("Wait for account", async () => {
       if (await backInAccount(page, 45_000)) return;
-      const challenge = page
-        .frameLocator('iframe[src*="recaptcha/api2/bframe"]')
-        .locator("body")
+      // Die Rätsel-Ebene von reCAPTCHA liegt immer im DOM, sichtbar wird sie erst mit einer Aufgabe
+      const challenge = await page
+        .locator('iframe[src*="recaptcha/api2/bframe"]')
+        .first()
         .isVisible()
         .catch(() => false);
-      if (await challenge) {
+      if (challenge) {
         throw new Error("Peugeot shows a captcha: please log in in the login window");
       }
       throw new Error(
@@ -279,22 +298,36 @@ export default defineBrowserRecipe({
     });
   },
 
-  async listInvoices({ page, step, log }, { since }) {
-    const list = await step("Read invoices", () => openAccount(page));
-    const invoices = toInvoices(list, since);
+  async listInvoices({ page, context, step, log }, { since }) {
+    const session = await step("Open account", () => openAccount(page));
+    const list = await step("Read invoices", async () => {
+      const value = await callInvoiceAction(context.request, session, "getMyInvoices", {});
+      if (!Array.isArray(value)) throw new Error("Invoices: unexpected answer");
+      return value as PeugeotInvoice[];
+    });
+    const invoices = await step("Check invoices", () => toInvoices(list, since));
     log(`${list.length} invoices listed, ${invoices.length} since ${since}`);
     return invoices;
   },
 
   async download({ page, context, step }, invoice) {
     const { zuoraId } = invoice.data as { zuoraId: string };
-    if (!sessions.has(context)) await step("Open account", () => openAccount(page));
-    const session = sessions.get(context)!;
-    return step("Download invoice", async () => {
-      const base64 = await callInvoiceAction(context.request, session, "getInvoicePDF", {
-        invoiceID: zuoraId,
+    const fetchPdf = async () => {
+      if (!sessions.has(context)) await step("Open account", () => openAccount(page));
+      return step("Download invoice", async () => {
+        const session = sessions.get(context)!;
+        const base64 = await callInvoiceAction(context.request, session, "getInvoicePDF", {
+          invoiceID: zuoraId,
+        });
+        return { bytes: pdfFromBase64(base64), filename: `peugeot-${invoice.id}.pdf` };
       });
-      return { bytes: pdfFromBase64(base64), filename: `peugeot-${invoice.id}.pdf` };
-    });
+    };
+    try {
+      return await fetchPdf();
+    } catch {
+      // Ein abgelaufenes Aura-Token: einmal die Seite neu laden und mit frischen Feldern wiederholen
+      sessions.delete(context);
+      return fetchPdf();
+    }
   },
 });
