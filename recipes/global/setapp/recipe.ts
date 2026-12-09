@@ -41,17 +41,28 @@ const apiHeaders = (token: string) => ({
   accept: "application/json",
 });
 
-/** Bezahlte Quittungen als Rechnungen; Datum in UTC wie die Zeitstempel der API */
-export function toInvoices(list: SetappInvoice[]): InvoiceRef[] {
-  return list
-    .filter((i) => i.status === "paid")
-    .map((i) => ({
+/**
+ * Bezahlte Quittungen ab `since` als Rechnungen; Datum in UTC wie die Zeitstempel der API. Fehlen einer
+ * Quittung im Zeitraum Kennung, Datum, Betrag oder Währung, ist das ein Fehler statt einer stillen Lücke.
+ */
+export function toInvoices(list: SetappInvoice[], since: string): InvoiceRef[] {
+  const invoices: InvoiceRef[] = [];
+  for (const [index, i] of list.entries()) {
+    if (!Number.isFinite(i.payment_date)) throw new Error(`Receipt ${index + 1}: no date`);
+    const date = new Date(i.payment_date * 1000).toISOString().slice(0, 10);
+    if (date < since || i.status !== "paid") continue;
+    if (!i.id) throw new Error(`Receipt from ${date}: no ID`);
+    if (!Number.isFinite(i.amount)) throw new Error(`Receipt from ${date}: no amount`);
+    if (!i.currency) throw new Error(`Receipt from ${date}: no currency`);
+    invoices.push({
       id: i.id,
-      date: new Date(i.payment_date * 1000).toISOString().slice(0, 10),
+      date,
       total: Math.round(i.amount * 100),
       currency: i.currency.toUpperCase(),
       title: "Setapp membership",
-    }));
+    });
+  }
+  return invoices;
 }
 
 /**
@@ -205,7 +216,7 @@ export default defineBrowserRecipe({
     });
   },
 
-  async listInvoices({ context, step, log }) {
+  async listInvoices({ context, step, log }, { since }) {
     const token = await step("Read session", () => requireToken(context.request));
     const list = await step("Read receipts", async () => {
       const response = await context.request.get(`${USER_API}/invoices`, {
@@ -216,7 +227,7 @@ export default defineBrowserRecipe({
       if (!Array.isArray(json.data)) throw new Error("Receipts: unexpected answer");
       return json.data;
     });
-    const invoices = toInvoices(list);
+    const invoices = toInvoices(list, since);
     log(`${invoices.length} receipts`);
     return invoices;
   },

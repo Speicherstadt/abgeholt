@@ -6,6 +6,8 @@ import type { APIRequestContext } from "playwright";
 import { describe, expect, it } from "vitest";
 import { receiptUrl, type SetappInvoice, toInvoices } from "../recipes/global/setapp/recipe.ts";
 
+const SINCE = "2020-01-01";
+
 const receipt = (over: Partial<SetappInvoice> = {}): SetappInvoice => ({
   id: "SA0000000X1",
   payment_date: 1_796_083_200, // 2026-12-01T00:00:00Z
@@ -32,7 +34,7 @@ function fakeRequest(status: number, location?: string) {
 
 describe("setapp: toInvoices", () => {
   it("maps a paid receipt to date, cents and currency", () => {
-    expect(toInvoices([receipt()])).toEqual([
+    expect(toInvoices([receipt()], SINCE)).toEqual([
       {
         id: "SA0000000X1",
         date: "2026-12-01",
@@ -44,14 +46,30 @@ describe("setapp: toInvoices", () => {
   });
 
   it("rounds amounts to whole cents", () => {
-    expect(toInvoices([receipt({ amount: 9.99 })])[0]?.total).toBe(999);
-    expect(toInvoices([receipt({ amount: 0.29 })])[0]?.total).toBe(29);
+    expect(toInvoices([receipt({ amount: 9.99 })], SINCE)[0]?.total).toBe(999);
+    expect(toInvoices([receipt({ amount: 0.29 })], SINCE)[0]?.total).toBe(29);
   });
 
   it("skips receipts that are not paid", () => {
     expect(
-      toInvoices([receipt({ status: "refunded" }), receipt({ id: "SA0000000X2" })]),
+      toInvoices([receipt({ status: "refunded" }), receipt({ id: "SA0000000X2" })], SINCE),
     ).toHaveLength(1);
+  });
+
+  it("skips receipts before since", () => {
+    expect(toInvoices([receipt()], "2026-12-02")).toEqual([]);
+  });
+
+  it("keeps an explicitly empty list empty", () => {
+    expect(toInvoices([], SINCE)).toEqual([]);
+  });
+
+  it("fails on a receipt in the period without ID, date, amount or currency", () => {
+    const broken = (over: Record<string, unknown>) => [receipt(over as Partial<SetappInvoice>)];
+    expect(() => toInvoices(broken({ id: "" }), SINCE)).toThrow(/no ID/);
+    expect(() => toInvoices(broken({ payment_date: undefined }), SINCE)).toThrow(/no date/);
+    expect(() => toInvoices(broken({ amount: undefined }), SINCE)).toThrow(/no amount/);
+    expect(() => toInvoices(broken({ currency: undefined }), SINCE)).toThrow(/no currency/);
   });
 });
 
