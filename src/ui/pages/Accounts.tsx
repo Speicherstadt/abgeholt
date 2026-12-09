@@ -153,7 +153,7 @@ export const Accounts = () => {
 
 /**
  * Antwort auf die Frage eines neuen Kontos (#84). Die Fläche verschwindet samt dem gedrückten Knopf: Der Fokus geht
- * auf die Zeile des Kontos, die Rückmeldung in die Live-Region.
+ * auf die Zeile des Kontos, die Rückmeldung in die Live-Region (ein Fehler in die Fehlermeldung darüber).
  */
 function answerQuestion(
   action: ReturnType<typeof createAction>,
@@ -166,8 +166,10 @@ function answerQuestion(
     void action
       .run(() => api.releaseAccount(a.id, send))
       .then((ok) => {
-        if (!ok) return;
-        setNotice(send ? m.held_sent({ name: a.name, count }) : m.held_kept({ name: a.name }));
+        // Auch nach einem Fehler neu laden: Bei 409 wurde die Frage anderswo beantwortet und verschwindet; die
+        // Meldung bleibt stehen
+        if (ok)
+          setNotice(send ? m.held_sent({ name: a.name, count }) : m.held_kept({ name: a.name }));
         document.getElementById(accountRowId(a.id))?.focus();
         done();
       });
