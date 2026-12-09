@@ -301,6 +301,43 @@ describe("Rezept booking: Anmeldung und Rechte", () => {
   });
 });
 
+describe("Rezept booking: nichts still auslassen", () => {
+  const good = entry(111, "9000000001", "2026-02-03", "2026-01-31");
+  const page = (...entries: unknown[]) => ({ "111": invoicesPage("111", entries) });
+
+  it.each([
+    ["Rechnungsnummer", { invoiceName: undefined }],
+    ["Datum", { invoiceDate: "03.02.2026" }],
+    ["Unterkunft", { hotelId: undefined }],
+    ["Betrag", { invoiceAmount: undefined }],
+    ["Währung", { currencyCode: undefined }],
+  ])("meldet einen Eintrag ohne %s als Fehler", async (_, broken) => {
+    const error = await list({ invoices: page(good, { ...good, ...broken }) }).then(
+      () => null,
+      (e: Error) => e,
+    );
+    expect(error?.message).toContain("changed its data");
+  });
+
+  it("meldet eine Seite, deren Liste fehlt, als Fehler, eine leere Liste aber nicht", async () => {
+    await withShortWaits(async () => {
+      const noList = `<!doctype html><a href="${EXTRANET}/home.html?hotel_id=111">Home</a>
+<script type="application/json" data-capla-store-data="apollo-vuex">{"apollo":{"ROOT_QUERY":{"partnerInvoices({\\"input\\":{\\"debtorId\\":111}})":{"invoices":null}}}}</script>`;
+      await expect(list({ invoices: { "111": noList } })).rejects.toThrow("No invoice data");
+    });
+    const { invoices, context } = await list({ invoices: page() });
+    expect(invoices).toEqual([]);
+    await context.close();
+  });
+
+  it("zählt Gutschriften negativ, auch wenn Booking den Betrag ohne Vorzeichen liefert", async () => {
+    const credit = { ...good, invoiceName: "1000-9000000002", invoiceType: "credit_note" };
+    const { invoices, context } = await list({ invoices: page(good, credit) });
+    expect(invoices.map((i) => i.total)).toEqual([12345, -12345]);
+    await context.close();
+  });
+});
+
 describe("Rezept booking: Unterkünfte", () => {
   it("ruft fremde Nummern der Startseite nie auf, auch mit einem Gruppen-Link nach außen", async () => {
     const home = `${HOME("111")}<a href="https://example.com/hotel/hoteladmin/groups/home">Group</a>`;

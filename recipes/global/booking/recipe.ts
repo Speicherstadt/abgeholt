@@ -43,6 +43,7 @@ interface BookingInvoice {
   /** In Währungseinheiten, nicht in Cent */
   invoiceAmount?: number;
   currencyCode?: string;
+  invoiceType?: string;
 }
 
 /** Zum Herunterladen: die Unterkunft der Seite und `invoiceName` */
@@ -70,10 +71,7 @@ function isExtranet(url: string): boolean {
   return origin === ORIGIN && !/sign-?in|log-?in/i.test(pathname);
 }
 
-/**
- * Sitzungskennung aus der Adresse des Tabs. Zeigt er eine Seite ohne sie (etwa „kein Zugriff“), gilt die zuletzt
- * gesehene; ist die inzwischen abgelaufen, leitet Booking beim nächsten Aufruf auf die Anmeldung um.
- */
+/** Sitzungskennung aus der Adresse des Tabs; ohne sie auf der Seite (etwa „kein Zugriff“) die zuletzt gesehene */
 const sessions = new WeakMap<Page, string>();
 
 function sessionKey(page: Page): string {
@@ -187,12 +185,7 @@ function readStore({ selector, property }: { selector: string; property: string 
       }
       if (String(debtor) !== property) continue;
       if (!Array.isArray(value?.invoices)) continue;
-      // Nur die Felder des Rezepts: Das JSON enthält auch Anschrift und Bankdaten
-      const invoices = value.invoices.map((ref) => {
-        const { invoiceName, invoiceDate, dateUntil, hotelId, invoiceAmount, currencyCode } =
-          (apollo[ref.__ref] ?? {}) as BookingInvoice;
-        return { invoiceName, invoiceDate, dateUntil, hotelId, invoiceAmount, currencyCode };
-      });
+      const invoices = value.invoices.map((ref) => (apollo[ref.__ref] ?? {}) as BookingInvoice);
       return { invoices, redirected: Boolean(value.extraInfo?.redirectUrl) };
     }
   }
@@ -295,18 +288,26 @@ async function openInvoices(page: Page, property: string): Promise<BookingInvoic
 
 /** Eintrag aus `partnerInvoices` → Rechnung für Abgeholt; fehlt etwas, ist das ein Fehler, kein Auslassen */
 function toInvoiceRef(invoice: BookingInvoice, property: string, several: boolean): InvoiceRef {
-  const { invoiceName: name, invoiceDate: date, hotelId, invoiceAmount, currencyCode } = invoice;
-  if (!/^[A-Za-z0-9_-]+$/.test(name ?? "") || !/^\d{4}-\d{2}-\d{2}$/.test(date ?? "") || !hotelId) {
-    throw new Error("An invoice has no number, date or property: Booking.com changed its data");
-  }
-  const month = (invoice.dateUntil || date).slice(0, 7);
+  const { invoiceName: name, invoiceDate: date, hotelId, invoiceAmount: amount } = invoice;
+  const valid =
+    /^[A-Za-z0-9_-]+$/.test(name ?? "") &&
+    /^\d{4}-\d{2}-\d{2}$/.test(date ?? "") &&
+    hotelId &&
+    typeof amount === "number" &&
+    invoice.currencyCode;
+  if (!valid)
+    throw new Error(
+      "An invoice lacks number, date, property, amount or currency: Booking.com changed its data",
+    );
+  const cents = Math.round(amount * 100);
   return {
     // Über Unterkünfte eindeutig; die Unterkunft der Rechnung, nicht der Seite, damit nichts doppelt kommt
     id: `${hotelId}-${name}`,
     date,
-    total: typeof invoiceAmount === "number" ? Math.round(invoiceAmount * 100) : undefined,
-    currency: currencyCode || undefined,
-    title: `Booking.com invoice ${month}${several ? ` (property ${hotelId})` : ""}`,
+    // Eine Gutschrift ist negativ, auch wenn Booking den Betrag ohne Vorzeichen liefert
+    total: /credit/i.test(invoice.invoiceType ?? "") ? -Math.abs(cents) : cents,
+    currency: invoice.currencyCode,
+    title: `Booking.com invoice ${(invoice.dateUntil || date).slice(0, 7)}${several ? ` (property ${hotelId})` : ""}`,
     data: { property, name } satisfies BookingData,
   };
 }
@@ -319,8 +320,7 @@ async function listAll(
   ctx: Pick<BrowserContextForRecipe, "page" | "log">,
   since: string,
 ): Promise<InvoiceRef[]> {
-  // Von der Startseite aus: Nur sie sagt, welche Unterkünfte der Zugang hat
-  await ctx.page.goto(`${ORIGIN}/`);
+  await ctx.page.goto(`${ORIGIN}/`); // von der Startseite aus: Nur sie nennt die Unterkünfte
   if (!(await waitForExtranet(ctx.page))) throw new Error(SIGN_IN_AGAIN);
   sessionKey(ctx.page); // vor dem nächsten Seitenwechsel merken
   const properties = await findProperties(ctx.page);
@@ -374,7 +374,7 @@ export default defineBrowserRecipe({
 
   async isLoggedIn({ page }) {
     return scrubbed(async () => {
-      // Beim Abruf ist der Tab leer. Im Login-Fenster steht er schon irgendwo: dann nur zusehen, nicht wegnavigieren
+      // Beim Abruf ist der Tab leer; im Login-Fenster steht er schon irgendwo: dann nicht wegnavigieren
       const fresh = page.url() === "about:blank";
       if (fresh) await page.goto(`${ORIGIN}/`);
       const until = Date.now() + 5 * 60_000; // gemeinsame Frist für beide Wartezeiten im Fenster
