@@ -76,10 +76,10 @@ login, in the menu “Account › Billing › Receipts › Download”.
 
 18 recipes are included, each tested on a real account:
 
-- **Global**, for accounts from any country: GitHub, Claude, Skool, Xentra, Airbnb (for hosts), and via API Cloudflare
-  and Bitwarden.
-- **Germany**, for German accounts: Amazon.de, eBay.de, Google, AliExpress, Temu, Tesla, Bambu Lab, CHECK24,
-  smartmobil.de, handyvertrag.de and ddownload.
+- **Global**, for accounts from any country: Airbnb (for hosts), Claude, GitHub, Skool, Xentra, and via API
+  Bitwarden and Cloudflare.
+- **Germany**, for German accounts: AliExpress, Amazon.de, Bambu Lab, CHECK24, ddownload, eBay.de, Google,
+  handyvertrag.de, smartmobil.de, Temu and Tesla.
 
 What each one fetches and what it needs: [list of recipes](https://speicherstadt.org/abgeholt/rezepte.html).
 
@@ -313,6 +313,6 @@ More open source apps for your own server, such as the bookkeeping app [Haben](h
 <sub>License: <a href="LICENSE">AGPL-3.0</a> · © Tristan Teufel and contributors · Mirror: <a href="https://git.speicherstadt.org/speicherstadt/abgeholt">git.speicherstadt.org</a><br>
 Anyone who runs a modified version of Abgeholt for others over a network must offer them the source code (§ 13 AGPL).<br>
 For IT service providers and hosters: <a href="https://speicherstadt.org/partner/">partner program</a>.<br>
-Amazon, eBay, GitHub, Cloudflare, smartmobil.de, handyvertrag.de, Google, Claude, Anthropic, AliExpress, Temu, Bambu Lab, Tesla, CHECK24, ddownload, Bitwarden, Skool, Xentra, Airbnb, GetMyInvoices, Tailride, Dext, Hubdoc and Xero are trademarks of their respective owners; Abgeholt is not affiliated with these companies.</sub>
+Airbnb, AliExpress, Amazon, Anthropic, Bambu Lab, Bitwarden, CHECK24, Claude, Cloudflare, ddownload, Dext, eBay, GetMyInvoices, GitHub, Google, handyvertrag.de, Hubdoc, Skool, smartmobil.de, Tailride, Temu, Tesla, Xentra and Xero are trademarks of their respective owners; Abgeholt is not affiliated with these companies.</sub>
 
 </div>
