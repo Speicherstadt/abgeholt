@@ -75,10 +75,60 @@ export async function receiptUrl(
   return location;
 }
 
+/**
+ * Kurzbeschreibung der Seite für Fehlermeldungen: Pfad, Überschriften, Knöpfe, Eingabefelder. Texte mit „@“
+ * (die E-Mail des Nutzers) bleiben draußen.
+ */
+async function describePage(page: Page): Promise<string> {
+  const texts = async (role: "heading" | "button") =>
+    (
+      await page
+        .getByRole(role)
+        .allInnerTexts()
+        .catch(() => [])
+    )
+      .map((t) => t.trim().replace(/\s+/g, " ").slice(0, 60))
+      .filter((t) => t && !t.includes("@"))
+      .slice(0, 6);
+  const inputs = await page
+    .locator("input:visible")
+    .evaluateAll((list) => list.map((i) => (i as HTMLInputElement).type))
+    .catch(() => []);
+  const alerts = (
+    await page
+      .getByRole("alert")
+      .allInnerTexts()
+      .catch(() => [])
+  )
+    .map((t) => t.trim().replace(/\s+/g, " ").slice(0, 120))
+    .filter((t) => t && !t.includes("@"));
+  const frames = page
+    .frames()
+    .map((f) => new URL(f.url() || "about:blank").host)
+    .filter(Boolean);
+  return [
+    `path ${new URL(page.url()).pathname}`,
+    `headings ${JSON.stringify(await texts("heading"))}`,
+    `buttons ${JSON.stringify(await texts("button"))}`,
+    `inputs ${JSON.stringify(inputs)}`,
+    `alerts ${JSON.stringify(alerts)}`,
+    `frames ${JSON.stringify([...new Set(frames)])}`,
+  ].join("; ");
+}
+
 /** Schließt das Cookie-Banner, falls es die Seite verdeckt (lehnt alle optionalen Cookies ab) */
 async function rejectCookies(page: Page) {
+  // Das Banner erscheint erst kurz nach dem Laden
   const reject = page.getByRole("button", { name: "Reject all" });
-  if (await reject.isVisible().catch(() => false)) await reject.click();
+  if (
+    await reject.waitFor({ timeout: 5000 }).then(
+      () => true,
+      () => false,
+    )
+  ) {
+    await reject.click();
+    await reject.waitFor({ state: "hidden", timeout: 5000 }).catch(() => {});
+  }
 }
 
 export default defineBrowserRecipe({
@@ -124,9 +174,9 @@ export default defineBrowserRecipe({
           username,
           { timeout: 20_000 },
         )
-        .catch(() => {
+        .catch(async () => {
           throw new Error(
-            "Setapp did not ask for a code (captcha?): please log in in the login window",
+            `Setapp did not ask for a code (captcha?): please log in in the login window [${await describePage(page)}]`,
           );
         });
     });
