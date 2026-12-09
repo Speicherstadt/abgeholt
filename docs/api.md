@@ -128,11 +128,14 @@ a held invoice, without such a destination, or once answered, `heldInvoices` is 
 
 - `POST /accounts/{id}/release` answers it: `{ "send": true }` is **Send**, `{ "send": false }` is **Don't send,
   only future ones**. The response is `{ "queued": n, "targets": [{ "id": "…", "name": "…" }] }`: the number of new
-  deliveries and the destinations the held invoices were sent to (the enabled destinations of the account at that
-  moment), with ID and name only; for `false`, `0` and an empty list. Either
-  answer releases the account for good; new invoices then go out as usual.
+  deliveries and the enabled destinations of the account at the moment of the request, to which the held invoices
+  were handed over, with ID and name only; for `false`, `0` and an empty list. Either answer releases the account for
+  good; new invoices then go out as usual.
 - An unknown account gives `404` (`not_found`, `messageCode` `account_not_found`), an account already released
   `409` (`conflict`, `messageCode` `account_already_released`); neither sends anything.
+- `{ "send": true }` when no enabled destination gets the account any more gives `409` (`conflict`, `messageCode`
+  `release_no_target`): nothing is sent and the account is not released, so the question appears again once a
+  destination gets it. `{ "send": false }` releases the account even then.
 - With a token the answer is `403`, as for everything that changes accounts (see above).
 
 ```sh

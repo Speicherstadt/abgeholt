@@ -383,6 +383,7 @@
   "provider_hint_guide_link": "How to create an app password",
   "error_account_already_released": "The question for this account has already been answered",
   "error_account_not_found": "Account not found",
+  "error_release_no_target": "No destination is enabled any more, nothing was sent. The question appears again as soon as a destination gets this account.",
   "error_delivery_already_sent": "Already delivered",
   "error_delivery_not_found": "Delivery not found",
   "error_fetch_all_running": "“Fetch all” is already running",

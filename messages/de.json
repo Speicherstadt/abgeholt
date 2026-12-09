@@ -383,6 +383,7 @@
   "provider_hint_guide_link": "So legst du ein App-Passwort an",
   "error_account_already_released": "Die Frage zu diesem Konto ist schon beantwortet",
   "error_account_not_found": "Konto nicht gefunden",
+  "error_release_no_target": "Kein Ziel mehr eingeschaltet, nichts gesendet. Die Frage erscheint wieder, sobald ein Ziel dieses Konto bekommt.",
   "error_delivery_already_sent": "Schon zugestellt",
   "error_delivery_not_found": "Zustellung nicht gefunden",
   "error_fetch_all_running": "„Alle abrufen“ läuft schon",

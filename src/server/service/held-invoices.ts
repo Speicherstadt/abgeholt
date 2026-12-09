@@ -115,7 +115,7 @@ export function accountsWithQuestion(c: Ctx) {
  * eingeschaltete Ziel, das das Konto jetzt bekommt. Schon vorhandene Zustellungen (etwa aus „Vorhandene senden“)
  * bleiben, wie sie sind. Gibt die Zahl neuer Zustellungen und die Ziele zurück, an die gesendet wurde (bei „Nicht
  * senden“ leer), nur mit Kennung und Name. Unbekanntes Konto 404, schon freigegebenes 409, beides ohne etwas
- * einzureihen.
+ * einzureihen. „Senden“ ohne eingeschaltetes Ziel für das Konto: 409, das Konto bleibt unbeantwortet.
  */
 export function releaseAccount(c: Ctx, accountId: string, input: { send: boolean }) {
   const result = c.db.transaction((tx) => {
@@ -131,10 +131,20 @@ export function releaseAccount(c: Ctx, accountId: string, input: { send: boolean
         "account_already_released",
         "Die Frage zu diesem Konto ist schon beantwortet",
       );
-    tx.update(accounts).set({ released: true }).where(eq(accounts.id, accountId)).run();
-    if (!input.send) return { queued: 0, targets: [] };
-    const held = tx.select({ id: invoices.id }).from(invoices).where(heldOf(accountId)).all();
+    if (!input.send) {
+      tx.update(accounts).set({ released: true }).where(eq(accounts.id, accountId)).run();
+      return { queued: 0, targets: [] };
+    }
     const targets = targetsOf(tx, accountId);
+    // „Senden“ ohne geltendes Ziel sendet nichts: Das Konto bleibt unbeantwortet, statt still freigegeben zu werden
+    if (targets.length === 0)
+      throw new ServiceError(
+        409,
+        "release_no_target",
+        "Kein Ziel mehr eingeschaltet, nichts gesendet",
+      );
+    tx.update(accounts).set({ released: true }).where(eq(accounts.id, accountId)).run();
+    const held = tx.select({ id: invoices.id }).from(invoices).where(heldOf(accountId)).all();
     let n = 0;
     for (const target of targets) {
       for (const invoice of held) {

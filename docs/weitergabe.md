@@ -31,10 +31,12 @@ that failed. Abgeholt stores them, but sends them to no destination, e-mail or w
   it doesn't show; the invoices wait, and the question appears as soon as such a destination is added, enabled or
   ticked for the account.
 - **Send** sends every held invoice once to each of these destinations, as they are at the moment of the click.
-  An invoice that already has a delivery there (for example through **Send existing**) isn't sent again.
+  An invoice that already has a delivery there (for example through **Send existing**) isn't sent again. If no
+  enabled destination gets the account any more at that moment (for example, it was switched off in another tab),
+  **Send** sends nothing, says so and doesn't count as an answer.
 - **Don't send, only future ones** sends nothing. The invoices stay in Abgeholt, and **Send existing** on a
   destination still sends them.
-- The first answer, whichever it is, releases the account for good: everything after it goes out as usual, and
+- The first answer, whichever it is (apart from a **Send** without destination), releases the account for good: everything after it goes out as usual, and
   there is no second question. This also holds for an answer while a fetch of the account is still running.
 - After the first successful fetch, new invoices go out as usual even while the question is still open; only the
   held ones wait for the answer.

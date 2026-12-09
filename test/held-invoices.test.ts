@@ -254,6 +254,25 @@ describe("Antwort auf die Frage", () => {
     );
   });
 
+  it("„Senden“ ohne eingeschaltetes Ziel lehnt der Server mit 409 ab und gibt nicht frei, „Nicht senden“ gibt auch ohne Ziel frei, damit kein Konto still freigegeben wird, ohne dass etwas rausging", async () => {
+    const hook = await target("Steuerberatung");
+    const a = await account();
+    offer("R1");
+    await fetchNow(a.id);
+    await service.updateWebhook(hook.id, { enabled: false });
+    expect(() => service.releaseAccount(a.id, { send: true })).toThrow(
+      expect.objectContaining({ status: 409, messageCode: "release_no_target" }),
+    );
+    expect(queued()).toEqual([]);
+    // Nicht freigegeben: Mit eingeschaltetem Ziel steht die Frage wieder da
+    await service.updateWebhook(hook.id, { enabled: true });
+    expect((await service.getAccount(a.id)).heldInvoices?.count).toBe(1);
+    await service.updateWebhook(hook.id, { enabled: false });
+    expect(service.releaseAccount(a.id, { send: false })).toEqual({ queued: 0, targets: [] });
+    await service.updateWebhook(hook.id, { enabled: true });
+    expect((await service.getAccount(a.id)).heldInvoices).toBeNull();
+  });
+
   it("eine zweite Antwort und eine Antwort für ein unbekanntes Konto werden abgelehnt, ohne etwas einzureihen, damit ein doppelter Klick nichts noch einmal schickt", async () => {
     await target("Steuerberatung");
     const a = await account();
