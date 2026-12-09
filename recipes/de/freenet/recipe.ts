@@ -3,12 +3,15 @@
  * über die GraphQL-API `graphql.mobilcom-debitel.services` mit dem Zugriffstoken der Auth0-Sitzung (id.freenet.de),
  * das sie im localStorage ablegt; das PDF liefert `api.md.de` mit demselben Token. Das Token gilt 30 Minuten; beim
  * Öffnen der Seite holt sie mit dem Anmelde-Cookie ein neues.
+ *
+ * Das Rezept ruft beide APIs aus der Seite heraus auf: So verlässt das Token den Browser nie und steht weder in
+ * einem Protokoll von Playwright noch in einer Fehlermeldung.
  */
-import type { APIRequestContext, Page } from "playwright";
+import type { Page } from "playwright";
 import { defineBrowserRecipe, type InvoiceRef } from "../../../src/recipe/contract.ts";
 
-const SITE = "https://www.freenet.de";
-const INVOICES_PAGE = `${SITE}/onlineservice/meine-rechnungen`;
+const SITE_HOST = "www.freenet.de";
+const INVOICES_PAGE = `https://${SITE_HOST}/onlineservice/meine-rechnungen`;
 const LOGIN_HOST = "id.freenet.de";
 const GRAPHQL = "https://graphql.mobilcom-debitel.services/cucina";
 const PDF_HOST = "api.md.de";
@@ -23,6 +26,13 @@ export interface FreenetInvoice {
   documentReferences?:
     | { type?: string | null; url?: string | null; contentType?: string | null }[]
     | null;
+}
+
+/** Antwort auf die Abfrage der Rechnungen */
+export interface FreenetInvoicesData {
+  me?: {
+    billingAccounts?: { invoices?: { nodes?: FreenetInvoice[] | null } | null }[] | null;
+  } | null;
 }
 
 export interface FreenetInvoiceData {
@@ -41,8 +51,29 @@ const INVOICES_QUERY = `query AbgeholtInvoices($startDate: DateTime, $endDate: D
 }`;
 
 /**
+ * Rechnungen aller Kundenkonten. Fehlt bei einem Kundenkonto die Liste, ist das ein Fehler statt einer stillen
+ * Lücke; eine ausdrücklich leere Liste bleibt leer.
+ */
+export function collectInvoices(data: FreenetInvoicesData): FreenetInvoice[] {
+  const accounts = data.me?.billingAccounts;
+  if (!Array.isArray(accounts)) throw new Error("Rechnungen: keine Kundenkonten in der Antwort");
+  return accounts.flatMap((account, index) => {
+    const nodes = account?.invoices?.nodes;
+    if (!Array.isArray(nodes)) throw new Error(`Kundenkonto ${index + 1}: keine Rechnungsliste`);
+    return nodes;
+  });
+}
+
+/** Betrag wie "7.99" oder "-12.5" in Cent; alles andere (etwa "7,99") ist kein Betrag */
+function cents(text: string | null | undefined): number | null {
+  if (!text || !/^-?\d+(\.\d{1,2})?$/.test(text)) return null;
+  return Math.round(Number(text) * 100);
+}
+
+/**
  * Rechnungen ab `since`, je Kennung einmal (eine Rechnung kann an mehreren Kundenkonten hängen). Fehlen einer
  * Rechnung im Zeitraum Kennung, Datum, Betrag oder das PDF, ist das ein Fehler statt einer stillen Lücke.
+ * Gutschriften sind immer negativ.
  */
 export function toInvoices(list: FreenetInvoice[], since: string): InvoiceRef[] {
   const invoices = new Map<string, InvoiceRef>();
@@ -51,25 +82,28 @@ export function toInvoices(list: FreenetInvoice[], since: string): InvoiceRef[] 
     if (!date) throw new Error(`Rechnung ${index + 1}: kein Datum`);
     if (date < since) continue;
     if (!i.id) throw new Error(`Rechnung vom ${date}: keine Kennung`);
-    const amount = Number.parseFloat(i.taxIncludedTotal ?? "");
-    if (!Number.isFinite(amount)) throw new Error(`Rechnung vom ${date}: kein Betrag`);
-    const pdf = i.documentReferences?.find(
-      (d) => d.type === "Rechnung" && d.contentType === "pdf" && d.url,
-    )?.url;
-    if (!pdf || !isPdfHost(pdf)) throw new Error(`Rechnung vom ${date}: kein PDF`);
+    const amount = cents(i.taxIncludedTotal);
+    if (amount === null) throw new Error(`Rechnung vom ${date}: kein Betrag`);
+    // Das PDF des Belegs, nicht der Einzelverbindungsnachweis
+    const pdfs = (i.documentReferences ?? []).filter(
+      (d) => d.contentType === "pdf" && d.type !== "EVN" && d.url,
+    );
+    const doc = pdfs.find((d) => d.type === "Rechnung") ?? pdfs[0];
+    if (!doc?.url || !isPdfUrl(doc.url)) throw new Error(`Rechnung vom ${date}: kein PDF`);
+    const credit = /gutschrift/i.test(doc.type ?? "") || amount < 0;
     invoices.set(i.id, {
       id: i.id,
       date,
-      total: Math.round(amount * 100),
-      title: `freenet Rechnung ${date.slice(5, 7)}/${date.slice(0, 4)}`,
-      data: { pdf } satisfies FreenetInvoiceData,
+      total: credit ? -Math.abs(amount) : amount,
+      title: `freenet ${credit ? "Gutschrift" : "Rechnung"} ${date.slice(5, 7)}/${date.slice(0, 4)}`,
+      data: { pdf: doc.url } satisfies FreenetInvoiceData,
     });
   }
   return [...invoices.values()];
 }
 
 /** Das Token geht nur an den PDF-Server von freenet, nie an eine andere Adresse aus der Antwort */
-function isPdfHost(url: string): boolean {
+export function isPdfUrl(url: string): boolean {
   try {
     const u = new URL(url);
     return u.protocol === "https:" && u.host === PDF_HOST;
@@ -78,59 +112,140 @@ function isPdfHost(url: string): boolean {
   }
 }
 
+interface ApiCall {
+  url: string;
+  method: "GET" | "POST";
+  body?: string;
+  accept: string;
+  /** Antwort als Base64 statt als Text */
+  binary?: boolean;
+}
+
+/** `status` 0: kein gültiges Token in der Seite */
+interface ApiResult {
+  status: number;
+  text?: string;
+  base64?: string;
+}
+
 /**
- * Gültiges Zugriffstoken aus dem Auth0-Speicher der Seite; `null`, wenn die Seite auf den Login umleitet oder kein
- * Token ablegt. Die Seite muss dafür geöffnet sein: Erst ihr Skript erneuert ein abgelaufenes Token.
+ * Ruft eine API mit dem Token der Seite auf, oder prüft ohne `call` nur, ob ein gültiges Token da ist. Läuft im
+ * Browser; nur auf www.freenet.de, und Weiterleitungen sind verboten, damit das Token nirgends sonst hingeht.
  */
-async function readToken(page: Page): Promise<string | null> {
-  for (let i = 0; i < 30; i++) {
-    if (new URL(page.url()).host === LOGIN_HOST) return null;
-    const token = await page
-      .evaluate(() => {
-        const now = Date.now() / 1000;
-        for (const key of Object.keys(localStorage)) {
-          if (!key.startsWith("@@auth0spajs@@::") || key.endsWith("::@@user@@")) continue;
+function callInPage(page: Page, call: ApiCall | null): Promise<ApiResult> {
+  return page.evaluate(
+    async ({ call, host }) => {
+      if (location.host !== host) return { status: 0 };
+      const now = Date.now() / 1000;
+      const tokens: { key: string; token: string }[] = [];
+      for (const key of Object.keys(localStorage)) {
+        if (!key.startsWith("@@auth0spajs@@::") || key.endsWith("::@@user@@")) continue;
+        try {
           const entry = JSON.parse(localStorage.getItem(key) ?? "null") as {
             body?: { access_token?: string };
             expiresAt?: number;
           } | null;
-          // Mit Puffer, damit das Token den ganzen Abruf über hält
+          // Mit Puffer, damit das Token den Aufruf über hält
           if (entry?.body?.access_token && (entry.expiresAt ?? 0) > now + 120) {
-            return entry.body.access_token;
+            tokens.push({ key, token: entry.body.access_token });
           }
+        } catch {
+          // Ein kaputter Eintrag zählt nicht
         }
-        return null;
-      })
-      .catch(() => null);
-    if (token) return token;
+      }
+      // Das Token, das auch die Seite nutzt (Audience "default")
+      const token = (tokens.find((t) => t.key.includes("::default::")) ?? tokens[0])?.token;
+      if (!token) return { status: 0 };
+      if (!call) return { status: 200 };
+      const headers: Record<string, string> = {
+        authorization: `Bearer ${token}`,
+        accept: call.accept,
+      };
+      if (call.body) headers["content-type"] = "application/json";
+      const response = await fetch(call.url, {
+        method: call.method,
+        headers,
+        body: call.body,
+        redirect: "error",
+        credentials: "omit",
+      });
+      if (!call.binary) return { status: response.status, text: await response.text() };
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      let binary = "";
+      for (let i = 0; i < bytes.length; i += 0x8000) {
+        binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      }
+      return { status: response.status, base64: btoa(binary) };
+    },
+    { call, host: SITE_HOST },
+  );
+}
+
+/** Wartet, bis die Seite ein gültiges Token abgelegt hat; `false`, wenn sie auf den Login umleitet */
+async function waitForToken(page: Page): Promise<boolean> {
+  for (let i = 0; i < 30; i++) {
+    if (new URL(page.url()).host === LOGIN_HOST) return false;
+    const { status } = await callInPage(page, null).catch(() => ({ status: 0 }));
+    if (status === 200) return true;
     await page.waitForTimeout(1000);
   }
-  return null;
+  return false;
 }
 
-async function openAndReadToken(page: Page): Promise<string | null> {
+/** Öffnet die Rechnungsseite; erst ihr Skript erneuert ein abgelaufenes Token */
+async function openPage(page: Page): Promise<boolean> {
   await page.goto(INVOICES_PAGE);
-  return readToken(page);
+  return waitForToken(page);
 }
 
-async function graphql<T>(
-  request: APIRequestContext,
-  token: string,
-  query: string,
-  variables = {},
-) {
-  const response = await request.post(GRAPHQL, {
-    headers: { authorization: `Bearer ${token}`, accept: "application/json" },
-    data: { query, variables },
-  });
-  if (!response.ok()) throw new Error(`GraphQL: HTTP ${response.status()}`);
-  const json = (await response.json()) as { data?: T; errors?: { message?: string }[] };
+/** API-Aufruf mit dem Token der Seite; ist es abgelaufen, öffnet sie die Seite neu */
+async function api(page: Page, call: ApiCall): Promise<ApiResult> {
+  let result = await callInPage(page, call).catch(() => ({ status: 0 }));
+  if (result.status === 0) {
+    if (!(await openPage(page)))
+      throw new Error("Nicht bei freenet angemeldet: bitte erneut anmelden");
+    result = await callInPage(page, call);
+  }
+  return result;
+}
+
+interface GraphqlAnswer<T> {
+  data?: T;
+  errors?: { message?: string; extensions?: { code?: string } }[];
+}
+
+function graphqlCall(query: string, variables = {}): ApiCall {
+  return {
+    url: GRAPHQL,
+    method: "POST",
+    body: JSON.stringify({ query, variables }),
+    accept: "application/json",
+  };
+}
+
+function graphqlData<T>(result: ApiResult): T {
+  if (result.status !== 200) throw new Error(`GraphQL: HTTP ${result.status}`);
+  const json = JSON.parse(result.text ?? "") as GraphqlAnswer<T>;
   if (json.errors?.length) throw new Error(`GraphQL: ${json.errors[0]?.message ?? "Fehler"}`);
   if (!json.data) throw new Error("GraphQL: Antwort ohne Daten");
   return json.data;
 }
 
-/** Kurzbeschreibung der Seite für Fehlermeldungen; Texte mit „@“ (die E-Mail des Nutzers) bleiben draußen */
+/** Hat die API das Token abgelehnt (und nicht etwa einen Ausfall)? */
+function rejectedToken(result: ApiResult): boolean {
+  if (result.status === 401 || result.status === 403) return true;
+  try {
+    const json = JSON.parse(result.text ?? "") as GraphqlAnswer<unknown>;
+    return !!json.errors?.some((e) => e.extensions?.code === "UNAUTHENTICATED");
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Kurzbeschreibung der Seite für Fehlermeldungen: Pfad, Knöpfe, Hinweise, auf der Login-Seite auch Überschriften
+ * (im Kundenbereich stehen dort Namen). Texte mit „@“ (die E-Mail des Nutzers) bleiben draußen.
+ */
 async function describePage(page: Page): Promise<string> {
   const texts = async (role: "heading" | "button" | "alert") =>
     (
@@ -142,29 +257,34 @@ async function describePage(page: Page): Promise<string> {
       .map((t) => t.trim().replace(/\s+/g, " ").slice(0, 80))
       .filter((t) => t && !t.includes("@"))
       .slice(0, 6);
+  const url = new URL(page.url());
   return [
-    `Pfad ${new URL(page.url()).pathname}`,
-    `Überschriften ${JSON.stringify(await texts("heading"))}`,
+    `Pfad ${url.pathname}`,
+    url.host === LOGIN_HOST ? `Überschriften ${JSON.stringify(await texts("heading"))}` : "",
     `Knöpfe ${JSON.stringify(await texts("button"))}`,
     `Hinweise ${JSON.stringify(await texts("alert"))}`,
-  ].join("; ");
+  ]
+    .filter(Boolean)
+    .join("; ");
 }
+
+const SUBMIT = /^(Weiter|Fortfahren|Bestätigen|Anmelden)$/;
 
 export default defineBrowserRecipe({
   id: "freenet-de",
   name: "freenet",
   version: "1.0.0",
   loginUrl: INVOICES_PAGE,
-  hosts: ["www.freenet.de", LOGIN_HOST, "graphql.mobilcom-debitel.services", PDF_HOST],
+  hosts: [SITE_HOST, LOGIN_HOST, "graphql.mobilcom-debitel.services", PDF_HOST],
 
-  async isLoggedIn({ page, context }) {
-    const token = await openAndReadToken(page);
-    if (!token) return false;
-    // Erst die API sagt, ob das Token gilt
-    return graphql(context.request, token, "query { me { id } }").then(
-      () => true,
-      () => false,
-    );
+  async isLoggedIn({ page }) {
+    if (!(await openPage(page))) return false;
+    // Erst die API sagt, ob das Token gilt; ein Ausfall ist ein Fehler, keine Abmeldung
+    const result = await api(page, graphqlCall("query { me { id } }"));
+    if (rejectedToken(result)) return false;
+    const data = graphqlData<{ me?: { id?: string } | null }>(result);
+    if (!data.me?.id) throw new Error("Anmeldung prüfen: unerwartete Antwort");
+    return true;
   },
 
   async login({ page, step, hasTotp, totp, mail, ask }, { username, password }) {
@@ -188,85 +308,87 @@ export default defineBrowserRecipe({
     });
     // Zweiter Faktor, falls am Konto eingerichtet: Auth0 zeigt je Verfahren eine eigene Seite
     await step("Anmeldung abschließen", async () => {
+      const challenge = /\/u\/mfa-(otp|email|sms|voice)-challenge/;
       await page
-        .waitForURL((url) => url.host !== LOGIN_HOST || /\/u\/mfa-/.test(url.pathname), {
+        .waitForURL((url) => url.host !== LOGIN_HOST || challenge.test(url.pathname), {
           timeout: 30_000,
         })
         .catch(() => {});
-      const path = new URL(page.url()).pathname;
-      if (new URL(page.url()).host === LOGIN_HOST) {
+      const url = new URL(page.url());
+      if (url.host === LOGIN_HOST) {
+        const kind = challenge.exec(url.pathname)?.[1];
         let code: string;
-        if (path.includes("mfa-otp")) {
-          if (!hasTotp)
+        if (kind === "otp") {
+          if (!hasTotp) {
             throw new Error(
               "freenet fragt nach einem Code aus der Authenticator-App: bitte TOTP am Konto hinterlegen",
             );
+          }
           code = totp();
-        } else if (path.includes("mfa-email")) {
-          code = await mail.code({ from: "freenet", label: "Code aus der E-Mail von freenet" });
-        } else if (path.includes("mfa-sms") || path.includes("mfa-voice")) {
+        } else if (kind === "email") {
+          code = await mail.code({
+            from: "freenet",
+            pattern: /\b\d{6}\b/,
+            label: "Code aus der E-Mail von freenet",
+          });
+        } else if (kind === "sms") {
           code = await ask.code("Code aus der SMS von freenet");
+        } else if (kind === "voice") {
+          code = await ask.code("Code aus dem Anruf von freenet");
         } else {
           throw new Error(
             `freenet hat die Anmeldung nicht angenommen: bitte im Login-Fenster anmelden [${await describePage(page)}]`,
           );
         }
         await page.getByRole("textbox").first().fill(code);
-        await page.getByRole("button", { name: "Weiter", exact: true }).click();
+        await page.getByRole("button", { name: SUBMIT }).first().click();
         await page
-          .waitForURL((url) => url.host !== LOGIN_HOST, { timeout: 30_000 })
+          .waitForURL((u) => u.host !== LOGIN_HOST, { timeout: 30_000 })
           .catch(async () => {
             throw new Error(
               `freenet hat den Code nicht angenommen: bitte im Login-Fenster anmelden [${await describePage(page)}]`,
             );
           });
       }
-      if (!(await readToken(page))) {
+      if (!(await waitForToken(page))) {
         throw new Error(`freenet hat keine Sitzung angelegt [${await describePage(page)}]`);
       }
     });
   },
 
-  async listInvoices({ page, context, step, log }, { since }) {
-    const token = await step("Rechnungen öffnen", async () => {
-      const t = await openAndReadToken(page);
-      if (!t) throw new Error("Nicht bei freenet angemeldet: bitte erneut anmelden");
-      return t;
+  async listInvoices({ page, step, log }, { since }) {
+    await step("Rechnungen öffnen", async () => {
+      if (!(await openPage(page))) {
+        throw new Error("Nicht bei freenet angemeldet: bitte erneut anmelden");
+      }
     });
     const list = await step("Rechnungen lesen", async () => {
-      const data = await graphql<{
-        me?: {
-          billingAccounts?: { invoices?: { nodes?: FreenetInvoice[] } | null }[] | null;
-        } | null;
-      }>(context.request, token, INVOICES_QUERY, {
-        startDate: `${since}T00:00:00.000Z`,
-        endDate: new Date().toISOString(),
-      });
-      const accounts = data.me?.billingAccounts;
-      if (!Array.isArray(accounts)) throw new Error("Rechnungen: unerwartete Antwort");
-      return accounts.flatMap((a) => a.invoices?.nodes ?? []);
+      const result = await api(
+        page,
+        graphqlCall(INVOICES_QUERY, {
+          startDate: `${since}T00:00:00.000Z`,
+          endDate: new Date().toISOString(),
+        }),
+      );
+      return collectInvoices(graphqlData<FreenetInvoicesData>(result));
     });
     const invoices = toInvoices(list, since);
     log(`${invoices.length} Rechnungen`);
     return invoices;
   },
 
-  async download({ page, context, step }, invoice) {
+  async download({ page, step }, invoice) {
     const { pdf } = invoice.data as FreenetInvoiceData;
-    if (!isPdfHost(pdf)) throw new Error("Rechnung: unerwartete Adresse des PDFs");
-    const token = await step("Sitzung lesen", async () => {
-      // Das Token aus der Liste kann abgelaufen sein; die Seite liefert ein frisches
-      const t = (await readToken(page)) ?? (await openAndReadToken(page));
-      if (!t) throw new Error("Nicht bei freenet angemeldet: bitte erneut anmelden");
-      return t;
-    });
+    if (!isPdfUrl(pdf)) throw new Error("Rechnung: unerwartete Adresse des PDFs");
     return step("Rechnung herunterladen", async () => {
-      // Das Token geht als Header mit, nie in der Adresse
-      const response = await context.request.get(pdf, {
-        headers: { authorization: `Bearer ${token}`, accept: "application/pdf" },
+      const result = await api(page, {
+        url: pdf,
+        method: "GET",
+        accept: "application/pdf",
+        binary: true,
       });
-      if (!response.ok()) throw new Error(`Rechnung: HTTP ${response.status()}`);
-      const bytes = new Uint8Array(await response.body());
+      if (result.status !== 200) throw new Error(`Rechnung: HTTP ${result.status}`);
+      const bytes = new Uint8Array(Buffer.from(result.base64 ?? "", "base64"));
       if (new TextDecoder().decode(bytes.slice(0, 5)) !== "%PDF-") {
         throw new Error("Rechnung: Antwort ist kein PDF");
       }

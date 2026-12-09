@@ -3,7 +3,7 @@
  * erfunden.
  */
 import { describe, expect, it } from "vitest";
-import { type FreenetInvoice, toInvoices } from "../recipes/de/freenet/recipe.ts";
+import { collectInvoices, type FreenetInvoice, toInvoices } from "../recipes/de/freenet/recipe.ts";
 
 const SINCE = "2020-01-01";
 const PDF = "https://api.md.de/v1/invoice/invoices/MC.X0000000001/pdf";
@@ -37,6 +37,23 @@ describe("Rezept freenet-de: Liste", () => {
     expect(toInvoices([invoice({ taxIncludedTotal: "8.06" })], SINCE)[0]?.total).toBe(806);
     expect(toInvoices([invoice({ taxIncludedTotal: "0.29" })], SINCE)[0]?.total).toBe(29);
     expect(toInvoices([invoice({ taxIncludedTotal: "0" })], SINCE)[0]?.total).toBe(0);
+    expect(toInvoices([invoice({ taxIncludedTotal: "12.5" })], SINCE)[0]?.total).toBe(1250);
+  });
+
+  it("macht Gutschriften immer negativ", () => {
+    const credit = (total: string) =>
+      invoice({
+        taxIncludedTotal: total,
+        documentReferences: [{ type: "Gutschrift", url: PDF, contentType: "pdf" }],
+      });
+    expect(toInvoices([credit("5.00")], SINCE)[0]).toMatchObject({
+      total: -500,
+      title: "freenet Gutschrift 12/2026",
+    });
+    expect(toInvoices([credit("-5.00")], SINCE)[0]?.total).toBe(-500);
+    expect(toInvoices([invoice({ taxIncludedTotal: "-3.10" })], SINCE)[0]?.total).toBe(-310);
+    // Gegenprobe: eine Rechnung bleibt positiv
+    expect(toInvoices([invoice()], SINCE)[0]?.total).toBe(799);
   });
 
   it("nimmt das PDF der Rechnung, nicht den Einzelverbindungsnachweis", () => {
@@ -73,6 +90,10 @@ describe("Rezept freenet-de: Liste", () => {
     expect(() => toInvoices([invoice({ id: "" })], SINCE)).toThrow(/keine Kennung/);
     expect(() => toInvoices([invoice({ taxIncludedTotal: null })], SINCE)).toThrow(/kein Betrag/);
     expect(() => toInvoices([invoice({ taxIncludedTotal: "abc" })], SINCE)).toThrow(/kein Betrag/);
+    expect(() => toInvoices([invoice({ taxIncludedTotal: "7,99" })], SINCE)).toThrow(/kein Betrag/);
+    expect(() => toInvoices([invoice({ taxIncludedTotal: "1.234,56" })], SINCE)).toThrow(
+      /kein Betrag/,
+    );
     expect(() => toInvoices([invoice({ documentReferences: [] })], SINCE)).toThrow(/kein PDF/);
     expect(() => toInvoices([invoice({ documentReferences: null })], SINCE)).toThrow(/kein PDF/);
   });
@@ -87,5 +108,31 @@ describe("Rezept freenet-de: Liste", () => {
     );
     // Gegenprobe: die echte Adresse geht durch
     expect(toInvoices([elsewhere(PDF)], SINCE)).toHaveLength(1);
+  });
+});
+
+describe("Rezept freenet-de: Kundenkonten", () => {
+  const account = (nodes: FreenetInvoice[] | null) => ({ invoices: { nodes } });
+
+  it("sammelt die Rechnungen aller Kundenkonten", () => {
+    const data = { me: { billingAccounts: [account([invoice()]), account([invoice()])] } };
+    expect(collectInvoices(data)).toHaveLength(2);
+  });
+
+  it("lässt ausdrücklich leere Listen leer", () => {
+    expect(collectInvoices({ me: { billingAccounts: [] } })).toEqual([]);
+    expect(collectInvoices({ me: { billingAccounts: [account([])] } })).toEqual([]);
+  });
+
+  it("scheitert, wenn Kundenkonten oder die Liste eines Kundenkontos fehlen", () => {
+    expect(() => collectInvoices({})).toThrow(/keine Kundenkonten/);
+    expect(() => collectInvoices({ me: null })).toThrow(/keine Kundenkonten/);
+    expect(() => collectInvoices({ me: { billingAccounts: null } })).toThrow(/keine Kundenkonten/);
+    // Auch neben einem Kundenkonto mit Rechnungen
+    const partial = { me: { billingAccounts: [account([invoice()]), account(null)] } };
+    expect(() => collectInvoices(partial)).toThrow(/Kundenkonto 2: keine Rechnungsliste/);
+    expect(() =>
+      collectInvoices({ me: { billingAccounts: [account([invoice()]), { invoices: null }] } }),
+    ).toThrow(/keine Rechnungsliste/);
   });
 });
