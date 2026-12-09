@@ -30,6 +30,14 @@ describe("Rezept o2-de: Rechnungen", () => {
     ]);
   });
 
+  it("gibt jeder Rechnung den Vertrag ihres Kundenkontos mit", () => {
+    const other = invoice({
+      billDocuments: [{ billNumber: "1234567890/02", documentType: "BILL" }],
+    });
+    const list = toInvoices([answer(invoice()), answer(other)], SINCE, ["111", "222"]);
+    expect(list.map((i) => i.data)).toEqual([{ subscription: "111" }, { subscription: "222" }]);
+  });
+
   it("rundet Beträge auf ganze Cent", () => {
     const total = (amount: number) =>
       toInvoices([answer(invoice({ total: { amount, currency: "€" } }))], SINCE)[0]?.total;

@@ -86,7 +86,11 @@ function isoDate(parts: O2Invoice["date"]): string | null {
  * einer Rechnung im Zeitraum Datum, Betrag oder das Rechnungsdokument, ist das ein Fehler statt einer stillen Lücke.
  * Eine Rechnung mit negativem Betrag (Guthaben) bleibt negativ.
  */
-export function toInvoices(answers: O2InvoiceInfo[], since: string): InvoiceRef[] {
+export function toInvoices(
+  answers: O2InvoiceInfo[],
+  since: string,
+  subscriptions: string[] = [],
+): InvoiceRef[] {
   const invoices = new Map<string, InvoiceRef>();
   for (const [account, answer] of answers.entries()) {
     const where = `Kundenkonto ${account + 1}`;
@@ -113,10 +117,18 @@ export function toInvoices(answers: O2InvoiceInfo[], since: string): InvoiceRef[
         date,
         total,
         title: `o2 ${total < 0 ? "Gutschrift" : "Rechnung"} ${date.slice(5, 7)}/${date.slice(0, 4)}`,
+        ...(subscriptions[account]
+          ? { data: { subscription: subscriptions[account] } satisfies O2InvoiceData }
+          : {}),
       });
     }
   }
   return [...invoices.values()];
+}
+
+/** Was das Rezept zu einer Rechnung mitgibt: der Vertrag des Kundenkontos, über den Mein o2 sie geliefert hat */
+export interface O2InvoiceData {
+  subscription: string;
 }
 
 /** Adresse des PDFs einer Rechnung */
@@ -229,6 +241,7 @@ export default defineBrowserRecipe({
       await field.waitFor({ timeout: 20_000 });
       assertLoginPage(page);
       await field.fill(username);
+      // Die Knöpfe sind <one-button> ohne Rolle „button“: deshalb über ihren Text
       await page.getByText("Weiter", { exact: true }).click();
     });
     await step("Kennwort eingeben", async () => {
@@ -285,9 +298,14 @@ export default defineBrowserRecipe({
       await page.goto(BILLING_PAGE);
       if (!onSite(page)) throw new Error(LOGGED_OUT);
     });
-    const subscriptions = await step("Kundenkonten lesen", async () =>
-      subscriptionsPerAccount(await getJson<O2StartupInfo>(ctx, STARTUP_INFO)),
-    );
+    const subscriptions = await step("Kundenkonten lesen", async () => {
+      const info = await getJson<O2StartupInfo>(ctx, STARTUP_INFO);
+      const ids = subscriptionsPerAccount(info);
+      // Ein gekündigtes Kundenkonto ohne Verträge fällt weg, aber nicht ohne Hinweis im Protokoll
+      const skipped = (info.customerData?.customerInfo?.accountInfos?.length ?? 0) - ids.length;
+      if (skipped > 0) log(`${skipped} Kundenkonten ohne Vertrag übersprungen`);
+      return ids;
+    });
     const answers = await step("Rechnungen lesen", async () => {
       const list: O2InvoiceInfo[] = [];
       for (const subscription of subscriptions) {
@@ -295,14 +313,17 @@ export default defineBrowserRecipe({
       }
       return list;
     });
-    const invoices = toInvoices(answers, since);
+    const invoices = toInvoices(answers, since, subscriptions);
     log(`${invoices.length} Rechnungen`);
     return invoices;
   },
 
   async download(ctx, invoice) {
     return ctx.step("Rechnung herunterladen", async () => {
-      const { response, state } = await get(ctx, documentUrl(invoice.id), "application/pdf");
+      // Mit dem Vertrag des Kundenkontos, wie beim Abruf der Liste
+      const { subscription } = (invoice.data ?? {}) as Partial<O2InvoiceData>;
+      const url = documentUrl(invoice.id);
+      const { response, state } = await get(ctx, url, "application/pdf", subscription);
       if (state === "loggedOut") throw new Error(LOGGED_OUT);
       if (state === "error") throw new Error(`Rechnung: HTTP ${response.status()}`);
       const bytes = new Uint8Array(await response.body());
