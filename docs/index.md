@@ -33,9 +33,9 @@ with you.</p>
 </div>
 
 <ul class="showcase-portale" aria-label="Portals with a recipe">
-  <li>Amazon.de</li><li>eBay.de</li><li>AliExpress</li><li>Temu</li><li>CHECK24</li><li>Google</li>
-  <li>Claude</li><li>GitHub</li><li>Cloudflare</li><li>Tesla</li><li>Bambu Lab</li><li>Bitwarden</li>
-  <li>Skool</li><li>ddownload</li><li>smartmobil.de</li><li>handyvertrag.de</li><li>Xentra</li>
+  <li>Airbnb</li><li>AliExpress</li><li>Amazon.de</li><li>Bambu Lab</li><li>Bitwarden</li><li>CHECK24</li>
+  <li>Claude</li><li>Cloudflare</li><li>ddownload</li><li>eBay.de</li><li>GitHub</li><li>Google</li>
+  <li>handyvertrag.de</li><li>Skool</li><li>smartmobil.de</li><li>Temu</li><li>Tesla</li><li>Xentra</li>
   <li class="showcase-portale--neu"><a href="rezepte-entwickeln.html#aus-der-app">+ your portal</a></li>
 </ul>
 
