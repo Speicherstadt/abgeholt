@@ -35,6 +35,8 @@ interface FakePortal {
   extraButtons?: string;
   /** Ausstellungsdatum je Link, wenn es nicht der Buchungstag der CSV ist */
   issued?: Record<string, string>;
+  /** Ein Block vor dem Kopf der Rechnung, etwa ein Verweis mit derselben Nummer */
+  before?: (number: string) => string;
 }
 
 function documentsPage({ months = [], extraButtons = "" }: FakePortal) {
@@ -75,12 +77,12 @@ function documentsPage({ months = [], extraButtons = "" }: FakePortal) {
 }
 
 /** Die Einzelrechnung zu einem Link: Ausstellungsdatum oben, darunter der Buchungstag */
-function invoicePage(key: string, { months = [], issued = {} }: FakePortal) {
+function invoicePage(key: string, { months = [], issued = {}, before = () => "" }: FakePortal) {
   const cells = months.flatMap(parseCsv).find((c) => c[0]?.includes(`/invoice/${key}"`));
   const number = cells?.[0]?.match(/, "([^"]+)"/)?.[1] ?? "TEST-1000-DE-1";
   const booked = cells?.[2] ?? "2026-05-04";
   // Wie bei Airbnb: Datum und Nummer in Spalten des Kopfes, der Buchungstag darunter in der Beschreibung
-  return `<main><div><div>Issue date<div>${issued[key] ?? booked}</div></div><div>Invoice number<div>${number}</div></div></div>
+  return `<main>${before(number)}<div><div>Issue date<div>${issued[key] ?? booked}</div></div><div>Invoice number<div>${number}</div></div></div>
 <div><p>Fee for the booking on ${booked}</p><p>Stay from 2026-07-01 to 2026-07-08</p></div></main>
 <div data-testid="main-cookies-banner-container">Cookies <button>Accept all</button></div>`;
 }
@@ -186,6 +188,27 @@ describe("Rezept airbnb: Liste", () => {
       issued: { aaa111: header },
     });
     await expect(loadInvoices(ctx, "2026-05-01", 3000)).rejects.toThrow("issue date");
+  });
+
+  /** Eine zweite Nennung der Nummer mit Datum daneben, etwa der Verweis einer Gutschrift auf ihre Rechnung */
+  const reference =
+    (date: string, style = "") =>
+    (number: string) =>
+      `<div style="${style}"><div>Related<div>${date}</div></div><div>Invoice<div>${number}</div></div></div>`;
+  const booked = { months: [csv(row({ key: "aaa111" }))], issued: { aaa111: "2026-05-06" } };
+
+  it("meldet einen Fehler, wenn die Nummer mehrmals mit verschiedenem Datum dasteht", async () => {
+    const { ctx } = await portal({ ...booked, before: reference("2026-05-05") });
+    await expect(loadInvoices(ctx, "2026-05-01", 3000)).rejects.toThrow("issue date");
+  });
+
+  it.each([
+    ["dasselbe Datum nennt", reference("2026-05-06")],
+    ["nicht zu sehen ist", reference("2026-05-05", "display: none")],
+  ])("liest das Datum, wenn die zweite Nennung %s", async (_, before) => {
+    const { ctx } = await portal({ ...booked, before });
+    const [invoice] = await loadInvoices(ctx, "2026-05-01", 3000);
+    expect(invoice?.date).toBe("2026-05-06");
   });
 
   it("öffnet Rechnungen, deren Buchung höchstens 31 Tage vor dem Zeitraum liegt", async () => {

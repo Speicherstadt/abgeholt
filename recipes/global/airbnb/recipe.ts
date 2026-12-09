@@ -224,25 +224,30 @@ async function readExports(ctx: BrowserContextForRecipe, pageMs: number): Promis
 }
 
 /**
- * Das Ausstellungsdatum steht im Kopf der Rechnung neben ihrer Nummer: das einzige Datum höchstens zwei Ebenen über
- * der Nummer. Der Buchungstag steht außerhalb, in der Beschreibung. Fehlt es dort, stehen dort mehrere oder liegt es
- * vor der Buchung oder in der Zukunft, ist das ein Fehler: Nie wird ein anderes Datum still zum Belegdatum.
+ * Das Ausstellungsdatum steht im Kopf der Rechnung neben ihrer Nummer: das Datum höchstens zwei Ebenen über der
+ * Nummer. Der Buchungstag steht außerhalb, in der Beschreibung. Steht die Nummer mehrmals da (Verweis, zweites Layout),
+ * müssen alle Stellen dasselbe Datum ergeben. Fehlt es, sind es mehrere oder liegt es vor der Buchung oder in der
+ * Zukunft, ist das ein Fehler: Nie wird ein anderes Datum still zum Belegdatum.
  */
 async function readIssueDate(page: Page, url: string, number: string, booked: string) {
   await openInvoice(page, url, number);
-  const leaf = page.getByText(number, { exact: true }).first();
-  const dates = await leaf.evaluate((element) => {
-    let block: HTMLElement | null = element as HTMLElement;
-    for (let level = 0; block && level <= 2; level++, block = block.parentElement) {
-      // biome-ignore lint/performance/useDomNodeTextContent: nur sichtbarer Text, mit Umbrüchen zwischen den Spalten
-      const found = block.innerText.match(/\b\d{4}-\d{2}-\d{2}\b/g);
-      if (found) return [...new Set(found)];
-    }
-    return [];
+  const hits = page.getByText(number, { exact: true }).filter({ visible: true });
+  const dates = await hits.evaluateAll((elements) => {
+    const found = elements.flatMap((element) => {
+      let block: HTMLElement | null = element as HTMLElement;
+      for (let level = 0; block && level <= 2; level++, block = block.parentElement) {
+        // biome-ignore lint/performance/useDomNodeTextContent: nur sichtbarer Text, mit Umbrüchen zwischen den Spalten
+        const near = block.innerText.match(/\b\d{4}-\d{2}-\d{2}\b/g);
+        if (near) return [...near];
+      }
+      return [];
+    });
+    return [...new Set(found)];
   });
   const [issued] = dates;
-  const today = new Intl.DateTimeFormat("en-CA").format(new Date());
-  if (dates.length !== 1 || !issued || issued < booked || issued > today) {
+  // Ein Tag Spielraum: Airbnb kann in einer Zeitzone datieren, in der schon der nächste Tag ist
+  const tomorrow = new Intl.DateTimeFormat("en-CA").format(Date.now() + 86_400_000);
+  if (dates.length !== 1 || !issued || issued < booked || issued > tomorrow) {
     throw new Error("The invoice page has an unexpected layout (issue date)");
   }
   return issued;
@@ -280,7 +285,7 @@ async function openInvoice(page: Page, url: string, number: string): Promise<voi
     throw new Error("Session expired: please log in again");
   }
   if (response && !response.ok()) throw new Error(`Airbnb answered ${response.status()}`);
-  await page.getByText(number).first().waitFor({ timeout: PAGE_MS });
+  await page.getByText(number).filter({ visible: true }).first().waitFor({ timeout: PAGE_MS });
 }
 
 export default defineBrowserRecipe({
