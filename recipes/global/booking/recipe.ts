@@ -71,7 +71,10 @@ function isExtranet(url: string): boolean {
   return origin === ORIGIN && !/sign-?in|log-?in/i.test(pathname);
 }
 
-/** Sitzungskennung aus der Adresse des Tabs; ohne sie auf der Seite (etwa „kein Zugriff“) die zuletzt gesehene */
+/**
+ * Sitzungskennung aus der Adresse des Tabs. Zeigt er eine Seite ohne sie (etwa „kein Zugriff“), gilt die zuletzt
+ * gesehene; ist die inzwischen abgelaufen, leitet Booking beim nächsten Aufruf auf die Anmeldung um.
+ */
 const sessions = new WeakMap<Page, string>();
 
 function sessionKey(page: Page): string {
@@ -166,8 +169,15 @@ interface Store {
   };
 }
 
-/** Liest `partnerInvoices` der Unterkunft aus dem JSON der Seite; läuft im Browser */
+/**
+ * Liest `partnerInvoices` der Unterkunft aus dem JSON der Seite; läuft im Browser. Gibt es mehrere Abfragen für
+ * dieselbe Unterkunft (etwa je Jahr), zählen alle; eine Rechnung in mehreren gilt einmal. Nur die Felder, die das
+ * Rezept braucht, verlassen die Seite.
+ */
 function readStore({ selector, property }: { selector: string; property: string }): StoreResult {
+  const found = new Map<string, BookingInvoice>();
+  let matched = false;
+  let redirected = false;
   for (const script of document.querySelectorAll(selector)) {
     let apollo: NonNullable<Store["apollo"]>;
     try {
@@ -183,13 +193,24 @@ function readStore({ selector, property }: { selector: string; property: string 
       } catch {
         continue;
       }
-      if (String(debtor) !== property) continue;
-      if (!Array.isArray(value?.invoices)) continue;
-      const invoices = value.invoices.map((ref) => (apollo[ref.__ref] ?? {}) as BookingInvoice);
-      return { invoices, redirected: Boolean(value.extraInfo?.redirectUrl) };
+      if (String(debtor) !== property || !Array.isArray(value?.invoices)) continue;
+      matched = true;
+      redirected ||= Boolean(value.extraInfo?.redirectUrl);
+      for (const ref of value.invoices) {
+        const i = (apollo[ref.__ref] ?? {}) as BookingInvoice;
+        found.set(i.invoiceName ?? `#${found.size}`, {
+          invoiceName: i.invoiceName,
+          invoiceDate: i.invoiceDate,
+          dateUntil: i.dateUntil,
+          hotelId: i.hotelId,
+          invoiceAmount: i.invoiceAmount,
+          currencyCode: i.currencyCode,
+          invoiceType: i.invoiceType,
+        });
+      }
     }
   }
-  return null;
+  return matched ? { invoices: [...found.values()], redirected } : null;
 }
 
 type PageState =
@@ -286,7 +307,7 @@ async function openInvoices(page: Page, property: string): Promise<BookingInvoic
   }
 }
 
-/** Eintrag aus `partnerInvoices` → Rechnung für Abgeholt; fehlt etwas, ist das ein Fehler. Die ID nennt die Unterkunft der Rechnung: eindeutig über Unterkünfte */
+/** Eintrag aus `partnerInvoices` → Rechnung für Abgeholt; fehlt etwas, ist das ein Fehler */
 function toInvoiceRef(invoice: BookingInvoice, property: string, several: boolean): InvoiceRef {
   const { invoiceName: name, invoiceDate: date, hotelId, invoiceAmount: amount } = invoice;
   const valid =
@@ -300,9 +321,13 @@ function toInvoiceRef(invoice: BookingInvoice, property: string, several: boolea
       "An invoice lacks number, date, property, amount or currency: Booking.com changed its data",
     );
   // Nur diese Art ist belegt; Gutschriften und anderes meldet das Rezept, bis es jemand einbaut
-  if (invoice.invoiceType !== "reservations_statement")
-    throw new Error(`Unknown invoice type: ${String(invoice.invoiceType).slice(0, 40)}`);
+  if (invoice.invoiceType !== "reservations_statement") {
+    // Die Art kommt von der Seite: nur harmlose Zeichen in die Meldung
+    const kind = String(invoice.invoiceType);
+    throw new Error(`Unknown invoice type: ${/^[\w.-]{1,40}$/.test(kind) ? kind : "unreadable"}`);
+  }
   return {
+    // Über Unterkünfte eindeutig; die Unterkunft der Rechnung, nicht der Seite, damit nichts doppelt kommt
     id: `${hotelId}-${name}`,
     date,
     total: Math.round(amount * 100),

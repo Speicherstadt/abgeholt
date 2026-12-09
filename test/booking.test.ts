@@ -331,6 +331,37 @@ describe("Rezept booking: nichts still auslassen", () => {
     await context.close();
   });
 
+  it("führt mehrere Abfragen derselben Unterkunft zusammen, jede Rechnung einmal", async () => {
+    const other = entry(111, "9000000002", "2025-12-03", "2025-11-30");
+    const query = (year: number) => `partnerInvoices({"input":{"debtorId":111,"year":${year}}})`;
+    const apollo = {
+      "FinanceInvoice:1": good,
+      "FinanceInvoice:2": other,
+      ROOT_QUERY: {
+        [query(2026)]: { invoices: [{ __ref: "FinanceInvoice:1" }] },
+        [query(2025)]: { invoices: [{ __ref: "FinanceInvoice:2" }, { __ref: "FinanceInvoice:1" }] },
+      },
+    };
+    const store = `<script type="application/json" data-capla-store-data="apollo-vuex">${JSON.stringify({ apollo })}</script>`;
+    const { invoices, context } = await list({
+      invoices: {
+        "111": `<!doctype html><a href="${EXTRANET}/home.html?hotel_id=111">Home</a>${store}`,
+      },
+    });
+    expect(invoices.map((i) => i.id).sort()).toEqual([
+      "111-1000-9000000001",
+      "111-1000-9000000002",
+    ]);
+    await context.close();
+  });
+
+  it("nennt eine unlesbare Art nicht im Text", async () => {
+    const odd = { ...good, invoiceName: "1000-9000000002", invoiceType: "credit\nnote\u0007 <b>" };
+    await expect(list({ invoices: page(good, odd) })).rejects.toThrow(
+      "Unknown invoice type: unreadable",
+    );
+  });
+
   it.each([
     ["eine Gutschrift", "credit_note"],
     ["eine fehlende Art", undefined],
