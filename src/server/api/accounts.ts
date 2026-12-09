@@ -60,7 +60,14 @@ const postAccountsIdRelease = createRoute({
     ...body(z.object({ send: z.boolean() }).openapi("AccountRelease")),
   },
   responses: {
-    200: json(z.object({ queued: z.number().int().describe("Eingereihte Zustellungen") })),
+    200: json(
+      z.object({
+        queued: z.number().int().describe("Eingereihte Zustellungen"),
+        targets: z
+          .array(z.object({ id: z.string(), name: z.string() }))
+          .describe("Ziele, an die gesendet wurde (bei send false leer); nur Kennung und Name"),
+      }),
+    ),
     ...errors,
   },
 });

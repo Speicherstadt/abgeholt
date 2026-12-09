@@ -98,7 +98,7 @@ export const api = {
   forgetSession: (id: string) => call<Account>("DELETE", `/accounts/${id}/session`),
   /** Frage eines neuen Kontos beantworten (#84) */
   releaseAccount: (id: string, send: boolean) =>
-    call<{ queued: number }>("POST", `/accounts/${id}/release`, { send }),
+    call<ReturnType<Service["releaseAccount"]>>("POST", `/accounts/${id}/release`, { send }),
   answer: (runId: string, promptId: string, code: string) =>
     call<Run>("POST", `/runs/${runId}/answer`, { promptId, code }),
   startAll: () => call<{ queued: number }>("POST", "/runs/all"),

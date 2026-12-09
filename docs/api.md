@@ -127,7 +127,9 @@ a held invoice, without such a destination, or once answered, `heldInvoices` is 
 `accountsNeedingAttention` of `GET /overview`.
 
 - `POST /accounts/{id}/release` answers it: `{ "send": true }` is **Send**, `{ "send": false }` is **Don't send,
-  only future ones**. The response is `{ "queued": n }`, the number of new deliveries (`0` for `false`). Either
+  only future ones**. The response is `{ "queued": n, "targets": [{ "id": "…", "name": "…" }] }`: the number of new
+  deliveries and the destinations the held invoices were sent to (the enabled destinations of the account at that
+  moment), with ID and name only; for `false`, `0` and an empty list. Either
   answer releases the account for good; new invoices then go out as usual.
 - An unknown account gives `404` (`not_found`, `messageCode` `account_not_found`), an account already released
   `409` (`conflict`, `messageCode` `account_already_released`); neither sends anything.

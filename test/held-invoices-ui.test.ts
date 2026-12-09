@@ -105,6 +105,26 @@ describe("Frage nach dem ersten Abruf in der Oberfläche (#84)", () => {
     expect(await app.service.listDeliveries({})).toHaveLength(4);
   });
 
+  it("die Zahl in „an N Ziele gesendet“ kommt aus der Antwort des Servers: wird zwischen Anzeige und Klick ein Ziel abgewählt, nennt die Meldung trotzdem die Ziele, an die wirklich gesendet wurde", async () => {
+    const id = await heldAccount("Telekom", 1);
+    await app.service.createWebhook({ name: "Steuerberatung", url: "https://stb.example/upload" });
+    const other = await app.service.createWebhook({
+      name: "Buchhaltung",
+      url: "https://bh.example/upload",
+    });
+    const page = await open();
+    const question = page.locator("p[id^=held-]");
+    await expect.poll(() => question.textContent(), POLL).toContain("„Buchhaltung“");
+    // Anderswo (API, zweiter Tab) wird das Konto am Ziel Buchhaltung abgewählt; die Seite zeigt noch zwei Ziele
+    await app.service.setWebhookAccount(other.id, id, { selected: false });
+    expect(await question.textContent()).toContain("„Buchhaltung“");
+    await page.getByRole("button", { name: "Senden", exact: true }).click();
+    await expect
+      .poll(() => page.getByRole("status").textContent(), POLL)
+      .toBe("Telekom: an 1 Ziel gesendet.");
+    expect(await app.service.listDeliveries({})).toHaveLength(1);
+  });
+
   it("die Kontozeile zeigt den Fokus nach einer Antwort mit der Tastatur sichtbar, damit man sieht, wo man steht", async () => {
     await heldAccount("Telekom", 1);
     await app.service.createWebhook({ name: "Steuerberatung", url: "https://stb.example/upload" });

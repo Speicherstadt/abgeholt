@@ -196,7 +196,14 @@ describe("Antwort auf die Frage", () => {
       "Buchhaltung",
       "Steuerberatung",
     ]);
-    expect(service.releaseAccount(a.id, { send: true })).toEqual({ queued: 4 });
+    // Die Antwort nennt die Ziele, an die gesendet wurde, nur mit Kennung und Name (keine Adresse, keine Header)
+    expect(service.releaseAccount(a.id, { send: true })).toEqual({
+      queued: 4,
+      targets: [
+        { id: chosen.id, name: "Buchhaltung" },
+        { id: all.id, name: "Steuerberatung" },
+      ],
+    });
     expect(queued()).toEqual(
       [`${all.id}:R1`, `${all.id}:R2`, `${chosen.id}:R1`, `${chosen.id}:R2`].sort(),
     );
@@ -213,7 +220,7 @@ describe("Antwort auf die Frage", () => {
     const a = await account();
     offer("R1", "R2");
     await fetchNow(a.id);
-    expect(service.releaseAccount(a.id, { send: false })).toEqual({ queued: 0 });
+    expect(service.releaseAccount(a.id, { send: false })).toEqual({ queued: 0, targets: [] });
     expect(queued()).toEqual([]);
     expect((await service.getAccount(a.id)).heldInvoices).toBeNull();
     // Die Rechnungen bleiben in Abgeholt, „Vorhandene senden“ schickt sie weiter
@@ -235,7 +242,13 @@ describe("Antwort auf die Frage", () => {
     await service.idle();
     // „Vorhandene senden“ beantwortet die Frage nicht
     expect((await service.getAccount(a.id)).heldInvoices?.count).toBe(2);
-    expect(service.releaseAccount(a.id, { send: true })).toEqual({ queued: 2 });
+    expect(service.releaseAccount(a.id, { send: true })).toEqual({
+      queued: 2,
+      targets: [
+        { id: second.id, name: "Buchhaltung" },
+        { id: first.id, name: "Steuerberatung" },
+      ],
+    });
     expect(queued()).toEqual(
       [`${first.id}:R1`, `${first.id}:R2`, `${second.id}:R1`, `${second.id}:R2`].sort(),
     );
@@ -276,7 +289,10 @@ describe("Antwort auf die Frage", () => {
       await service.startRun(a.id);
       await atGate;
       // R1 ist gespeichert und zurückgehalten, R2 wird gerade geladen
-      expect(service.releaseAccount(a.id, { send })).toEqual({ queued: send ? 1 : 0 });
+      expect(service.releaseAccount(a.id, { send })).toEqual({
+        queued: send ? 1 : 0,
+        targets: send ? [{ id: hook.id, name: "Steuerberatung" }] : [],
+      });
       open();
       await service.idle();
       // Nach der Antwort ist das Konto freigegeben: R2 geht wie bisher raus

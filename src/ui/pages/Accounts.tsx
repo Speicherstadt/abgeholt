@@ -167,9 +167,12 @@ function answerQuestion(
 ) {
   return (a: Account, send: boolean) => {
     setNotice(null);
-    const count = a.heldInvoices?.targets.length ?? 0;
+    // Die Zahl der Ziele kommt aus der Antwort, nicht aus der angezeigten (vielleicht veralteten) Frage
+    let count = 0;
     void action
-      .run(() => api.releaseAccount(a.id, send))
+      .run(async () => {
+        count = (await api.releaseAccount(a.id, send)).targets.length;
+      })
       .then((ok) => {
         // Auch nach einem Fehler neu laden: Bei 409 wurde die Frage anderswo beantwortet und verschwindet; die
         // Meldung bleibt stehen

@@ -47,7 +47,7 @@ describe("REST: POST /accounts/{id}/release", () => {
     expect((await call("GET", `/accounts/${id}`)).json.heldInvoices).toBeNull();
     expect(await call("POST", `/accounts/${id}/release`, { send: true })).toEqual({
       status: 200,
-      json: { queued: 0 },
+      json: { queued: 0, targets: [{ id: expect.any(String), name: "Steuerberatung" }] },
     });
     const again = await call("POST", `/accounts/${id}/release`, { send: true });
     expect(again).toMatchObject({
@@ -62,6 +62,24 @@ describe("REST: POST /accounts/{id}/release", () => {
     for (const body of [{}, { send: "ja" }, null])
       expect((await call("POST", `/accounts/${id}/release`, body)).status).toBe(400);
     expect(await deliveryCount()).toBe(0);
+  });
+
+  it("die Antwort nennt die Ziele nur mit Kennung und Name, ohne Adresse und Header, damit kein Token über die Antwort hinausgeht", async () => {
+    const hook = await call("POST", "/webhooks", {
+      name: "Mit Token",
+      url: "https://geheim.example/upload?key=abc",
+      headers: { Authorization: "Bearer geheimes-token" },
+    });
+    const id = (await call("POST", "/accounts", { recipeId: "cloudflare", name: "Drittes" })).json
+      .id as string;
+    const answer = await call("POST", `/accounts/${id}/release`, { send: true });
+    expect(answer.status).toBe(200);
+    expect(answer.json.targets).toContainEqual({ id: hook.json.id, name: "Mit Token" });
+    for (const t of answer.json.targets) expect(Object.keys(t).sort()).toEqual(["id", "name"]);
+    const text = JSON.stringify(answer.json);
+    expect(text).not.toContain("geheim.example");
+    expect(text).not.toContain("geheimes-token");
+    await call("DELETE", `/webhooks/${hook.json.id}`);
   });
 
   it("geht nicht mit einem API-Token und nicht von einer fremden Seite, damit nur die Oberfläche über das Senden entscheidet", async () => {

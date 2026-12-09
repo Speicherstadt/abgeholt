@@ -113,10 +113,12 @@ export function accountsWithQuestion(c: Ctx) {
 /**
  * Antwort auf die Frage: gibt das Konto frei und schickt mit `send` jede zurückgehaltene Rechnung an jedes
  * eingeschaltete Ziel, das das Konto jetzt bekommt. Schon vorhandene Zustellungen (etwa aus „Vorhandene senden“)
- * bleiben, wie sie sind. Unbekanntes Konto 404, schon freigegebenes 409, beides ohne etwas einzureihen.
+ * bleiben, wie sie sind. Gibt die Zahl neuer Zustellungen und die Ziele zurück, an die gesendet wurde (bei „Nicht
+ * senden“ leer), nur mit Kennung und Name. Unbekanntes Konto 404, schon freigegebenes 409, beides ohne etwas
+ * einzureihen.
  */
 export function releaseAccount(c: Ctx, accountId: string, input: { send: boolean }) {
-  const queued = c.db.transaction((tx) => {
+  const result = c.db.transaction((tx) => {
     const row = tx
       .select({ released: accounts.released })
       .from(accounts)
@@ -130,10 +132,11 @@ export function releaseAccount(c: Ctx, accountId: string, input: { send: boolean
         "Die Frage zu diesem Konto ist schon beantwortet",
       );
     tx.update(accounts).set({ released: true }).where(eq(accounts.id, accountId)).run();
-    if (!input.send) return 0;
+    if (!input.send) return { queued: 0, targets: [] };
     const held = tx.select({ id: invoices.id }).from(invoices).where(heldOf(accountId)).all();
+    const targets = targetsOf(tx, accountId);
     let n = 0;
-    for (const target of targetsOf(tx, accountId)) {
+    for (const target of targets) {
       for (const invoice of held) {
         n += tx
           .insert(deliveries)
@@ -148,8 +151,8 @@ export function releaseAccount(c: Ctx, accountId: string, input: { send: boolean
           .all().length;
       }
     }
-    return n;
+    return { queued: n, targets };
   });
-  if (queued > 0) void processDueDeliveries(c);
-  return { queued };
+  if (result.queued > 0) void processDueDeliveries(c);
+  return result;
 }

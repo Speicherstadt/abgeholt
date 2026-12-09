@@ -10,5 +10,5 @@ export function releaseAccount(state: DemoState, id: string) {
   if (!a) throw new DemoError("Konto nicht gefunden");
   if (a.released) throw new DemoError("Die Frage zu diesem Konto ist schon beantwortet");
   a.released = true;
-  return { queued: 0 };
+  return { queued: 0, targets: [] };
 }
