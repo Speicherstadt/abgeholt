@@ -355,6 +355,7 @@
   "error_account_not_found": "Account not found",
   "error_delivery_already_sent": "Already delivered",
   "error_delivery_not_found": "Delivery not found",
+  "error_delivery_preparation_failed": "The delivery could not be prepared",
   "error_fetch_all_running": "“Fetch all” is already running",
   "error_invoice_not_found": "Invoice not found",
   "error_login_browser_only": "Only browser recipes need a sign-in",
