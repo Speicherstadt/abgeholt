@@ -22,7 +22,7 @@ describe("errorText bei nicht erreichbarem Server", () => {
 
   it("zeigt auf Englisch den englischen Satz", () => {
     expect(errorText(new ServerUnreachableError(new TypeError("x")), "en")).toBe(
-      "Abgeholt can't be reached. Is it still running?",
+      "Abgeholt cannot be reached. Is it still running?",
     );
   });
 
