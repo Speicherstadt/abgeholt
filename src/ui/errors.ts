@@ -106,11 +106,17 @@ const texts: Record<ServiceErrorCode, Translate> = {
   webhook_url_userinfo: m.error_webhook_url_userinfo,
 };
 
+/** Der Aufruf der API kam nicht beim Server an (Programm beendet, Netz weg); die rohe Browsermeldung steht in `cause` */
+export class ServerUnreachableError extends Error {
+  constructor(cause: unknown) {
+    super("Server unreachable", { cause });
+  }
+}
+
 /** Text eines Fehlers für die Anzeige; `locale` nur für Tests, sonst die Sprache der Oberfläche */
 export function errorText(error: unknown, locale?: Locale): string {
   if (!(error instanceof Error)) return String(error);
-  // `fetch` wirft bei einem Netzwerkfehler in jedem Browser einen TypeError (nur der Text unterscheidet sich)
-  if (error instanceof TypeError) return m.error_server_unreachable({}, { locale });
+  if (error instanceof ServerUnreachableError) return m.error_server_unreachable({}, { locale });
   return storedErrorText(error as Error & ErrorText, locale);
 }
 
