@@ -359,7 +359,7 @@ export default defineBrowserRecipe({
     });
   },
 
-  async listInvoices({ page, step, log }, { since }) {
+  async listInvoices({ page, step }, { since }) {
     await step("Rechnungen öffnen", async () => {
       if (!(await openPage(page))) {
         throw new Error("Nicht bei freenet angemeldet: bitte erneut anmelden");
@@ -375,7 +375,6 @@ export default defineBrowserRecipe({
       );
       return toInvoices(collectInvoices(graphqlData<FreenetInvoicesData>(result)), since);
     });
-    log(`${invoices.length} Rechnungen`);
     return invoices;
   },
 
