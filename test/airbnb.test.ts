@@ -4,7 +4,12 @@
  */
 import { type Browser, type BrowserContext, chromium } from "playwright";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import recipe, { loadInvoices, parseCsv, toInvoiceRef } from "../recipes/global/airbnb/recipe.ts";
+import recipe, {
+  isSignedIn,
+  loadInvoices,
+  parseCsv,
+  toInvoiceRef,
+} from "../recipes/global/airbnb/recipe.ts";
 import { baseContext, browserContext } from "../src/recipe/execute.ts";
 
 const HEADER = Array.from({ length: 21 }, (_, i) => `Spalte ${i}`).join(",");
@@ -42,6 +47,8 @@ interface FakePortal {
   /** CSV je Monat der Auswahl, neuester zuerst */
   months?: string[];
   signedIn?: boolean;
+  /** Angemeldet, aber ohne Steuerdokumente für Gastgeber: Die Seite zeigt keinen Reiter */
+  noTaxDocuments?: boolean;
   /** Land, auf dessen Adresse airbnb.com angemeldet weiterleitet */
   domain?: string;
   /** Weitere Knöpfe neben „Rechnungen“ */
@@ -127,6 +134,7 @@ async function openPortal(portal: FakePortal) {
     if (url.pathname.startsWith("/invoice/")) {
       return html(invoicePage(url.pathname.slice("/invoice/".length), portal));
     }
+    if (portal.noTaxDocuments) return html("<main><h1>Nothing to see here</h1></main>");
     return html(documentsPage(portal));
   });
   const page = await context.newPage();
@@ -325,6 +333,18 @@ describe("Rezept airbnb: abgelaufene Sitzung", () => {
     await expect(loadInvoices(ctx, "2020-01-01", 900)).rejects.toThrow("Session expired");
   });
 
+  it("ist angemeldet, auch wenn das Konto keine Steuerdokumente hat", async () => {
+    const { page } = await portal({ noTaxDocuments: true });
+    expect(await isSignedIn(page, 900)).toBe(true);
+  });
+
+  it("meldet beim Lesen verständlich, dass das Konto keine Steuerdokumente hat", async () => {
+    const { ctx } = await portal({ noTaxDocuments: true });
+    await expect(loadInvoices(ctx, "2020-01-01", 900)).rejects.toThrow(
+      /no tax documents for hosts/,
+    );
+  });
+
   it("druckt nie die Anmeldeseite", async () => {
     const { ctx } = await portal({ signedIn: false });
     const invoice = toInvoiceRef(
@@ -333,6 +353,68 @@ describe("Rezept airbnb: abgelaufene Sitzung", () => {
     )!;
     await expect(recipe.download(ctx, invoice)).rejects.toThrow("Session expired");
   });
+});
+
+/** Eine Seite ohne Portal-Logik: `handler` antwortet je Adresse; für Umleitungen, die das Portal-Gerüst nicht kennt */
+async function plainSite(handler: (url: URL) => { status?: number; body: string }) {
+  const context = await browser.newContext();
+  open.push(context);
+  await context.route("**/*", (route) => {
+    const { status = 200, body } = handler(new URL(route.request().url()));
+    return route.fulfill({ status, contentType: "text/html", body });
+  });
+  const page = await context.newPage();
+  const base = baseContext(recipe, { secrets: {}, log: () => {} });
+  return { page, ctx: browserContext(base, page, context) };
+}
+
+/** Airbnb leitet erst nach `ms` Millisekunden per Skript auf `target` */
+const redirectAfter = (ms: number, target: string) =>
+  plainSite((url) =>
+    url.pathname === target || url.pathname === "/login"
+      ? { body: "<h1>Log in</h1>" }
+      : {
+          body: `<main>Loading</main><script>setTimeout(() => location.replace("https://${url.host}${target}"), ${ms})</script>`,
+        },
+  );
+
+describe("Rezept airbnb: Anmeldung prüfen", () => {
+  it("meldet nicht angemeldet, auch wenn Airbnb erst nach 6 Sekunden auf die Anmeldung leitet", async () => {
+    const { ctx } = await redirectAfter(6_000, "/login");
+    expect(await recipe.isLoggedIn(ctx)).toBe(false);
+  }, 45_000);
+
+  it("meldet nicht angemeldet bei Airbnbs Sicherheitsprüfung nach der Anmeldung", async () => {
+    const { ctx } = await redirectAfter(0, "/airlock/challenge");
+    expect(await recipe.isLoggedIn(ctx)).toBe(false);
+  }, 45_000);
+
+  it("wirft, wenn Airbnb auf eine fremde Adresse leitet, auch wenn dort ein Reiter steht", async () => {
+    const { page } = await plainSite((url) =>
+      url.host === "www.airbnb.com"
+        ? {
+            body: `<script>location.replace("https://www.airbnb.example.org${url.pathname}")</script>`,
+          }
+        : {
+            body: `<main><button role="tab" data-testid="tax-documents">Documents</button></main>`,
+          },
+    );
+    await expect(isSignedIn(page, 900)).rejects.toThrow("did not load");
+  });
+});
+
+describe("Rezept airbnb: Einzelrechnung mit Fehlerstatus", () => {
+  it("druckt keine Rechnungsseite, die mit Status 500 kommt", async () => {
+    const { ctx } = await plainSite(() => ({
+      status: 500,
+      body: "<main><div>Invoice number<div>TEST-1000-DE-1</div></div></main>",
+    }));
+    const invoice = toInvoiceRef(
+      parseCsv(csv(row({ key: "aaa111" })))[1]!,
+      "https://www.airbnb.com",
+    );
+    await expect(recipe.download(ctx, invoice)).rejects.toThrow("answered 500");
+  }, 20_000);
 });
 
 describe("Rezept airbnb: Einzelrechnung", () => {
@@ -433,6 +515,17 @@ describe("Rezept airbnb: CSV", () => {
   it("meldet einen Fehler bei einer Zeile ohne Dokumentart, statt sie einzuordnen", async () => {
     const { ctx } = await portal({ months: [csv(row({ key: "aaa111", type: "" }))] });
     await expect(loadInvoices(ctx, "2020-01-01", 3000)).rejects.toThrow("document type");
+  });
+
+  it("meldet einen Fehler, wenn das Datum der CSV anders geschrieben ist", () => {
+    const cells = parseCsv(csv(row({ key: "aaa111", date: "04.05.2026" })))[1]!;
+    expect(() => toInvoiceRef(cells, "https://www.airbnb.com")).toThrow("date");
+  });
+
+  it("folgt keinem Link auf eine Airbnb-Seite, die keine Rechnung ist", () => {
+    const cells = parseCsv(csv(row({ key: "aaa111" })))[1]!;
+    cells[0] = `=HYPERLINK("https://www.airbnb.de/rooms/123", "TEST-1")`;
+    expect(() => toInvoiceRef(cells, "https://www.airbnb.com")).toThrow("unexpected address");
   });
 
   it("folgt keinem Link ohne HTTPS", () => {
