@@ -25,4 +25,4 @@ PDF. A credit note (Airbnb books it with a negative amount) is saved as a docume
   has no tax documents for hosts, or the page did not load”.
 - **Not covered:** documents you get as a co-host, payout and earnings reports, and your own trips as a guest.
 
-Last checked: 2026-12-09
+Last checked: 2026-12-10

@@ -360,12 +360,14 @@ describe("Rezept airbnb: abgelaufene Sitzung", () => {
 });
 
 /** Eine Seite ohne Portal-Logik: `handler` antwortet je Adresse; für Umleitungen, die das Portal-Gerüst nicht kennt */
-async function plainSite(handler: (url: URL) => { status?: number; body: string }) {
+async function plainSite(
+  handler: (url: URL) => { status?: number; body: string; headers?: Record<string, string> },
+) {
   const context = await browser.newContext();
   open.push(context);
   await context.route("**/*", (route) => {
-    const { status = 200, body } = handler(new URL(route.request().url()));
-    return route.fulfill({ status, contentType: "text/html", body });
+    const { status = 200, body, headers } = handler(new URL(route.request().url()));
+    return route.fulfill({ status, contentType: "text/html", body, headers });
   });
   const page = await context.newPage();
   const base = baseContext(recipe, { secrets: {}, log: () => {} });
@@ -413,6 +415,16 @@ describe("Rezept airbnb: Anmeldung prüfen", () => {
     const started = Date.now();
     expect(await isSignedIn(page, 20_000)).toBe(true);
     expect(Date.now() - started).toBeLessThan(5_000);
+  });
+
+  it("meldet nicht angemeldet, wenn schon die Antwort auf die Anmeldung leitet, auch ohne Wartezeit", async () => {
+    // Die Anmeldeseite wird vor dem Ablauf der Wartezeit geprüft, nicht erst danach
+    const { page } = await plainSite((url) =>
+      url.pathname === "/login"
+        ? { body: "<h1>Log in</h1>" }
+        : { status: 302, body: "", headers: { location: "https://www.airbnb.com/login" } },
+    );
+    expect(await isSignedIn(page, 0)).toBe(false);
   });
 
   it("wartet auf den Reiter, wenn die Kontoseite vor ihm erscheint", async () => {
