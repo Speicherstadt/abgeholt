@@ -166,7 +166,7 @@ export const AccountForm = (props: {
           disabled={Boolean(props.account)}
           onChange={(e) => setRecipeId(e.currentTarget.value)}
         >
-          <For each={props.recipes}>
+          <For each={[...props.recipes].sort((a, b) => a.name.localeCompare(b.name))}>
             {(r) => (
               <option value={r.id} selected={r.id === recipeId()}>
                 {r.name} ({r.kind === "api" ? m.kind_api() : m.kind_browser()})
