@@ -126,7 +126,7 @@ async function open(page: Page, url: string) {
   return response;
 }
 
-/** Fehler, den ein zweiter Versuch nicht ändert (das Konto hat keine Steuerdokumente) */
+/** Fehler, den ein zweiter Versuch nicht ändert (das Konto hat keine Steuerdokumente: schon im ersten Monat) */
 const final = (message: string) => Object.assign(new Error(message), { final: true });
 
 /** Zweiter Versuch von vorn, wenn Airbnb hängt oder die Seite einen Klick verschluckt */
@@ -134,7 +134,7 @@ async function twice<T>(signal: AbortSignal, task: () => Promise<T>): Promise<T>
   try {
     return await task();
   } catch (error) {
-    if (signal.aborted || (error as { final?: boolean }).final) throw error;
+    if (signal.aborted || (error instanceof Error && "final" in error)) throw error;
     return task();
   }
 }
@@ -196,9 +196,10 @@ async function readMonth(
   const documents = await openTaxDocuments(page, pageMs);
   if (documents === "signed-out") throw new Error("Session expired: please log in again");
   if (documents === "missing") {
-    throw final(
-      "This account has no tax documents for hosts, or the page did not load: Airbnb shows them only to hosts",
-    );
+    const message =
+      "This account has no tax documents for hosts, or the page did not load: Airbnb shows them only to hosts";
+    // Ab dem zweiten Monat hat der Reiter schon einmal gezeigt, dass es die Dokumente gibt: Dann hängt nur die Seite
+    throw index === 0 ? final(message) : new Error(message);
   }
   const dialog = await openDialog(page, pageMs);
   await dialog.locator(BY_BOOKING_DATE).check();
