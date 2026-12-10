@@ -417,6 +417,26 @@ describe("Rezept airbnb: Einzelrechnung mit Fehlerstatus", () => {
   }, 20_000);
 });
 
+describe("Rezept airbnb: Wiederholen", () => {
+  const documentsRequests = (requests: string[]) =>
+    requests.filter((r) => r.includes("/account-settings/taxes/tax-documents/")).length;
+
+  it("wiederholt nicht, wenn das Konto keine Steuerdokumente hat", async () => {
+    const { ctx, requests } = await portal({ noTaxDocuments: true });
+    await expect(loadInvoices(ctx, "2020-01-01", 900)).rejects.toThrow("no tax documents");
+    expect(documentsRequests(requests)).toBe(1);
+  });
+
+  it("wiederholt andere Fehler einmal", async () => {
+    const { ctx, requests } = await portal({
+      months: TWO_MONTHS,
+      extraButtons: `<button type="button">Other</button>`,
+    });
+    await expect(loadInvoices(ctx, "2020-01-01", 900)).rejects.toThrow("unambiguous");
+    expect(documentsRequests(requests)).toBe(2);
+  });
+});
+
 describe("Rezept airbnb: Einzelrechnung", () => {
   it("druckt die Rechnung als PDF ohne den Cookie-Hinweis", async () => {
     const { ctx, page } = await portal({});
