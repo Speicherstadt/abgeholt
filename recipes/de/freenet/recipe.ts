@@ -145,8 +145,9 @@ function callInPage(page: Page, call: ApiCall | null): Promise<ApiResult> {
             body?: { access_token?: string };
             expiresAt?: number;
           } | null;
-          // Mit Puffer, damit das Token den Aufruf über hält
-          if (entry?.body?.access_token && (entry.expiresAt ?? 0) > now + 120) {
+          // Puffer, damit das Token den Aufruf über hält; unter den 60 s, ab denen die Seite beim Öffnen ein neues
+          // holt (auth0-spa-js, src/Auth0Client.ts, `_getEntryFromCache`), sonst wartete das Rezept vergeblich
+          if (entry?.body?.access_token && (entry.expiresAt ?? 0) > now + 30) {
             tokens.push({ key, token: entry.body.access_token });
           }
         } catch {
