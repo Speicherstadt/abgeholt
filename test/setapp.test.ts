@@ -19,10 +19,17 @@ const receipt = (over: Partial<SetappInvoice> = {}): SetappInvoice => ({
 
 /** Antwortet auf jede Anfrage mit Status und Location; merkt sich die Anfragen */
 function fakeRequest(status: number, location?: string) {
-  const calls: { url: string; headers: Record<string, string> | undefined }[] = [];
+  const calls: {
+    url: string;
+    headers: Record<string, string> | undefined;
+    maxRedirects: number | undefined;
+  }[] = [];
   const request = {
-    get: async (url: string, options?: { headers?: Record<string, string> }) => {
-      calls.push({ url, headers: options?.headers });
+    get: async (
+      url: string,
+      options?: { headers?: Record<string, string>; maxRedirects?: number },
+    ) => {
+      calls.push({ url, headers: options?.headers, maxRedirects: options?.maxRedirects });
       return {
         status: () => status,
         headers: () => (location ? { location } : {}),
@@ -80,6 +87,12 @@ describe("Rezept setapp: Weg zur Paddle-Seite", () => {
     expect(await receiptUrl(request, "SA0000000X1", "secret-token")).toBe(paddle);
     expect(calls[0]?.url).not.toContain("secret-token");
     expect(calls[0]?.headers?.authorization).toBe("Bearer secret-token");
+  });
+
+  it("folgt der Umleitung nicht selbst, damit das Token nicht zu Paddle geht", async () => {
+    const { request, calls } = fakeRequest(302, "https://my.paddle.com/receipt/1-2/3-abc");
+    await receiptUrl(request, "SA0000000X1", "secret-token");
+    expect(calls[0]?.maxRedirects).toBe(0);
   });
 
   it("scheitert ohne Token in der Meldung, wenn Setapp nicht zu Paddle umleitet", async () => {
