@@ -2,6 +2,9 @@
  * Fehlt der Browser, zeigt das Anmeldefenster einen eigenen Code mit Text in beiden Sprachen (Issue #131). Ohne ihn
  * stand hinter „Sign-in failed“ der deutsche Grund aus browser.ts, auch auf Englisch.
  */
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { defineBrowserRecipe } from "../src/recipe/contract.ts";
 import { executeRecipe } from "../src/recipe/execute.ts";
@@ -66,5 +69,27 @@ describe("Fehlender Browser", () => {
       status: "failed",
       errors: [{ step: "Start browser", message: EN }],
     });
+  });
+
+  it("Abruf: ein anderer Startfehler behält seinen eigenen Text, sonst würde jeder als „kein Browser“ gemeldet", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "abgeholt-browser-"));
+    try {
+      const notExecutable = join(dir, "browser");
+      await writeFile(notExecutable, "kein Programm", { mode: 0o644 });
+      const result = await executeRecipe({
+        recipe: portal,
+        secrets: {},
+        browser: { executablePath: notExecutable },
+        since: "2026-01-01",
+        isKnown: () => false,
+        onInvoice: async () => {},
+      });
+      if (result.status !== "failed") throw new Error("Abruf darf nicht gelingen");
+      expect(result.errors[0]?.step).toBe("Start browser");
+      expect(result.errors[0]?.message).toBeTruthy();
+      expect(result.errors[0]?.message).not.toContain("No browser found");
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 });

@@ -29,7 +29,10 @@ export interface OpenBrowser {
   close(): Promise<void>;
 }
 
-/** Kein Browser zu finden; die Anmeldung macht daraus den Code `login_browser_missing` (Issue #131) */
+/**
+ * Kein Browser zu finden (Issue #131). Die Anmeldung macht daraus den Code `login_browser_missing`, der Abruf zeigt
+ * den Text in der Sprache des Rezepts (run-texts.ts).
+ */
 export class BrowserMissingError extends Error {}
 
 export async function openBrowser(
