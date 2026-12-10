@@ -77,7 +77,8 @@ const ProviderChoice = (props: {
   // „Anderer Server“ bleibt stehen, auch wenn der eingetragene Server zu einer Vorlage passt (#131)
   const [custom, setCustom] = createSignal(false);
   const provider = () =>
-    custom()
+    // Bei Microsoft (fixed) verschwinden die Felder mit dem Host; dort gilt die erkannte Vorlage
+    custom() && !props.fixed
       ? ""
       : (Object.entries(props.presets).find(([, p]) => p.host === props.host)?.[0] ?? "");
   return (

@@ -77,6 +77,17 @@ describe("„Anderer Server“ in den Einstellungen (Oberfläche)", () => {
     await expect.poll(() => provider(page).inputValue()).toBe("gmx");
     await expect.poll(() => page.getByLabel("IMAP-Server").inputValue()).toBe("imap.gmx.net");
     await expect.poll(() => page.getByLabel("Port").inputValue()).toBe("993");
+    // Die Wahl einer Vorlage hebt „Anderer Server“ auf: der Hinweis der Vorlage erscheint wieder
+    await page.getByText("Bei GMX erlaubst du zuerst").waitFor();
+  });
+
+  it("Postfach: Gibt man bei „Anderer Server“ den Server von Microsoft ein, springt die Auswahl auf Microsoft (sonst käme man nicht zurück)", async () => {
+    const page = await open("fetching");
+    await provider(page).selectOption("gmail");
+    await provider(page).selectOption("");
+    await page.getByLabel("IMAP-Server").fill("outlook.office365.com");
+    await expect.poll(() => page.getByLabel("IMAP-Server").count()).toBe(0);
+    await expect.poll(() => provider(page).inputValue()).toBe("microsoft");
   });
 
   it("Postfach: ein gespeicherter eigener Server steht beim erneuten Öffnen unter „Anderer Server“", async () => {
