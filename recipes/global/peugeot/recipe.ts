@@ -14,6 +14,10 @@ const HOME = `https://${ACCOUNT_HOST}/myaccountpeugeot/s/`;
 const SSO = `https://${ACCOUNT_HOST}/myaccountpeugeot/services/auth/sso/AP_SAMS`;
 const AURA = `https://${ACCOUNT_HOST}/myaccountpeugeot/s/sfsites/aura`;
 const ID_HOST = "id-dcr.peugeot.com";
+/** Zwischenstation der Anmeldung zwischen „My account“ und der Peugeot-ID */
+const IDP_HOST = "idpcvs.peugeot.com";
+/** Fehler des Aura-Frameworks: abgelaufene Sitzung oder ein anderer Fehler auf dem Server; ein neuer Versuch hilft oft */
+export const AURA_ERROR = "Peugeot: server error or expired session, please fetch again";
 
 /** Eine Rechnung, wie `getMyInvoices` sie liefert */
 export interface PeugeotInvoice {
@@ -116,7 +120,7 @@ export function toInvoices(list: PeugeotInvoice[], since: string): InvoiceRef[] 
 export function auraReturnValue(body: string, id: string): unknown {
   const text = body.replace(/^\s*while\(1\);/, "").trim();
   if (text.startsWith("*/") || text.endsWith("/*ERROR*/")) {
-    throw new Error("Peugeot: session expired or page updated, please fetch again");
+    throw new Error(AURA_ERROR);
   }
   let json: { actions?: { id?: string; state?: string; returnValue?: unknown }[] };
   try {
@@ -255,9 +259,12 @@ export default defineBrowserRecipe({
   name: "Peugeot",
   version: "1.0.0",
   loginUrl: SSO,
-  hosts: [ACCOUNT_HOST, ID_HOST],
+  hosts: [ACCOUNT_HOST, IDP_HOST, ID_HOST, "login.stellantis.com"],
 
   async isLoggedIn({ page }) {
+    // Mitten in der Anmeldung (Login-Fenster) nicht neu starten, nur abwarten, ob sie in „My account“ ankommt
+    const host = page.url().startsWith("https://") ? new URL(page.url()).host : "";
+    if (host === IDP_HOST || host === ID_HOST) return backInAccount(page, 15_000);
     // Mit gültiger Peugeot-ID-Sitzung leitet die Anmeldung ohne Formular zurück
     await page.goto(SSO);
     return backInAccount(page, 30_000);
@@ -273,7 +280,7 @@ export default defineBrowserRecipe({
       // Feldnamen statt Beschriftungen: die Seite folgt der Sprache des Landes
       await page.locator('input[name="username"]:visible').fill(username);
       await page.locator('input[name="password"]:visible').fill(password);
-      // „Keep me logged-in“ bleibt aus: die Login-Cookies laufen mit und ohne Häkchen gleich lange
+      // „Keep me logged-in“ bleibt aus: die Login-Cookies laufen mit und ohne Häkchen gleich lange (30 Tage); die Sitzung endet trotzdem nach Stunden
       await page.locator('input[type="submit"]:visible').first().click();
     });
     await step("Wait for account", async () => {
@@ -319,8 +326,9 @@ export default defineBrowserRecipe({
     };
     try {
       return await fetchPdf();
-    } catch {
-      // Ein abgelaufenes Aura-Token: einmal die Seite neu laden und mit frischen Feldern wiederholen
+    } catch (error) {
+      // Nur bei einem Fehler des Frameworks (etwa abgelaufenes Token): Seite neu laden, mit frischen Feldern wiederholen
+      if (!(error instanceof Error && error.message.includes(AURA_ERROR))) throw error;
       sessions.delete(context);
       return fetchPdf();
     }

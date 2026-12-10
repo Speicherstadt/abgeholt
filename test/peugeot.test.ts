@@ -2,9 +2,12 @@
  * Rezept peugeot ohne Portal: Umwandlung der Liste aus `SAMS_LCC009_MyInvoices.getMyInvoices`, Antworten des
  * Aura-Frameworks und das PDF aus `getInvoicePDF`. Alle Werte sind erfunden.
  */
+import type { APIRequestContext, BrowserContext, Page } from "playwright";
 import { describe, expect, it } from "vitest";
-import {
+import recipe, {
+  AURA_ERROR,
   auraReturnValue,
+  callInvoiceAction,
   isAccountPage,
   type PeugeotInvoice,
   parseAmount,
@@ -12,6 +15,7 @@ import {
   pdfFromBase64,
   toInvoices,
 } from "../recipes/global/peugeot/recipe.ts";
+import type { BrowserContextForRecipe } from "../src/recipe/contract.ts";
 
 const SINCE = "2020-01-01";
 
@@ -106,7 +110,7 @@ describe("Rezept peugeot: Aura-Antworten", () => {
   it("meldet eine abgelaufene Sitzung ohne Inhalt der Antwort", () => {
     const body =
       '*/{"event":{"descriptor":"markup://aura:clientOutOfSync"},"exceptionMessage":"x"}/*ERROR*/';
-    expect(() => auraReturnValue(body, "6;a")).toThrow(/^Peugeot: session expired or page updated/);
+    expect(() => auraReturnValue(body, "6;a")).toThrow(AURA_ERROR);
   });
 
   it("scheitert an einer fehlgeschlagenen Aktion und an Unlesbarem", () => {
@@ -134,5 +138,179 @@ describe("Rezept peugeot: angemeldet", () => {
     expect(at("/myaccountpeugeot/s/login/")).toBe(false);
     expect(at("/myaccountpeugeot/sfsites/x")).toBe(false);
     expect(isAccountPage(new URL("https://id-dcr.peugeot.com/myaccountpeugeot/s/"))).toBe(false);
+  });
+});
+
+describe("Rezept peugeot: Aura-Aufruf und PDF", () => {
+  const HOME = "https://account.services-store.peugeot.com/myaccountpeugeot/s/";
+  const PDF = Buffer.from("%PDF-1.5\n…").toString("base64");
+  const answer = (returnValue: unknown) =>
+    JSON.stringify({ actions: [{ id: "1;a", state: "SUCCESS", returnValue }] });
+
+  type Post = { url: string; form: Record<string, string> };
+  function fakeRequest(reply: (post: Post) => { status: number; body: string }) {
+    const posts: Post[] = [];
+    const request = {
+      post: async (url: string, options: { form: Record<string, string> }) => {
+        const post = { url, form: options.form };
+        posts.push(post);
+        const { status, body } = reply(post);
+        return { ok: () => status < 400, status: () => status, text: async () => body };
+      },
+    };
+    return { posts, request: request as unknown as APIRequestContext };
+  }
+
+  it("schickt Aktion, Parameter und die Sitzungsfelder der Seite", async () => {
+    const { posts, request } = fakeRequest(() => ({ status: 200, body: answer(PDF) }));
+    const session = {
+      context: '{"fwuid":"erfunden"}',
+      token: "tok-erfunden",
+      pageURI: "/myaccountpeugeot/s/",
+    };
+    expect(await callInvoiceAction(request, session, "getInvoicePDF", { invoiceID: "z1" })).toBe(
+      PDF,
+    );
+    expect(posts).toHaveLength(1);
+    const [post] = posts;
+    expect(post!.url).toBe(
+      "https://account.services-store.peugeot.com/myaccountpeugeot/s/sfsites/aura?r=1&other.SAMS_LCC009_MyInvoices.getInvoicePDF=1",
+    );
+    expect(post!.form["aura.token"]).toBe("tok-erfunden");
+    expect(post!.form["aura.context"]).toBe('{"fwuid":"erfunden"}');
+    expect(post!.form["aura.pageURI"]).toBe("/myaccountpeugeot/s/");
+    const message = JSON.parse(post!.form.message!);
+    expect(message.actions[0].descriptor).toBe(
+      "apex://SAMS_LCC009_MyInvoices/ACTION$getInvoicePDF",
+    );
+    expect(message.actions[0].params).toEqual({ invoiceID: "z1" });
+  });
+
+  it("scheitert an einem HTTP-Fehler", async () => {
+    const { request } = fakeRequest(() => ({ status: 500, body: "" }));
+    const session = { context: "c", token: "t", pageURI: "/" };
+    await expect(callInvoiceAction(request, session, "getMyInvoices", {})).rejects.toThrow(
+      /HTTP 500/,
+    );
+  });
+
+  function fakeBrowser(
+    tokens: string[],
+    reply: (post: Post) => { status: number; body: string },
+    landing = HOME,
+  ) {
+    const { posts, request } = fakeRequest(reply);
+    let opened = 0;
+    const context = { request } as unknown as BrowserContext;
+    const page = {
+      goto: async () => {},
+      url: () => landing,
+      context: () => context,
+      waitForRequest: async () => {
+        const token = tokens[Math.min(opened, tokens.length - 1)]!;
+        opened++;
+        return {
+          postData: () =>
+            new URLSearchParams({
+              "aura.context": "c",
+              "aura.token": token,
+              "aura.pageURI": "/myaccountpeugeot/s/",
+            }).toString(),
+        };
+      },
+    } as unknown as Page;
+    const ctx = {
+      page,
+      context,
+      step: async <T>(_name: string, fn: () => Promise<T> | T) => fn(),
+      log: () => {},
+    } as unknown as BrowserContextForRecipe;
+    return { posts, ctx, opened: () => opened };
+  }
+
+  const ref = { id: "00000001", date: "2026-11-10", data: { zuoraId: "z1" } };
+
+  it("lädt das PDF über die Zuora-Kennung", async () => {
+    const { posts, ctx } = fakeBrowser(["t1"], () => ({ status: 200, body: answer(PDF) }));
+    const file = await recipe.download(ctx, ref);
+    expect(new TextDecoder().decode(file.bytes.slice(0, 5))).toBe("%PDF-");
+    expect(file.filename).toBe("peugeot-00000001.pdf");
+    expect(JSON.parse(posts[0]!.form.message!).actions[0].params).toEqual({ invoiceID: "z1" });
+  });
+
+  it("holt nach abgelaufenem Token einmal frische Felder und wiederholt", async () => {
+    const expired = '*/{"event":{"descriptor":"markup://aura:invalidSession"}}/*ERROR*/';
+    const { posts, ctx, opened } = fakeBrowser(["alt", "neu"], (post) =>
+      post.form["aura.token"] === "neu"
+        ? { status: 200, body: answer(PDF) }
+        : { status: 200, body: expired },
+    );
+    const file = await recipe.download(ctx, ref);
+    expect(new TextDecoder().decode(file.bytes.slice(0, 5))).toBe("%PDF-");
+    expect(posts.map((p) => p.form["aura.token"])).toEqual(["alt", "neu"]);
+    expect(opened()).toBe(2);
+  });
+
+  it("wiederholt bei anderen Fehlern nicht", async () => {
+    const { posts, ctx, opened } = fakeBrowser(["alt", "neu"], () => ({
+      status: 200,
+      body: answer(Buffer.from("<html>").toString("base64")),
+    }));
+    await expect(recipe.download(ctx, ref)).rejects.toThrow(/not a PDF/);
+    expect(posts).toHaveLength(1);
+    expect(opened()).toBe(1);
+  });
+
+  it("liest die Liste mit dem Token der Seite und wandelt sie um", async () => {
+    const { posts, ctx } = fakeBrowser(["t1"], () => ({ status: 200, body: answer([invoice()]) }));
+    const list = await recipe.listInvoices(ctx, { since: SINCE } as Parameters<
+      typeof recipe.listInvoices
+    >[1]);
+    expect(list.map((i) => [i.id, i.total])).toEqual([["00000001", 1200]]);
+    expect(posts[0]!.url).toContain("other.SAMS_LCC009_MyInvoices.getMyInvoices=1");
+    expect(posts[0]!.form["aura.token"]).toBe("t1");
+  });
+
+  it("meldet eine Umleitung zur Anmeldung als nicht angemeldet", async () => {
+    const { posts, ctx } = fakeBrowser(
+      ["t1"],
+      () => ({ status: 200, body: answer([]) }),
+      "https://id-dcr.peugeot.com/login",
+    );
+    await expect(
+      recipe.listInvoices(ctx, { since: SINCE } as Parameters<typeof recipe.listInvoices>[1]),
+    ).rejects.toThrow(/Not signed in/);
+    expect(posts).toEqual([]);
+  });
+});
+
+describe("Rezept peugeot: Prüfung im Login-Fenster", () => {
+  /** Seite, die auf `url` steht; `waitForURL` gelingt nur, wenn `arrives` gesetzt ist */
+  function fakePage(url: string, arrives: boolean) {
+    const gotos: string[] = [];
+    const page = {
+      url: () => url,
+      goto: async (to: string) => {
+        gotos.push(to);
+      },
+      waitForURL: async () => {
+        if (!arrives) throw new Error("timeout");
+      },
+    } as unknown as Page;
+    return { ctx: { page } as unknown as BrowserContextForRecipe, gotos };
+  }
+
+  it("startet die Anmeldung nicht neu, solange sie bei der Peugeot-ID läuft", async () => {
+    for (const host of ["id-dcr.peugeot.com", "idpcvs.peugeot.com"]) {
+      const { ctx, gotos } = fakePage(`https://${host}/am/XUI/`, false);
+      expect(await recipe.isLoggedIn(ctx)).toBe(false);
+      expect(gotos).toEqual([]);
+    }
+  });
+
+  it("öffnet sonst die Anmeldung und wartet auf My account", async () => {
+    const { ctx, gotos } = fakePage("about:blank", true);
+    expect(await recipe.isLoggedIn(ctx)).toBe(true);
+    expect(gotos).toEqual([recipe.loginUrl]);
   });
 });
