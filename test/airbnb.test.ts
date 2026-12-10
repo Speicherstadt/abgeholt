@@ -60,7 +60,7 @@ interface FakePortal {
 }
 
 function documentsPage({ months = [], extraButtons = "" }: FakePortal) {
-  return `<!doctype html><main>
+  return `<!doctype html><main data-testid="account-settings-container">
 <button role="tab" data-testid="tax-documents">Documents</button>
 <button type="button" id="open">Invoices</button>${extraButtons}</main>
 <template id="dialog"><div role="dialog">
@@ -134,7 +134,10 @@ async function openPortal(portal: FakePortal) {
     if (url.pathname.startsWith("/invoice/")) {
       return html(invoicePage(url.pathname.slice("/invoice/".length), portal));
     }
-    if (portal.noTaxDocuments) return html("<main><h1>Nothing to see here</h1></main>");
+    if (portal.noTaxDocuments)
+      return html(
+        `<main data-testid="account-settings-container"><h1>Nothing to see here</h1></main>`,
+      );
     return html(documentsPage(portal));
   });
   const page = await context.newPage();
@@ -388,6 +391,28 @@ describe("Rezept airbnb: Anmeldung prüfen", () => {
     const { ctx } = await redirectAfter(0, "/airlock/challenge");
     expect(await recipe.isLoggedIn(ctx)).toBe(false);
   }, 45_000);
+
+  it("ist nicht angemeldet, solange eine Airbnb-Seite weder Konto noch Anmeldung zeigt", async () => {
+    // Etwa eine Zwischenseite: Nicht auf Airbnb zu sein „und nicht umgeleitet“ heißt nicht, angemeldet zu sein
+    const { page } = await plainSite(() => ({ body: "<main>One moment, please</main>" }));
+    await expect(isSignedIn(page, 900)).rejects.toThrow("did not load");
+  });
+
+  it("scheitert beim Lesen mit „did not load“, wenn die Seite weder Konto noch Reiter zeigt", async () => {
+    const { ctx } = await plainSite(() => ({ body: "<main>One moment, please</main>" }));
+    await expect(loadInvoices(ctx, "2020-01-01", 900)).rejects.toThrow(
+      "The tax documents page did not load",
+    );
+  });
+
+  it("ist angemeldet, sobald die Kontoseite da ist, auch ohne Reiter", async () => {
+    const { page } = await plainSite(() => ({
+      body: `<main data-testid="account-settings-container">Settings</main>`,
+    }));
+    const started = Date.now();
+    expect(await isSignedIn(page, 20_000)).toBe(true);
+    expect(Date.now() - started).toBeLessThan(5_000);
+  });
 
   it("wirft, wenn Airbnb auf eine fremde Adresse leitet, auch wenn dort ein Reiter steht", async () => {
     const { page } = await plainSite((url) =>
