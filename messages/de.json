@@ -416,7 +416,7 @@
   "error_smtp_rejected": "Der Mailserver hat die Mail abgelehnt",
   "error_smtp_starttls_missing": "Der Server bietet keine verschlüsselte Verbindung an. Prüf Server und Port: 465 verschlüsselt von Anfang an, andere Ports (meist 587) brauchen STARTTLS",
   "error_smtp_unreachable": "Mailserver nicht erreichbar",
-  "error_login_browser_missing": "Kein Browser gefunden: Google Chrome, Microsoft Edge, Brave oder Chromium installieren (nicht als Flatpak oder Snap), oder den Pfad in ABGEHOLT_BROWSER angeben",
+  "error_login_browser_missing": "Kein Browser gefunden: Google Chrome, Microsoft Edge, Brave oder Chromium installieren (nicht als Flatpak oder Snap), oder den Pfad in ABGEHOLT_BROWSER angeben bzw. prüfen",
   "error_login_cancelled": "Abgebrochen",
   "error_login_failed": "Anmeldung fehlgeschlagen",
   "error_login_timeout": "Keine Anmeldung in 10 Minuten",

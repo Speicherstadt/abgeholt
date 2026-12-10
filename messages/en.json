@@ -416,7 +416,7 @@
   "error_smtp_rejected": "The mail server rejected the e-mail",
   "error_smtp_starttls_missing": "The server offers no encrypted connection. Check server and port: 465 is encrypted from the start, other ports (usually 587) need STARTTLS",
   "error_smtp_unreachable": "The mail server cannot be reached",
-  "error_login_browser_missing": "No browser found: install Google Chrome, Microsoft Edge, Brave or Chromium (not as a Flatpak or Snap), or set the path in ABGEHOLT_BROWSER",
+  "error_login_browser_missing": "No browser found: install Google Chrome, Microsoft Edge, Brave or Chromium (not as a Flatpak or Snap), or set or check the path in ABGEHOLT_BROWSER",
   "error_login_cancelled": "Cancelled",
   "error_login_failed": "Sign-in failed",
   "error_login_timeout": "No sign-in within 10 minutes",

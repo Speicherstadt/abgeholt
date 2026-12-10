@@ -61,7 +61,7 @@ export async function openBrowser(
       // Ohne installierten Browser und ohne Chromium von Playwright: sagen, was zu tun ist
       if (/executable doesn't exist|ENOENT/i.test(String(error))) {
         throw new BrowserMissingError(
-          "Kein Browser gefunden: Google Chrome, Microsoft Edge, Brave oder Chromium installieren (nicht als Flatpak oder Snap), oder den Pfad in ABGEHOLT_BROWSER angeben",
+          "Kein Browser gefunden: Google Chrome, Microsoft Edge, Brave oder Chromium installieren (nicht als Flatpak oder Snap), oder den Pfad in ABGEHOLT_BROWSER angeben bzw. prüfen",
         );
       }
       throw error;

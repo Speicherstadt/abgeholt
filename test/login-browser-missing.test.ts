@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { defineBrowserRecipe } from "../src/recipe/contract.ts";
+import { executeRecipe } from "../src/recipe/execute.ts";
 import { interactiveLogin } from "../src/recipe/login-window.ts";
 import { storedErrorText } from "../src/ui/errors.ts";
 
@@ -23,12 +24,18 @@ const portal = defineBrowserRecipe({
   },
 });
 
-describe("Anmeldefenster ohne Browser", () => {
-  it("zeigt auf Englisch einen deutschen Grund hinter „Sign-in failed“, wenn der Browser fehlt und kein eigener Code ihn ersetzt", async () => {
+const DE =
+  "Kein Browser gefunden: Google Chrome, Microsoft Edge, Brave oder Chromium installieren (nicht als Flatpak oder Snap), oder den Pfad in ABGEHOLT_BROWSER angeben bzw. prüfen";
+const EN =
+  "No browser found: install Google Chrome, Microsoft Edge, Brave or Chromium (not as a Flatpak or Snap), or set or check the path in ABGEHOLT_BROWSER";
+const missingBrowser = { executablePath: "/nicht/vorhanden/browser" };
+
+describe("Fehlender Browser", () => {
+  it("Anmeldefenster: eigener Code login_browser_missing, auf Englisch ganz englisch, auf Deutsch ganz deutsch; sonst stünde ein deutscher Grund hinter „Sign-in failed“", async () => {
     const result = await interactiveLogin({
       recipe: portal,
       session: null,
-      browser: { executablePath: "/nicht/vorhanden/browser" },
+      browser: missingBrowser,
     });
     if (result.status === "ok") throw new Error("Anmeldung darf ohne Browser nicht gelingen");
     expect(result.messageCode).toBe("login_browser_missing");
@@ -37,10 +44,27 @@ describe("Anmeldefenster ohne Browser", () => {
       messageCode: result.messageCode,
       detail: result.detail,
     };
-    const english = storedErrorText(stored, "en");
-    const german = storedErrorText(stored, "de");
-    expect(english).toMatch(/^No browser found/);
-    expect(english).not.toMatch(/Kein Browser|Sign-in failed/);
-    expect(german).toMatch(/^Kein Browser gefunden/);
+    expect(storedErrorText(stored, "en")).toBe(EN);
+    expect(storedErrorText(stored, "de")).toBe(DE);
+  });
+
+  it("Abruf: Schritt und Meldung in der Sprache des Rezepts, sonst bliebe die Meldung immer deutsch", async () => {
+    const run = (id: string) =>
+      executeRecipe({
+        recipe: { ...portal, id },
+        secrets: {},
+        browser: missingBrowser,
+        since: "2026-01-01",
+        isKnown: () => false,
+        onInvoice: async () => {},
+      });
+    expect(await run("portal-de")).toMatchObject({
+      status: "failed",
+      errors: [{ step: "Browser starten", message: DE }],
+    });
+    expect(await run("portal")).toMatchObject({
+      status: "failed",
+      errors: [{ step: "Start browser", message: EN }],
+    });
   });
 });
