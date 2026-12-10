@@ -1,5 +1,5 @@
 ---
-description: The recipes of Abgeholt – Bitwarden and Cloudflare via API, Airbnb, AliExpress, Amazon.de, Bambu Lab, Booking.com, CHECK24, Claude, ddownload, eBay.de, GitHub, Google, handyvertrag.de, Skool, smartmobil.de, Temu, Tesla and Xentra in the browser – with requirements.
+description: The recipes of Abgeholt – Bitwarden and Cloudflare via API, Airbnb, AliExpress, Amazon.de, Bambu Lab, Booking.com, CHECK24, Claude, ddownload, eBay.de, GitHub, Google, handyvertrag.de, Setapp, Skool, smartmobil.de, Temu, Tesla and Xentra in the browser – with requirements.
 ---
 
 # Recipes
@@ -35,6 +35,7 @@ For accounts from any country: these recipes don't depend on the language of the
 | [Claude](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/global/claude) | Browser | Invoices of the Claude subscription (Pro, Max), PDF from Stripe | Login window |
 | [Cloudflare](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/global/cloudflare) | API | Invoices of all accounts the token can see | API token with “Read billing info” (Account › Billing › Read) |
 | [GitHub](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/global/github) | Browser | Invoices from the payment history, the receipt for refunds | Login window or automatically with password and TOTP |
+| [Setapp](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/global/setapp) | Browser | Receipts of the membership (Paddle invoices), printed as PDF | Login window or automatically with email (any text as password) and the code from Setapp's email |
 | [Skool](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/global/skool) | Browser | Invoices of paid community memberships from the payment history, printed as PDF | Login window |
 | [Xentra](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/global/xentra) | Browser | Invoices Xentra issues to you (subscription, insurance) and credit notes | Login window |
 
