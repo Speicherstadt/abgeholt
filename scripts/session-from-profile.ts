@@ -28,5 +28,5 @@ const response = await fetch(`${base}/api/v1/accounts/${accountId}/session`, {
 });
 console.log(
   response.status,
-  `${session.cookies.length} Cookies, ${session.origins.length} Ursprünge mit localStorage für ${domain} übernommen`,
+  `${session.cookies.length} Cookies, ${session.origins.length} Ursprünge mit nicht leerem localStorage für ${domain} übernommen`,
 );
