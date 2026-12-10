@@ -1,6 +1,6 @@
 /** Domain-Grenze von sessionForDomain mit gefälschtem Kontext: nur die Domain und ihre Subdomains. */
 import type { BrowserContext } from "playwright";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { sessionForDomain } from "../scripts/session-state.ts";
 
 const tab = (url: string, origin: string, entries: [string, string][]) => ({
@@ -18,11 +18,25 @@ it("übernimmt nur die Domain und ihre Subdomains, bei Cookies und Origins", asy
         .map((h) => tab(`https://${h}/`, `https://${h}`, [["token", h]])),
       // Adresse passt, aber der Tab ist inzwischen woanders: verworfen
       tab("https://portal.test/x", "https://fremdesportal.test", [["token", "fremd"]]),
+      // localStorage nicht lesbar (z. B. Navigation während evaluate): Tab übersprungen, Rest kommt mit
+      {
+        url: () => "https://kaputt.portal.test/",
+        evaluate: async () => {
+          throw new Error("Execution context was destroyed\n  at geheim");
+        },
+      },
       // leerer localStorage: weggelassen
       tab("https://leer.portal.test/", "https://leer.portal.test", []),
     ],
   } as unknown as BrowserContext;
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
   const session = await sessionForDomain(context, "portal.test");
+  expect(warn.mock.calls).toEqual([
+    [
+      "localStorage von https://kaputt.portal.test nicht lesbar, übersprungen: Execution context was destroyed",
+    ],
+  ]);
+  warn.mockRestore();
   expect(session.cookies.map((c) => c.domain)).toEqual(["portal.test", "konto.portal.test"]);
   expect(session.origins).toEqual([
     { origin: "https://portal.test", localStorage: [{ name: "token", value: "portal.test" }] },

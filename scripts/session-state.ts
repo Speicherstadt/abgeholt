@@ -18,7 +18,8 @@ const hostOf = (url: string) => {
  * Cookies und localStorage. Über CDP kennt Playwright die Ursprünge schon offener Tabs nicht (storageState liefert
  * dann keine origins), deshalb wird der localStorage je offenem Tab der Domain selbst gelesen; das Portal muss im
  * Profil also geöffnet sein. Der Ursprung kommt aus dem Tab selbst (location.origin), denn die Adresse kann sich
- * zwischen url() und evaluate() ändern; passt er nicht zur Domain, wird der Tab verworfen. Leerer localStorage
+ * zwischen url() und evaluate() ändern; passt er nicht zur Domain, wird der Tab verworfen. Lässt sich der
+ * localStorage eines Tabs nicht lesen (Sandbox, Navigation mitten im Lesen), wird nur dieser Tab übersprungen. Leerer localStorage
  * bleibt weg (wie bei Playwright).
  */
 export async function sessionForDomain(context: BrowserContext, domain: string) {
@@ -27,9 +28,20 @@ export async function sessionForDomain(context: BrowserContext, domain: string) 
   for (const page of context.pages()) {
     const host = hostOf(page.url());
     if (!host || !inDomain(host, domain)) continue;
-    const [origin, localStorage] = await page.evaluate(
-      () => [location.origin, Object.entries(window.localStorage)] as const,
-    );
+    let result: readonly [string, [string, string][]];
+    try {
+      result = await page.evaluate(
+        () => [location.origin, Object.entries(window.localStorage)] as const,
+      );
+    } catch (error) {
+      // z. B. SecurityError (CSP sandbox) oder Navigation während evaluate: Tab auslassen, Cookies bleiben
+      const reason = (error instanceof Error ? error.message : String(error)).split("\n")[0];
+      console.warn(
+        `localStorage von ${new URL(page.url()).origin} nicht lesbar, übersprungen: ${reason}`,
+      );
+      continue;
+    }
+    const [origin, localStorage] = result;
     const originHost = hostOf(origin);
     if (!/^https?:/.test(origin) || !originHost || !inDomain(originHost, domain)) continue;
     if (origins.has(origin) || localStorage.length === 0) continue;
