@@ -144,7 +144,12 @@ const Delivery = z.object({
       "Code der Meldung (service/error-codes.ts), den die Oberfläche übersetzt; null bei Einträgen von vor dem Code",
     ),
   lastErrorParams: messageParams.nullable().describe("Die in die Meldung eingesetzten Werte"),
-  lastErrorDetail: z.string().nullable().describe("Rohe Antwort des Ziels"),
+  lastErrorDetail: z
+    .string()
+    .nullable()
+    .describe(
+      "Kann Einzelheiten zum Fehler enthalten, etwa die rohe Antwort des Ziels; sonst null",
+    ),
 });
 
 export const Invoice = z

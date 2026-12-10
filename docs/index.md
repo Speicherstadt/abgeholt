@@ -35,7 +35,7 @@ with you.</p>
 <ul class="showcase-portale" aria-label="Portals with a recipe">
   <li>Airbnb</li><li>AliExpress</li><li>Amazon.de</li><li>Bambu Lab</li><li>Bitwarden</li><li>Booking.com</li>
   <li>CHECK24</li><li>Claude</li><li>Cloudflare</li><li>ddownload</li><li>eBay.de</li><li>GitHub</li>
-  <li>Google</li><li>handyvertrag.de</li><li>o2</li><li>Skool</li><li>smartmobil.de</li><li>Temu</li>
+  <li>Google</li><li>handyvertrag.de</li><li>o2</li><li>Setapp</li><li>Skool</li><li>smartmobil.de</li><li>Temu</li>
   <li>Tesla</li><li>Xentra</li>
   <li class="showcase-portale--neu"><a href="rezepte-entwickeln.html#aus-der-app">+ your portal</a></li>
 </ul>
@@ -102,7 +102,7 @@ agent, the same every month.
 
 Every new invoice goes as a file to the destinations you chose for its account: audit-proof into the document archive [Belegt](https://belegt.store/)
 and as a receipt into the bookkeeping app [Haben](https://haben.app/) or Lexware Office, each with a ready-made
-template, by e-mail, or to any other service that accepts files. If a delivery fails, Abgeholt tries again later.
+template, by e-mail, or to any other service that accepts files. If a delivery fails, Abgeholt tries again later, unless another attempt cannot help.
 
 [Forwarding](weitergabe.md)
 </div>

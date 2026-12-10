@@ -363,6 +363,6 @@ export function sendExisting(c: Ctx, webhookId: string) {
       .all();
     queued += result.length;
   }
-  void processDueDeliveries(c);
+  void processDueDeliveries(c).catch(console.error);
   return { queued };
 }

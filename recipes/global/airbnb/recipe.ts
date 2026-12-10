@@ -22,7 +22,7 @@ import { defineBrowserRecipe } from "../../../src/recipe/contract.ts";
 const START = "https://www.airbnb.com";
 const DOCUMENTS = "/account-settings/taxes/tax-documents/";
 /** Seiten, auf die Airbnb ohne gültige Sitzung umleitet */
-const SIGNED_OUT = /^\/(login|signup_login|authenticate|account-verification)/;
+const SIGNED_OUT = /^\/(login|signup_login|authenticate|account-verification|airlock)/;
 const MONTH_TOGGLE = "#bulk-vat-download_month-select_selector-toggle-button";
 const DIALOG = `[role='dialog']:has(${MONTH_TOGGLE})`;
 /** Monatsauswahl nach Buchungsdatum: Jedes Dokument steht im Monat seiner Buchung */
@@ -136,17 +136,31 @@ async function twice<T>(signal: AbortSignal, task: () => Promise<T>): Promise<T>
   }
 }
 
-/** Öffnet die Steuerdokumente; false, wenn Airbnb stattdessen zur Anmeldung leitet */
-export async function openTaxDocuments(page: Page, pageMs = PAGE_MS): Promise<boolean> {
+/**
+ * Öffnet die Steuerdokumente. `signed-out`, wenn Airbnb zur Anmeldung leitet; `missing`, wenn das Konto angemeldet
+ * ist, die Seite aber den Reiter nicht zeigt (etwa ohne Gastgeber-Bereich); sonst `available`.
+ */
+export async function openTaxDocuments(
+  page: Page,
+  pageMs = PAGE_MS,
+): Promise<"signed-out" | "missing" | "available"> {
   await open(page, `${START}${DOCUMENTS}`);
   const tab = page.locator("[data-testid='tax-documents']");
   for (let waited = 0; waited <= pageMs; waited += 250) {
     const url = new URL(page.url());
-    if (SIGNED_OUT.test(url.pathname)) return false;
-    if (isAirbnbHost(url.host) && (await tab.count()) > 0) return true;
+    if (SIGNED_OUT.test(url.pathname)) return "signed-out";
+    if (isAirbnbHost(url.host) && (await tab.count()) > 0) return "available";
     await page.waitForTimeout(250);
   }
-  throw new Error("The tax documents page did not load");
+  if (!isAirbnbHost(new URL(page.url()).host)) {
+    throw new Error("The tax documents page did not load");
+  }
+  return "missing";
+}
+
+/** Nur die Anmeldung; ob das Konto Steuerdokumente hat, merkt erst das Lesen der Rechnungen */
+export async function isSignedIn(page: Page, pageMs = PAGE_MS): Promise<boolean> {
+  return (await openTaxDocuments(page, pageMs)) !== "signed-out";
 }
 
 /** Öffnet den Dialog „Steuerrechnungen“: der einzige Knopf der Seite, der kein Reiter ist */
@@ -176,8 +190,12 @@ async function readMonth(
   pageMs: number,
 ): Promise<{ months: number; csv: string }> {
   const { page } = ctx;
-  if (!(await openTaxDocuments(page, pageMs))) {
-    throw new Error("Session expired: please log in again");
+  const documents = await openTaxDocuments(page, pageMs);
+  if (documents === "signed-out") throw new Error("Session expired: please log in again");
+  if (documents === "missing") {
+    throw new Error(
+      "This account has no tax documents for hosts, or the page did not load: Airbnb shows them only to hosts",
+    );
   }
   const dialog = await openDialog(page, pageMs);
   await dialog.locator(BY_BOOKING_DATE).check();
@@ -316,13 +334,13 @@ async function openInvoice(page: Page, url: string, number: string): Promise<voi
 export default defineBrowserRecipe({
   id: "airbnb",
   name: "Airbnb",
-  version: "1.0.0",
+  version: "1.0.1",
   loginUrl: `${START}/login?redirect_url=${encodeURIComponent(DOCUMENTS)}`,
   // Außerdem die Länderdomains (airbnb.de, de.airbnb.ch …); bei Amazon liegt die CSV
   hosts: ["www.airbnb.com", "airbnb-ender-chest-public.s3.amazonaws.com"],
 
   async isLoggedIn({ page }) {
-    return openTaxDocuments(page);
+    return isSignedIn(page);
   },
 
   async listInvoices(ctx, { since }) {
