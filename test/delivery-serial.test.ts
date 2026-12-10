@@ -2,7 +2,7 @@
  * Durchläufe der Zustellung laufen nacheinander (#120): Ein Auslöser während eines Durchlaufs hängt einen weiteren an,
  * der erst nach dem vorigen beginnt, auch wenn der vorige mit einem Fehler endet.
  */
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defineApiRecipe } from "../src/recipe/contract.ts";
 import { type Db, openDb } from "../src/server/db/index.ts";
 import { loadCipher } from "../src/server/secrets.ts";
@@ -166,5 +166,39 @@ describe("Durchläufe nacheinander", () => {
     await expect(first).rejects.toThrow("Versand abgebrochen");
     await expect(second).resolves.toBeUndefined();
     expect(service.listDeliveries({ status: "sent" }).length).toBeGreaterThan(0);
+  });
+
+  it("ein Durchlauf, den ein Abruf im Hintergrund auslöst, schreibt seinen Fehler ins Log, damit er nicht unbemerkt bleibt", async () => {
+    await service.saveSmtpSettings({
+      source: "own",
+      host: "127.0.0.1",
+      port: 2525,
+      user: "abgeholt-test@example.invalid",
+      password: "Pw-beispiel",
+    });
+    await service.createWebhook({
+      kind: "email",
+      name: "Mail",
+      to: "ziel@example.invalid",
+      subject: "Rechnung {{invoice_id}}",
+    });
+    mailer = async () => {
+      throw new Error("Versand abgebrochen");
+    };
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const account = await service.createAccount({
+        recipeId: "beispiel",
+        name: "A",
+        secrets: { token: "t" },
+      });
+      await service.startRun(account.id, { since: "2026-01-01" });
+      await service.idle();
+      expect(logged).toHaveBeenCalledWith(
+        expect.objectContaining({ message: "Versand abgebrochen" }),
+      );
+    } finally {
+      logged.mockRestore();
+    }
   });
 });
