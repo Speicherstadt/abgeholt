@@ -49,6 +49,8 @@ interface FakePortal {
   signedIn?: boolean;
   /** Angemeldet, aber ohne Steuerdokumente für Gastgeber: Die Seite zeigt keinen Reiter */
   noTaxDocuments?: boolean;
+  /** Beim n-ten Abruf der Steuerdokumente (ab 1) fehlt der Reiter einmal, danach ist alles wie sonst */
+  tabMissingOnLoad?: number;
   /** Land, auf dessen Adresse airbnb.com angemeldet weiterleitet */
   domain?: string;
   /** Weitere Knöpfe neben „Rechnungen“ */
@@ -111,6 +113,7 @@ function invoicePage(key: string, { months = [], issued = {}, before = () => "" 
 async function openPortal(portal: FakePortal) {
   const context = await browser.newContext({ acceptDownloads: true });
   const requests: string[] = [];
+  let documentLoads = 0;
   const { signedIn = true, domain = "com", months = [] } = portal;
   const home = domain.includes("airbnb") ? domain : `www.airbnb.${domain}`;
   await context.route("**/*", async (route) => {
@@ -133,6 +136,9 @@ async function openPortal(portal: FakePortal) {
     }
     if (url.pathname.startsWith("/invoice/")) {
       return html(invoicePage(url.pathname.slice("/invoice/".length), portal));
+    }
+    if (url.pathname.includes("/tax-documents/") && ++documentLoads === portal.tabMissingOnLoad) {
+      return html("<main><h1>Nothing to see here</h1></main>");
     }
     if (portal.noTaxDocuments) return html("<main><h1>Nothing to see here</h1></main>");
     return html(documentsPage(portal));
@@ -425,6 +431,12 @@ describe("Rezept airbnb: Wiederholen", () => {
     const { ctx, requests } = await portal({ noTaxDocuments: true });
     await expect(loadInvoices(ctx, "2020-01-01", 900)).rejects.toThrow("no tax documents");
     expect(documentsRequests(requests)).toBe(1);
+  });
+
+  it("wiederholt einen Monat nach dem ersten, wenn der Reiter einmal fehlt", async () => {
+    // Monat 1 zeigte den Reiter: Fehlt er später, hängt Airbnb nur
+    const { ctx } = await portal({ months: TWO_MONTHS, tabMissingOnLoad: 2 });
+    expect(await loadInvoices(ctx, "2020-01-01", 900)).toHaveLength(4);
   });
 
   it("wiederholt andere Fehler einmal", async () => {
