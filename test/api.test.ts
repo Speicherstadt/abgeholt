@@ -42,6 +42,7 @@ describe("REST", () => {
     const spec = await call("GET", "/openapi.json");
     expect(spec.json.openapi).toBe("3.1.0");
     expect(Object.keys(spec.json.paths)).toContain("/accounts/{id}/runs");
+    expect(Object.keys(spec.json.paths["/accounts"].post.responses)).toContain("415");
   });
 
   it("Konten anlegen, lesen, ändern, löschen; Geheimnisse nur als Namen", async () => {

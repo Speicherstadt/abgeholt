@@ -334,6 +334,7 @@ export const errors = {
   400: json(ErrorBody, "Eingabe ungültig"),
   404: json(ErrorBody, "Nicht gefunden"),
   409: json(ErrorBody, "Konflikt"),
+  415: json(ErrorBody, "Content-Type nicht application/json"),
 };
 export const body = <T extends z.ZodType>(schema: T) => ({
   body: { content: { "application/json": { schema } }, required: true },
