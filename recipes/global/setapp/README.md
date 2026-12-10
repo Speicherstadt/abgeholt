@@ -9,6 +9,6 @@ currency (often USD).
   it ([#143](https://github.com/Speicherstadt/abgeholt/issues/143)). Setapp sends a one-time code from
   `support@service.setapp.com`; Abgeholt reads it from the mailbox under Settings, otherwise it asks for it. If
   Setapp shows a captcha, log in in the login window. Accounts that sign in with Google or Apple use the login
-  window.
+  window (not checked yet, [#144](https://github.com/Speicherstadt/abgeholt/issues/144)).
 
 Last checked: 2026-12-09
