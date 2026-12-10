@@ -7,6 +7,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import recipe, {
   isSignedIn,
   loadInvoices,
+  openTaxDocuments,
   parseCsv,
   toInvoiceRef,
 } from "../recipes/global/airbnb/recipe.ts";
@@ -393,7 +394,7 @@ describe("Rezept airbnb: Anmeldung prüfen", () => {
   }, 45_000);
 
   it("ist nicht angemeldet, solange eine Airbnb-Seite weder Konto noch Anmeldung zeigt", async () => {
-    // Etwa eine Zwischenseite: Nicht auf Airbnb zu sein „und nicht umgeleitet“ heißt nicht, angemeldet zu sein
+    // Etwa eine Zwischenseite oder ein Captcha auf Airbnb: „nicht auf die Anmeldung umgeleitet“ heißt nicht „angemeldet“
     const { page } = await plainSite(() => ({ body: "<main>One moment, please</main>" }));
     await expect(isSignedIn(page, 900)).rejects.toThrow("did not load");
   });
@@ -412,6 +413,34 @@ describe("Rezept airbnb: Anmeldung prüfen", () => {
     const started = Date.now();
     expect(await isSignedIn(page, 20_000)).toBe(true);
     expect(Date.now() - started).toBeLessThan(5_000);
+  });
+
+  it("wartet auf den Reiter, wenn die Kontoseite vor ihm erscheint", async () => {
+    const { page } = await plainSite(() => ({
+      body: `<main data-testid="account-settings-container">Settings</main>
+<script>setTimeout(() => document.body.insertAdjacentHTML("beforeend", '<button role="tab" data-testid="tax-documents">Documents</button>'), 1500)</script>`,
+    }));
+    expect(await openTaxDocuments(page, 5_000)).toBe("available");
+  });
+
+  it("arbeitet nicht auf einer fremden Adresse weiter, auch wenn dort Konto und Reiter stehen", async () => {
+    const { page } = await plainSite((url) =>
+      url.host === "www.airbnb.com"
+        ? {
+            body: `<script>location.replace("https://www.airbnb.example.org${url.pathname}")</script>`,
+          }
+        : {
+            body: `<main data-testid="account-settings-container"><button role="tab" data-testid="tax-documents">Documents</button></main>`,
+          },
+    );
+    await expect(openTaxDocuments(page, 900)).rejects.toThrow("did not load");
+  });
+
+  it("ist angemeldet, wenn nur der Reiter da ist", async () => {
+    const { page } = await plainSite(() => ({
+      body: `<main><button role="tab" data-testid="tax-documents">Documents</button></main>`,
+    }));
+    expect(await isSignedIn(page, 900)).toBe(true);
   });
 
   it("wirft, wenn Airbnb auf eine fremde Adresse leitet, auch wenn dort ein Reiter steht", async () => {

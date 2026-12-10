@@ -22,8 +22,7 @@ PDF. A credit note (Airbnb books it with a negative amount) is saved as a docume
 - **Fails rather than finds nothing:** for a host who has no completed month yet, the fetch fails with a message.
   An account without Airbnb's tax documents page for hosts (for example no host account) counts as signed in as
   soon as Airbnb shows the account settings, so the login window closes; the fetch then fails with “This account
-  has no tax documents for hosts, or the page did not load”. Sign-in is recognised by that page frame
-  (`account-settings-container`), not by the missing redirect to the login page.
+  has no tax documents for hosts, or the page did not load”.
 - **Not covered:** documents you get as a co-host, payout and earnings reports, and your own trips as a guest.
 
 Last checked: 2026-12-09
