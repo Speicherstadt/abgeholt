@@ -273,7 +273,7 @@ function finishRun(c: Ctx, scope: Scope, result: ExecuteResult) {
     })
     .where(eq(runs.id, scope.id))
     .run();
-  if (result.downloaded > 0) void processDueDeliveries(c);
+  if (result.downloaded > 0) void processDueDeliveries(c).catch(console.error);
   if (result.status === "login_required")
     notifyAccount(c, scope.id, "Anmeldung nötig: in Abgeholt auf „Anmelden“ klicken");
   if (result.status === "failed") {
