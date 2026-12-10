@@ -218,16 +218,15 @@ export default defineBrowserRecipe({
 
   async listInvoices({ context, step, log }, { since }) {
     const token = await step("Read session", () => requireToken(context.request));
-    const list = await step("Read receipts", async () => {
+    const invoices = await step("Read receipts", async () => {
       const response = await context.request.get(`${USER_API}/invoices`, {
         headers: apiHeaders(token),
       });
       if (!response.ok()) throw new Error(`Receipts: HTTP ${response.status()}`);
       const json = (await response.json()) as { data?: SetappInvoice[] };
       if (!Array.isArray(json.data)) throw new Error("Receipts: unexpected answer");
-      return json.data;
+      return toInvoices(json.data, since);
     });
-    const invoices = toInvoices(list, since);
     log(`${invoices.length} receipts`);
     return invoices;
   },
