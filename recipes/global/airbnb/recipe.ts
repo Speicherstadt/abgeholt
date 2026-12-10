@@ -126,12 +126,15 @@ async function open(page: Page, url: string) {
   return response;
 }
 
+/** Fehler, den ein zweiter Versuch nicht ändert (das Konto hat keine Steuerdokumente) */
+const final = (message: string) => Object.assign(new Error(message), { final: true });
+
 /** Zweiter Versuch von vorn, wenn Airbnb hängt oder die Seite einen Klick verschluckt */
 async function twice<T>(signal: AbortSignal, task: () => Promise<T>): Promise<T> {
   try {
     return await task();
   } catch (error) {
-    if (signal.aborted) throw error;
+    if (signal.aborted || (error as { final?: boolean }).final) throw error;
     return task();
   }
 }
@@ -193,7 +196,7 @@ async function readMonth(
   const documents = await openTaxDocuments(page, pageMs);
   if (documents === "signed-out") throw new Error("Session expired: please log in again");
   if (documents === "missing") {
-    throw new Error(
+    throw final(
       "This account has no tax documents for hosts, or the page did not load: Airbnb shows them only to hosts",
     );
   }
@@ -334,7 +337,7 @@ async function openInvoice(page: Page, url: string, number: string): Promise<voi
 export default defineBrowserRecipe({
   id: "airbnb",
   name: "Airbnb",
-  version: "1.0.1",
+  version: "1.0.2",
   loginUrl: `${START}/login?redirect_url=${encodeURIComponent(DOCUMENTS)}`,
   // Außerdem die Länderdomains (airbnb.de, de.airbnb.ch …); bei Amazon liegt die CSV
   hosts: ["www.airbnb.com", "airbnb-ender-chest-public.s3.amazonaws.com"],
