@@ -2,9 +2,15 @@
  * Rezept setapp ohne Portal: Umwandlung der Quittungen aus `user-api.setapp.com/v1/invoices` und der Weg zur
  * Paddle-Rechnungsseite. Alle Werte sind erfunden.
  */
-import type { APIRequestContext } from "playwright";
+import type { APIRequestContext, BrowserContext, Page } from "playwright";
 import { describe, expect, it } from "vitest";
-import { receiptUrl, type SetappInvoice, toInvoices } from "../recipes/global/setapp/recipe.ts";
+import recipe, {
+  receiptUrl,
+  type SetappInvoice,
+  toInvoices,
+} from "../recipes/global/setapp/recipe.ts";
+import { RecipeStepError } from "../src/recipe/contract.ts";
+import { baseContext } from "../src/recipe/execute.ts";
 
 const SINCE = "2020-01-01";
 
@@ -105,5 +111,36 @@ describe("Rezept setapp: Weg zur Paddle-Seite", () => {
   it("lehnt eine Umleitung zu einem anderen Host ab", async () => {
     const { request } = fakeRequest(302, "https://example.com/receipt");
     await expect(receiptUrl(request, "SA0000000X1", "t")).rejects.toThrow(/Paddle/);
+  });
+});
+
+describe("Rezept setapp: Abruf der Liste", () => {
+  it("meldet eine Quittung ohne Betrag im Schritt „Read receipts“, nicht als unbekannten Schritt", async () => {
+    const answer = (body: unknown) => ({
+      ok: () => true,
+      status: () => 200,
+      json: async () => body,
+    });
+    const request = {
+      get: async (url: string) =>
+        url.endsWith("/api/auth/session")
+          ? answer({ accessToken: "t" })
+          : answer({ data: [receipt({ amount: undefined as unknown as number })] }),
+    };
+    const base = baseContext(recipe, { secrets: {} });
+    const ctx = {
+      ...base,
+      page: {} as Page,
+      context: { request } as unknown as BrowserContext,
+      download: async () => ({ bytes: new Uint8Array() }),
+      fetchFile: async () => ({ status: 200, contentType: "", bytes: new Uint8Array() }),
+    };
+    const error = await recipe.listInvoices(ctx, { since: SINCE }).then(
+      () => null,
+      (e: unknown) => e,
+    );
+    expect(error).toBeInstanceOf(RecipeStepError);
+    expect((error as RecipeStepError).step).toBe("Read receipts");
+    expect((error as RecipeStepError).message).toMatch(/no amount/);
   });
 });
