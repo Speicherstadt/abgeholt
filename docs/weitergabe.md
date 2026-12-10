@@ -168,9 +168,10 @@ around the name are allowed: `{{ recipe }}` is replaced, `{{ Recipe }}` is rejec
 misspelled placeholder keeps sending it literally until you change that value.
 
 In a header, line breaks and other control characters except tabs become a space once the placeholders are filled in,
-because a header cannot carry them; spaces and tabs at the start and end of the value are dropped. A header value
-with characters beyond Latin-1, such as `€` or an emoji, is sent entirely as UTF-8, so a destination that reads UTF-8
-sees the original text; any other value is sent as Latin-1.
+because a header must not carry them (RFC 9110, section 5.5); spaces and tabs at the start and end of the value are
+dropped. A header value with characters beyond Latin-1, such as `€` or an emoji, is sent entirely as UTF-8, so a
+destination that reads UTF-8 sees the original text; a destination that reads headers as Latin-1 sees `März 10 €` as
+`MÃ¤rz 10 â¬` and has to decode it as UTF-8 itself. Any other value is sent as Latin-1.
 
 ## Retries { #wiederholung }
 

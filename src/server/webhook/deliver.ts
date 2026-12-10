@@ -55,7 +55,8 @@ const uncarriable = (code: number) => (code < 0x20 && code !== 0x09) || code ===
 
 /**
  * Ein Header-Wert nach dem Einsetzen der Platzhalter: Steuerzeichen werden zum Leerzeichen. Enthält der Wert Zeichen
- * außerhalb von Latin-1 (etwa „€“), geht er ganz als UTF-8 mit, ein Zeichen je Byte, wie Headers es verlangt; ein
+ * außerhalb von Latin-1 (etwa „€“), geht er ganz als UTF-8 mit, ein Zeichen je Byte, wie Headers es verlangt
+ * (Header-Werte sind ein ByteString: WHATWG Fetch, „Headers class“; WebIDL, „ByteString“); ein
  * Empfänger, der UTF-8 liest, sieht so den ursprünglichen Text. Ein Wert ganz in Latin-1 geht Byte für Byte als
  * Latin-1. Ein einzelnes Surrogat wird dabei zu U+FFFD (TextEncoder).
  */

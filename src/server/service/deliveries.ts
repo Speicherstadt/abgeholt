@@ -217,7 +217,8 @@ function currentTarget(c: Ctx, id: string) {
   return c.db.select().from(webhooks).where(eq(webhooks.id, id)).get();
 }
 
-/** Wie oft ein Versuch neu vorbereitet wird, weil sich das Ziel währenddessen änderte; danach im nächsten Durchlauf */
+/** Wie oft ein Versuch höchstens vorbereitet wird (die erste Vorbereitung mitgezählt), wenn sich das Ziel währenddessen
+ * ändert; danach im nächsten Durchlauf */
 const PREPARE_TRIES = 3;
 
 /** Bereitet einen Versuch vor; was dabei scheitert, ist sein Ergebnis (#120) */
