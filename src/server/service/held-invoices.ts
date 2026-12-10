@@ -163,6 +163,6 @@ export function releaseAccount(c: Ctx, accountId: string, input: { send: boolean
     }
     return { queued: n, targets };
   });
-  if (result.queued > 0) void processDueDeliveries(c);
+  if (result.queued > 0) void processDueDeliveries(c).catch(console.error);
   return result;
 }

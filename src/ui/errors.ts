@@ -22,6 +22,7 @@ const texts: Record<ServiceErrorCode, Translate> = {
   account_not_found: m.error_account_not_found,
   delivery_already_sent: m.error_delivery_already_sent,
   delivery_not_found: m.error_delivery_not_found,
+  delivery_preparation_failed: m.error_delivery_preparation_failed,
   delivery_webhook_status: m.error_delivery_webhook_status,
   delivery_webhook_unreachable: m.error_delivery_webhook_unreachable,
   email_from_invalid: m.error_email_from_invalid,

@@ -274,7 +274,7 @@ function finishRun(c: Ctx, scope: Scope, result: ExecuteResult) {
     })
     .where(eq(runs.id, scope.id))
     .run();
-  if (result.downloaded > 0) void processDueDeliveries(c);
+  if (result.downloaded > 0) void processDueDeliveries(c).catch(console.error);
   // Steht die Frage „An die Ziele senden?“ (#84) und wurde noch nicht gemeldet: einmal je Konto melden
   const notice = questionNoticeOnce(c, scope.accountId);
   if (notice) notifyAccount(c, scope.id, notice);
@@ -382,5 +382,6 @@ export async function idle(c: Ctx) {
   const { running, logins } = c.state;
   await Promise.all(running.values());
   await Promise.all([...logins.values()].map((l) => l.done));
-  await c.state.delivering;
+  // Auch auf Durchläufe, die während des Wartens angehängt werden (#120)
+  while (c.state.delivering) await c.state.delivering.catch(() => {});
 }

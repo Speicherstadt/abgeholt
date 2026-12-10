@@ -9,6 +9,7 @@ export const serviceErrorCodes = [
   "account_not_found",
   "delivery_already_sent",
   "delivery_not_found",
+  "delivery_preparation_failed",
   "delivery_webhook_status",
   "delivery_webhook_unreachable",
   "email_from_invalid",

@@ -386,6 +386,7 @@
   "error_release_no_target": "Kein Ziel mehr eingeschaltet, nichts gesendet. Die Frage erscheint wieder, sobald ein Ziel dieses Konto bekommt.",
   "error_delivery_already_sent": "Schon zugestellt",
   "error_delivery_not_found": "Zustellung nicht gefunden",
+  "error_delivery_preparation_failed": "Zustellung ließ sich nicht vorbereiten",
   "error_fetch_all_running": "„Alle abrufen“ läuft schon",
   "error_invoice_not_found": "Rechnung nicht gefunden",
   "error_login_browser_only": "Nur Browser-Rezepte brauchen eine Anmeldung",
