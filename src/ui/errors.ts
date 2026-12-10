@@ -109,6 +109,8 @@ const texts: Record<ServiceErrorCode, Translate> = {
 /** Text eines Fehlers für die Anzeige; `locale` nur für Tests, sonst die Sprache der Oberfläche */
 export function errorText(error: unknown, locale?: Locale): string {
   if (!(error instanceof Error)) return String(error);
+  // `fetch` wirft bei einem Netzwerkfehler in jedem Browser einen TypeError (nur der Text unterscheidet sich)
+  if (error instanceof TypeError) return m.error_server_unreachable({}, { locale });
   return storedErrorText(error as Error & ErrorText, locale);
 }
 

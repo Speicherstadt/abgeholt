@@ -387,6 +387,7 @@
   "error_submission_readme_missing": "Zum Einreichen braucht das Rezept eine README.md",
   "error_submission_running": "Das Rezept wird schon eingereicht",
   "error_submission_test_missing": "Erst testen: Der aktuelle Stand des Rezepts hat keinen bestandenen Testlauf",
+  "error_server_unreachable": "Abgeholt ist nicht erreichbar. Läuft das Programm noch?",
   "error_token_name_missing": "Name fehlt",
   "error_token_not_found": "Token nicht gefunden",
   "error_token_scope_missing": "Mindestens ein Recht wählen",
