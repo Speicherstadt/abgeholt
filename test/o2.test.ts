@@ -140,7 +140,7 @@ describe("Rezept o2-de: Rechnungen", () => {
     expect(fails({ billDocuments: [] })).toThrow(/kein Rechnungsdokument/);
     expect(fails({ billDocuments: null })).toThrow(/kein Rechnungsdokument/);
     expect(fails({ billDocuments: [{ billNumber: "1/01", documentType: "EVN" }] })).toThrow(
-      /kein Rechnungsdokument/,
+      /kein Rechnungsdokument \(nur EVN\)/,
     );
     expect(fails({ billDocuments: [{ billNumber: " ", documentType: "BILL" }] })).toThrow(
       /keine Rechnungsnummer/,

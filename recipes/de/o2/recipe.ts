@@ -108,7 +108,13 @@ export function toInvoices(
         throw new Error(`Rechnung vom ${date}: unbekannte Währung`);
       }
       const doc = (invoice.billDocuments ?? []).find((d) => d?.documentType === "BILL");
-      if (!doc) throw new Error(`Rechnung vom ${date}: kein Rechnungsdokument`);
+      if (!doc) {
+        // Die gefundenen Typen helfen bei der Reparatur, etwa wenn o2 eine Gutschrift als eigenes Dokument liefert
+        const types = (invoice.billDocuments ?? []).map((d) => String(d?.documentType)).join(", ");
+        throw new Error(
+          `Rechnung vom ${date}: kein Rechnungsdokument${types ? ` (nur ${types})` : ""}`,
+        );
+      }
       const id = doc.billNumber?.trim();
       if (!id) throw new Error(`Rechnung vom ${date}: keine Rechnungsnummer`);
       const total = Math.round(amount * 100);
@@ -303,7 +309,10 @@ export default defineBrowserRecipe({
       const ids = subscriptionsPerAccount(info);
       // Ein gekündigtes Kundenkonto ohne Verträge fällt weg, aber nicht ohne Hinweis im Protokoll
       const skipped = (info.customerData?.customerInfo?.accountInfos?.length ?? 0) - ids.length;
-      if (skipped > 0) log(`${skipped} Kundenkonten ohne Vertrag übersprungen`);
+      if (skipped > 0)
+        log(
+          `${skipped} ${skipped === 1 ? "Kundenkonto" : "Kundenkonten"} ohne Vertrag übersprungen`,
+        );
       return ids;
     });
     const answers = await step("Rechnungen lesen", async () => {
