@@ -66,7 +66,7 @@ describe("Server nicht erreichbar in der Oberfläche (#131)", () => {
       /Zugang mit API-Tokens erlauben/,
       "Abgeholt ist nicht erreichbar. Läuft das Programm noch?",
     ],
-    ["en-US", /Allow access with API tokens/, "Abgeholt can't be reached. Is it still running?"],
+    ["en-US", /Allow access with API tokens/, "Abgeholt cannot be reached. Is it still running?"],
   ])(
     "zeigt bei abgebrochenem Aufruf (%s) den Satz statt „Failed to fetch“",
     async (locale, name, sentence) => {
@@ -96,6 +96,6 @@ describe("Server nicht erreichbar in der Oberfläche (#131)", () => {
     );
     await toggle(page, name).click();
     await expect.poll(() => page.locator("body").textContent()).toContain("Kaputt am Server");
-    expect(await page.locator("body").textContent()).not.toContain("can't be reached");
+    expect(await page.locator("body").textContent()).not.toContain("cannot be reached");
   });
 });
