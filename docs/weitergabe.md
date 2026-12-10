@@ -67,7 +67,7 @@ assistants.
 {
   "name": "Haben",
   "kind": "webhook",
-  "description": { "de": "Buchhaltung: legt jede Rechnung als Beleg an. …", "en": "Bookkeeping: files every invoice as a receipt. …" },
+  "description": { "de": "Buchhaltung: legt die Rechnungen der gewählten Konten als Belege an. …", "en": "Bookkeeping: files the invoices of the selected accounts as receipts. …" },
   "fields": [
     { "name": "address", "type": "url", "label": { "de": "Adresse von Haben", "en": "Address of Haben" },
       "hint": { "de": "So, wie du Haben im Browser öffnest.", "en": "As you open Haben in the browser." },
