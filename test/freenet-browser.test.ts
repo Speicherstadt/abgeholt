@@ -295,6 +295,18 @@ describe("Rezept freenet-de im Browser: Token erneuern", () => {
     }
   });
 
+  it("nimmt ein Token, das die Seite noch nicht erneuert (90 Sekunden übrig)", async () => {
+    const fake = await openRenewing();
+    try {
+      await fake.setToken("tok-old", 90);
+      const file = await recipe.download(ctxFor(fake.page, fake.context), ref());
+      expect(new TextDecoder().decode(file.bytes.slice(0, 5))).toBe("%PDF-");
+      expect(fake.pdfAuth).toEqual(["Bearer tok-old"]);
+    } finally {
+      await fake.context.close();
+    }
+  });
+
   it("scheitert, wenn der PDF-Server kein PDF liefert", async () => {
     const fake = await openRenewing();
     await fake.context.route("https://api.md.de/**", (route) =>
