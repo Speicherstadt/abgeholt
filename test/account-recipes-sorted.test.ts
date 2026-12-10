@@ -49,7 +49,9 @@ describe("Konto anlegen: Rezepte alphabetisch (Oberfläche)", () => {
     await cleanup();
   });
 
-  it("Auswahl „Rezept“ ist nach Namen sortiert; ohne die Regel stünden zuerst alle deutschen Rezepte (AliExpress, Amazon.de …), dann die globalen (Airbnb …)", async () => {
+  it("Auswahl „Rezept“ ist nach Namen sortiert, auch über Länder hinweg; ohne die Regel stünden alle deutschen Rezepte vor allen globalen", async () => {
+    // Land je Kennung aus dem Katalog: deutsch ist `de`, global `null`
+    const country = new Map(app.service.listRecipes().map((r) => [r.id, r.country]));
     const context = await browser.newContext({
       locale: "de-DE",
       viewport: { width: 1000, height: 900 },
@@ -60,36 +62,27 @@ describe("Konto anlegen: Rezepte alphabetisch (Oberfläche)", () => {
 
     const select = page.getByLabel("Rezept");
     await select.waitFor();
+    const options = await select
+      .locator("option")
+      .evaluateAll((list) =>
+        list.map((o) => ({ value: (o as HTMLOptionElement).value, label: o.textContent ?? "" })),
+      );
     // Die Anzeige ist „Name (Art)“; der Name steht vor der Klammer
-    const labels = await select.locator("option").allTextContents();
-    const names = labels.map((label) => label.replace(/\s\([^()]*\)$/, ""));
+    const names = options.map((o) => o.label.replace(/\s\([^()]*\)$/, ""));
 
-    expect(names).toEqual([
-      "Airbnb",
-      "AliExpress",
-      "Amazon.de",
-      "Bambu Lab",
-      "Bitwarden",
-      "Booking.com",
-      "CHECK24",
-      "Claude",
-      "Cloudflare",
-      "ddownload",
-      "eBay.de",
-      "freenet",
-      "GitHub",
-      "Google",
-      "handyvertrag.de",
-      "o2",
-      "Setapp",
-      "Skool",
-      "smartmobil.de",
-      "Temu",
-      "Tesla",
-      "Xentra",
-    ]);
-    // Vorausgewählt bleibt das erste Rezept der bisherigen Reihenfolge (deutsch, nach Kennung)
-    expect(await select.inputValue()).toBe("aliexpress-de");
+    // Sortiert wie die Seite „Rezepte“ (localeCompare nach Namen)
+    expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
+
+    // Deutsche und globale Rezepte sind gemischt: ein globales steht vor einem deutschen
+    const isGerman = (value: string) => country.get(value) === "de";
+    const germanIndexes = options.flatMap((o, i) => (isGerman(o.value) ? [i] : []));
+    const globalIndexes = options.flatMap((o, i) => (isGerman(o.value) ? [] : [i]));
+    expect(germanIndexes.length).toBeGreaterThan(0);
+    expect(globalIndexes.length).toBeGreaterThan(0);
+    expect(Math.min(...globalIndexes)).toBeLessThan(Math.max(...germanIndexes));
+
+    // Vorausgewählt bleibt das erste Rezept des Katalogs (unverändert, ungesorteter Stand)
+    expect(await select.inputValue()).toBe(app.service.listRecipes()[0]?.id);
 
     await context.close();
   });
