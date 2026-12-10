@@ -5,6 +5,7 @@
  */
 import { OpenAPIHono } from "@hono/zod-openapi";
 import type { Context, MiddlewareHandler } from "hono";
+import { HTTPException } from "hono/http-exception";
 import { registerAccess } from "./api/access.ts";
 import { registerAccounts } from "./api/accounts.ts";
 import { registerInvoices } from "./api/invoices.ts";
@@ -31,7 +32,12 @@ export function createApi(service: Service) {
       const { message, messageCode, params, detail } = error;
       return c.json({ error: { code, message, messageCode, params, detail } }, error.status);
     }
-    if (error instanceof SyntaxError) {
+    // Hono wirft eine HTTPException, wenn der Body kein JSON ist (400) oder der Content-Type fehlt/falsch ist (415)
+    if (error instanceof HTTPException && error.status === 415) {
+      const message = "Content-Type muss application/json sein";
+      return c.json({ error: { code: "unsupported_media_type", message } }, 415);
+    }
+    if (error instanceof SyntaxError || (error instanceof HTTPException && error.status === 400)) {
       return c.json({ error: { code: "invalid_json", message: "Kein gültiges JSON" } }, 400);
     }
     console.error(error);

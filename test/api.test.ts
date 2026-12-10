@@ -301,3 +301,39 @@ describe("REST", () => {
     expect((await call("GET", "/recipes", undefined, "evil.example")).status).toBe(403);
   });
 });
+
+describe("fehlerhafte Anfragen", () => {
+  async function raw(headers: Record<string, string>, body?: string) {
+    const response = await app.app.request("http://localhost/api/v1/accounts", {
+      method: "POST",
+      headers: { host: "localhost", ...headers },
+      body,
+    });
+    return { status: response.status, json: await response.json() };
+  }
+
+  it("falscher Content-Type gibt 415 unsupported_media_type, nicht 500", async () => {
+    const r = await raw({ "content-type": "text/plain" }, '{"recipeId":"cloudflare","name":"x"}');
+    expect(r.status).toBe(415);
+    expect(r.json.error.code).toBe("unsupported_media_type");
+    expect(r.json.error.message).not.toBe("Interner Fehler");
+  });
+
+  it("fehlender Content-Type gibt 415, nicht 500", async () => {
+    const r = await raw({}, '{"recipeId":"cloudflare","name":"x"}');
+    expect(r.status).toBe(415);
+    expect(r.json.error.code).toBe("unsupported_media_type");
+  });
+
+  it("kaputtes JSON gibt 400 invalid_json, nicht 500", async () => {
+    const r = await raw({ "content-type": "application/json" }, "{kaputt");
+    expect(r.status).toBe(400);
+    expect(r.json.error.code).toBe("invalid_json");
+  });
+
+  it("leerer Body gibt 400 invalid_json, nicht 500", async () => {
+    const r = await raw({ "content-type": "application/json" }, "");
+    expect(r.status).toBe(400);
+    expect(r.json.error.code).toBe("invalid_json");
+  });
+});
