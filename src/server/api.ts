@@ -32,7 +32,8 @@ export function createApi(service: Service) {
       const { message, messageCode, params, detail } = error;
       return c.json({ error: { code, message, messageCode, params, detail } }, error.status);
     }
-    // Hono wirft eine HTTPException, wenn der Body kein JSON ist (400) oder der Content-Type fehlt/falsch ist (415)
+    // Hono wirft eine HTTPException: Content-Type falsch oder bei vorhandenem Body fehlend (415), Body kein JSON (400);
+    // 400 gilt als invalid_json, solange die API keine Form-Bodies annimmt
     if (error instanceof HTTPException && error.status === 415) {
       const message = "Content-Type muss application/json sein";
       return c.json({ error: { code: "unsupported_media_type", message } }, 415);
