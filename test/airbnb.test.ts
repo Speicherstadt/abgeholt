@@ -7,6 +7,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import recipe, {
   isSignedIn,
   loadInvoices,
+  openTaxDocuments,
   parseCsv,
   toInvoiceRef,
 } from "../recipes/global/airbnb/recipe.ts";
@@ -62,7 +63,7 @@ interface FakePortal {
 }
 
 function documentsPage({ months = [], extraButtons = "" }: FakePortal) {
-  return `<!doctype html><main>
+  return `<!doctype html><main data-testid="account-settings-container">
 <button role="tab" data-testid="tax-documents">Documents</button>
 <button type="button" id="open">Invoices</button>${extraButtons}</main>
 <template id="dialog"><div role="dialog">
@@ -110,6 +111,9 @@ function invoicePage(key: string, { months = [], issued = {}, before = () => "" 
 }
 
 /** Kontext mit der erfundenen Seite; `requests` sammelt alles, was der Browser abruft */
+/** Angemeldet auf der Kontoseite, aber ohne Reiter der Steuerdokumente */
+const ACCOUNT_WITHOUT_TAB = `<main data-testid="account-settings-container"><h1>Nothing to see here</h1></main>`;
+
 async function openPortal(portal: FakePortal) {
   const context = await browser.newContext({ acceptDownloads: true });
   const requests: string[] = [];
@@ -138,9 +142,9 @@ async function openPortal(portal: FakePortal) {
       return html(invoicePage(url.pathname.slice("/invoice/".length), portal));
     }
     if (url.pathname.includes("/tax-documents/") && ++documentLoads === portal.tabMissingOnLoad) {
-      return html("<main><h1>Nothing to see here</h1></main>");
+      return html(ACCOUNT_WITHOUT_TAB);
     }
-    if (portal.noTaxDocuments) return html("<main><h1>Nothing to see here</h1></main>");
+    if (portal.noTaxDocuments) return html(ACCOUNT_WITHOUT_TAB);
     return html(documentsPage(portal));
   });
   const page = await context.newPage();
@@ -362,12 +366,14 @@ describe("Rezept airbnb: abgelaufene Sitzung", () => {
 });
 
 /** Eine Seite ohne Portal-Logik: `handler` antwortet je Adresse; für Umleitungen, die das Portal-Gerüst nicht kennt */
-async function plainSite(handler: (url: URL) => { status?: number; body: string }) {
+async function plainSite(
+  handler: (url: URL) => { status?: number; body: string; headers?: Record<string, string> },
+) {
   const context = await browser.newContext();
   open.push(context);
   await context.route("**/*", (route) => {
-    const { status = 200, body } = handler(new URL(route.request().url()));
-    return route.fulfill({ status, contentType: "text/html", body });
+    const { status = 200, body, headers } = handler(new URL(route.request().url()));
+    return route.fulfill({ status, contentType: "text/html", body, headers });
   });
   const page = await context.newPage();
   const base = baseContext(recipe, { secrets: {}, log: () => {} });
@@ -395,17 +401,77 @@ describe("Rezept airbnb: Anmeldung prüfen", () => {
     expect(await recipe.isLoggedIn(ctx)).toBe(false);
   }, 45_000);
 
+  it("ist nicht angemeldet, solange eine Airbnb-Seite weder Konto noch Anmeldung zeigt", async () => {
+    // Etwa eine Zwischenseite oder ein Captcha auf Airbnb: „nicht auf die Anmeldung umgeleitet“ heißt nicht „angemeldet“
+    const { page } = await plainSite(() => ({ body: "<main>One moment, please</main>" }));
+    await expect(isSignedIn(page, 900)).rejects.toThrow("did not load");
+  });
+
+  it("scheitert beim Lesen mit „did not load“, wenn die Seite weder Konto noch Reiter zeigt", async () => {
+    const { ctx } = await plainSite(() => ({ body: "<main>One moment, please</main>" }));
+    await expect(loadInvoices(ctx, "2020-01-01", 900)).rejects.toThrow(
+      "The tax documents page did not load",
+    );
+  });
+
+  it("ist angemeldet, sobald die Kontoseite da ist, auch ohne Reiter", async () => {
+    const { page } = await plainSite(() => ({
+      body: `<main data-testid="account-settings-container">Settings</main>`,
+    }));
+    const started = Date.now();
+    expect(await isSignedIn(page, 20_000)).toBe(true);
+    expect(Date.now() - started).toBeLessThan(5_000);
+  });
+
+  it("meldet nicht angemeldet, wenn schon die Antwort auf die Anmeldung leitet, auch ohne Wartezeit", async () => {
+    // Die Anmeldeseite wird vor dem Ablauf der Wartezeit geprüft, nicht erst danach
+    const { page } = await plainSite((url) =>
+      url.pathname === "/login"
+        ? { body: "<h1>Log in</h1>" }
+        : { status: 302, body: "", headers: { location: "https://www.airbnb.com/login" } },
+    );
+    expect(await isSignedIn(page, 0)).toBe(false);
+  });
+
+  it("wartet auf den Reiter, wenn die Kontoseite vor ihm erscheint", async () => {
+    const { page } = await plainSite(() => ({
+      body: `<main data-testid="account-settings-container">Settings</main>
+<script>setTimeout(() => document.body.insertAdjacentHTML("beforeend", '<button role="tab" data-testid="tax-documents">Documents</button>'), 1500)</script>`,
+    }));
+    expect(await openTaxDocuments(page, 5_000)).toBe("available");
+  });
+
+  it("arbeitet nicht auf einer fremden Adresse weiter, auch wenn dort Konto und Reiter stehen", async () => {
+    const { page } = await plainSite((url) =>
+      url.host === "www.airbnb.com"
+        ? {
+            body: `<script>location.replace("https://www.airbnb.example.org${url.pathname}")</script>`,
+          }
+        : {
+            body: `<main data-testid="account-settings-container"><button role="tab" data-testid="tax-documents">Documents</button></main>`,
+          },
+    );
+    await expect(openTaxDocuments(page, 900)).rejects.toThrow("did not load");
+  });
+
+  it("ist angemeldet, wenn nur der Reiter da ist", async () => {
+    const { page } = await plainSite(() => ({
+      body: `<main><button role="tab" data-testid="tax-documents">Documents</button></main>`,
+    }));
+    expect(await isSignedIn(page, 900)).toBe(true);
+  });
+
   it("meldet nicht angemeldet, wenn Airbnb erst in der letzten Wartezeit auf die Anmeldung leitet", async () => {
     const { page } = await plainSite((url) => ({
       body: url.pathname === "/login" ? "<h1>Log in</h1>" : "<main>Loading</main>",
     }));
-    // Die Umleitung kommt genau in der einen Wartezeit, die bei pageMs = 0 bleibt
+    // Die Umleitung kommt genau in der einen Wartezeit, die bei pageMs = 250 bleibt; danach prüft die Schleife noch einmal
     const wait = page.waitForTimeout.bind(page);
     page.waitForTimeout = async (ms) => {
       await wait(ms);
       await page.goto("https://www.airbnb.com/login");
     };
-    expect(await isSignedIn(page, 0)).toBe(false);
+    expect(await isSignedIn(page, 250)).toBe(false);
   });
 
   it("wirft, wenn Airbnb auf eine fremde Adresse leitet, auch wenn dort ein Reiter steht", async () => {
