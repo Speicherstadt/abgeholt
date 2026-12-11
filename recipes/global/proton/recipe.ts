@@ -4,8 +4,8 @@
  * Die API verlangt die Kopfzeilen der Web-App (Sitzungs-UID, App-Version): Das Rezept liest sie aus
  * der Anfrage, die die Seite selbst stellt.
  */
-import type { Page } from "playwright";
-import { defineBrowserRecipe } from "../../../src/recipe/contract.ts";
+import type { BrowserContext, Page } from "playwright";
+import { defineBrowserRecipe, type InvoiceRef } from "../../../src/recipe/contract.ts";
 
 const ACCOUNT = "https://account.proton.me";
 const SUBSCRIPTION = `${ACCOUNT}/vpn/subscription#invoices`;
@@ -15,7 +15,7 @@ interface ProtonInvoice {
   ID: string;
   State: number;
   Currency: string;
-  AmountCharged: number;
+  AmountCharged?: number;
   CreateTime: number;
 }
 
@@ -25,8 +25,11 @@ interface InvoiceList {
   Invoices: ProtonInvoice[];
 }
 
-/** Kopfzeilen der Web-App, aus ihrer eigenen Anfrage an die Rechnungsliste gelesen. */
-let apiHeaders: Record<string, string> | null = null;
+/**
+ * Kopfzeilen der Web-App je Tab, aus ihrer eigenen Anfrage an die Rechnungsliste gelesen: Der Download braucht
+ * dieselben. Je Tab, weil zwei Konten gleichzeitig abrufen können; sie bleiben im Speicher, nicht in `data`.
+ */
+const apiHeaders = new WeakMap<Page, Record<string, string>>();
 
 function pickHeaders(headers: Record<string, string>): Record<string, string> {
   const picked: Record<string, string> = {};
@@ -36,26 +39,57 @@ function pickHeaders(headers: Record<string, string>): Record<string, string> {
   return picked;
 }
 
-/** Öffnet die Abonnement-Seite und merkt sich die Kopfzeilen der Rechnungsliste. */
-async function captureApi(page: Page): Promise<InvoiceList> {
+/** Öffnet die Abonnement-Seite und merkt sich die Kopfzeilen, mit denen sie die Rechnungsliste lädt. */
+async function captureHeaders(page: Page): Promise<Record<string, string>> {
   const request = page.waitForRequest(
     (req) => new URL(req.url()).pathname === "/api/payments/v5/invoices",
     { timeout: 30_000 },
   );
   await page.goto(SUBSCRIPTION);
-  const req = await request;
-  apiHeaders = pickHeaders(await req.allHeaders());
-  const response = await req.response();
-  if (!response) throw new Error("No response for the invoice list");
-  return (await response.json()) as InvoiceList;
+  const headers = pickHeaders(await (await request).allHeaders());
+  apiHeaders.set(page, headers);
+  return headers;
 }
 
-function toRef(invoice: ProtonInvoice) {
+/**
+ * Eine Seite der eigenen Rechnungen (Owner 0 = Nutzer, nicht Organisation); `Page` zählt ab 0. Die Seite selbst lädt
+ * 10 je Seite und daneben Gutschriften und Umrechnungen über denselben Pfad, deshalb eigene Abfragen statt ihrer
+ * Antwort (ProtonMail/WebClients, packages/payments-ui/containers/invoices/useInvoices.ts).
+ */
+async function readPage(
+  context: BrowserContext,
+  headers: Record<string, string>,
+  pageNo: number,
+): Promise<InvoiceList> {
+  const url =
+    `${ACCOUNT}/api/payments/v5/invoices?Page=${pageNo}&PageSize=${PAGE_SIZE}` +
+    "&Owner=0&Document=invoice";
+  const res = await context.request.get(url, { headers });
+  if (!res.ok()) throw new Error(`Invoice list: HTTP ${res.status()}`);
+  const list = (await res.json()) as Partial<InvoiceList> | null;
+  if (!Array.isArray(list?.Invoices) || typeof list.Total !== "number") {
+    throw new Error("Invoice list without invoices (has the API changed?)");
+  }
+  return list as InvoiceList;
+}
+
+/** Eintrag der Liste → Rechnung; ohne Kennung, Datum oder Betrag ein Fehler statt einer stillen Lücke. */
+function toRef(invoice: ProtonInvoice): InvoiceRef {
+  if (typeof invoice.ID !== "string" || invoice.ID === "") {
+    throw new Error("Invoice without an ID (has the API changed?)");
+  }
+  if (typeof invoice.CreateTime !== "number") {
+    throw new Error("Invoice without a date (has the API changed?)");
+  }
+  if (typeof invoice.AmountCharged !== "number") {
+    throw new Error("Invoice without an amount (has the API changed?)");
+  }
+  const currency = invoice.Currency || "EUR";
   return {
     id: invoice.ID,
     date: new Date(invoice.CreateTime * 1000).toISOString().slice(0, 10),
     total: invoice.AmountCharged,
-    currency: invoice.Currency,
+    currency: currency === "EUR" ? undefined : currency,
     title: "Proton subscription",
   };
 }
@@ -76,19 +110,12 @@ export default defineBrowserRecipe({
   },
 
   async listInvoices({ page, step, context }, { since }) {
-    const first = await step("Open invoices", () => captureApi(page));
-    const all = [...first.Invoices];
-    for (let pageNo = 1; all.length < first.Total && pageNo < 40; pageNo++) {
-      const next = await step("Read more invoices", async () => {
-        const url =
-          `${ACCOUNT}/api/payments/v5/invoices?Page=${pageNo}&PageSize=${PAGE_SIZE}` +
-          "&Owner=0&Document=invoice";
-        const res = await context.request.get(url, { headers: apiHeaders ?? {} });
-        if (!res.ok()) throw new Error(`Invoice list: HTTP ${res.status()}`);
-        return (await res.json()) as InvoiceList;
-      });
-      if (next.Invoices.length === 0) break;
+    const headers = await step("Open invoices", () => captureHeaders(page));
+    const all: ProtonInvoice[] = [];
+    for (let pageNo = 0; pageNo < 40; pageNo++) {
+      const next = await step("Read invoices", () => readPage(context, headers, pageNo));
       all.push(...next.Invoices);
+      if (next.Invoices.length === 0 || all.length >= next.Total) break;
     }
     // State 1 = bezahlt; offene oder stornierte Rechnungen auslassen
     return all
@@ -98,12 +125,13 @@ export default defineBrowserRecipe({
   },
 
   async download({ page, step, context }, invoice) {
-    if (!apiHeaders) await step("Open invoices", () => captureApi(page));
+    const headers =
+      apiHeaders.get(page) ?? (await step("Open invoices", () => captureHeaders(page)));
     const tried: string[] = [];
     for (const version of ["v5", "v4"]) {
       const res = await step("Download invoice", () =>
         context.request.get(`${ACCOUNT}/api/payments/${version}/invoices/${invoice.id}`, {
-          headers: apiHeaders ?? {},
+          headers,
         }),
       );
       const type = res.headers()["content-type"] ?? "";
