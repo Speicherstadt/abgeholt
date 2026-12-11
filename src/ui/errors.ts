@@ -29,6 +29,7 @@ const texts: Record<ServiceErrorCode, Translate> = {
   email_to_invalid: m.error_email_to_invalid,
   fetch_all_running: m.error_fetch_all_running,
   invoice_not_found: m.error_invoice_not_found,
+  login_browser_missing: m.error_login_browser_missing,
   login_browser_only: m.error_login_browser_only,
   login_cancelled: m.error_login_cancelled,
   login_failed: m.error_login_failed,

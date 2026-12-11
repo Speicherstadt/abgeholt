@@ -16,6 +16,7 @@ export const serviceErrorCodes = [
   "email_to_invalid",
   "fetch_all_running",
   "invoice_not_found",
+  "login_browser_missing",
   "login_browser_only",
   "login_cancelled",
   "login_failed",
