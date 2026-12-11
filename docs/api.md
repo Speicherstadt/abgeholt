@@ -22,8 +22,10 @@ the complete description as OpenAPI 3.1 under `/api/v1/openapi.json`.
   inserted into the message, and, where another system answered (such as the mail server in the mailbox test), its raw
   answer as `detail`. The interface translates `messageCode` and shows `detail` unchanged after it; without a code it
   shows `message`. Other errors have no `messageCode`: the input check (`validation_failed` from the schema), unknown
-  paths (`not_found`), `invalid_json`, `internal_error`, `unauthorized` and `forbidden`. The codes are listed in
-  `src/server/service/error-codes.ts`.
+  paths (`not_found`), `invalid_json` (`400`: broken JSON, or an empty body sent as JSON), `unsupported_media_type`
+  (`415`: on an endpoint that takes a body, a `Content-Type` other than JSON, or none while a body is sent),
+  `internal_error`, `unauthorized` and `forbidden`.
+  The `messageCode` values are listed in `src/server/service/error-codes.ts`.
 - **Stored errors** carry the same parts. A delivery has its German `lastError` and next to it `lastErrorCode`,
   `lastErrorParams` (such as the HTTP `status`) and `lastErrorDetail`, which can hold details of the error such as the
   raw answer of the destination, otherwise `null`; deliveries that failed before these fields existed have `null`
