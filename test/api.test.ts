@@ -2,7 +2,9 @@
  * REST unter /api/v1: jeder Bereich einmal durch, mit Fehlerform und Host-Schutz. Die Abläufe dahinter prüft
  * service.test.ts; hier geht es um Routen, Schemas und Statuscodes.
  */
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { HTTPException } from "hono/http-exception";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { createApi } from "../src/server/api.ts";
 import { createApp } from "../src/server/app.ts";
 import { testDir } from "./helpers.ts";
 
@@ -336,5 +338,25 @@ describe("fehlerhafte Anfragen", () => {
     const r = await raw({ "content-type": "application/json" }, "");
     expect(r.status).toBe(400);
     expect(r.json.error.code).toBe("invalid_json");
+  });
+
+  it("andere Fehler bleiben 500 internal_error, ohne Text der Exception", async () => {
+    const api = createApi(app.service);
+    api.get("/zu-gross", () => {
+      throw new HTTPException(413, { message: "intern-413" });
+    });
+    api.get("/kaputt", () => {
+      throw new Error("intern-error");
+    });
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    for (const path of ["/zu-gross", "/kaputt"]) {
+      const response = await api.request(`http://localhost${path}`);
+      const text = await response.text();
+      expect(response.status, path).toBe(500);
+      expect(JSON.parse(text).error.code).toBe("internal_error");
+      expect(text).not.toContain("intern-");
+    }
+    expect(log).toHaveBeenCalledTimes(2);
+    log.mockRestore();
   });
 });
