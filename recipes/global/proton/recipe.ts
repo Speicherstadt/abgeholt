@@ -10,6 +10,7 @@ import { defineBrowserRecipe, type InvoiceRef } from "../../../src/recipe/contra
 const ACCOUNT = "https://account.proton.me";
 const SUBSCRIPTION = `${ACCOUNT}/vpn/subscription#invoices`;
 const PAGE_SIZE = 10;
+const MAX_PAGES = 100;
 
 interface ProtonInvoice {
   ID: string;
@@ -73,6 +74,19 @@ async function readPage(
   return list as InvoiceList;
 }
 
+/** Alle Seiten ab 0, bis eine leer ist oder `Total` erreicht; höchstens `MAX_PAGES`. */
+async function readAll(
+  read: (pageNo: number) => Promise<InvoiceList>,
+  pageNo = 0,
+  done: ProtonInvoice[] = [],
+): Promise<ProtonInvoice[]> {
+  if (pageNo >= MAX_PAGES) return done;
+  const next = await read(pageNo);
+  const all = [...done, ...next.Invoices];
+  if (next.Invoices.length === 0 || all.length >= next.Total) return all;
+  return readAll(read, pageNo + 1, all);
+}
+
 /** Eintrag der Liste → Rechnung; ohne Kennung, Datum oder Betrag ein Fehler statt einer stillen Lücke. */
 function toRef(invoice: ProtonInvoice): InvoiceRef {
   if (typeof invoice.ID !== "string" || invoice.ID === "") {
@@ -111,12 +125,9 @@ export default defineBrowserRecipe({
 
   async listInvoices({ page, step, context }, { since }) {
     const headers = await step("Open invoices", () => captureHeaders(page));
-    const all: ProtonInvoice[] = [];
-    for (let pageNo = 0; pageNo < 40; pageNo++) {
-      const next = await step("Read invoices", () => readPage(context, headers, pageNo));
-      all.push(...next.Invoices);
-      if (next.Invoices.length === 0 || all.length >= next.Total) break;
-    }
+    const all = await readAll((pageNo) =>
+      step("Read invoices", () => readPage(context, headers, pageNo)),
+    );
     // State 1 = bezahlt; offene oder stornierte Rechnungen auslassen
     return all
       .filter((invoice) => invoice.State === 1)
