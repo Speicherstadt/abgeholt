@@ -381,6 +381,7 @@
   "error_run_already_running": "A fetch is already running for this account",
   "error_run_in_progress": "A fetch is already running for this account",
   "error_run_not_found": "Fetch not found",
+  "error_server_unreachable": "Abgeholt cannot be reached. Is it still running?",
   "error_session_browser_only": "Only browser recipes have a session",
   "error_submission_findings_unconfirmed": "First review the findings and confirm that they are not personal data",
   "error_submission_github_no_code": "GitHub did not return a code (HTTP {status})",

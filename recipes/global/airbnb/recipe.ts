@@ -126,12 +126,15 @@ async function open(page: Page, url: string) {
   return response;
 }
 
+/** Fehler, den ein zweiter Versuch nicht ändert (das Konto hat keine Steuerdokumente: schon im ersten Monat) */
+const final = (message: string) => Object.assign(new Error(message), { final: true });
+
 /** Zweiter Versuch von vorn, wenn Airbnb hängt oder die Seite einen Klick verschluckt */
 async function twice<T>(signal: AbortSignal, task: () => Promise<T>): Promise<T> {
   try {
     return await task();
   } catch (error) {
-    if (signal.aborted) throw error;
+    if (signal.aborted || (error instanceof Error && "final" in error)) throw error;
     return task();
   }
 }
@@ -218,9 +221,10 @@ async function readMonth(
   const documents = await openTaxDocuments(page, pageMs);
   if (documents === "signed-out") throw new Error("Session expired: please log in again");
   if (documents === "missing") {
-    throw new Error(
-      "This account has no tax documents for hosts, or the page did not load: Airbnb shows them only to hosts",
-    );
+    const message =
+      "This account has no tax documents for hosts, or the page did not load: Airbnb shows them only to hosts";
+    // Ab dem zweiten Monat hat der Reiter schon einmal gezeigt, dass es die Dokumente gibt: Dann hängt nur die Seite
+    throw index === 0 ? final(message) : new Error(message);
   }
   const dialog = await openDialog(page, pageMs);
   await dialog.locator(BY_BOOKING_DATE).check();
@@ -359,7 +363,7 @@ async function openInvoice(page: Page, url: string, number: string): Promise<voi
 export default defineBrowserRecipe({
   id: "airbnb",
   name: "Airbnb",
-  version: "1.0.2",
+  version: "1.0.4",
   loginUrl: `${START}/login?redirect_url=${encodeURIComponent(DOCUMENTS)}`,
   // Außerdem die Länderdomains (airbnb.de, de.airbnb.ch …); bei Amazon liegt die CSV
   hosts: ["www.airbnb.com", "airbnb-ender-chest-public.s3.amazonaws.com"],

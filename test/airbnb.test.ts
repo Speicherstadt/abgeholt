@@ -50,6 +50,8 @@ interface FakePortal {
   signedIn?: boolean;
   /** Angemeldet, aber ohne Steuerdokumente für Gastgeber: Die Seite zeigt keinen Reiter */
   noTaxDocuments?: boolean;
+  /** Beim n-ten Abruf der Steuerdokumente (ab 1) fehlt der Reiter einmal, danach ist alles wie sonst */
+  tabMissingOnLoad?: number;
   /** Land, auf dessen Adresse airbnb.com angemeldet weiterleitet */
   domain?: string;
   /** Weitere Knöpfe neben „Rechnungen“ */
@@ -109,9 +111,13 @@ function invoicePage(key: string, { months = [], issued = {}, before = () => "" 
 }
 
 /** Kontext mit der erfundenen Seite; `requests` sammelt alles, was der Browser abruft */
+/** Angemeldet auf der Kontoseite, aber ohne Reiter der Steuerdokumente */
+const ACCOUNT_WITHOUT_TAB = `<main data-testid="account-settings-container"><h1>Nothing to see here</h1></main>`;
+
 async function openPortal(portal: FakePortal) {
   const context = await browser.newContext({ acceptDownloads: true });
   const requests: string[] = [];
+  let documentLoads = 0;
   const { signedIn = true, domain = "com", months = [] } = portal;
   const home = domain.includes("airbnb") ? domain : `www.airbnb.${domain}`;
   await context.route("**/*", async (route) => {
@@ -135,10 +141,10 @@ async function openPortal(portal: FakePortal) {
     if (url.pathname.startsWith("/invoice/")) {
       return html(invoicePage(url.pathname.slice("/invoice/".length), portal));
     }
-    if (portal.noTaxDocuments)
-      return html(
-        `<main data-testid="account-settings-container"><h1>Nothing to see here</h1></main>`,
-      );
+    if (url.pathname.includes("/tax-documents/") && ++documentLoads === portal.tabMissingOnLoad) {
+      return html(ACCOUNT_WITHOUT_TAB);
+    }
+    if (portal.noTaxDocuments) return html(ACCOUNT_WITHOUT_TAB);
     return html(documentsPage(portal));
   });
   const page = await context.newPage();
@@ -455,6 +461,19 @@ describe("Rezept airbnb: Anmeldung prüfen", () => {
     expect(await isSignedIn(page, 900)).toBe(true);
   });
 
+  it("meldet nicht angemeldet, wenn Airbnb erst in der letzten Wartezeit auf die Anmeldung leitet", async () => {
+    const { page } = await plainSite((url) => ({
+      body: url.pathname === "/login" ? "<h1>Log in</h1>" : "<main>Loading</main>",
+    }));
+    // Die Umleitung kommt genau in der einen Wartezeit, die bei pageMs = 250 bleibt; danach prüft die Schleife noch einmal
+    const wait = page.waitForTimeout.bind(page);
+    page.waitForTimeout = async (ms) => {
+      await wait(ms);
+      await page.goto("https://www.airbnb.com/login");
+    };
+    expect(await isSignedIn(page, 250)).toBe(false);
+  });
+
   it("wirft, wenn Airbnb auf eine fremde Adresse leitet, auch wenn dort ein Reiter steht", async () => {
     const { page } = await plainSite((url) =>
       url.host === "www.airbnb.com"
@@ -481,6 +500,32 @@ describe("Rezept airbnb: Einzelrechnung mit Fehlerstatus", () => {
     );
     await expect(recipe.download(ctx, invoice)).rejects.toThrow("answered 500");
   }, 20_000);
+});
+
+describe("Rezept airbnb: Wiederholen", () => {
+  const documentsRequests = (requests: string[]) =>
+    requests.filter((r) => r.includes("/account-settings/taxes/tax-documents/")).length;
+
+  it("wiederholt nicht, wenn das Konto keine Steuerdokumente hat", async () => {
+    const { ctx, requests } = await portal({ noTaxDocuments: true });
+    await expect(loadInvoices(ctx, "2020-01-01", 900)).rejects.toThrow("no tax documents");
+    expect(documentsRequests(requests)).toBe(1);
+  });
+
+  it("wiederholt einen Monat nach dem ersten, wenn der Reiter einmal fehlt", async () => {
+    // Monat 1 zeigte den Reiter: Fehlt er später, hängt Airbnb nur
+    const { ctx } = await portal({ months: TWO_MONTHS, tabMissingOnLoad: 2 });
+    expect(await loadInvoices(ctx, "2020-01-01", 900)).toHaveLength(4);
+  });
+
+  it("wiederholt andere Fehler einmal", async () => {
+    const { ctx, requests } = await portal({
+      months: TWO_MONTHS,
+      extraButtons: `<button type="button">Other</button>`,
+    });
+    await expect(loadInvoices(ctx, "2020-01-01", 900)).rejects.toThrow("unambiguous");
+    expect(documentsRequests(requests)).toBe(2);
+  });
 });
 
 describe("Rezept airbnb: Einzelrechnung", () => {
