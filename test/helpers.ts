@@ -101,9 +101,10 @@ export async function settle(page: Page) {
 }
 
 /**
- * Hält die Seitenuhr an (`page.clock.pauseAt`) auf der Zeit, die die Seite gerade hat, ohne sie vorzustellen. Ist
- * zwischen dem Lesen der Zeit und dem Anhalten schon Zeit vergangen, wirft Playwright „Cannot fast-forward to the
- * past“; die Uhr steht dann bereits, und der nächste Versuch mit der neuen Zeit gelingt.
+ * Hält die Seitenuhr an (`page.clock.pauseAt`) auf der Zeit, die die Seite beim Lesen hatte, ohne sie vorzustellen.
+ * Die Uhr läuft bis dahin weiter; ist sie bei `pauseAt` schon darüber hinaus, wirft Playwright „Cannot fast-forward to
+ * the past“, und der Versuch wird mit der neuen Zeit wiederholt. Gelingt der erste Versuch, steht die Uhr um die
+ * Zeit dazwischen hinter der Echtzeit; das ist unkritisch, weil Tests nur vorstellen, was sie wollen.
  */
 export async function pauseClock(page: Page) {
   for (;;) {
