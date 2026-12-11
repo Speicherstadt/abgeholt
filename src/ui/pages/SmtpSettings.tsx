@@ -93,7 +93,7 @@ const OwnLogin = (props: { saved: SmtpSettings | null }) => {
         name="user"
         required
         autocomplete="off"
-        spellcheck={false}
+        spellcheck="false"
         autocapitalize="off"
         value={own()?.user ?? ""}
       />

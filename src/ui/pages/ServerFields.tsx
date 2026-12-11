@@ -142,7 +142,7 @@ export const ServerFields = (props: {
           <Input
             label={props.label}
             required
-            spellcheck={false}
+            spellcheck="false"
             autocapitalize="off"
             value={props.host}
             onInput={(e) => props.onHost(e.currentTarget.value)}

@@ -10,7 +10,7 @@ import { Markdown } from "./Markdown.tsx";
 import { ConfirmDialog, createAction, ErrorMessage } from "./Shared.tsx";
 
 /** Felder ohne Rechtschreibprüfung und Großschreibung: Namen, Tokens, Codes */
-const RAW_INPUT = { spellcheck: false, autocapitalize: "off" } as const;
+const RAW_INPUT = { spellcheck: "false", autocapitalize: "off" } as const;
 
 const AutoLogin = (props: { savedHint: (name: string) => string | undefined }) => (
   <fieldset class="flex flex-col gap-3 rounded-lg border border-border p-4">
