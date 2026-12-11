@@ -1,6 +1,9 @@
 import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
+import type { Browser, BrowserContextOptions, Page, Request } from "playwright";
+import { expect } from "vitest";
 import type { Service } from "../src/server/service.ts";
+import { UI_WAIT_MS } from "./ui-wait.ts";
 
 /** Arbeitsordner unter .test-data/ (nicht /tmp: dort ist auf manchen Rechnern RAM). */
 export async function testDir(name: string) {
@@ -39,4 +42,76 @@ export async function releasedAccount(
   const account = await service.createAccount(input);
   service.releaseAccount(account.id, { send: false });
   return account;
+}
+
+/** `expect.poll` mit der Wartezeit der Oberflächen-Tests (`UI_WAIT_MS`, ui-wait.ts) statt der Standardzeit von 1 s */
+export function uiPoll<T>(fn: () => T | Promise<T>) {
+  return expect.poll(fn, { timeout: UI_WAIT_MS });
+}
+
+/** Kontext für Oberflächen-Tests: Warten und Seitenwechsel von Playwright dauern `UI_WAIT_MS` statt 30 s */
+export async function uiContext(browser: Browser, options?: BrowserContextOptions) {
+  const context = await browser.newContext(options);
+  context.setDefaultTimeout(UI_WAIT_MS);
+  context.setDefaultNavigationTimeout(UI_WAIT_MS);
+  return context;
+}
+
+/**
+ * Zählt die Anfragen einer Seite an eine Adresse: begonnen, fertig und abgebrochen. So prüfen Tests Aussagen wie
+ * „spätestens nach der nächsten Abfrage“ als Reihenfolge von Ereignissen, nicht als Zeitraum (#132).
+ */
+export function trackRequests(page: Page, urlEnd: string, method = "GET") {
+  const started: Request[] = [];
+  const finished = new Set<Request>();
+  const failed = new Set<Request>();
+  const mine = (r: Request) => r.method() === method && r.url().endsWith(urlEnd);
+  page.on("request", (r) => mine(r) && started.push(r));
+  page.on("requestfinished", (r) => mine(r) && finished.add(r));
+  page.on("requestfailed", (r) => mine(r) && failed.add(r));
+  return {
+    /** Anzahl der bisher begonnenen Anfragen */
+    count: () => started.length,
+    /** Keine Anfrage ist mehr unterwegs (jede ist fertig oder abgebrochen) */
+    idle: () => started.every((r) => finished.has(r) || failed.has(r)),
+    /** Anzahl der abgebrochenen Anfragen (etwa durch das Zeitlimit der App) */
+    failed: () => failed.size,
+    /** Wartet, bis eine Anfrage fertig ist, die nach den ersten `from` begann */
+    finishedAfter: (from: number) =>
+      uiPoll(() => started.slice(from).some((r) => finished.has(r))).toBe(true),
+  };
+}
+
+/**
+ * Lässt die Ereignisschleife der Seite viele Male drehen, damit sie bereits eingetroffene Antworten verarbeitet hat.
+ * Ohne Timer (MessageChannel): Eine angehaltene Seitenuhr (`page.clock.pauseAt`) lässt gefälschte Timer nicht mehr
+ * feuern.
+ */
+export async function settle(page: Page) {
+  await page.evaluate(async () => {
+    const channel = new MessageChannel();
+    for (let i = 0; i < 50; i += 1) {
+      await new Promise<void>((resolve) => {
+        channel.port1.onmessage = () => resolve();
+        channel.port2.postMessage(0);
+      });
+    }
+  });
+}
+
+/**
+ * Hält die Seitenuhr an (`page.clock.pauseAt`) auf der Zeit, die die Seite gerade hat, ohne sie vorzustellen. Ist
+ * zwischen dem Lesen der Zeit und dem Anhalten schon Zeit vergangen, wirft Playwright „Cannot fast-forward to the
+ * past“; die Uhr steht dann bereits, und der nächste Versuch mit der neuen Zeit gelingt.
+ */
+export async function pauseClock(page: Page) {
+  for (;;) {
+    const now = await page.evaluate(() => Date.now());
+    try {
+      await page.clock.pauseAt(now);
+      return;
+    } catch (error) {
+      if (!String(error).includes("fast-forward to the past")) throw error;
+    }
+  }
 }
