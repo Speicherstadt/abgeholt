@@ -4,7 +4,7 @@
  * steht unter `bgt_order_receipt.html?parent_order_sn=…` („Quittung ansehen“ an der Bestellung) mit Artikeln,
  * Händlern, Versand, Einfuhrabgaben und enthaltener Umsatzsteuer; das Rezept druckt sie als PDF.
  */
-import type { Page } from "playwright";
+import type { Page, Response } from "playwright";
 import type { InvoiceRef } from "../../../src/recipe/contract.ts";
 import { defineBrowserRecipe } from "../../../src/recipe/contract.ts";
 
@@ -36,35 +36,141 @@ export function parseAmount(text: string | undefined): number | undefined {
 
 const isoDay = (seconds: number) => new Date(seconds * 1000).toISOString().slice(0, 10);
 
-/** Bestellungen der Seite, beim Scrollen nachgeladen, bis die älteste vor `since` liegt oder keine mehr kommen */
-async function loadOrders(page: Page, since: string): Promise<Order[]> {
-  const orders: Order[] = [];
-  let hasMore = true;
-  page.on("response", async (r) => {
-    if (!r.url().includes("aristotle/user_order_list")) return;
-    const list = (await r.json().catch(() => null)) as OrderList | null;
-    orders.push(...(list?.view_orders ?? []));
-    hasMore = Boolean(list?.has_next_page ?? list?.has_next);
-  });
-  await page.goto(ORDERS);
-  for (let i = 0; i < 40 && orders.length === 0; i++) await page.waitForTimeout(500);
-  if (orders.length === 0)
-    throw new Error("Temu zeigt keine Bestellungen (Anmeldung abgelaufen oder Prüfung durch Temu)");
-  for (let round = 0; round < 60 && hasMore; round++) {
-    const oldest = orders.at(-1);
-    if (oldest && isoDay(oldest.parent_order_time) < since) break;
-    const before = orders.length;
-    await page.mouse.wheel(0, 20_000);
-    for (let i = 0; i < 16 && orders.length === before; i++) await page.waitForTimeout(500);
-    if (orders.length === before) break;
+/** Nur die Bestellliste von Temu, nicht jede Adresse, in der ihr Pfad irgendwo vorkommt */
+function isOrderListUrl(url: string): boolean {
+  try {
+    const { hostname, pathname } = new URL(url);
+    const temu = hostname === "temu.com" || hostname.endsWith(".temu.com");
+    return temu && pathname === "/api/bg/aristotle/user_order_list";
+  } catch {
+    // Eine ungültige Adresse ist nicht Temus Bestellliste
+    return false;
   }
-  return orders;
+}
+
+/** Früheste glaubhafte Bestellzeit (Sekunden seit 1970): Temu startete im September 2022, Januar lässt Spielraum */
+const EARLIEST_ORDER_TIME = Date.UTC(2022, 0, 1) / 1000;
+
+/** So weit darf eine Bestellzeit in der Zukunft liegen (Uhr des Rechners) */
+const CLOCK_SKEW_SECONDS = 2 * 86_400;
+
+/**
+ * Eine Bestellung mit dem, was das Rezept zum Erkennen und Einordnen braucht: Nummer und eine glaubhafte Zeit in
+ * Sekunden. Millisekunden oder Ausreißer ließen Bestellungen still wegfallen oder das Nachladen zu früh enden.
+ */
+function isOrder(value: unknown): value is Order {
+  const order = value as Partial<Order> | null;
+  const raw: unknown = order?.parent_order_time;
+  // Erst der Typ: Nicht jeder Wert aus JSON lässt sich in eine Zahl umwandeln
+  const time = typeof raw === "number" || typeof raw === "string" ? Number(raw) : Number.NaN;
+  const latest = Date.now() / 1000 + CLOCK_SKEW_SECONDS;
+  return Boolean(order?.parent_order_sn) && time >= EARLIEST_ORDER_TIME && time <= latest;
+}
+
+/**
+ * Antwort → Bestellliste. Keine Antwort ist vertrauenswürdig: Sie kann unlesbar, eine Fehlerantwort, fremd oder
+ * unerwartet geformt sein. Nur eine, die wirklich eine Bestellliste enthält, zählt. Fehlerantwort, unlesbar oder ohne
+ * Liste: null; Liste mit Einträgen, die keine Bestellungen sind: "unrecognized". Eine verspätete Antwort einer
+ * früheren Seitenladung (etwa aus `isLoggedIn`) mit gültiger Liste kommt hier durch; dass jede Bestellung nur einmal
+ * zählt, regelt `loadOrders`. `hasMore` fehlt, wenn Temu dazu nichts sagt.
+ */
+async function readOrderList(response: Response) {
+  if (!response.ok()) return null;
+  const body = (await response.json().catch(() => null)) as OrderList | null;
+  if (!Array.isArray(body?.view_orders)) return null;
+  if (!body.view_orders.every(isOrder)) return "unrecognized";
+  return { orders: body.view_orders, hasMore: body.has_next_page ?? body.has_next };
+}
+
+/** Höchstzahl der Runden Nachladen beim Scrollen */
+const MAX_ROUNDS = 60;
+
+/** So lange wartet das Rezept nach dem Scrollen auf neue Bestellungen */
+const ROUND_WAIT_MS = 8_000;
+
+/**
+ * Scrollt, bis die älteste Bestellung vor `since` liegt oder Temu keine weiteren meldet. Kommen gemeldete nicht an
+ * (nichts Neues nach dem Scrollen, `maxRounds` erreicht), ist das ein Fehler.
+ */
+async function loadOlder(
+  page: Page,
+  since: string,
+  { orders, hasMore }: { orders: Map<string, Order>; hasMore: () => boolean },
+  { maxRounds, waitMs }: { maxRounds: number; waitMs: number },
+) {
+  const incomplete = (reason: string) => new Error(`Bestellungen unvollständig: ${reason}`);
+  for (let round = 0; hasMore(); round++) {
+    const oldest = Math.min(...[...orders.values()].map((o) => o.parent_order_time));
+    if (isoDay(oldest) < since) break;
+    if (round >= maxRounds) {
+      // Erneut abrufen hilft hier nicht: Ein Fehler rückt den Abrufzeitraum nicht weiter
+      throw incomplete(
+        `Temu meldet im Abrufzeitraum ältere Bestellungen, aber das Rezept hört nach ${maxRounds} Runden Nachladen auf. Erneut abrufen hilft nicht: einmal ab einem späteren Datum abrufen oder ein neues Konto mit späterem Startdatum anlegen, siehe Rezepte › Temu`,
+      );
+    }
+    const before = orders.size;
+    await page.mouse.wheel(0, 20_000);
+    for (let waited = 0; waited < waitMs && orders.size === before && hasMore(); waited += 500) {
+      await page.waitForTimeout(500);
+    }
+    if (orders.size === before && hasMore())
+      throw incomplete("Temu meldet ältere Bestellungen, aber beim Scrollen kommen keine neuen");
+  }
+}
+
+/**
+ * Bestellungen der Seite, jede einmal (nach `parent_order_sn`), auch wenn Temu eine Seite doppelt schickt; ältere lädt
+ * `loadOlder` nach. Kommt keine Bestellung an, ist das ein Fehler: Kamen nur Bestelllisten mit unbekannten Einträgen,
+ * erkennt das Rezept die Liste nicht, sonst zeigt Temu keine Bestellungen (keine vorhanden, Anmeldung abgelaufen oder
+ * Prüfung).
+ */
+export async function loadOrders(
+  page: Page,
+  since: string,
+  { maxRounds = MAX_ROUNDS, waitMs = ROUND_WAIT_MS }: { maxRounds?: number; waitMs?: number } = {},
+): Promise<Order[]> {
+  const orders = new Map<string, Order>();
+  let hasMore = false;
+  // false: Bestelllisten kamen, aber nur mit Einträgen, die das Rezept nicht versteht
+  let recognized: boolean | undefined;
+  const collect = async (r: Response) => {
+    try {
+      if (!isOrderListUrl(r.url())) return;
+      const list = await readOrderList(r);
+      if (!list) return;
+      recognized ||= list !== "unrecognized";
+      if (list === "unrecognized") return;
+      const before = orders.size;
+      for (const order of list.orders) orders.set(order.parent_order_sn, order);
+      // Nur Bekanntes belebt „es gibt noch mehr“ nicht wieder (verspätete oder doppelte Seite)
+      if (orders.size > before) hasMore = Boolean(list.hasMore);
+      else if (list.hasMore === false) hasMore = false;
+    } catch {
+      // Eine Antwort, die sich nicht auswerten lässt, zählt nicht
+    }
+  };
+  page.on("response", collect);
+  try {
+    await page.goto(ORDERS);
+    for (let i = 0; i < 40 && orders.size === 0; i++) await page.waitForTimeout(500);
+    if (orders.size === 0) {
+      throw new Error(
+        recognized === false
+          ? "Temu antwortet, aber das Rezept erkennt die Bestellliste nicht"
+          : "Temu zeigt keine Bestellungen (Anmeldung abgelaufen oder Prüfung durch Temu)",
+      );
+    }
+    await loadOlder(page, since, { orders, hasMore: () => hasMore }, { maxRounds, waitMs });
+  } finally {
+    page.off("response", collect);
+  }
+  return [...orders.values()];
 }
 
 export default defineBrowserRecipe({
   id: "temu-de",
   name: "Temu",
-  version: "1.0.2",
+  version: "1.0.3",
   loginUrl: "https://www.temu.com/login.html",
 
   async isLoggedIn({ page }) {
@@ -78,18 +184,18 @@ export default defineBrowserRecipe({
     const orders = await step("Bestellungen lesen", () => loadOrders(page, since));
     const invoices: InvoiceRef[] = [];
     let withoutReceipt = 0;
-    for (const b of orders) {
-      const date = isoDay(b.parent_order_time);
+    for (const order of orders) {
+      const date = isoDay(order.parent_order_time);
       if (date < since) continue;
-      if (NO_RECEIPT.test(b.status_prompt)) {
+      if (NO_RECEIPT.test(order.status_prompt)) {
         withoutReceipt++;
         continue;
       }
       invoices.push({
-        id: b.parent_order_sn,
+        id: order.parent_order_sn,
         date,
-        total: parseAmount(b.price_desc?.display_amount),
-        currency: b.price_desc?.currency || "EUR",
+        total: parseAmount(order.price_desc?.display_amount),
+        currency: order.price_desc?.currency || "EUR",
         title: "Temu Bestellung",
       });
     }
