@@ -1,6 +1,6 @@
 /** Aufrufe der eigenen REST-API; die Typen kommen aus dem Server, damit beide Seiten passen. */
 import type { Service } from "../server/service.ts";
-import type { ErrorText } from "./errors.ts";
+import { type ErrorText, ServerUnreachableError } from "./errors.ts";
 import { getLocale } from "./paraglide/runtime.js";
 import type { TargetTemplate } from "./target-template.ts";
 
@@ -57,6 +57,9 @@ async function call<T>(
     signal,
     headers: body === undefined ? {} : { "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
+  }).catch((caught: unknown) => {
+    // Alle Browser werfen bei einem Netzwerkfehler einen TypeError (nur der Text unterscheidet sich)
+    throw caught instanceof TypeError ? new ServerUnreachableError(caught) : caught;
   });
   if (response.status === 204) return undefined as T;
   const data = (await response.json().catch(() => null)) as {
