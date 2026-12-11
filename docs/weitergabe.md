@@ -5,7 +5,7 @@ description: Forward invoices via file webhook or e-mail – from templates for 
 # Forwarding
 
 For every new invoice, Abgeholt sends the file to every enabled destination that gets the invoice's
-[account](#konten-je-ziel): a `multipart/form-data` POST, or an [e-mail](#per-e-mail) with the file attached. **Forwarding › Add destination** lists every way to add one:
+[account](#konten-je-ziel) (the first fetch of a new account [asks first](#erster-abruf)): a `multipart/form-data` POST, or an [e-mail](#per-e-mail) with the file attached. **Forwarding › Add destination** lists every way to add one:
 
 - the [templates](#vorlagen): [Belegt](#an-belegt), [Haben](#an-haben) and [Lexware Office](#an-lexware-office);
 - **Other destination (webhook)** for any app with an upload interface, such as Paperless-ngx, with all
@@ -17,6 +17,37 @@ For every new invoice, Abgeholt sends the file to every enabled destination that
 
 **Send existing** sends all invoices fetched so far from the destination's accounts to it. For an e-mail destination
 it first asks with the number of e-mails.
+
+## The first fetch of a new account { #erster-abruf }
+
+The first fetch of a new account often brings a whole year of invoices. So that they don't all go out unasked, a new
+account holds its invoices back up to and including its first successful fetch, also those from fetches before it
+that failed. Abgeholt stores them, but sends them to no destination, e-mail or webhook, until you answer. Under
+**Accounts**, the account then shows:
+
+> Fetched 3 invoices from Telekom. Send them to “Bookkeeping” and “Tax advisor”?
+
+- The question names exactly the enabled destinations that get the account right now, sorted by name. Without one
+  it doesn't show; the invoices wait, and the question appears as soon as such a destination is added, enabled or
+  ticked for the account.
+- **Send** sends every held invoice once to each of these destinations, as they are at the moment of the click.
+  An invoice that already has a delivery there (for example through **Send existing**) isn't sent again. If no
+  enabled destination gets the account any more at that moment (for example, it was switched off in another tab),
+  **Send** sends nothing, says so and doesn't count as an answer.
+- **Don't send, only future ones** sends nothing. The invoices stay in Abgeholt, and **Send existing** on a
+  destination still sends them.
+- The first answer, whichever it is (apart from a **Send** without destination), releases the account for good:
+  everything after it goes out as usual, and there is no second question. This also holds for an answer while a fetch of the account is still running.
+- After the first successful fetch, new invoices go out as usual even while the question is still open; only the
+  held ones wait for the answer.
+- **Send existing** while the question is open sends everything to that destination, as always; the question stays.
+- While the question shows, the dot next to **Accounts** in the navigation is on. A desktop notification appears
+  once per account, at the end of the first fetch (also a scheduled one) after which the question shows. If it
+  only shows because a destination was added, enabled or ticked for the account later, the notification comes at the
+  end of the next fetch.
+- You can also answer through the [API](api.md#erster-abruf); AI assistants see the question with the number in the
+  account list but can't answer it.
+- Accounts from before this question are released and send as before, also those without a successful fetch.
 
 ## Which accounts a destination gets { #konten-je-ziel }
 
@@ -67,7 +98,7 @@ assistants.
 {
   "name": "Haben",
   "kind": "webhook",
-  "description": { "de": "Buchhaltung: legt jede Rechnung als Beleg an. …", "en": "Bookkeeping: files every invoice as a receipt. …" },
+  "description": { "de": "Buchhaltung: legt die Rechnungen der ausgewählten Konten als Belege an. …", "en": "Bookkeeping: files the invoices of the selected accounts as receipts. …" },
   "fields": [
     { "name": "address", "type": "url", "label": { "de": "Adresse von Haben", "en": "Address of Haben" },
       "hint": { "de": "So, wie du Haben im Browser öffnest.", "en": "As you open Haben in the browser." },

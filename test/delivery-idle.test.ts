@@ -10,7 +10,7 @@ import { createApp } from "../src/server/app.ts";
 import { type Db, openDb } from "../src/server/db/index.ts";
 import { deliveries } from "../src/server/db/schema.ts";
 import type { Service } from "../src/server/service.ts";
-import { testDir } from "./helpers.ts";
+import { releasedAccount, testDir } from "./helpers.ts";
 
 const recipe = defineApiRecipe({
   id: "beispiel",
@@ -83,7 +83,7 @@ async function firstRunHanging(service: Service) {
     name: "Ziel",
     url: "https://ziel.example/upload?r={{invoice_id}}",
   });
-  const account = await service.createAccount({
+  const account = await releasedAccount(service, {
     recipeId: "beispiel",
     name: "A",
     secrets: { token: "t" },

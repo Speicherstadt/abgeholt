@@ -8,7 +8,7 @@ import { defineApiRecipe } from "../src/recipe/contract.ts";
 import { type Db, openDb } from "../src/server/db/index.ts";
 import { type Cipher, loadCipher } from "../src/server/secrets.ts";
 import { createService, type Service } from "../src/server/service.ts";
-import { testDir, until } from "./helpers.ts";
+import { releasedAccount, testDir, until } from "./helpers.ts";
 
 const recipe = defineApiRecipe({
   id: "beispiel",
@@ -97,7 +97,7 @@ describe("Gespeicherte Ziele, die die strenge Prüfung verletzen", () => {
 
   it("werden weiter zugestellt, damit ein Update keine laufende Weitergabe abbricht", async () => {
     await storedTarget("https://{{recipe}}.example.org/upload");
-    const account = await service.createAccount({
+    const account = await releasedAccount(service, {
       recipeId: "beispiel",
       name: "A",
       secrets: { token: "t" },

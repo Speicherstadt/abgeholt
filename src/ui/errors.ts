@@ -18,6 +18,7 @@ export interface ErrorText {
 type Translate = (params: never, options?: { locale?: Locale }) => string;
 
 const texts: Record<ServiceErrorCode, Translate> = {
+  account_already_released: m.error_account_already_released,
   account_not_found: m.error_account_not_found,
   delivery_already_sent: m.error_delivery_already_sent,
   delivery_not_found: m.error_delivery_not_found,
@@ -29,6 +30,7 @@ const texts: Record<ServiceErrorCode, Translate> = {
   email_to_invalid: m.error_email_to_invalid,
   fetch_all_running: m.error_fetch_all_running,
   invoice_not_found: m.error_invoice_not_found,
+  login_browser_missing: m.error_login_browser_missing,
   login_browser_only: m.error_login_browser_only,
   login_cancelled: m.error_login_cancelled,
   login_failed: m.error_login_failed,
@@ -65,6 +67,7 @@ const texts: Record<ServiceErrorCode, Translate> = {
   recipe_not_saved: m.error_recipe_not_saved,
   recipe_source_too_large: m.error_recipe_source_too_large,
   recipe_unknown: m.error_recipe_unknown,
+  release_no_target: m.error_release_no_target,
   run_already_running: m.error_run_already_running,
   run_in_progress: m.error_run_in_progress,
   run_not_found: m.error_run_not_found,
@@ -106,9 +109,17 @@ const texts: Record<ServiceErrorCode, Translate> = {
   webhook_url_userinfo: m.error_webhook_url_userinfo,
 };
 
+/** Der Aufruf der API kam nicht beim Server an (Programm beendet, Netz weg); die rohe Browsermeldung steht in `cause` */
+export class ServerUnreachableError extends Error {
+  constructor(cause: unknown) {
+    super("Server unreachable", { cause });
+  }
+}
+
 /** Text eines Fehlers für die Anzeige; `locale` nur für Tests, sonst die Sprache der Oberfläche */
 export function errorText(error: unknown, locale?: Locale): string {
   if (!(error instanceof Error)) return String(error);
+  if (error instanceof ServerUnreachableError) return m.error_server_unreachable({}, { locale });
   return storedErrorText(error as Error & ErrorText, locale);
 }
 

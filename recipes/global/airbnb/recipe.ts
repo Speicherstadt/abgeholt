@@ -126,41 +126,69 @@ async function open(page: Page, url: string) {
   return response;
 }
 
+/** Fehler, den ein zweiter Versuch nicht ändert (das Konto hat keine Steuerdokumente: schon im ersten Monat) */
+const final = (message: string) => Object.assign(new Error(message), { final: true });
+
 /** Zweiter Versuch von vorn, wenn Airbnb hängt oder die Seite einen Klick verschluckt */
 async function twice<T>(signal: AbortSignal, task: () => Promise<T>): Promise<T> {
   try {
     return await task();
   } catch (error) {
-    if (signal.aborted) throw error;
+    if (signal.aborted || (error instanceof Error && "final" in error)) throw error;
     return task();
+  }
+}
+
+/** Rahmen der Kontoseiten: Airbnb zeigt ihn nur Angemeldeten, auch auf Seiten ohne Reiter für Steuerdokumente */
+const ACCOUNT = "[data-testid='account-settings-container']";
+const TAX_TAB = "[data-testid='tax-documents']";
+
+/**
+ * Lädt die Steuerdokumente und wartet bis `pageMs`, bis `done` etwas meldet. Gibt es das nicht, ist es kein
+ * Anmeldeergebnis: nicht auf Airbnb oder ohne Kontoseite wirft die Seite „did not load“ (eine Zwischenseite, ein
+ * Captcha). Eine Umleitung auf die Anmeldung zählt auch noch in der letzten Wartezeit.
+ */
+async function waitForPage<T>(
+  page: Page,
+  pageMs: number,
+  done: (onAirbnb: boolean, last: boolean) => Promise<T | undefined>,
+): Promise<T | "signed-out"> {
+  await open(page, `${START}${DOCUMENTS}`);
+  for (let waited = 0; ; waited += 250) {
+    const url = new URL(page.url());
+    if (SIGNED_OUT.test(url.pathname)) return "signed-out";
+    const result = await done(isAirbnbHost(url.host), waited >= pageMs);
+    if (result !== undefined) return result;
+    if (waited >= pageMs) throw new Error("The tax documents page did not load");
+    await page.waitForTimeout(250);
   }
 }
 
 /**
  * Öffnet die Steuerdokumente. `signed-out`, wenn Airbnb zur Anmeldung leitet; `missing`, wenn das Konto angemeldet
- * ist, die Seite aber den Reiter nicht zeigt (etwa ohne Gastgeber-Bereich); sonst `available`.
+ * ist (Kontoseite da), die Seite aber den Reiter nicht zeigt (etwa ohne Gastgeber-Bereich); sonst `available`.
  */
 export async function openTaxDocuments(
   page: Page,
   pageMs = PAGE_MS,
 ): Promise<"signed-out" | "missing" | "available"> {
-  await open(page, `${START}${DOCUMENTS}`);
-  const tab = page.locator("[data-testid='tax-documents']");
-  for (let waited = 0; waited <= pageMs; waited += 250) {
-    const url = new URL(page.url());
-    if (SIGNED_OUT.test(url.pathname)) return "signed-out";
-    if (isAirbnbHost(url.host) && (await tab.count()) > 0) return "available";
-    await page.waitForTimeout(250);
-  }
-  if (!isAirbnbHost(new URL(page.url()).host)) {
-    throw new Error("The tax documents page did not load");
-  }
-  return "missing";
+  // Der Reiter braucht Zeit nach der Kontoseite: erst in der letzten Wartezeit ohne ihn heißt es „missing“
+  return waitForPage(page, pageMs, async (onAirbnb, last) => {
+    if (!onAirbnb) return undefined;
+    if ((await page.locator(TAX_TAB).count()) > 0) return "available" as const;
+    return last && (await page.locator(ACCOUNT).count()) > 0 ? ("missing" as const) : undefined;
+  });
 }
 
-/** Nur die Anmeldung; ob das Konto Steuerdokumente hat, merkt erst das Lesen der Rechnungen */
+/** Nur die Anmeldung: die Kontoseite oder der Reiter ist da. Ob das Konto Steuerdokumente hat, merkt erst das Lesen */
 export async function isSignedIn(page: Page, pageMs = PAGE_MS): Promise<boolean> {
-  return (await openTaxDocuments(page, pageMs)) !== "signed-out";
+  const found = await waitForPage(page, pageMs, async (onAirbnb) =>
+    onAirbnb &&
+    ((await page.locator(ACCOUNT).count()) > 0 || (await page.locator(TAX_TAB).count()) > 0)
+      ? true
+      : undefined,
+  );
+  return found !== "signed-out";
 }
 
 /** Öffnet den Dialog „Steuerrechnungen“: der einzige Knopf der Seite, der kein Reiter ist */
@@ -193,9 +221,10 @@ async function readMonth(
   const documents = await openTaxDocuments(page, pageMs);
   if (documents === "signed-out") throw new Error("Session expired: please log in again");
   if (documents === "missing") {
-    throw new Error(
-      "This account has no tax documents for hosts, or the page did not load: Airbnb shows them only to hosts",
-    );
+    const message =
+      "This account has no tax documents for hosts, or the page did not load: Airbnb shows them only to hosts";
+    // Ab dem zweiten Monat hat der Reiter schon einmal gezeigt, dass es die Dokumente gibt: Dann hängt nur die Seite
+    throw index === 0 ? final(message) : new Error(message);
   }
   const dialog = await openDialog(page, pageMs);
   await dialog.locator(BY_BOOKING_DATE).check();
@@ -334,7 +363,7 @@ async function openInvoice(page: Page, url: string, number: string): Promise<voi
 export default defineBrowserRecipe({
   id: "airbnb",
   name: "Airbnb",
-  version: "1.0.1",
+  version: "1.0.4",
   loginUrl: `${START}/login?redirect_url=${encodeURIComponent(DOCUMENTS)}`,
   // Außerdem die Länderdomains (airbnb.de, de.airbnb.ch …); bei Amazon liegt die CSV
   hosts: ["www.airbnb.com", "airbnb-ender-chest-public.s3.amazonaws.com"],

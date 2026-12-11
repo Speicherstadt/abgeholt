@@ -14,7 +14,7 @@ import { type Cipher, loadCipher } from "../src/server/secrets.ts";
 import { createService, type Service } from "../src/server/service.ts";
 import type { OutgoingMail } from "../src/server/smtp.ts";
 import { storedErrorText } from "../src/ui/errors.ts";
-import { testDir } from "./helpers.ts";
+import { releasedAccount, testDir } from "./helpers.ts";
 
 const recipe = defineApiRecipe({
   id: "beispiel",
@@ -99,7 +99,7 @@ async function pendingDeliveries(pending = 4) {
     name: "Zwei",
     url: "https://zwei.example/upload?r={{invoice_id}}",
   });
-  const account = await service.createAccount({
+  const account = await releasedAccount(service, {
     recipeId: "beispiel",
     name: "A",
     secrets: { token: "t" },
