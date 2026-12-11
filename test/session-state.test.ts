@@ -46,3 +46,14 @@ it("übernimmt nur die Domain und ihre Subdomains, bei Cookies und Origins", asy
     },
   ]);
 });
+
+it("liest den localStorage von Tabs fremder Domains gar nicht erst", async () => {
+  const foreign = vi.fn(async () => ["https://fremdesportal.test", [["token", "fremd"]]]);
+  const context = {
+    cookies: async () => [],
+    pages: () => [{ url: () => "https://fremdesportal.test/", evaluate: foreign }],
+  } as unknown as BrowserContext;
+  const session = await sessionForDomain(context, "portal.test");
+  expect(foreign).not.toHaveBeenCalled();
+  expect(session.origins).toEqual([]);
+});
