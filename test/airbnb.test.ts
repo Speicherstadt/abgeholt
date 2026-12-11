@@ -389,6 +389,19 @@ describe("Rezept airbnb: Anmeldung prüfen", () => {
     expect(await recipe.isLoggedIn(ctx)).toBe(false);
   }, 45_000);
 
+  it("meldet nicht angemeldet, wenn Airbnb erst in der letzten Wartezeit auf die Anmeldung leitet", async () => {
+    const { page } = await plainSite((url) => ({
+      body: url.pathname === "/login" ? "<h1>Log in</h1>" : "<main>Loading</main>",
+    }));
+    // Die Umleitung kommt genau in der einen Wartezeit, die bei pageMs = 0 bleibt
+    const wait = page.waitForTimeout.bind(page);
+    page.waitForTimeout = async (ms) => {
+      await wait(ms);
+      await page.goto("https://www.airbnb.com/login");
+    };
+    expect(await isSignedIn(page, 0)).toBe(false);
+  });
+
   it("wirft, wenn Airbnb auf eine fremde Adresse leitet, auch wenn dort ein Reiter steht", async () => {
     const { page } = await plainSite((url) =>
       url.host === "www.airbnb.com"

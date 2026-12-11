@@ -152,9 +152,10 @@ export async function openTaxDocuments(
     if (isAirbnbHost(url.host) && (await tab.count()) > 0) return "available";
     await page.waitForTimeout(250);
   }
-  if (!isAirbnbHost(new URL(page.url()).host)) {
-    throw new Error("The tax documents page did not load");
-  }
+  // Nach der letzten Wartezeit noch einmal: Eine Umleitung in ihr zählt nicht als angemeldet
+  const url = new URL(page.url());
+  if (SIGNED_OUT.test(url.pathname)) return "signed-out";
+  if (!isAirbnbHost(url.host)) throw new Error("The tax documents page did not load");
   return "missing";
 }
 
@@ -334,7 +335,7 @@ async function openInvoice(page: Page, url: string, number: string): Promise<voi
 export default defineBrowserRecipe({
   id: "airbnb",
   name: "Airbnb",
-  version: "1.0.1",
+  version: "1.0.2",
   loginUrl: `${START}/login?redirect_url=${encodeURIComponent(DOCUMENTS)}`,
   // Außerdem die Länderdomains (airbnb.de, de.airbnb.ch …); bei Amazon liegt die CSV
   hosts: ["www.airbnb.com", "airbnb-ender-chest-public.s3.amazonaws.com"],
