@@ -5,7 +5,7 @@
  * Billing-API liefert nur Verbrauchsdaten.
  */
 import type { Page } from "playwright";
-import { defineBrowserRecipe } from "../../../src/recipe/contract.ts";
+import { defineBrowserRecipe, type InvoiceRef } from "../../../src/recipe/contract.ts";
 
 const HISTORY = "https://github.com/account/billing/history";
 const ORGANIZATIONS = "https://github.com/settings/organizations";
@@ -54,32 +54,37 @@ function toCents(text: string): number | undefined {
   return sign * (Number((amount[3] ?? "0").replace(/,/g, "")) * 100 + Number(amount[4] ?? "0"));
 }
 
+/** Eine Zeile der Zahlungshistorie als Rechnung; `owner` ist die Organisation, null beim persönlichen Konto. */
+export function toInvoice(row: HistoryRow, owner: string | null): InvoiceRef | null {
+  if (!row.receiptPath) return null;
+  const kind = row.refund ? "refund" : "payment";
+  return {
+    id: row.receiptPath.split("/").pop() ?? "",
+    date: row.date,
+    total: toCents(row.amount),
+    currency: "USD",
+    title: owner ? `GitHub ${kind} (${owner})` : `GitHub ${kind}`,
+    data: {
+      receiptPath: row.receiptPath,
+      invoicePath: row.refund ? null : row.invoicePath,
+    } satisfies GithubInvoiceData,
+  };
+}
+
 /** Liest eine Zahlungshistorie (alle Seiten) ab der angegebenen Adresse. */
 async function readHistory(page: Page, step: Step, url: string, owner: string | null) {
   await step(owner ? `Open payment history of ${owner}` : "Open payment history", () =>
     page.goto(url),
   );
-  const invoices = [];
+  const invoices: InvoiceRef[] = [];
   for (let pageNo = 1; pageNo <= 50; pageNo++) {
     const rows = await step("Read payments", async () => {
       await page.getByRole("heading", { name: "Payment history" }).waitFor({ timeout: 15_000 });
       return readRows(page);
     });
     for (const row of rows) {
-      if (!row.receiptPath) continue;
-      const id = row.receiptPath.split("/").pop() ?? "";
-      const kind = row.refund ? "refund" : "payment";
-      invoices.push({
-        id,
-        date: row.date,
-        total: toCents(row.amount),
-        currency: "USD",
-        title: owner ? `GitHub ${kind} (${owner})` : `GitHub ${kind}`,
-        data: {
-          receiptPath: row.receiptPath,
-          invoicePath: row.refund ? null : row.invoicePath,
-        } satisfies GithubInvoiceData,
-      });
+      const invoice = toInvoice(row, owner);
+      if (invoice) invoices.push(invoice);
     }
     const next = page.getByRole("link", { name: /^Next/ });
     if (!(await next.isVisible().catch(() => false))) break;
