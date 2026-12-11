@@ -9,7 +9,7 @@ import { defineBrowserRecipe, type InvoiceRef } from "../../../src/recipe/contra
 
 const ACCOUNT = "https://account.proton.me";
 const SUBSCRIPTION = `${ACCOUNT}/vpn/subscription#invoices`;
-const PAGE_SIZE = 50;
+const PAGE_SIZE = 10;
 
 interface ProtonInvoice {
   ID: string;
