@@ -83,9 +83,10 @@ export function trackRequests(page: Page, urlEnd: string, method = "GET") {
 }
 
 /**
- * Lässt die Ereignisschleife der Seite viele Male drehen, damit sie bereits eingetroffene Antworten verarbeitet hat.
- * Ohne Timer (MessageChannel): Eine angehaltene Seitenuhr (`page.clock.pauseAt`) lässt gefälschte Timer nicht mehr
- * feuern.
+ * Lässt die Seite 50 Nachrichten-Aufgaben (MessageChannel) abarbeiten. Danach sind Promise-Ketten durch, die schon
+ * bereit waren, etwa die Verarbeitung einer Antwort, die die Seite bereits erhalten hat. Es wartet nicht auf Antworten,
+ * die noch unterwegs sind: Dafür vorher auf deren Ereignis warten (`trackRequests`). Ohne Timer, weil eine angehaltene
+ * Seitenuhr (`page.clock.pauseAt`) gefälschte Timer nicht mehr feuern lässt.
  */
 export async function settle(page: Page) {
   await page.evaluate(async () => {
