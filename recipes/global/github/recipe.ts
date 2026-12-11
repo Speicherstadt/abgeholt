@@ -55,13 +55,16 @@ function toCents(text: string): number | undefined {
 }
 
 /** Eine Zeile der Zahlungshistorie als Rechnung; `owner` ist die Organisation, null beim persönlichen Konto. */
-export function toInvoice(row: HistoryRow, owner: string | null): InvoiceRef | null {
-  if (!row.receiptPath) return null;
+export function toInvoice(row: HistoryRow, owner: string | null): InvoiceRef {
+  // Die Zeile hat „Download receipt“; passt der Link nicht, hat GitHub den Aufbau geändert
+  if (!row.receiptPath) throw new Error("Payment without a known receipt link");
   const kind = row.refund ? "refund" : "payment";
+  const cents = toCents(row.amount);
   return {
     id: row.receiptPath.split("/").pop() ?? "",
     date: row.date,
-    total: toCents(row.amount),
+    // Erstattungen immer negativ, egal wie GitHub das Vorzeichen zeigt
+    total: row.refund && cents !== undefined ? -Math.abs(cents) : cents,
     currency: "USD",
     title: owner ? `GitHub ${kind} (${owner})` : `GitHub ${kind}`,
     data: {
@@ -78,14 +81,11 @@ async function readHistory(page: Page, step: Step, url: string, owner: string | 
   );
   const invoices: InvoiceRef[] = [];
   for (let pageNo = 1; pageNo <= 50; pageNo++) {
-    const rows = await step("Read payments", async () => {
+    const found = await step("Read payments", async () => {
       await page.getByRole("heading", { name: "Payment history" }).waitFor({ timeout: 15_000 });
-      return readRows(page);
+      return (await readRows(page)).map((row) => toInvoice(row, owner));
     });
-    for (const row of rows) {
-      const invoice = toInvoice(row, owner);
-      if (invoice) invoices.push(invoice);
-    }
+    invoices.push(...found);
     const next = page.getByRole("link", { name: /^Next/ });
     if (!(await next.isVisible().catch(() => false))) break;
     await step("Next page", async () => {
