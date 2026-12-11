@@ -76,7 +76,8 @@ export function toInvoice(row: HistoryRow, owner: string | null): InvoiceRef {
 
 /** Liest eine Zahlungshistorie (alle Seiten) ab der angegebenen Adresse. */
 async function readHistory(page: Page, step: Step, url: string, owner: string | null) {
-  await step(owner ? `Open payment history of ${owner}` : "Open payment history", () =>
+  // Der Name der Organisation steht im Titel der Rechnung, nicht im Protokoll
+  await step(owner ? "Open payment history of an organization" : "Open payment history", () =>
     page.goto(url),
   );
   const invoices: InvoiceRef[] = [];
@@ -181,16 +182,12 @@ export default defineBrowserRecipe({
     }
   },
 
-  async listInvoices({ page, step, log }) {
+  async listInvoices({ page, step }) {
     const invoices = await readHistory(page, step, HISTORY, null);
+    // Nur Organisationen mit Abrechnungszugriff: Scheitert dort das Lesen, scheitert der Abruf
     for (const org of await billingOrganizations(page, step)) {
       const url = `https://github.com/organizations/${org}/billing/history`;
-      try {
-        invoices.push(...(await readHistory(page, step, url, org)));
-      } catch (error) {
-        // Ohne Abrechnungsrecht zeigt GitHub die Seite nicht: diese Organisation überspringen
-        log(`Payment history of an organization not readable: ${String(error).slice(0, 120)}`);
-      }
+      invoices.push(...(await readHistory(page, step, url, org)));
     }
     return invoices;
   },
