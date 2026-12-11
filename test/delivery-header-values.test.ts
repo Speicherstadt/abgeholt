@@ -9,7 +9,7 @@ import { type Db, openDb } from "../src/server/db/index.ts";
 import { loadCipher } from "../src/server/secrets.ts";
 import { createService, type Service } from "../src/server/service.ts";
 import { attemptDelivery } from "../src/server/webhook/deliver.ts";
-import { testDir } from "./helpers.ts";
+import { releasedAccount, testDir } from "./helpers.ts";
 
 interface Received {
   headers: Record<string, string>;
@@ -232,7 +232,7 @@ describe("Zustellung im Durchlauf mit Werten aus dem Portal", () => {
       url: `${server.url.origin}/upload`,
       headers: { "X-Title": "{{title}}" },
     });
-    const account = await service.createAccount({
+    const account = await releasedAccount(service, {
       recipeId: "beispiel",
       name: "A",
       secrets: { token: "t" },

@@ -110,7 +110,8 @@ flowchart LR
    session. If it has expired, Abgeholt signs in again with stored credentials or asks you
    to click “Sign in”.
 3. Every new invoice lands as PDF or XML in your data folder and goes to every enabled destination that gets its
-   account: all accounts, or only the accounts ticked for it.
+   account: all accounts, or only the accounts ticked for it. A new account asks before the invoices of its first fetch
+   go to the destinations ([first fetch](https://speicherstadt.org/abgeholt/weitergabe.html#erster-abruf)).
 
 ## Abgeholt and the alternatives
 

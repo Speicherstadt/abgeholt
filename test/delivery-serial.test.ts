@@ -8,7 +8,7 @@ import { type Db, openDb } from "../src/server/db/index.ts";
 import { loadCipher } from "../src/server/secrets.ts";
 import { createService, type Service } from "../src/server/service.ts";
 import type { OutgoingMail } from "../src/server/smtp.ts";
-import { testDir } from "./helpers.ts";
+import { releasedAccount, testDir } from "./helpers.ts";
 
 const recipe = defineApiRecipe({
   id: "beispiel",
@@ -81,7 +81,7 @@ afterEach(async () => {
 });
 
 async function fetchInvoices() {
-  const account = await service.createAccount({
+  const account = await releasedAccount(service, {
     recipeId: "beispiel",
     name: "A",
     secrets: { token: "t" },
@@ -187,7 +187,7 @@ describe("Durchläufe nacheinander", () => {
     };
     const logged = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
-      const account = await service.createAccount({
+      const account = await releasedAccount(service, {
         recipeId: "beispiel",
         name: "A",
         secrets: { token: "t" },
