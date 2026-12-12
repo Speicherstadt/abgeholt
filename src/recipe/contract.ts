@@ -133,7 +133,8 @@ export interface BrowserRecipe extends RecipeMeta {
   kind: "browser";
   /**
    * Ist die Sitzung angemeldet? Die App fragt das vor jedem Abruf und, während das Login-Fenster
-   * offen ist, nach jedem Seitenwechsel. Darf navigieren.
+   * offen ist, nach jedem Seitenwechsel. Darf navigieren. Im Login-Fenster bricht `ctx.signal` ab, sobald die Anmeldung
+   * abgebrochen wird oder die Frist des Fensters abläuft.
    */
   isLoggedIn(ctx: BrowserContextForRecipe): Promise<boolean>;
   /** Login-Seite des Portals; das Login-Fenster öffnet sie. */

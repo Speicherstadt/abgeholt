@@ -53,7 +53,6 @@ export async function interactiveLogin(options: {
   try {
     context = await opened.newContext(options.session);
     const page = await context.newPage();
-    const ctx = browserContext(baseContext(recipe, { secrets: {}, log }), page, context);
     let closed = false;
     page.on("close", () => {
       closed = true;
@@ -61,7 +60,10 @@ export async function interactiveLogin(options: {
     await page.goto(recipe.loginUrl);
     await page.bringToFront().catch(() => {});
 
-    const deadline = Date.now() + (options.timeoutMs ?? 10 * 60_000);
+    const timeoutMs = options.timeoutMs ?? 10 * 60_000;
+    const deadline = Date.now() + timeoutMs;
+    const signal = windowSignal(options.signal, timeoutMs);
+    const ctx = browserContext(baseContext(recipe, { secrets: {}, log, signal }), page, context);
     let checkedUrl = "";
     while (Date.now() < deadline) {
       if (options.signal?.aborted)
@@ -104,4 +106,13 @@ export async function interactiveLogin(options: {
     await context?.close().catch(() => {});
     await opened.close();
   }
+}
+
+/**
+ * `ctx.signal` für `isLoggedIn`: bricht bei „Abbrechen“ und am Ende der Frist ab. Eine Prüfung, die darauf achtet,
+ * hält das Fenster dann nicht bis zu ihrer Rückkehr auf.
+ */
+function windowSignal(cancel: AbortSignal | undefined, timeoutMs: number): AbortSignal {
+  const timeout = AbortSignal.timeout(timeoutMs);
+  return cancel ? AbortSignal.any([cancel, timeout]) : timeout;
 }
