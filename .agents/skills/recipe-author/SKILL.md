@@ -131,7 +131,8 @@ Schritt, Meldung.
    abrufen.
 2. Den Weg bis zum gescheiterten Schritt per MCP nachspielen und sehen, was sich geändert hat (Beschriftung,
    Ablauf, Endpunkt). `login_required` ist kein Rezeptfehler: Nutzer bitten, sich anzumelden – außer
-   `isLoggedIn` erkennt eine Anmeldung nicht mehr.
+   `isLoggedIn` erkennt eine Anmeldung nicht mehr, oder das Rezept wirft `LoginRequiredError` mitten im Abruf,
+   obwohl die Sitzung gilt (Schritt und Meldung im Fehlerbericht).
 3. Rezept korrigieren, **Version erhöhen** (Patch bei angepasstem Selektor, Minor bei neuem Weg), README
    „Last checked“ bzw. „Zuletzt geprüft“ aktualisieren.
 4. Testen wie oben (Schritt 6 und 7), Pull Request „Rezept <Name>: <was sich geändert hat>“ mit dem

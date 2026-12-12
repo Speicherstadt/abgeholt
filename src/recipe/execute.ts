@@ -30,7 +30,10 @@ export interface ExecuteOptions {
   credentials?: (Credentials & { totpSecret?: string }) | null;
   /** Gespeicherte Sitzung des Kontos (Browser-Rezepte) */
   session?: Session | null;
-  /** Sitzung nach dem Abruf, zum Speichern (auch nach einem Fehler, solange angemeldet) */
+  /**
+   * Sitzung nach dem Abruf, zum Speichern (auch nach einem Fehler, solange angemeldet); nicht, wenn das Rezept
+   * mitten im Abruf LoginRequiredError wirft
+   */
   onSession?(session: Session): Promise<void> | void;
   browser?: BrowserSettings;
   since: string;
@@ -226,7 +229,7 @@ async function runInBrowser(
     return result;
   } finally {
     if (context && loggedIn && options.onSession) {
-      // Die Sitzung kann sich beim Abruf erneuert haben: immer die neueste speichern
+      // Die Sitzung kann sich beim Abruf erneuert haben: die neueste speichern (außer nach LoginRequiredError)
       try {
         await options.onSession(await context.storageState());
       } catch (error) {

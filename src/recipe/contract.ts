@@ -180,9 +180,9 @@ export class RecipeStepError extends Error {
  * hat: in `listInvoices` oder `download` werfen, direkt oder in einem `ctx.step`, etwa
  * `throw new LoginRequiredError("Sitzung abgelaufen")`. Ein Browser-Rezept endet dann mit „Anmeldung nötig“ statt
  * „fehlgeschlagen“, mit der Meldung und dem Schritt im Fehlerbericht; der Abruf lädt danach nichts mehr, schon
- * geladene Rechnungen bleiben gespeichert, die abgelaufene Sitzung nicht. Ein API-Rezept hat kein Login-Fenster:
- * Dort ist es ein gewöhnlicher Fehler („fehlgeschlagen“). Erkannt wird der Fehler an seinem Namen, weil eigene
- * Rezepte eine Kopie des Vertrags importieren.
+ * geladene Rechnungen bleiben gespeichert. Die Sitzung dieses Abrufs wird nicht gespeichert, die gespeicherte
+ * bleibt. Ein API-Rezept hat kein Login-Fenster: Dort ist es ein gewöhnlicher Fehler („fehlgeschlagen“). Erkannt
+ * wird der Fehler an seinem Namen, weil eigene Rezepte eine Kopie des Vertrags importieren.
  */
 export class LoginRequiredError extends Error {
   constructor(message: string) {
