@@ -86,4 +86,32 @@ describe("Abbruch-Signal im Login-Fenster", () => {
     expect(await result).toMatchObject({ status: "timeout", messageCode: "login_timeout" });
     expect(Date.now() - begin).toBeLessThan(6000);
   });
+
+  it.each([
+    -1000,
+    Number.NaN,
+  ])("ungültige Frist %s: „Zeit abgelaufen“ wie vor dem Signal, sonst „fehlgeschlagen“", async (timeoutMs) => {
+    const result = await interactiveLogin({
+      recipe,
+      session: null,
+      browser: { cdpEndpoint },
+      timeoutMs,
+    });
+    expect(result).toMatchObject({ status: "timeout", messageCode: "login_timeout" });
+  });
+
+  it("Frist Infinity: das Fenster wartet ohne Frist wie vor dem Signal und endet mit „Abbrechen“, sonst „fehlgeschlagen“", async () => {
+    const cancel = new AbortController();
+    const started = checkStarted();
+    const result = interactiveLogin({
+      recipe,
+      session: null,
+      browser: { cdpEndpoint },
+      timeoutMs: Number.POSITIVE_INFINITY,
+      signal: cancel.signal,
+    });
+    await started;
+    cancel.abort();
+    expect(await result).toMatchObject({ status: "cancelled", messageCode: "login_cancelled" });
+  });
 });
