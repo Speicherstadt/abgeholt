@@ -1,5 +1,5 @@
 /**
- * Wartezeit für `ctx.download` (#133): Vorgabe 30 Sekunden, mit `{ timeoutMs }` länger, höchstens 5 Minuten;
+ * Wartezeit für `ctx.download` (#133): wartet `{ timeoutMs }` (Standard 30 Sekunden, höchstens 5 Minuten);
  * ungültige Werte gelten als 30 Sekunden. Ohne Browser und ohne echtes Warten: Die Seite ist ein Stellvertreter, bei
  * dem der Download nach einer gedachten Zeit kommt und der wie Playwright nach der übergebenen Frist aufgibt.
  */
@@ -69,6 +69,12 @@ describe("Wartezeit für ctx.download", () => {
     expect(file.filename).toBe("rechnung.pdf");
     expect(new TextDecoder().decode(file.bytes)).toBe("%PDF-1.4\n%%EOF\n");
     expect(timeouts).toEqual([150_000]);
+  });
+
+  it("eine kürzere gültige Wartezeit gilt wie angegeben, sonst wartet ein Rezept länger als gewollt", async () => {
+    const { ctx, timeouts } = pageWithDownloadAfter(5_000);
+    await ctx.download(click, { timeoutMs: 10_000 });
+    expect(timeouts).toEqual([10_000]);
   });
 
   it("über 5 Minuten wird auf 5 Minuten begrenzt, sonst hält ein Rezept den Abruf beliebig lange auf", async () => {
