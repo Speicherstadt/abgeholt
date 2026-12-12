@@ -57,7 +57,10 @@ describe("Anmeldung nötig mitten im Abruf, am Konto", () => {
       recipes: new Map([["sitzung-de", { recipe, readme: null }]]),
       cipher: await loadCipher(t.dir),
       // Die Uhr läuft: Ob die Sitzung neuer ist als der Abruf, entscheidet den Knopf am Konto
-      now: () => new Date((clock += 1000)),
+      now: () => {
+        clock += 1000;
+        return new Date(clock);
+      },
       fetch: (async () => new Response("{}", { status: 201 })) as unknown as typeof fetch,
       notify: (_title, text) => notices.push(text),
     });
