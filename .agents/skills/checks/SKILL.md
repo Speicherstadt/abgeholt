@@ -11,7 +11,7 @@ Vor jedem Push grün, danach die CI prüfen. Voraussetzung: Bun 1.4 und der Chro
 bun install --frozen-lockfile
 bunx playwright install chromium   # einmal; für test/browser.test.ts
 bun run typecheck        # Paraglide erzeugen, dann tsc
-bun run lint             # Biome (Warnungen sind Fehler), Modulgrenzen, keine Solid-1.x-Formen
+bun run lint             # Biome (Warnungen sind Fehler), Modulgrenzen, Rezeptgröße, keine Solid-1.x-Formen
 bun run knip             # unbenutzte Dateien, Exporte und Pakete
 bun run test             # Vitest auf Bun, auch mit echtem Chromium (ohne Portal)
 bun run build
