@@ -15,8 +15,7 @@ keeps the **session**, not your password.
    generates the TOTP code itself from the stored secret.
 3. **Otherwise “sign-in required”.** A click on **Sign in** opens a window with the portal's real login page. You
    sign in – with 2FA, captcha, passkey, whatever the portal wants. Abgeholt notices when it has worked, stores the
-   session and closes the window. If the portal only asks for a new sign-in in the middle of a fetch, the fetch also
-   ends with “sign-in required”; invoices loaded until then stay.
+   session and closes the window.
 
 Each account has its own session, encrypted in the data folder. That way two accounts at the same portal work too,
 say a private and a business one.
