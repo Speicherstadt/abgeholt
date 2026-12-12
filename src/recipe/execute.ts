@@ -220,7 +220,10 @@ async function runInBrowser(
       log(t.notLoggedIn);
       return loginRequired(0, 0, 0, []);
     }
-    return await run(ctx, recipe, options, log);
+    const result = await run(ctx, recipe, options, log);
+    // Sitzung mitten im Abruf abgelaufen: nicht speichern, damit die Kontoseite „Anmelden“ anbietet
+    if (result.status === "login_required") loggedIn = false;
+    return result;
   } finally {
     if (context && loggedIn && options.onSession) {
       // Die Sitzung kann sich beim Abruf erneuert haben: immer die neueste speichern
