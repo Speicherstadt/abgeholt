@@ -19,7 +19,10 @@ den Weg einmal, das Rezept spielt ihn danach immer gleich ab. Vertrag: `src/reci
   die der Nutzer am Konto hinterlegt hat; nie Passwörter in den Chat, ins Repo oder ins Protokoll.
 - **Anmelden in drei Stufen** (App, nicht Rezept): Sitzung gültig → abrufen; sonst `login` mit
   hinterlegten Zugangsdaten; sonst „Anmeldung nötig“ und der Nutzer meldet sich im Login-Fenster an
-  (`loginUrl`). Captchas löst das Rezept nie: dann einen Fehler werfen.
+  (`loginUrl`). Captchas löst das Rezept nie: dann einen Fehler werfen. Will das Portal mitten im Abruf eine
+  neue Anmeldung (Umleitung auf den Login in `listInvoices` oder `download`), `throw new LoginRequiredError("…")`
+  aus dem Vertrag: Ein Browser-Rezept endet dann mit „Anmeldung nötig“, schon geladene Rechnungen bleiben; in
+  einem API-Rezept ist es ein gewöhnlicher Fehler.
 - **Zweiter Faktor:** TOTP mit `ctx.hasTotp` / `ctx.totp()`; einen Code per E-Mail liest
   `ctx.mail.code({ from: "absender.example", label: "…" })` aus dem Postfach des Nutzers (sonst fragt es
   im Dialog) – erst aufrufen, wenn das Portal die Mail ausgelöst hat; einen Code per SMS fragt

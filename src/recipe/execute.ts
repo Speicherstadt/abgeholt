@@ -49,10 +49,12 @@ export interface ExecuteOptions {
 
 type RunError = { step: string; message: string; invoiceId?: string };
 
+/** Gefunden, geladen, übersprungen: auch nach „Anmeldung nötig“ mitten im Abruf, was bis dahin geschah */
+type Counts = { found: number; downloaded: number; skipped: number };
+
 export type ExecuteResult =
-  | { status: "ok"; found: number; downloaded: number; skipped: number; errors: [] }
-  | { status: "login_required"; found: 0; downloaded: 0; skipped: 0; errors: RunError[] }
-  | { status: "failed"; found: number; downloaded: number; skipped: number; errors: RunError[] };
+  | ({ status: "ok"; errors: [] } & Counts)
+  | ({ status: "login_required" | "failed"; errors: RunError[] } & Counts);
 
 const isoDate = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -212,17 +214,11 @@ async function runInBrowser(
       }
     } catch (error) {
       // Login gescheitert (Captcha, falsches Passwort …): der Nutzer meldet sich im Fenster an
-      return {
-        status: "login_required",
-        found: 0,
-        downloaded: 0,
-        skipped: 0,
-        errors: [stepError(error, t.unknownStep)],
-      };
+      return loginRequired(0, 0, 0, [stepError(error, t.unknownStep)]);
     }
     if (!loggedIn) {
       log(t.notLoggedIn);
-      return { status: "login_required", found: 0, downloaded: 0, skipped: 0, errors: [] };
+      return loginRequired(0, 0, 0, []);
     }
     return await run(ctx, recipe, options, log);
   } finally {
@@ -246,6 +242,8 @@ async function run<C extends ApiContext | BrowserContextForRecipe>(
   log: (line: string) => void,
 ): Promise<ExecuteResult> {
   const t = runTexts(recipe.id);
+  // Nur Browser-Rezepte haben ein Login-Fenster; in API-Rezepten bleibt LoginRequiredError ein gewöhnlicher Fehler
+  const sessionExpired = (error: unknown) => recipe.kind === "browser" && isLoginRequired(error);
   let invoices: InvoiceRef[];
   try {
     // Je nach Art passt ctx zum Rezept; TypeScript sieht die Verbindung über die Union nicht
@@ -254,7 +252,8 @@ async function run<C extends ApiContext | BrowserContextForRecipe>(
       { since: options.since },
     );
   } catch (error) {
-    return failed(0, 0, 0, [stepError(error, t.unknownStep)]);
+    const errors = [stepError(error, t.unknownStep)];
+    return sessionExpired(error) ? loginRequired(0, 0, 0, errors) : failed(0, 0, 0, errors);
   }
 
   const errors: RunError[] = [];
@@ -296,6 +295,8 @@ async function run<C extends ApiContext | BrowserContextForRecipe>(
       downloaded++;
     } catch (error) {
       errors.push({ ...stepError(error, t.unknownStep), invoiceId: invoice.id });
+      // Sitzung abgelaufen: nichts mehr laden, was schon geladen ist, bleibt und zählt mit
+      if (sessionExpired(error)) return loginRequired(valid.length, downloaded, skipped, errors);
     }
   }
   if (errors.length > 0) return failed(valid.length, downloaded, skipped, errors);
@@ -308,6 +309,15 @@ function stepError(error: unknown, unknownStep: string): { step: string; message
   return { step: unknownStep, message: errorMessage(error) };
 }
 
+/**
+ * LoginRequiredError aus dem Rezept, direkt oder in einem Schritt. Am Namen erkannt, nicht mit instanceof: Eigene
+ * Rezepte importieren eine Kopie des Vertrags (src/server/service/own-recipes.ts), deren Klasse eine andere ist.
+ */
+function isLoginRequired(error: unknown): boolean {
+  const cause = error instanceof RecipeStepError ? error.cause : error;
+  return cause instanceof Error && cause.name === "LoginRequiredError";
+}
+
 function failed(
   found: number,
   downloaded: number,
@@ -315,4 +325,13 @@ function failed(
   errors: RunError[],
 ): ExecuteResult {
   return { status: "failed", found, downloaded, skipped, errors };
+}
+
+function loginRequired(
+  found: number,
+  downloaded: number,
+  skipped: number,
+  errors: RunError[],
+): ExecuteResult {
+  return { status: "login_required", found, downloaded, skipped, errors };
 }
