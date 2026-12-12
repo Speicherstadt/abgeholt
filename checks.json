@@ -1,10 +1,13 @@
 {
   "language": "de",
   "fileSize": {
-    "include": ["src/**/*.{ts,tsx}", "recipes/**/*.ts", "scripts/**/*.ts"]
+    "include": ["src/**/*.{ts,tsx}", "scripts/**/*.ts"]
   },
   "functions": {
     "include": ["src/**/*.{ts,tsx}", "recipes/**/*.ts", "scripts/**/*.ts"]
+  },
+  "pr": {
+    "code": ["src/**/*.{ts,tsx}", "recipes/**/*.ts", "scripts/**/*.ts"]
   },
   "cycles": {
     "modules": ["src/recipe", "src/server", "src/ui"]

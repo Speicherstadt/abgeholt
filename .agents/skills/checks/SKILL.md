@@ -20,7 +20,8 @@ bun run build
 `bun run check` fasst Typen, Lint, Tests und Build zusammen; knip läuft getrennt (lädt beim ersten Mal).
 
 Modulgrenzen (`scripts/modulgrenzen.ts`): Rezepte importieren nur `src/recipe/contract.ts` und Typen aus
-`playwright`; `src/recipe` kennt weder Server noch Oberfläche; die Oberfläche holt vom Server nur Typen.
+`playwright`; `scripts/recipe-size.ts` lässt Rezepte bis 800 Zeilen zu (die gemeinsamen Checks prüfen sie darum
+nicht auf 400); `src/recipe` kennt weder Server noch Oberfläche; die Oberfläche holt vom Server nur Typen.
 `scripts/solid2.ts` (aus Soll) meldet Formen aus Solid 1.x mit dem Ersatz aus `docs/solid-2.0/MIGRATION.md`.
 
 Die gemeinsamen Checks aus `firsttris/workflows` (`checks.json`: Dateien über 400 Zeilen, Importringe, jeder Text
