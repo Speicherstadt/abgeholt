@@ -99,7 +99,10 @@ describe("Anmeldung nötig mitten im Abruf, am Konto", () => {
     });
     expect(notices).toEqual(["Anmeldung nötig: in Abgeholt auf „Anmelden“ klicken"]);
     // Die vor dem Fehler geladene Rechnung bleibt gespeichert; R-4 wird nicht mehr geholt
-    const ids = service.listInvoices({}).data.map((i) => i.invoiceId).sort();
+    const ids = service
+      .listInvoices({})
+      .data.map((i) => i.invoiceId)
+      .sort();
     expect(ids).toEqual(["R-1", "R-2"]);
 
     // Am Konto: wie nach „Anmeldung nötig“ vor dem Abruf zählt es zu „braucht Handeln“, der Knopf heißt
