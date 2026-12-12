@@ -55,6 +55,7 @@ function browserRecipe(options: {
 
 async function execute(recipe: Parameters<typeof executeRecipe>[0]["recipe"]) {
   const stored: string[] = [];
+  let sessionsSaved = 0;
   const result = await executeRecipe({
     recipe,
     secrets: {},
@@ -63,8 +64,11 @@ async function execute(recipe: Parameters<typeof executeRecipe>[0]["recipe"]) {
     onInvoice: async (invoice) => {
       stored.push(invoice.id);
     },
+    onSession: () => {
+      sessionsSaved++;
+    },
   });
-  return { result, stored };
+  return { result, stored, sessionsSaved };
 }
 
 const expired = () => {
@@ -150,6 +154,27 @@ describe("Anmeldung nötig mitten im Abruf", () => {
     });
     expect(stored).toEqual(["R-1", "R-3"]);
     expect(requested).toEqual(["R-1", "R-2", "R-3"]);
+  });
+
+  it("speichert die abgelaufene Sitzung nicht, sonst bietet die Kontoseite „Erneut abrufen“ statt „Anmelden“", async () => {
+    const { recipe } = browserRecipe({ failOn2: expired });
+    const { result, sessionsSaved } = await execute(recipe);
+    expect(result.status).toBe("login_required");
+    expect(sessionsSaved).toBe(0);
+  });
+
+  it("speichert die Sitzung bei einem gewöhnlichen Fehler und bei Erfolg wie bisher", async () => {
+    const failing = browserRecipe({
+      failOn2: () => {
+        throw new Error("HTTP 500");
+      },
+    });
+    const afterError = await execute(failing.recipe);
+    expect(afterError.result.status).toBe("failed");
+    expect(afterError.sessionsSaved).toBe(1);
+    const afterSuccess = await execute(browserRecipe({}).recipe);
+    expect(afterSuccess.result.status).toBe("ok");
+    expect(afterSuccess.sessionsSaved).toBe(1);
   });
 
   it("in einem API-Rezept bleibt LoginRequiredError fehlgeschlagen, weil es dort kein Login-Fenster gibt", async () => {
