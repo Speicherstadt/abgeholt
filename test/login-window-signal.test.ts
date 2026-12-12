@@ -88,7 +88,7 @@ describe("Abbruch-Signal im Login-Fenster", () => {
   });
 
   it.each([-1000, Number.NaN])(
-    "ungültige Frist %s: „Zeit abgelaufen“ wie vor dem Signal, sonst „fehlgeschlagen“",
+    "ungültige Frist %s: „Zeit abgelaufen“ wie vor dem Signal, sonst wirft das Frist-Signal und das Fenster endet mit „fehlgeschlagen“",
     async (timeoutMs) => {
       const result = await interactiveLogin({
         recipe,
@@ -100,7 +100,7 @@ describe("Abbruch-Signal im Login-Fenster", () => {
     },
   );
 
-  it("Frist Infinity: das Fenster wartet ohne Frist wie vor dem Signal und endet mit „Abbrechen“, sonst „fehlgeschlagen“", async () => {
+  it("Frist Infinity: das Fenster wartet ohne Frist wie vor dem Signal und endet mit „Abbrechen“, sonst wirft das Frist-Signal und das Fenster endet mit „fehlgeschlagen“", async () => {
     const cancel = new AbortController();
     const started = checkStarted();
     const result = interactiveLogin({
