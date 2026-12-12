@@ -91,6 +91,8 @@ export async function interactiveLogin(options: {
       if (ok) return { status: "ok", session: await context.storageState() };
       // Noch nicht angemeldet: zurück zur Login-Seite, wenn die Prüfung woanders hingeführt hat
       checkedUrl = page.url();
+      // Abgebrochen oder Frist vorbei: das Fenster endet oben in der Schleife, ohne die Login-Seite neu zu laden
+      if (signal.aborted) continue;
       if (loginFlow.test(new URL(checkedUrl).pathname) === false)
         await page.goto(recipe.loginUrl).catch(() => {});
     }
@@ -108,11 +110,16 @@ export async function interactiveLogin(options: {
   }
 }
 
+/** Längste Wartezeit eines Timers; darüber liefe AbortSignal.timeout sofort ab */
+const MAX_TIMER_MS = 2 ** 31 - 1;
+
 /**
  * `ctx.signal` für `isLoggedIn`: bricht bei „Abbrechen“ und am Ende der Frist ab. Eine Prüfung, die darauf achtet,
- * hält das Fenster dann nicht bis zu ihrer Rückkehr auf.
+ * hält das Fenster dann nicht bis zu ihrer Rückkehr auf. Ungültige Fristen werfen nicht, damit das Fenster wie vorher
+ * endet: negativ oder NaN sofort mit „Zeit abgelaufen“ (die Schleife läuft nicht), Infinity gar nicht von selbst.
  */
 function windowSignal(cancel: AbortSignal | undefined, timeoutMs: number): AbortSignal {
-  const timeout = AbortSignal.timeout(timeoutMs);
-  return cancel ? AbortSignal.any([cancel, timeout]) : timeout;
+  const signals = cancel ? [cancel] : [];
+  if (timeoutMs <= MAX_TIMER_MS) signals.push(AbortSignal.timeout(Math.max(0, timeoutMs)));
+  return AbortSignal.any(signals);
 }
