@@ -110,7 +110,7 @@ export async function interactiveLogin(options: {
   }
 }
 
-/** Längste Wartezeit eines Timers; darüber liefe AbortSignal.timeout sofort ab */
+/** Obergrenze für Timer: Node lässt längere sofort ablaufen oder wirft, Bun nicht */
 const MAX_TIMER_MS = 2 ** 31 - 1;
 
 /**
