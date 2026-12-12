@@ -95,8 +95,8 @@ export interface BrowserContextForRecipe extends BaseContext {
   context: BrowserContext;
   /**
    * Löst `trigger` aus (etwa einen Klick auf „PDF“) und liefert die Datei, die der Browser
-   * daraufhin herunterlädt. Wartet 30 Sekunden auf den Download, mit `timeoutMs` länger, höchstens 5 Minuten
-   * (größere Werte gelten als 5 Minuten, ungültige als 30 Sekunden); danach scheitert der Schritt.
+   * daraufhin herunterlädt. Wartet `timeoutMs` auf den Download (Standard 30 Sekunden, höchstens 5 Minuten; größere
+   * Werte gelten als 5 Minuten, ungültige als 30 Sekunden); danach scheitert der Schritt.
    */
   download(trigger: () => Promise<unknown>, options?: { timeoutMs?: number }): Promise<InvoiceFile>;
   /** Lädt eine URL mit der Sitzung des Kontos (Cookies), ohne Download-Dialog. */
