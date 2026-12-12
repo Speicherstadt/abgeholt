@@ -198,4 +198,58 @@ describe("Anmeldung nötig mitten im Abruf", () => {
       errors: [{ step: "Rechnungen abfragen", message: "Sitzung abgelaufen" }],
     });
   });
+
+  it("„gefunden“ zählt nach dem Fehler nur gültige, eindeutige Rechnungen wie ohne Fehler, sonst zählten doppelte und ungültige mit", async () => {
+    const listed = [
+      { id: "R-1", date: "2026-09-02" },
+      { id: "R-1", date: "2026-09-02" },
+      { id: "R-X", date: "kein Datum" },
+      { id: "", date: "2026-09-03" },
+      { id: "R-2", date: "2026-10-02" },
+      { id: "R-3", date: "2026-11-02" },
+    ];
+    const withList = (failOn: string | null) =>
+      defineBrowserRecipe({
+        ...browserRecipe({}).recipe,
+        async listInvoices() {
+          return listed;
+        },
+        async download(_ctx, invoice) {
+          if (invoice.id === failOn) throw new LoginRequiredError("Sitzung abgelaufen");
+          return { bytes: pdf(invoice.id) };
+        },
+      });
+    expect((await execute(withList(null))).result.found).toBe(3);
+    const { result } = await execute(withList("R-2"));
+    expect(result).toMatchObject({ status: "login_required", found: 3, downloaded: 1, skipped: 0 });
+  });
+
+  it("beim Download in einem API-Rezept bleibt LoginRequiredError fehlgeschlagen und hält die übrigen Rechnungen nicht auf", async () => {
+    const requested: string[] = [];
+    const recipe = defineApiRecipe({
+      id: "schnittstelle-de",
+      name: "Schnittstelle",
+      version: "1.0.0",
+      async listInvoices() {
+        return portal;
+      },
+      async download({ step }, invoice) {
+        return step("PDF abfragen", () => {
+          requested.push(invoice.id);
+          if (invoice.id === "R-2") throw new LoginRequiredError("Token abgelaufen");
+          return { bytes: pdf(invoice.id) };
+        });
+      },
+    });
+    const { result, stored } = await execute(recipe);
+    expect(result).toEqual({
+      status: "failed",
+      found: 4,
+      downloaded: 2,
+      skipped: 1,
+      errors: [{ step: "PDF abfragen", message: "Token abgelaufen", invoiceId: "R-2" }],
+    });
+    expect(requested).toEqual(["R-1", "R-2", "R-3"]);
+    expect(stored).toEqual(["R-1", "R-3"]);
+  });
 });
