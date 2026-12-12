@@ -10,9 +10,20 @@ import { describe, expect, it } from "vitest";
 import { countLines, oversizedRecipes, RECIPE_MAX_LINES } from "./recipe-size.ts";
 
 type GlobConfig = { include: string[]; exclude?: string[]; max?: number };
-const checks = JSON.parse(
-  readFileSync(join(import.meta.dirname, "..", "checks.json"), "utf8"),
-) as { fileSize: GlobConfig; functions: GlobConfig };
+const checks = JSON.parse(readFileSync(join(import.meta.dirname, "..", "checks.json"), "utf8")) as {
+  fileSize: GlobConfig;
+  functions: GlobConfig;
+  let: Partial<GlobConfig>;
+  cycles: Partial<GlobConfig>;
+};
+
+const codeFiles = ["recipes/de/amazon/recipe.ts", "src/server/service/runs.ts", "scripts/app.ts"];
+
+/** Ohne eigenes `include` übernehmen let und cycles das von fileSize (firsttris/workflows, checks/config.ts) */
+const inheritedInclude = (config: Partial<GlobConfig>) => ({
+  ...config,
+  include: config.include ?? checks.fileSize.include,
+});
 
 const selects = (config: GlobConfig, file: string) =>
   config.include.some((glob) => new Bun.Glob(glob).match(file)) &&
@@ -48,5 +59,15 @@ describe("Zeilengrenze für Rezepte", () => {
     expect(checks.functions.max ?? 80).toBe(80);
     expect(selects(checks.functions, "recipes/de/gross/recipe.ts")).toBe(true);
     expect(selects(checks.functions, "src/server/service/runs.ts")).toBe(true);
+  });
+
+  it("Rezepte bleiben in der Prüfung auf neue let, sonst fiele ein neues let in einem Rezept nicht mehr auf", () => {
+    const config = inheritedInclude(checks.let);
+    for (const file of codeFiles) expect(selects(config, file)).toBe(true);
+  });
+
+  it("Rezepte bleiben in der Prüfung auf Importringe, sonst änderte die Zeilengrenze auch diese Prüfung", () => {
+    const config = inheritedInclude(checks.cycles);
+    for (const file of codeFiles) expect(selects(config, file)).toBe(true);
   });
 });
