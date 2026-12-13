@@ -115,3 +115,26 @@ describe("Prüfung einer Vorlage: Sicherheit der Webhook-URL", () => {
     }
   });
 });
+
+describe("Webhook-Vorlage mit einem Feld vom Typ E-Mail", () => {
+  const parse = (url: string) =>
+    parseTargetTemplate(
+      "beispiel",
+      JSON.stringify({
+        name: "Beispiel",
+        kind: "webhook",
+        description: { de: "Lädt hoch.", en: "Uploads." },
+        fields: [{ name: "mail", type: "email", label: { de: "Postfach", en: "Mailbox" } }],
+        webhook: { url, fileField: "file" },
+      }),
+      null,
+    );
+
+  it("im Pfad lädt sie, sonst ließe sich eine Adresse nie in den Pfad setzen", () => {
+    expect(() => parse("https://h.example/{{mail}}")).not.toThrow();
+  });
+
+  it("vor dem Host wird sie abgewiesen, sonst lüde sie, und jedes Ziel daraus scheiterte am @", () => {
+    expect(() => parse("https://{{mail}}/upload")).toThrow(/@/);
+  });
+});

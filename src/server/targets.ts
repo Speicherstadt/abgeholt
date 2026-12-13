@@ -85,11 +85,19 @@ const urlMessages: Record<WebhookUrlProblem, string> = {
     "Host der Webhook-Adresse darf keinen Platzhalter der Rechnung enthalten",
 };
 
-/** Prüft die Webhook-Adresse einer Vorlage; ein Feld vom Typ Adresse zählt als https://example.org. */
+/** Probeadresse, als die ein Feld vom Typ E-Mail beim Prüfen zählt */
+const MAIL_EXAMPLE = "beispiel@example.org";
+
+/**
+ * Prüft die Webhook-Adresse einer Vorlage; ein Feld vom Typ Adresse zählt als https://example.org, eines vom Typ
+ * E-Mail als Probeadresse, damit ihr @ vor dem Host schon beim Laden auffällt.
+ */
 function checkUrl(url: string, fields: Fields) {
-  const problem = webhookUrlProblem(url, (name) =>
-    fields.get(name)?.type === "url" ? "https://example.org" : undefined,
-  );
+  const examples = { url: "https://example.org", email: MAIL_EXAMPLE };
+  const problem = webhookUrlProblem(url, (name) => {
+    const type = fields.get(name)?.type;
+    return type === "url" || type === "email" ? examples[type] : undefined;
+  });
   if (problem) throw new Error(urlMessages[problem]);
 }
 
@@ -125,7 +133,7 @@ function checkAddress(address: string, fields: Fields, label: string) {
     throw new Error(`${label} darf keinen Platzhalter der Rechnung enthalten`);
   // Ein Feld vom Typ E-Mail zählt als ganze Adresse, jedes andere als ein Wort darin
   const example = address.replace(PLACEHOLDER, (_, name: string) =>
-    fields.get(name)?.type === "email" ? "beispiel@example.org" : "beispiel",
+    fields.get(name)?.type === "email" ? MAIL_EXAMPLE : "beispiel",
   );
   if (!isAddress(example)) throw new Error(`${label} ist keine E-Mail-Adresse`);
 }
