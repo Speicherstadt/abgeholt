@@ -5,6 +5,7 @@
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../src/server/app.ts";
+import { isAddress } from "../src/server/smtp.ts";
 import {
   loadTargetTemplates,
   parseTargetTemplate,
@@ -49,7 +50,7 @@ describe("Vorlage sevDesk", () => {
     sevdesk = found;
   });
 
-  it("fragt nur die registrierte Adresse ab und schickt von ihr an die Autobox", () => {
+  it("fragt nur die registrierte Adresse ab und schickt von ihr an die Autobox, sonst verwürfe sevDesk die Belege", () => {
     expect(sevdesk.fields.map((f) => [f.name, f.type])).toEqual([["sender", "email"]]);
     expect(sevdesk.readme).toMatch(/Last checked: \d{4}-\d{2}-\d{2}/);
     const values = { sender: " buchhaltung@example.org " };
@@ -73,12 +74,32 @@ describe("Vorlage sevDesk", () => {
   });
 });
 
+describe("Adresse in einem Feld vom Typ E-Mail", () => {
+  it.each([
+    "a@example.org",
+    "a.b+c@sub.example.org",
+    "a@example",
+    "a example@example.org",
+    "a@@example.org",
+    "a,b@example.org",
+    "a;b@example.org",
+    '"a"@example.org',
+    "a＠example.org",
+  ])(
+    "Dialog und Server urteilen über %s gleich, sonst meldete der Dialog anderes als der Server",
+    (value) => {
+      const template = parse(valid()) as EmailTemplate;
+      expect(invalidFields(template, { sender: value }).length === 0).toBe(isAddress(value));
+    },
+  );
+});
+
 describe("Regeln für E-Mail-Vorlagen", () => {
-  it("die gültige Vorlage lädt (Gegenprobe zu allen Fällen unten)", () => {
+  it("die gültige Vorlage lädt, sonst bewiesen die Fälle unten nichts", () => {
     expect(() => parse(valid())).not.toThrow();
   });
 
-  it("eigener Betreff und Text mit Platzhaltern gelten; ohne Absender bleibt der des Sendekontos", () => {
+  it("eigener Betreff und Text gelten und ohne Absender der des Zugangs, sonst überschriebe der Dialog die Vorlage", () => {
     const t = parse({
       ...valid(),
       fields: [{ name: "ref", type: "text", label: { de: "x", en: "x" } }],
@@ -95,31 +116,55 @@ describe("Regeln für E-Mail-Vorlagen", () => {
   });
 
   it.each([
-    ["Geheimnis", withField("token", "secret"), /Geheimnis „token“/],
+    ["stünde ein Geheimnis in der Mail", withField("token", "secret"), /Geheimnis „token“/],
     [
-      "Rechnung im Empfänger",
+      "bestimmte das Portal den Empfänger",
       withEmail({ to: "{{account}}@example.org" }),
       /Empfänger darf keinen/,
     ],
-    ["Rechnung im Absender", withEmail({ from: "{{sender}}{{date}}" }), /Absender darf keinen/],
-    ["Empfänger keine Adresse", withEmail({ to: "beleg" }), /Empfänger ist keine/],
-    ["Absender keine Adresse", withEmail({ from: "{{sender}}@example.org" }), /Absender ist keine/],
-    ["unbekannter Platzhalter", withEmail({ subject: "{{Recipe}}" }), /Unbekannter Platzhalter/],
-    ["unbenutztes Feld", withField("extra", "text"), /„extra“ kommt in der E-Mail nicht vor/],
-    ["ohne Empfänger", withEmail({ to: undefined }), /email\.to/],
-    ["leerer Betreff", withEmail({ subject: " " }), /email\.subject/],
-    ["unbekannter Schlüssel", withEmail({ cc: "a@example.org" }), /target\.json/],
-    ["Sprache fehlt", { ...valid(), description: { de: "nur deutsch" } }, /description/],
     [
-      "Webhook-Block",
+      "bestimmte das Portal den Absender",
+      withEmail({ from: "{{sender}}{{date}}" }),
+      /Absender darf keinen/,
+    ],
+    [
+      "entstünde ein Ziel ohne gültigen Empfänger",
+      withEmail({ to: "beleg" }),
+      /Empfänger ist keine/,
+    ],
+    [
+      "entstünde ein Ziel ohne gültigen Absender",
+      withEmail({ from: "{{sender}}@example.org" }),
+      /Absender ist keine/,
+    ],
+    [
+      "ginge {{Recipe}} wörtlich in den Betreff",
+      withEmail({ subject: "{{Recipe}}" }),
+      /Unbekannter Platzhalter/,
+    ],
+    [
+      "fragte der Dialog ein Feld ohne Wirkung ab",
+      withField("extra", "text"),
+      /„extra“ kommt in der E-Mail nicht vor/,
+    ],
+    ["entstünde ein Ziel ohne Empfänger", withEmail({ to: undefined }), /email\.to/],
+    ["entstünde ein Ziel ohne Betreff", withEmail({ subject: " " }), /email\.subject/],
+    ["fiele „cc“ still weg", withEmail({ cc: "a@example.org" }), /target\.json/],
+    [
+      "fehlte die Beschreibung auf Englisch",
+      { ...valid(), description: { de: "nur deutsch" } },
+      /description/,
+    ],
+    [
+      "fiele der Webhook-Block still weg",
       { ...valid(), webhook: { url: "https://x.example", fileField: "f" } },
       /webhook/,
     ],
-  ])("abgewiesen: %s", (_, template, message) => {
+  ])("wird abgewiesen, sonst %s", (_, template, message) => {
     expect(() => parse(template)).toThrow(message);
   });
 
-  it("eine kaputte E-Mail-Vorlage wird übergangen, die anderen bleiben", () => {
+  it("eine kaputte E-Mail-Vorlage wird übergangen, sonst fielen mit ihr alle Vorlagen weg", () => {
     const file = (id: string, value: unknown) => ({
       id,
       json: JSON.stringify(value),
@@ -162,7 +207,7 @@ describe("E-Mail-Vorlagen über die REST-API", () => {
     return { status: response.status, json: await response.json() };
   };
 
-  it("GET /target-templates und OpenAPI liefern beide Arten", async () => {
+  it("GET /target-templates und OpenAPI liefern beide Arten, sonst fehlte sevDesk in Oberfläche und Beschreibung", async () => {
     const { json } = await call("GET", "/target-templates");
     expect(json.data.find((t: { id: string }) => t.id === "sevdesk")).toMatchObject({
       kind: "email",
@@ -175,7 +220,7 @@ describe("E-Mail-Vorlagen über die REST-API", () => {
     );
   });
 
-  it("aus der Vorlage wird ein normales E-Mail-Ziel; eine falsche Adresse wird abgewiesen", async () => {
+  it("aus der Vorlage wird ein normales E-Mail-Ziel mit geprüftem Absender, sonst scheiterte erst jede Zustellung", async () => {
     const found = (await loadTargetTemplates(targetsDir)).templates.find((t) => t.id === "sevdesk");
     if (found?.kind !== "email") throw new Error("E-Mail-Vorlage sevdesk fehlt");
     const body = emailFromTemplate(found, { sender: "buchhaltung@example.org" }, defaults);

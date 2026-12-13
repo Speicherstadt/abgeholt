@@ -102,15 +102,20 @@ export const AddTargetDialog = (props: {
   );
 };
 
-const TemplateInput = (props: { field: TemplateField; onInput: (value: string) => void }) => (
+const TemplateInput = (props: {
+  field: TemplateField;
+  error: string | undefined;
+  onInput: (value: string) => void;
+}) => (
   <Input
     label={local(props.field.label)}
     name={props.field.name}
     type={{ url: "url", secret: "password", text: "text", email: "email" }[props.field.type]}
     required
-    autocomplete="off"
+    autocomplete={props.field.type === "email" ? "email" : "off"}
     spellcheck="false"
     autocapitalize="off"
+    error={props.error}
     placeholder={props.field.example}
     hint={props.field.hint ? local(props.field.hint) : undefined}
     onInput={(event) => props.onInput(event.currentTarget.value)}
@@ -121,11 +126,28 @@ export const TemplateDialog = (props: { template: TargetTemplate; onDone: () => 
   const [values, setValues] = createSignal<Record<string, string>>({});
   const save = createAction();
   const accounts = createAccountsField();
+  // Nur E-Mail-Vorlagen: die Namen der Felder, an denen nach „Anbinden“ eine Meldung steht
+  const [marked, setMarked] = createSignal<string[]>([]);
+  const fieldError = (field: TemplateField) => {
+    if (!marked().includes(field.name)) return undefined;
+    return field.type === "email" ? m.template_email_invalid() : m.template_field_invalid();
+  };
+  const input = (name: string, value: string) => {
+    setValues((v) => ({ ...v, [name]: value }));
+    setMarked((names) => names.filter((n) => n !== name));
+  };
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
+    const form = event.currentTarget as HTMLFormElement;
+    const invalid = invalidFields(props.template, values()).map((f) => f.name);
+    if (props.template.kind === "email" && invalid.length > 0) {
+      setMarked(invalid);
+      // Mit dem Fokus liest ein Vorleseprogramm die Meldung am Feld vor
+      (form.elements.namedItem(invalid[0] ?? "") as HTMLInputElement | null)?.focus();
+      return;
+    }
     const ok = await save.run(async () => {
-      if (invalidFields(props.template, values()).length > 0)
-        throw new Error(m.template_fields_error());
+      if (invalid.length > 0) throw new Error(m.template_fields_error());
       const selection = accounts.selection();
       if (selection === null) throw new Error(m.target_accounts_required());
       const template = props.template;
@@ -157,7 +179,12 @@ export const TemplateDialog = (props: { template: TargetTemplate; onDone: () => 
         </>
       }
     >
-      <form id="template-form" class="flex flex-col gap-4" onSubmit={submit}>
+      <form
+        id="template-form"
+        class="flex flex-col gap-4"
+        novalidate={props.template.kind === "email"}
+        onSubmit={submit}
+      >
         <p class="text-muted-foreground">{local(props.template.description)}</p>
         <Show when={props.template.kind === "email"}>
           <SmtpMissing />
@@ -167,7 +194,8 @@ export const TemplateDialog = (props: { template: TargetTemplate; onDone: () => 
           {(field) => (
             <TemplateInput
               field={field}
-              onInput={(value) => setValues((v) => ({ ...v, [field.name]: value }))}
+              error={fieldError(field)}
+              onInput={(value) => input(field.name, value)}
             />
           )}
         </For>
@@ -178,11 +206,13 @@ export const TemplateDialog = (props: { template: TargetTemplate; onDone: () => 
   );
 };
 
-/** Ein Ziel in der Vorschau, als Code, damit man es Zeichen für Zeichen lesen kann */
-const Value = (props: { text: string }) => (
-  <output class="font-mono text-meta wrap-anywhere" translate="no" aria-live="polite">
+/**
+ * Eine Adresse der E-Mail-Vorschau. Kein <output>: Als Live-Region läse ein Vorleseprogramm bei jedem Tastendruck mit.
+ */
+const Address = (props: { text: string }) => (
+  <span class="font-mono text-meta wrap-anywhere" translate="no">
     {props.text}
-  </output>
+  </span>
 );
 
 /** Empfänger und Absender einer E-Mail-Vorlage */
@@ -190,12 +220,12 @@ const Addresses = (props: { to: string; from: string | null }) => (
   <dl class="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3">
     <dt class="text-meta text-muted-foreground">{m.email_to()}</dt>
     <dd>
-      <Value text={props.to} />
+      <Address text={props.to} />
     </dd>
     <dt class="text-meta text-muted-foreground">{m.email_sender()}</dt>
     <dd>
       <Show when={props.from} fallback={<span class="text-meta">{m.email_sender_account()}</span>}>
-        {(from) => <Value text={from()} />}
+        {(from) => <Address text={from()} />}
       </Show>
     </dd>
   </dl>
@@ -212,7 +242,9 @@ const Destination = (props: { template: TargetTemplate; values: Record<string, s
     ) : (
       <>
         <span class="text-meta text-muted-foreground">{m.template_destination()}</span>
-        <Value text={templateUrl(props.template, props.values)} />
+        <output class="font-mono text-meta wrap-anywhere" translate="no" aria-live="polite">
+          {templateUrl(props.template, props.values)}
+        </output>
       </>
     )}
   </div>

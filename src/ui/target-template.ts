@@ -86,13 +86,20 @@ export const emailFromTemplate = (
 };
 
 /**
- * Felder, die noch nicht passen: leer, mit spitzen Klammern wie aus einer Anleitung kopiert („<token>“) oder bei einer
- * Adresse kein http(s).
+ * Wie isAddress in server/smtp.ts, das die Oberfläche nicht importieren darf (scripts/modulgrenzen.ts); ein Test hält
+ * beide gleich.
+ */
+const MAIL_ADDRESS = /^[^\s@<>,;"]+@[^\s@<>,;"]+\.[^\s@<>,;"]+$/;
+
+/**
+ * Felder, die noch nicht passen: leer, mit spitzen Klammern wie aus einer Anleitung kopiert („<token>“), bei einer
+ * Adresse kein http(s) oder bei einer E-Mail-Adresse keine.
  */
 export const invalidFields = (template: TargetTemplate, values: Record<string, string>) =>
   template.fields.filter((f) => {
     const value = cleanValue(f, own(values, f.name));
     if (!value || /<[^>]*>/.test(value)) return true;
+    if (f.type === "email") return !MAIL_ADDRESS.test(value);
     if (f.type !== "url") return false;
     try {
       return !["http:", "https:"].includes(new URL(value).protocol);
