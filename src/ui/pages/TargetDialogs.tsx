@@ -207,9 +207,10 @@ export const TemplateDialog = (props: { template: TargetTemplate; onDone: () => 
 };
 
 /**
- * Eine Adresse der E-Mail-Vorschau. Kein <output>: Als Live-Region läse ein Vorleseprogramm bei jedem Tastendruck mit.
+ * Eine Adresse der Vorschau, als Code, damit man sie Zeichen für Zeichen lesen kann. Kein <output>: Als Live-Region
+ * läse ein Vorleseprogramm bei jedem Tastendruck mit.
  */
-const Address = (props: { text: string }) => (
+const Value = (props: { text: string }) => (
   <span class="font-mono text-meta wrap-anywhere" translate="no">
     {props.text}
   </span>
@@ -220,12 +221,12 @@ const Addresses = (props: { to: string; from: string | null }) => (
   <dl class="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3">
     <dt class="text-meta text-muted-foreground">{m.email_to()}</dt>
     <dd>
-      <Address text={props.to} />
+      <Value text={props.to} />
     </dd>
     <dt class="text-meta text-muted-foreground">{m.email_sender()}</dt>
     <dd>
       <Show when={props.from} fallback={<span class="text-meta">{m.email_sender_account()}</span>}>
-        {(from) => <Address text={from()} />}
+        {(from) => <Value text={from()} />}
       </Show>
     </dd>
   </dl>
@@ -242,9 +243,7 @@ const Destination = (props: { template: TargetTemplate; values: Record<string, s
     ) : (
       <>
         <span class="text-meta text-muted-foreground">{m.template_destination()}</span>
-        <output class="font-mono text-meta wrap-anywhere" translate="no" aria-live="polite">
-          {templateUrl(props.template, props.values)}
-        </output>
+        <Value text={templateUrl(props.template, props.values)} />
       </>
     )}
   </div>

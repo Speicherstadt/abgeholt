@@ -119,6 +119,8 @@ describe("Dialog einer Vorlage", () => {
     await dialog.getByText("Rechnungen und Token gehen an diese Adresse:").waitFor();
     await dialog.getByLabel("Adresse von Haben").fill("https://haben.example/");
     await dialog.getByText("https://haben.example/api/v1/belege", { exact: true }).waitFor();
+    // Als Live-Region läse ein Vorleseprogramm die Adresse bei jedem Tastendruck vor
+    expect(await dialog.locator("output, [aria-live], [role=status]").count()).toBe(0);
     await context.close();
   });
 
