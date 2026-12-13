@@ -5,7 +5,7 @@ attachment as a draft receipt ([Belege erfassen, “Per E-Mail”](https://hilfe
 
 - **Sender:** sevDesk only accepts receipts from the address you are registered with (in sevDesk under
   **Einstellungen › Benutzer**). The destination uses it as the sender, so your account for sending must be allowed to
-  send from it.
+  send from it; don't clear it when you edit the destination, or sevDesk can't assign the e-mail.
 - **Formats:** the sevDesk help lists PDF, PNG and JPG for uploading by hand (section 2), not for e-mail (section 5).
   Whether the Autobox accepts e-invoices as XML is not documented.
 - **Delivered** means the mail server accepted the e-mail; whether sevDesk created the draft only shows in sevDesk.
