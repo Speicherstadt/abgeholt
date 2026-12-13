@@ -176,6 +176,9 @@ describe("Mit Microsoft verbinden in der Oberfläche, Runde 5", () => {
     // Die Seitenuhr steht ab hier still: Auf ihr vergeht nur, was der Test vorstellt, hier genau ein Takt (2 s)
     await pauseClock(page);
     await page.goto(`${base}/#settings/forwarding`);
+    // Erst weiter, wenn der Tab gewechselt hat: Kommen beide Ankerwechsel vor dem ersten `hashchange` an, liest die
+    // Seite zweimal „fetching“, das Formular bleibt stehen und der Test prüft keinen Tabwechsel
+    await page.getByText("ABCD-1234").waitFor({ state: "hidden" });
     await page.goto(`${base}/#settings/fetching`);
     await page.getByText("ABCD-1234").waitFor();
     // Die Person bestätigt bei Microsoft; der Server speichert die Verbindung
