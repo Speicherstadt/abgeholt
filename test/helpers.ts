@@ -70,15 +70,10 @@ export function trackRequests(page: Page, urlEnd: string, method = "GET") {
   page.on("requestfinished", (r) => mine(r) && finished.add(r));
   page.on("requestfailed", (r) => mine(r) && failed.add(r));
   return {
-    /** Anzahl der bisher begonnenen Anfragen */
-    count: () => started.length,
     /** Keine Anfrage ist mehr unterwegs (jede ist fertig oder abgebrochen) */
     idle: () => started.every((r) => finished.has(r) || failed.has(r)),
     /** Anzahl der abgebrochenen Anfragen (etwa durch das Zeitlimit der App) */
     failed: () => failed.size,
-    /** Wartet, bis eine Anfrage fertig ist, die nach den ersten `from` begann */
-    finishedAfter: (from: number) =>
-      uiPoll(() => started.slice(from).some((r) => finished.has(r))).toBe(true),
   };
 }
 
