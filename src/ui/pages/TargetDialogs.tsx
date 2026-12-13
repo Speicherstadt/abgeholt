@@ -1,10 +1,11 @@
 /**
  * „Ziel hinzufügen“: eine Liste aller Wege, zuerst die Ziel-Vorlagen aus targets/, dann „Anderes Ziel (Webhook)“ mit
  * allen Feldern und „E-Mail“. Der Dialog einer Vorlage entsteht aus der Datei, fragt nur deren Felder ab und zeigt vor
- * dem Speichern die fertige Adresse, an die Rechnungen und Token gehen.
+ * dem Speichern die fertige Adresse, an die Rechnungen und Token gehen, bei einer E-Mail-Vorlage Empfänger und
+ * Absender.
  */
 import { Mail, Send, Webhook } from "lucide";
-import { createMemo, createSignal, For, Loading } from "solid-js";
+import { createMemo, createSignal, For, Loading, Show } from "solid-js";
 import { api } from "../api.ts";
 import { Button } from "../components/button.tsx";
 import { Dialog } from "../components/dialog.tsx";
@@ -13,12 +14,15 @@ import { Input } from "../components/input.tsx";
 import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
 import {
+  emailFromTemplate,
   invalidFields,
   type TargetTemplate,
   type TemplateField,
   targetFromTemplate,
+  templateAddresses,
   templateUrl,
 } from "../target-template.ts";
+import { emailDefaults, SmtpMissing } from "./EmailDialogs.tsx";
 import { createAction, ErrorMessage, LoadingText } from "./Shared.tsx";
 import { createAccountsField } from "./TargetAccounts.tsx";
 
@@ -102,7 +106,7 @@ const TemplateInput = (props: { field: TemplateField; onInput: (value: string) =
   <Input
     label={local(props.field.label)}
     name={props.field.name}
-    type={{ url: "url", secret: "password", text: "text" }[props.field.type]}
+    type={{ url: "url", secret: "password", text: "text", email: "email" }[props.field.type]}
     required
     autocomplete="off"
     spellcheck="false"
@@ -124,10 +128,12 @@ export const TemplateDialog = (props: { template: TargetTemplate; onDone: () => 
         throw new Error(m.template_fields_error());
       const selection = accounts.selection();
       if (selection === null) throw new Error(m.target_accounts_required());
-      await api.createWebhook({
-        ...targetFromTemplate(props.template, values()),
-        accounts: selection,
-      });
+      const template = props.template;
+      const target =
+        template.kind === "email"
+          ? emailFromTemplate(template, values(), emailDefaults())
+          : targetFromTemplate(template, values());
+      await api.createWebhook({ ...target, accounts: selection });
     });
     if (ok) props.onDone();
   };
@@ -153,6 +159,9 @@ export const TemplateDialog = (props: { template: TargetTemplate; onDone: () => 
     >
       <form id="template-form" class="flex flex-col gap-4" onSubmit={submit}>
         <p class="text-muted-foreground">{local(props.template.description)}</p>
+        <Show when={props.template.kind === "email"}>
+          <SmtpMissing />
+        </Show>
         <ErrorMessage text={save.error()} />
         <For each={props.template.fields}>
           {(field) => (
@@ -162,19 +171,49 @@ export const TemplateDialog = (props: { template: TargetTemplate; onDone: () => 
             />
           )}
         </For>
-        <Destination url={templateUrl(props.template, values())} />
+        <Destination template={props.template} values={values()} />
         <accounts.Field />
       </form>
     </Dialog>
   );
 };
 
-/** Vor dem Speichern sichtbar, wohin Rechnungen und Token gehen (aus Vorlage und Eingabe zusammengesetzt) */
-const Destination = (props: { url: string }) => (
+/** Ein Ziel in der Vorschau, als Code, damit man es Zeichen für Zeichen lesen kann */
+const Value = (props: { text: string }) => (
+  <output class="font-mono text-meta wrap-anywhere" translate="no" aria-live="polite">
+    {props.text}
+  </output>
+);
+
+/** Empfänger und Absender einer E-Mail-Vorlage */
+const Addresses = (props: { to: string; from: string | null }) => (
+  <dl class="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3">
+    <dt class="text-meta text-muted-foreground">{m.email_to()}</dt>
+    <dd>
+      <Value text={props.to} />
+    </dd>
+    <dt class="text-meta text-muted-foreground">{m.email_sender()}</dt>
+    <dd>
+      <Show when={props.from} fallback={<span class="text-meta">{m.email_sender_account()}</span>}>
+        {(from) => <Value text={from()} />}
+      </Show>
+    </dd>
+  </dl>
+);
+
+/** Vor dem Speichern sichtbar, wohin die Rechnungen gehen (aus Vorlage und Eingabe zusammengesetzt) */
+const Destination = (props: { template: TargetTemplate; values: Record<string, string> }) => (
   <div class="flex flex-col gap-1 rounded-md bg-muted px-3 py-2">
-    <span class="text-meta text-muted-foreground">{m.template_destination()}</span>
-    <output class="font-mono text-meta wrap-anywhere" translate="no" aria-live="polite">
-      {props.url}
-    </output>
+    {props.template.kind === "email" ? (
+      <>
+        <span class="text-meta text-muted-foreground">{m.template_destination_email()}</span>
+        <Addresses {...templateAddresses(props.template, props.values)} />
+      </>
+    ) : (
+      <>
+        <span class="text-meta text-muted-foreground">{m.template_destination()}</span>
+        <Value text={templateUrl(props.template, props.values)} />
+      </>
+    )}
   </div>
 );

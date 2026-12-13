@@ -93,7 +93,7 @@ const getTargetTemplates = createRoute({
   path: "/target-templates",
   tags: ["Forwarding"],
   summary:
-    "Ziel-Vorlagen (targets/<id>/): Felder, die man eingibt, und der Webhook mit {{feld}}; ohne Zugangsdaten",
+    "Ziel-Vorlagen (targets/<id>/): Felder, die man eingibt, und je nach kind der Webhook oder die E-Mail mit {{feld}}; ohne Zugangsdaten",
   responses: { 200: json(z.object({ data: z.array(TargetTemplate) })) },
 });
 

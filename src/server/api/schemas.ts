@@ -299,30 +299,49 @@ export const WebhookAccountSet = z
   .openapi("WebhookAccountSet");
 
 const localized = z.object({ de: z.string(), en: z.string() });
+const templateCommon = {
+  id: z.string(),
+  name: z.string(),
+  description: localized,
+  fields: z.array(
+    z.object({
+      name: z.string(),
+      type: z.enum(["url", "secret", "text", "email"]),
+      label: localized,
+      hint: localized.optional(),
+      example: z.string().optional(),
+    }),
+  ),
+  readme: z.string().nullable(),
+};
 /** Ziel-Vorlage aus targets/<id>/target.json; enthält nie Zugangsdaten, nur die Felder, die man eingibt */
 export const TargetTemplate = z
-  .object({
-    id: z.string(),
-    name: z.string(),
-    kind: z.enum(["webhook"]),
-    description: localized,
-    fields: z.array(
-      z.object({
-        name: z.string(),
-        type: z.enum(["url", "secret", "text"]),
-        label: localized,
-        hint: localized.optional(),
-        example: z.string().optional(),
-      }),
-    ),
-    webhook: z.object({
-      url: z.string(),
-      headers: z.record(z.string(), z.string()).optional(),
-      fileField: z.string(),
-      params: z.record(z.string(), z.string()).optional(),
-    }),
-    readme: z.string().nullable(),
-  })
+  .union([
+    z
+      .object({
+        ...templateCommon,
+        kind: z.literal("webhook"),
+        webhook: z.object({
+          url: z.string(),
+          headers: z.record(z.string(), z.string()).optional(),
+          fileField: z.string(),
+          params: z.record(z.string(), z.string()).optional(),
+        }),
+      })
+      .openapi("WebhookTargetTemplate"),
+    z
+      .object({
+        ...templateCommon,
+        kind: z.literal("email"),
+        email: z.object({
+          to: z.string(),
+          subject: z.string().optional(),
+          text: z.string().optional(),
+          from: z.string().optional(),
+        }),
+      })
+      .openapi("EmailTargetTemplate"),
+  ])
   .openapi("TargetTemplate");
 
 export const DeliveryListItem = Delivery.extend({

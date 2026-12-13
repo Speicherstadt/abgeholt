@@ -1,5 +1,5 @@
 ---
-description: Forward invoices via file webhook or e-mail – from templates for Belegt, Haben and Lexware Office, to sevDesk by e-mail, to any app with an upload or any e-mail address, with placeholders and retries.
+description: Forward invoices via file webhook or e-mail – from templates for Belegt, Haben, Lexware Office and sevDesk, to any app with an upload or any e-mail address, with placeholders and retries.
 ---
 
 # Forwarding
@@ -84,8 +84,9 @@ destination, and **All accounts to this destination** stands once above the list
 
 ## From a template { #vorlagen }
 
-A template asks only for its own fields, usually the address and a token. **Before saving, the dialog shows the
-finished address** that invoices and token go to. The result is an ordinary destination you can change freely
+A template asks only for its own fields, usually the address and a token. **Before saving, the dialog shows where
+the invoices go:** the finished address that invoices and token go to, or for an e-mail template the recipient and the
+sender. The result is an ordinary destination you can change freely
 afterwards; it only remembers which template it came from (`template` in the [API](api.md)), and a later change to the
 template leaves it as it is.
 
@@ -116,23 +117,43 @@ assistants.
 
 | Key | Meaning |
 |---|---|
-| `kind` | `webhook`; e-mail templates are planned |
+| `kind` | `webhook` or `email` |
 | `description`, `label`, `hint` | Texts in German and English, shown in the list and the dialog |
-| `fields` | What the dialog asks for; `type` is `url`, `secret` (entered hidden, stored encrypted) or `text` |
-| `webhook` | URL, headers, file field and parameters as for [another destination](#ein-ziel-anlegen) |
+| `fields` | What the dialog asks for; `type` is `url`, `email`, `secret` (entered hidden, stored encrypted) or `text` |
+| `webhook` | For `kind: "webhook"`: URL, headers, file field and parameters as for [another destination](#ein-ziel-anlegen) |
+| `email` | For `kind: "email"`: `to`, optionally `subject`, `text` and `from`, as for an [e-mail destination](#per-e-mail) |
+
+An e-mail template looks like the [sevDesk one](https://github.com/Speicherstadt/abgeholt/blob/main/targets/sevdesk/target.json):
+
+```json
+{
+  "name": "sevDesk",
+  "kind": "email",
+  "description": { "de": "…", "en": "…" },
+  "fields": [
+    { "name": "sender", "type": "email", "label": { "de": "…", "en": "…" } }
+  ],
+  "email": { "to": "autobox@sevdesk.email", "from": "{{sender}}" }
+}
+```
+
+Without `subject` or `text`, the destination gets the suggestions of the e-mail dialog in the language of the interface.
+Without `from`, the e-mail comes from the address of the account for sending.
 
 Abgeholt fills in the fields (`{{address}}`, `{{token}}`) once when the destination is added; the
 [placeholders](#platzhalter) of the invoice stay and are replaced per invoice. When loading, it rejects a template if:
 
 - a field is named like a placeholder of the invoice, or a placeholder is neither a field nor a placeholder of the
   invoice;
-- a field does not appear in the webhook, or a `secret` field appears anywhere but in a header;
-- the URL (with `url` fields filled in) breaks the [rules for the URL](#ein-ziel-anlegen) of another destination, a
-  text is missing a language, or there is an unknown key.
+- a field does not appear in the webhook or e-mail, a text is missing a language, or there is an unknown key;
+- webhook: a `secret` field appears anywhere but in a header, or the URL (with `url` fields filled in) breaks the
+  [rules for the URL](#ein-ziel-anlegen) of another destination;
+- e-mail: there is a `secret` field, `to` or `from` contains a placeholder of the invoice or is not an e-mail address
+  (with `email` fields filled in).
 
-A template describes exactly one upload per invoice, without scripts, follow-up requests or reading the response, and
-never contains credentials. In the review of a new template, its URL must follow from the fields or be the documented
-endpoint of the provider, and any token belongs in a field of type `secret` (which may only appear in a header).
+A template describes exactly one upload or e-mail per invoice, without scripts, follow-up requests or reading the
+response, and never contains credentials. In the review of a new template, its URL or recipient must follow from the
+fields or be the documented one of the provider, and any token belongs in a field of type `secret`.
 
 ## Other destination (webhook) { #ein-ziel-anlegen }
 
@@ -289,12 +310,14 @@ The invoices appear in Lexware Office under **Belege** as “Zu prüfen” (to r
 ## To sevDesk { #an-sevdesk }
 
 sevDesk has no endpoint that takes a file and creates the voucher in one request (it takes two:
-`Voucher/Factory/uploadTempFile`, then `Voucher/Factory/saveVoucher`), so there is no template for it.
+`Voucher/Factory/uploadTempFile`, then `Voucher/Factory/saveVoucher`), but it takes receipts by e-mail.
 
-**Recommended: by e-mail to the Autobox.** Add an [e-mail destination](#per-e-mail) with your Autobox address
-from sevDesk as the recipient. sevDesk only accepts e-mails from a sender registered there: if the address of your
-account for sending is not registered, enter the registered one as the different sender, if your provider allows it.
-No intermediate step, no code.
+**Recommended: by e-mail to the Autobox.** Under **Add destination › sevDesk**, enter the e-mail address you are
+registered with at sevDesk. The destination sends every invoice to `autobox@sevdesk.email` with that address as the
+sender, and sevDesk saves the attachment as a draft voucher. It needs the [account for sending](#per-e-mail), and your
+provider has to allow this sender. The sevDesk help lists PDF, PNG and JPG
+([Belege erfassen, “Per E-Mail”](https://hilfe.sevdesk.de/de/articles/9453113-belege-erfassen)). “Delivered” means the
+mail server accepted the e-mail; whether the draft arrived only shows in sevDesk. No intermediate step, no code.
 
 **Only if e-mail does not work: an intermediate step** outside Abgeholt that makes the two requests, for example
 [n8n](https://n8n.io/) (any tool with a webhook will do). The workflow below takes the invoice from Abgeholt, uploads

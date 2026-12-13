@@ -31,6 +31,7 @@ describe("Prüfung einer Vorlage: Namen aus Object.prototype", () => {
       JSON.stringify(template("{{constructor}}/upload", "constructor")),
       null,
     );
+    if (parsed.kind !== "webhook") throw new Error("keine Webhook-Vorlage");
     expect(templateUrl(parsed, {})).toBe("{{constructor}}/upload");
     expect(invalidFields(parsed, {}).map((f) => f.name)).toEqual(["constructor"]);
     expect(targetFromTemplate(parsed, {}).url).toBe("/upload");
