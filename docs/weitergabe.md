@@ -309,19 +309,20 @@ The invoices appear in Lexware Office under **Belege** as “Zu prüfen” (to r
 
 ## To sevDesk { #an-sevdesk }
 
-sevDesk has no endpoint that takes a file and creates the voucher in one request (it takes two:
+sevDesk has no endpoint that takes a file and creates the receipt in one request (it takes two:
 `Voucher/Factory/uploadTempFile`, then `Voucher/Factory/saveVoucher`), but it takes receipts by e-mail.
 
 **Recommended: by e-mail to the Autobox.** Under **Add destination › sevDesk**, enter the e-mail address you are
 registered with at sevDesk. The destination sends every invoice to `autobox@sevdesk.email` with that address as the
-sender, and sevDesk saves the attachment as a draft voucher. It needs the [account for sending](#per-e-mail), and your
-provider has to allow this sender. The sevDesk help lists PDF, PNG and JPG
-([Belege erfassen, “Per E-Mail”](https://hilfe.sevdesk.de/de/articles/9453113-belege-erfassen)). “Delivered” means the
+sender, and sevDesk saves the attachment as a draft receipt. It needs the [account for sending](#per-e-mail), and your
+provider has to allow this sender. The sevDesk help lists PDF, PNG and JPG for
+[uploading by hand](https://hilfe.sevdesk.de/de/articles/9453113-belege-erfassen) (section 2); its section on e-mail
+(section 5) names no formats, and whether the Autobox accepts e-invoices as XML is not documented. “Delivered” means the
 mail server accepted the e-mail; whether the draft arrived only shows in sevDesk. No intermediate step, no code.
 
 **Only if e-mail does not work: an intermediate step** outside Abgeholt that makes the two requests, for example
 [n8n](https://n8n.io/) (any tool with a webhook will do). The workflow below takes the invoice from Abgeholt, uploads
-the file and creates a draft voucher (status `50`) that you complete in sevDesk; nothing is read from the invoice.
+the file and creates a draft receipt (status `50`) that you complete in sevDesk; nothing is read from the invoice.
 
 1. In n8n, import the workflow (**Import from File** or paste) and create two **Header Auth** credentials: one for
    the webhook (name `Authorization`, a long random value), one with your sevDesk API token (name `Authorization`,
@@ -330,8 +331,8 @@ the file and creates a draft voucher (status `50`) that you complete in sevDesk;
 3. In Abgeholt, add an **Other destination (webhook)** with that URL, the header `Authorization: <value from step 1>`,
    file field `file` and the parameter `date={{date}}`.
 
-The tax rule `9` in **Create draft voucher** stands for deductible expenses; change it if your vouchers need
-another. If sevDesk rejects the voucher, n8n answers with an error and Abgeholt tries again, so the file can be
+The tax rule `9` in **Create draft receipt** stands for deductible expenses; change it if your receipts need
+another. If sevDesk rejects the receipt, n8n answers with an error and Abgeholt tries again, so the file can be
 uploaded a second time. This example has not been tested against a real sevDesk account.
 
 ```json
@@ -370,7 +371,7 @@ uploaded a second time. This example has not been tested against a real sevDesk 
       }
     },
     {
-      "name": "Create draft voucher",
+      "name": "Create draft receipt",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [440, 0],
@@ -388,7 +389,7 @@ uploaded a second time. This example has not been tested against a real sevDesk 
   ],
   "connections": {
     "Invoice from Abgeholt": { "main": [[{ "node": "Upload file", "type": "main", "index": 0 }]] },
-    "Upload file": { "main": [[{ "node": "Create draft voucher", "type": "main", "index": 0 }]] }
+    "Upload file": { "main": [[{ "node": "Create draft receipt", "type": "main", "index": 0 }]] }
   }
 }
 ```
