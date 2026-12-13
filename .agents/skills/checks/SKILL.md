@@ -19,8 +19,8 @@ bun run build
 
 `bun run check` fasst Typen, Lint, Tests und Build zusammen; knip läuft getrennt (lädt beim ersten Mal). Der Build
 schreibt die Paraglide-Ausgabe um; `bun run test` erzeugt sie vorher neu, ein `generate` zwischen Build und Test ist
-nicht nötig. Test- und Hook-Zeit setzt `vitest.config.ts` (`UI_WAIT_MS` aus `test/ui-wait.ts`); in Oberflächen-Tests
-warten `uiPoll` und `uiContext` aus `test/helpers.ts` mit derselben Zeit.
+nicht nötig. Test- und Hook-Zeit setzt `vitest.config.ts` (doppelt `UI_WAIT_MS` aus `test/ui-wait.ts`); in
+Oberflächen-Tests warten `uiPoll` und `uiContext` aus `test/helpers.ts` mit `UI_WAIT_MS`.
 
 Modulgrenzen (`scripts/modulgrenzen.ts`): Rezepte importieren nur `src/recipe/contract.ts` und Typen aus
 `playwright`; `src/recipe` kennt weder Server noch Oberfläche; die Oberfläche holt vom Server nur Typen.
