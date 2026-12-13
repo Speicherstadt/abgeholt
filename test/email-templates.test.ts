@@ -164,6 +164,17 @@ describe("Regeln für E-Mail-Vorlagen", () => {
     expect(() => parse(template)).toThrow(message);
   });
 
+  it.each([
+    ["subject", 500],
+    ["text", 5000],
+  ])(
+    "%s gilt bis %i Zeichen, sonst lüde eine Vorlage, deren Ziel der Server abweist",
+    (key, max) => {
+      expect(() => parse(withEmail({ [key]: "x".repeat(max) }))).not.toThrow();
+      expect(() => parse(withEmail({ [key]: "x".repeat(max + 1) }))).toThrow(`email.${key}`);
+    },
+  );
+
   it("eine kaputte E-Mail-Vorlage wird übergangen, sonst fielen mit ihr alle Vorlagen weg", () => {
     const file = (id: string, value: unknown) => ({
       id,

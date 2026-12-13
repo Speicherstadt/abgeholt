@@ -26,6 +26,8 @@ const fieldSchema = z
 
 const common = { name: z.string().min(1), description: text, fields: z.array(fieldSchema).min(1) };
 const filled = z.string().regex(/\S/, "darf nicht leer sein");
+/** Längen von Betreff und Text, für E-Mail-Ziele (api/schemas.ts) und E-Mail-Vorlagen */
+export const EMAIL_MAX = { subject: 500, text: 5000 };
 
 /** Je Art ein eigener Block; `kind` entscheidet, welcher gilt */
 const templateSchema = z.discriminatedUnion("kind", [
@@ -50,8 +52,8 @@ const templateSchema = z.discriminatedUnion("kind", [
       email: z
         .object({
           to: filled,
-          subject: filled.optional(),
-          text: z.string().optional(),
+          subject: filled.max(EMAIL_MAX.subject).optional(),
+          text: z.string().max(EMAIL_MAX.text).optional(),
           from: filled.optional(),
         })
         .strict(),

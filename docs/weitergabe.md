@@ -149,7 +149,7 @@ Abgeholt fills in the fields (`{{address}}`, `{{token}}`) once when the destinat
 - webhook: a `secret` field appears anywhere but in a header, or the URL (with `url` fields filled in) breaks the
   [rules for the URL](#ein-ziel-anlegen) of another destination;
 - e-mail: there is a `secret` field, `to` or `from` contains a placeholder of the invoice or is not an e-mail address
-  (with `email` fields filled in).
+  (with `email` fields filled in), or `subject` is longer than 500 or `text` longer than 5000 characters.
 
 A template describes exactly one upload or e-mail per invoice, without scripts, follow-up requests or reading the
 response, and never contains credentials. In the review of a new template, its URL or recipient must follow from the

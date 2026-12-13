@@ -1,5 +1,6 @@
 /** Schemas und Bausteine der REST-API (OpenAPI über Zod). */
 import { z } from "@hono/zod-openapi";
+import { EMAIL_MAX } from "../targets.ts";
 
 /** Die in eine Meldung eingesetzten Werte (Issue #80) */
 const messageParams = z.record(z.string(), z.union([z.string(), z.number()]));
@@ -232,8 +233,8 @@ const webhookFields = {
 };
 const emailFields = {
   to: z.string().min(3).max(320),
-  subject: z.string().min(1).max(500),
-  text: z.string().max(5000).optional(),
+  subject: z.string().min(1).max(EMAIL_MAX.subject),
+  text: z.string().max(EMAIL_MAX.text).optional(),
   from: z.string().max(320).optional(),
 };
 const createCommon = {
