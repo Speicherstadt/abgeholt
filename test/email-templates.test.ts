@@ -236,4 +236,35 @@ describe("E-Mail-Vorlagen über die REST-API", () => {
     expect(wrong.status).toBe(400);
     expect(wrong.json.error.messageCode).toBe("email_from_invalid");
   });
+
+  const target = (over: Record<string, string>) =>
+    call("POST", "/webhooks", {
+      kind: "email",
+      name: "x",
+      to: "a@example.org",
+      subject: "s",
+      template: "sevdesk",
+      ...over,
+    });
+
+  it.each([
+    ["Zeilenumbruch", "a@example.org\r\nBcc: b@example.test"],
+    ["Komma", "a@example.org,b@example.test"],
+    ["Semikolon", "a@example.org;b@example.test"],
+    ["Anzeigename", "A <a@example.org>"],
+    ["Spitzklammern", "<a@example.org>"],
+    ["Vollbreite", "a\uff20example.org"],
+  ])(
+    "Empfänger mit %s wird abgewiesen, sonst ginge die Mail an andere als die eine Adresse",
+    async (_, address) => {
+      expect((await target({ to: address })).status).toBe(400);
+      expect((await target({ from: address })).status).toBe(400);
+    },
+  );
+
+  it("Leerraum am Rand wird nicht mitgespeichert, sonst stünde er in Empfänger und Absender der Mail", async () => {
+    const created = await target({ to: "  a@example.org \n", from: "\tb@example.org " });
+    expect(created.status).toBe(201);
+    expect(created.json).toMatchObject({ to: "a@example.org", from: "b@example.org" });
+  });
 });

@@ -10,7 +10,8 @@ import { defineApiRecipe } from "../src/recipe/contract.ts";
 import { openDb } from "../src/server/db/index.ts";
 import { loadCipher } from "../src/server/secrets.ts";
 import { createService, retryDelaysMs, type Service } from "../src/server/service.ts";
-import { sendMail } from "../src/server/smtp.ts";
+import { type OutgoingMail, sendMail } from "../src/server/smtp.ts";
+import { attemptEmailDelivery } from "../src/server/webhook/email.ts";
 import { releasedAccount, testDir } from "./helpers.ts";
 import { type SmtpTestServer, startSmtpServer } from "./smtp-server.ts";
 
@@ -329,6 +330,40 @@ describe("Ziel E-Mail", () => {
     expect(service.countExisting(target.id)).toEqual({ count: 2 });
     expect(service.sendExisting(target.id)).toEqual({ queued: 2 });
     expect(service.countExisting(target.id)).toEqual({ count: 0 });
+  });
+});
+
+describe("Empfänger und Absender beim Versand", () => {
+  it("werden nie mit Rechnungswerten gefüllt, nur Betreff und Text, sonst bestimmte das Portal, wohin die Mail geht", async () => {
+    const sent: OutgoingMail[] = [];
+    await attemptEmailDelivery(
+      {
+        to: "{{invoice_id}}@example.org",
+        from: "{{account}}@example.org",
+        subject: "{{title}}",
+        text: "{{date}}",
+      },
+      { filename: "r.pdf", bytes: pdf("r"), kind: "pdf" },
+      {
+        recipe: "beispiel",
+        recipe_name: "Beispiel",
+        account: "portal@example.test",
+        invoice_id: "portal@example.test",
+        date: "2026-01-01",
+        title: "Januar",
+        filename: "r.pdf",
+      },
+      async (mail) => {
+        sent.push(mail);
+        return { ok: true };
+      },
+    );
+    expect(sent[0]).toMatchObject({
+      to: "{{invoice_id}}@example.org",
+      from: "{{account}}@example.org",
+      subject: "Januar",
+      text: "2026-01-01",
+    });
   });
 });
 
