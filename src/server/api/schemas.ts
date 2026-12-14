@@ -1,5 +1,6 @@
 /** Schemas und Bausteine der REST-API (OpenAPI über Zod). */
 import { z } from "@hono/zod-openapi";
+import { EMAIL_MAX } from "../targets.ts";
 
 /** Die in eine Meldung eingesetzten Werte (Issue #80) */
 const messageParams = z.record(z.string(), z.union([z.string(), z.number()]));
@@ -232,8 +233,8 @@ const webhookFields = {
 };
 const emailFields = {
   to: z.string().min(3).max(320),
-  subject: z.string().min(1).max(500),
-  text: z.string().max(5000).optional(),
+  subject: z.string().min(1).max(EMAIL_MAX.subject),
+  text: z.string().max(EMAIL_MAX.text).optional(),
   from: z.string().max(320).optional(),
 };
 const createCommon = {
@@ -299,30 +300,49 @@ export const WebhookAccountSet = z
   .openapi("WebhookAccountSet");
 
 const localized = z.object({ de: z.string(), en: z.string() });
+const templateCommon = {
+  id: z.string(),
+  name: z.string(),
+  description: localized,
+  fields: z.array(
+    z.object({
+      name: z.string(),
+      type: z.enum(["url", "secret", "text", "email"]),
+      label: localized,
+      hint: localized.optional(),
+      example: z.string().optional(),
+    }),
+  ),
+  readme: z.string().nullable(),
+};
 /** Ziel-Vorlage aus targets/<id>/target.json; enthält nie Zugangsdaten, nur die Felder, die man eingibt */
 export const TargetTemplate = z
-  .object({
-    id: z.string(),
-    name: z.string(),
-    kind: z.enum(["webhook"]),
-    description: localized,
-    fields: z.array(
-      z.object({
-        name: z.string(),
-        type: z.enum(["url", "secret", "text"]),
-        label: localized,
-        hint: localized.optional(),
-        example: z.string().optional(),
-      }),
-    ),
-    webhook: z.object({
-      url: z.string(),
-      headers: z.record(z.string(), z.string()).optional(),
-      fileField: z.string(),
-      params: z.record(z.string(), z.string()).optional(),
-    }),
-    readme: z.string().nullable(),
-  })
+  .union([
+    z
+      .object({
+        ...templateCommon,
+        kind: z.literal("webhook"),
+        webhook: z.object({
+          url: z.string(),
+          headers: z.record(z.string(), z.string()).optional(),
+          fileField: z.string(),
+          params: z.record(z.string(), z.string()).optional(),
+        }),
+      })
+      .openapi("WebhookTargetTemplate"),
+    z
+      .object({
+        ...templateCommon,
+        kind: z.literal("email"),
+        email: z.object({
+          to: z.string(),
+          subject: z.string().optional(),
+          text: z.string().optional(),
+          from: z.string().optional(),
+        }),
+      })
+      .openapi("EmailTargetTemplate"),
+  ])
   .openapi("TargetTemplate");
 
 export const DeliveryListItem = Delivery.extend({
