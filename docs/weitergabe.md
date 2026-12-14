@@ -315,7 +315,8 @@ sevDesk has no endpoint that takes a file and creates the receipt in one request
 **Recommended: by e-mail to the Autobox.** Under **Add destination › sevDesk**, enter the e-mail address you are
 registered with at sevDesk. The destination sends every invoice to `autobox@sevdesk.email` with that address as the
 sender, and sevDesk saves the attachment as a draft receipt. It needs the [account for sending](#per-e-mail), and your
-provider has to allow this sender. The sevDesk help lists PDF, PNG and JPG for
+provider has to allow this sender. Don't clear the sender when you edit the destination, or sevDesk won't accept the
+receipt. The sevDesk help lists PDF, PNG and JPG for
 [uploading by hand](https://hilfe.sevdesk.de/de/articles/9453113-belege-erfassen) (section 2); its section on e-mail
 (section 5) names no formats, and whether the Autobox accepts e-invoices as XML is not documented. “Delivered” means the
 mail server accepted the e-mail; whether the draft arrived only shows in sevDesk. No intermediate step, no code.
