@@ -76,18 +76,27 @@ describe("Vorlage sevDesk", () => {
 
 describe("Adresse in einem Feld vom Typ E-Mail", () => {
   it.each([
-    "a@example.org",
-    "a.b+c@sub.example.org",
-    "a@example",
-    "a example@example.org",
-    "a@@example.org",
-    "a,b@example.org",
-    "a;b@example.org",
-    '"a"@example.org',
-    "a＠example.org",
+    ["eine einfache Adresse", "a@example.org"],
+    ["Punkt, Plus und Unterdomäne", "a.b+c@sub.example.org"],
+    ["eine Domäne ohne Punkt", "a@example"],
+    ["ein Leerzeichen", "a example@example.org"],
+    ["zwei @", "a@@example.org"],
+    ["ein Komma vor dem @", "a,b@example.org"],
+    ["ein Semikolon vor dem @", "a;b@example.org"],
+    ["Anführungszeichen um den Namen", '"a"@example.org'],
+    ["ein Anführungszeichen", 'a"b@example.org'],
+    ["eine öffnende Spitzklammer", "a<b@example.org"],
+    ["eine schließende Spitzklammer", "a>b@example.org"],
+    ["ein Vollbreite-@", "a\uff20example.org"],
+    ["einen Zeilentrenner U+2028", "a\u2028b@example.org"],
+    ["ein geschütztes Leerzeichen U+00A0", "a\u00a0b@example.org"],
+    ["ein ideografisches Leerzeichen U+3000", "a\u3000b@example.org"],
+    ["ein Zeichen U+FEFF", "a\ufeffb@example.org"],
+    ["ein Komma nach der Domäne", "a@example.org,b"],
+    ["ein Semikolon nach der Domäne", "a@example.org;b"],
   ])(
     "Dialog und Server urteilen über %s gleich, sonst meldete der Dialog anderes als der Server",
-    (value) => {
+    (_, value) => {
       const template = parse(valid()) as EmailTemplate;
       expect(invalidFields(template, { sender: value }).length === 0).toBe(isAddress(value));
     },
@@ -168,7 +177,7 @@ describe("Regeln für E-Mail-Vorlagen", () => {
     ["subject", 500],
     ["text", 5000],
   ])(
-    "%s gilt bis %i Zeichen, sonst lüde eine Vorlage, deren Ziel der Server abweist",
+    "eine Vorlage lädt mit %s bis %i Zeichen und nicht darüber, sonst lüde eine, aus der sich kein Ziel anlegen lässt",
     (key, max) => {
       expect(() => parse(withEmail({ [key]: "x".repeat(max) }))).not.toThrow();
       expect(() => parse(withEmail({ [key]: "x".repeat(max + 1) }))).toThrow(`email.${key}`);
@@ -266,7 +275,7 @@ describe("E-Mail-Vorlagen über die REST-API", () => {
     ["Spitzklammern", "<a@example.org>"],
     ["Vollbreite", "a\uff20example.org"],
   ])(
-    "Empfänger mit %s wird abgewiesen, sonst ginge die Mail an andere als die eine Adresse",
+    "Empfänger und Absender mit %s werden abgewiesen, sonst stünde dort mehr oder anderes als eine reine Adresse",
     async (_, address) => {
       expect((await target({ to: address })).status).toBe(400);
       expect((await target({ from: address })).status).toBe(400);
@@ -278,4 +287,55 @@ describe("E-Mail-Vorlagen über die REST-API", () => {
     expect(created.status).toBe(201);
     expect(created.json).toMatchObject({ to: "a@example.org", from: "b@example.org" });
   });
+});
+
+describe("Grenzen von Betreff und Text über die REST-API", () => {
+  const template = parse({
+    ...valid(),
+    email: {
+      to: "beleg@example.org",
+      from: "{{sender}}",
+      subject: "s".repeat(500),
+      text: "t".repeat(5000),
+    },
+  }) as EmailTemplate;
+  let app: Awaited<ReturnType<typeof createApp>>;
+  let cleanup: () => Promise<void>;
+  beforeAll(async () => {
+    const t = await testDir("email-templates-max");
+    cleanup = t.cleanup;
+    app = await createApp({
+      dataDir: t.dir,
+      recipesDir: "recipes",
+      targets: { templates: [template], errors: [] },
+      deliveryIntervalMs: 0,
+    });
+  });
+  afterAll(async () => {
+    await app.close();
+    await cleanup();
+  });
+  const post = async (over: Record<string, string>) => {
+    const body = emailFromTemplate(template, { sender: "buchhaltung@example.org" }, defaults);
+    const response = await app.app.request("http://localhost/api/v1/webhooks", {
+      method: "POST",
+      headers: { host: "localhost", "content-type": "application/json" },
+      body: JSON.stringify({ ...body, ...over }),
+    });
+    return response.status;
+  };
+
+  it("das Ziel einer Vorlage mit 500 Zeichen Betreff und 5000 Zeichen Text nimmt die API an, sonst scheiterte jedes Anbinden", async () => {
+    expect(await post({})).toBe(201);
+  });
+
+  it.each([
+    ["subject", 501],
+    ["text", 5001],
+  ])(
+    "%s mit %i Zeichen weist die API ab, sonst gälte für die Vorlage eine andere Grenze als für das Ziel",
+    async (key, length) => {
+      expect(await post({ [key]: "x".repeat(length) })).toBe(400);
+    },
+  );
 });
