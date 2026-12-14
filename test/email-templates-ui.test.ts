@@ -4,7 +4,7 @@
  * echter Server, Chromium von Playwright. Adressen erfunden.
  */
 import { join } from "node:path";
-import { type Browser, chromium } from "playwright";
+import { type Browser, chromium, type Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../src/server/app.ts";
 import { loadTargetTemplates, parseTargetTemplate } from "../src/server/targets.ts";
@@ -20,6 +20,18 @@ const withoutFrom = {
   email: { to: "{{kanzlei}}@example.org" },
 };
 
+/** E-Mail-Vorlage mit zwei Feldern: erst Text (im Empfänger), dann E-Mail (Absender) */
+const twoFields = {
+  name: "Zwei Felder",
+  kind: "email",
+  description: { de: "Schickt jede Rechnung.", en: "Sends every invoice." },
+  fields: [
+    { name: "kanzlei", type: "text", label: { de: "Kanzlei", en: "Firm" } },
+    { name: "postfach", type: "email", label: { de: "Postfach", en: "Mailbox" } },
+  ],
+  email: { to: "{{kanzlei}}@example.org", from: "{{postfach}}" },
+};
+
 describe("Dialog einer Vorlage", () => {
   let app: Awaited<ReturnType<typeof createApp>>;
   let server: ReturnType<typeof Bun.serve>;
@@ -32,11 +44,13 @@ describe("Dialog einer Vorlage", () => {
     const uiDir = `${t.dir}/dist`;
     await buildUi(uiDir);
     const repo = await loadTargetTemplates(join(import.meta.dirname, "../targets"));
-    const extra = parseTargetTemplate("kanzlei", JSON.stringify(withoutFrom), null);
+    const extra = Object.entries({ kanzlei: withoutFrom, zwei: twoFields }).map(([id, t]) =>
+      parseTargetTemplate(id, JSON.stringify(t), null),
+    );
     app = await createApp({
       dataDir: t.dir,
       recipesDir: "recipes",
-      targets: { templates: [...repo.templates, extra], errors: [] },
+      targets: { templates: [...repo.templates, ...extra], errors: [] },
       uiDir,
       deliveryIntervalMs: 0,
     });
@@ -119,7 +133,13 @@ describe("Dialog einer Vorlage", () => {
     await dialog.getByText("Rechnungen und Token gehen an diese Adresse:").waitFor();
     await dialog.getByLabel("Adresse von Haben").fill("https://haben.example/");
     await dialog.getByText("https://haben.example/api/v1/belege", { exact: true }).waitFor();
-    // Als Live-Region läse ein Vorleseprogramm die Adresse bei jedem Tastendruck vor
+    await context.close();
+  });
+
+  it("die Vorschau einer Webhook-Vorlage ist keine Live-Region, sonst läse ein Vorleseprogramm bei jedem Tastendruck mit", async () => {
+    const { context, dialog } = await open();
+    await dialog.getByRole("button", { name: /^Haben/ }).click();
+    await dialog.getByText("Rechnungen und Token gehen an diese Adresse:").waitFor();
     expect(await dialog.locator("output, [aria-live], [role=status]").count()).toBe(0);
     await context.close();
   });
@@ -152,11 +172,17 @@ describe("Dialog einer Vorlage", () => {
     await context.close();
   });
 
-  it("das Feld lässt sich mit der eigenen Adresse ausfüllen, und die Vorschau spricht nicht bei jedem Tastendruck", async () => {
+  it("das Feld der E-Mail-Vorlage bietet die eigene Adresse an, sonst müsste man sie abtippen", async () => {
     const { context, dialog } = await open();
     await dialog.getByRole("button", { name: /^sevDesk/ }).click();
     const input = dialog.getByLabel("Bei sevDesk registrierte E-Mail-Adresse");
     expect(await input.getAttribute("autocomplete")).toBe("email");
+    await context.close();
+  });
+
+  it("die Vorschau einer E-Mail-Vorlage ist keine Live-Region, sonst läse ein Vorleseprogramm bei jedem Tastendruck mit", async () => {
+    const { context, dialog } = await open();
+    await dialog.getByRole("button", { name: /^sevDesk/ }).click();
     await dialog.getByText("autobox@sevdesk.email", { exact: true }).waitFor();
     expect(await dialog.locator("output, [aria-live], [role=status]").count()).toBe(0);
     await context.close();
@@ -177,6 +203,67 @@ describe("Dialog einer Vorlage", () => {
       subject: "Invoice {{invoice_id}} from {{recipe_name}}",
       text: "Invoice {{invoice_id}} from {{recipe_name}} ({{account}}) dated {{date}}, attached.",
     });
+    await context.close();
+  });
+
+  const openTemplate = async (name: RegExp) => {
+    const opened = await open();
+    await opened.dialog.getByRole("button", { name }).click();
+    return opened;
+  };
+  const focused = (page: Page) =>
+    page.evaluate(() => (document.activeElement as HTMLInputElement | null)?.name ?? null);
+
+  it("der Fokus springt aufs erste ungültige Feld, sonst läse ein Vorleseprogramm die Meldung nicht vor", async () => {
+    const { context, page, dialog } = await openTemplate(/^Zwei Felder/);
+    await dialog.getByLabel("Kanzlei").fill("kanzlei");
+    await dialog.getByLabel("Postfach").fill("keine-adresse");
+    await dialog.getByLabel("Kanzlei").focus();
+    await dialog.getByRole("button", { name: "Anbinden" }).click();
+    await uiPoll(() => focused(page)).toBe("postfach");
+    // Beide ungültig: das erste
+    await dialog.getByLabel("Kanzlei").fill("");
+    await dialog.getByRole("button", { name: "Anbinden" }).click();
+    await uiPoll(() => focused(page)).toBe("kanzlei");
+    await context.close();
+  });
+
+  it("ein leeres Textfeld einer E-Mail-Vorlage bekommt die Meldung fürs Ausfüllen, sonst verlangte die App dort eine E-Mail-Adresse", async () => {
+    const { context, dialog } = await openTemplate(/^Zwei Felder/);
+    await dialog.getByLabel("Postfach").fill("buchhaltung@example.org");
+    await dialog.getByRole("button", { name: "Anbinden" }).click();
+    await uiPoll(() => dialog.getByLabel("Kanzlei").getAttribute("aria-invalid")).toBe("true");
+    await dialog.getByText("Bitte ausfüllen, ohne spitze Klammern.").waitFor();
+    expect(await dialog.getByText("Bitte eine gültige E-Mail-Adresse").count()).toBe(0);
+    await context.close();
+  });
+
+  it("bei einer Webhook-Vorlage prüft weiter der Browser die Adresse, sonst käme statt seines Hinweises die Sammelmeldung", async () => {
+    const { context, dialog } = await openTemplate(/^Haben/);
+    const address = dialog.getByLabel("Adresse von Haben");
+    await address.fill("keine-adresse");
+    await dialog.getByLabel("API-Token").fill("geheim");
+    await dialog.getByRole("button", { name: "Anbinden" }).click();
+    await uiPoll(() => address.evaluate((el) => el.matches(":focus"))).toBe(true);
+    expect(await dialog.getByText("Bitte alle Felder ausfüllen").count()).toBe(0);
+    await context.close();
+  });
+
+  it("eine Webhook-Vorlage meldet spitze Klammern gesammelt und nicht am Feld, sonst änderte sich ihr Dialog", async () => {
+    const { context, dialog } = await openTemplate(/^Haben/);
+    const address = dialog.getByLabel("Adresse von Haben");
+    await address.fill("https://haben.example/<pfad>");
+    await dialog.getByLabel("API-Token").fill("geheim");
+    await dialog.getByRole("button", { name: "Anbinden" }).click();
+    await dialog.getByText("Bitte alle Felder ausfüllen").waitFor();
+    expect(await address.getAttribute("aria-invalid")).toBeNull();
+    await context.close();
+  });
+
+  it("Felder einer Webhook-Vorlage füllt der Browser nicht selbst aus, sonst stünde dort eine gespeicherte Adresse", async () => {
+    const { context, dialog } = await openTemplate(/^Haben/);
+    expect(await dialog.getByLabel("Adresse von Haben").getAttribute("autocomplete")).toBe("off");
+    expect(await dialog.getByLabel("API-Token").getAttribute("autocomplete")).toBe("off");
     await context.close();
   });
 });
