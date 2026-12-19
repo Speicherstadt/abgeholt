@@ -367,7 +367,7 @@ const AMOUNT =
 function parseDecimalCents(text: string, negative: boolean): number {
   const digits = text.replace(/^-/, "");
   const lastSep = Math.max(digits.lastIndexOf(","), digits.lastIndexOf("."));
-  const decimal = lastSep >= 0 && digits.length - lastSep - 1 === 2 ? lastSep : -1;
+  const decimal = lastSep >= 0 && digits.length - lastSep - 1 <= 2 ? lastSep : -1;
   const whole = (decimal >= 0 ? digits.slice(0, decimal) : digits).replace(/[.,\s]/g, "");
   const fraction = decimal >= 0 ? digits.slice(decimal + 1) : "00";
   const cents = Number(whole || "0") * 100 + Number(fraction.padEnd(2, "0").slice(0, 2));
@@ -588,7 +588,7 @@ async function collectInvoices(
 export default defineBrowserRecipe({
   id: "amazon-seller-central-de",
   name: "Amazon Seller Central",
-  version: "1.1.2",
+  version: "1.0.0",
   loginUrl: INVOICES,
   hosts: ["sellercentral.amazon.de"],
 

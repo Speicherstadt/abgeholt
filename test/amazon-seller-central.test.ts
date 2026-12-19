@@ -288,6 +288,10 @@ describe("Amazon Seller Central: Hilfsfunktionen", () => {
       total: 9950,
       currency: "SEK",
     });
+    expect(parsePdfTotal(["Total EUR 1.5"], false)).toEqual({
+      total: 150,
+      currency: "EUR",
+    });
     expect(parsePdfTotal(["ohne Gesamtsumme"], false)).toBeNull();
   });
 });
@@ -382,6 +386,62 @@ describe("Rezept amazon-seller-central-de im Browser", () => {
     try {
       const { ctx } = ctxFor(page, context);
       expect(await recipe.listInvoices(ctx, { since: "2020-01-01" })).toEqual([]);
+    } finally {
+      await context.close();
+    }
+  });
+
+  it("meldet eine fehlende Rechnungsliste als Fehler", async () => {
+    const { context, page } = await openFake(
+      "<!doctype html><h1>Steuerdokumente</h1><p>Anderer Inhalt.</p>",
+    );
+    try {
+      const { ctx } = ctxFor(page, context);
+      await expect(recipe.listInvoices(ctx, { since: "2020-01-01" })).rejects.toThrow(
+        /Rechnungsliste nicht gefunden/,
+      );
+    } finally {
+      await context.close();
+    }
+  });
+
+  it("meldet eine Rechnung ohne Nummer als Fehler", async () => {
+    const broken = table(
+      row({
+        kind: "Merchant VAT Invoice",
+        marketplace: "Amazon.de",
+        fileType: "PDF",
+        invoice: "",
+        endDate: "Mon Nov 30 23:00:00 UTC 2026",
+      }),
+    );
+    const { context, page } = await openFake(broken);
+    try {
+      const { ctx } = ctxFor(page, context);
+      await expect(recipe.listInvoices(ctx, { since: "2020-01-01" })).rejects.toThrow(
+        /Rechnung ohne Nummer/,
+      );
+    } finally {
+      await context.close();
+    }
+  });
+
+  it("meldet ein unlesbares Rechnungsdatum als Fehler", async () => {
+    const broken = table(
+      row({
+        kind: "Merchant VAT Invoice",
+        marketplace: "Amazon.de",
+        fileType: "PDF",
+        invoice: "DE-TEST-1003",
+        endDate: "irgendwann",
+      }),
+    );
+    const { context, page } = await openFake(broken);
+    try {
+      const { ctx } = ctxFor(page, context);
+      await expect(recipe.listInvoices(ctx, { since: "2020-01-01" })).rejects.toThrow(
+        /Datum nicht lesbar/,
+      );
     } finally {
       await context.close();
     }
