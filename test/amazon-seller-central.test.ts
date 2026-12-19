@@ -1,6 +1,6 @@
 /**
  * Rezept amazon-seller-central-de im echten Chromium gegen erfundene Seiten von Seller Central:
- * PDF-Zeilen, Beträge, Pagination, Login-Fälle und Download-Nutzlast. Alle Werte sind erfunden.
+ * PDF-Zeilen, Pagination, Login-Fälle und Download-Nutzlast. Alle Werte sind erfunden.
  */
 import { type Browser, chromium } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -9,7 +9,6 @@ import { LoginRequiredError, RecipeStepError } from "../src/recipe/contract.ts";
 import {
   answer,
   ctxFor,
-  fakePdf,
   openFake,
   openLoginRedirect,
   pagedTable,
@@ -70,30 +69,24 @@ const pdfRow = (invoice: string, endDate = "Mon Nov 30 23:00:00 UTC 2026") =>
   });
 
 describe("Rezept amazon-seller-central-de im Browser", () => {
-  it("liest nur PDF-Zeilen, filtert nach dem Stichtag und zeigt Beträge aus dem PDF", async () => {
+  it("liest nur PDF-Zeilen und filtert nach dem Stichtag", async () => {
     const { context, page } = await openFake(browser, invoicesHtml);
     try {
-      const pdfs = new Map([
-        ["DE-TEST-1001", await fakePdf("Gesamtsumme EUR 52.40 EUR 9.96 EUR 62.36")],
-        ["DE-CN-TEST-1002", await fakePdf("Total -GBP 0.33 -GBP 0.06 -GBP 0.39")],
-      ]);
-      const { ctx } = ctxFor(page, context, () => {}, undefined, pdfs);
+      const { ctx } = ctxFor(page, context);
       const list = await recipe.listInvoices(ctx, { since: "2022-01-01" });
       expect(list.map((invoice) => invoice.id)).toEqual(["DE-TEST-1001", "DE-CN-TEST-1002"]);
       expect(list[0]).toMatchObject({
         id: "DE-TEST-1001",
         date: "2026-11-30",
         title: "Amazon Merchant VAT Invoice (Amazon.de)",
-        total: 6236,
       });
-      expect(list[0]!.currency).toBeUndefined();
+      expect(list[0]!.total).toBeUndefined();
       expect(list[1]).toMatchObject({
         id: "DE-CN-TEST-1002",
         date: "2025-09-30",
         title: "Amazon Merchant VAT Credit Note (Amazon.fr)",
-        total: -39,
-        currency: "GBP",
       });
+      expect(list[1]!.total).toBeUndefined();
     } finally {
       await context.close();
     }
@@ -107,8 +100,8 @@ describe("Rezept amazon-seller-central-de im Browser", () => {
       const file = await recipe.download(ctx, invoice!);
       expect(file.filename).toBe("amazon-seller-central-DE-TEST-1001.pdf");
       expect(new TextDecoder().decode(file.bytes)).toContain("%PDF-1.4");
-      expect(posts).toHaveLength(3);
-      expect(posts.at(-1)).toEqual({
+      expect(posts).toHaveLength(1);
+      expect(posts[0]).toEqual({
         fileType: "PDF",
         vatInvoiceNumber: "DE-TEST-1001",
         endDate: "Mon%20Nov%2030%2023%3A00%3A00%20UTC%202026",
@@ -124,21 +117,11 @@ describe("Rezept amazon-seller-central-de im Browser", () => {
   it("meldet eine abgelaufene Sitzung beim Anfordern als LoginRequiredError", async () => {
     const { context, page } = await openFake(browser, invoicesHtml);
     try {
-      let calls = 0;
       const { ctx } = ctxFor(
         page,
         context,
         () => {},
-        () => {
-          calls += 1;
-          return calls <= 2
-            ? answer(
-                200,
-                "application/json",
-                JSON.stringify({ url: "/documents/download/test/x.pdf" }),
-              )
-            : answer(200, "text/html", "<h1>Anmelden</h1>");
-        },
+        () => answer(200, "text/html", "<h1>Anmelden</h1>"),
       );
       const [invoice] = await recipe.listInvoices(ctx, { since: "2022-01-01" });
       const error = await recipe.download(ctx, invoice!).then(
@@ -155,19 +138,12 @@ describe("Rezept amazon-seller-central-de im Browser", () => {
   it("meldet eine 401-Antwort beim PDF-Download als LoginRequiredError", async () => {
     const { context, page } = await openFake(browser, invoicesHtml);
     try {
-      let calls = 0;
       const { ctx } = ctxFor(
         page,
         context,
         () => {},
         undefined,
-        new Map(),
-        () => {
-          calls += 1;
-          return calls <= 2
-            ? answer(200, "application/pdf", "%PDF-1.4\n%%EOF\n")
-            : answer(401, "text/html", "Anmelden");
-        },
+        () => answer(401, "text/html", "Anmelden"),
       );
       const [invoice] = await recipe.listInvoices(ctx, { since: "2022-01-01" });
       const error = await recipe.download(ctx, invoice!).then(
@@ -176,26 +152,6 @@ describe("Rezept amazon-seller-central-de im Browser", () => {
       );
       expect(error).toBeInstanceOf(RecipeStepError);
       expect((error as RecipeStepError).cause).toBeInstanceOf(LoginRequiredError);
-    } finally {
-      await context.close();
-    }
-  });
-
-  it("lässt den Betrag leer, wenn ein PDF mit HTTP 500 und HTML-Fehlerseite nicht abrufbar ist", async () => {
-    const { context, page } = await openFake(browser, invoicesHtml);
-    try {
-      const { ctx } = ctxFor(
-        page,
-        context,
-        () => {},
-        undefined,
-        new Map(),
-        () => answer(500, "text/html", "<h1>Fehler</h1>"),
-      );
-      const list = await recipe.listInvoices(ctx, { since: "2022-01-01" });
-      expect(list.map((invoice) => invoice.id)).toEqual(["DE-TEST-1001", "DE-CN-TEST-1002"]);
-      expect(list[0]!.total).toBeUndefined();
-      expect(list[1]!.total).toBeUndefined();
     } finally {
       await context.close();
     }

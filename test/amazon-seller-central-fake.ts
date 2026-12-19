@@ -116,91 +116,6 @@ export function answer(status: number, contentType: string, body: string | Uint8
 
 export type FakeResponse = ReturnType<typeof answer>;
 
-async function deflate(bytes: Uint8Array): Promise<Uint8Array> {
-  const stream = new CompressionStream("deflate");
-  const writer = stream.writable.getWriter();
-  const input = Uint8Array.from(bytes);
-  const writing = (async () => {
-    await writer.write(input);
-    await writer.close();
-  })();
-  const buffer = await new Response(stream.readable).arrayBuffer();
-  await writing;
-  return new Uint8Array(buffer);
-}
-
-function concatBytes(parts: (string | Uint8Array)[]): Uint8Array {
-  const arrays = parts.map((part) =>
-    typeof part === "string" ? new TextEncoder().encode(part) : part,
-  );
-  const out = new Uint8Array(arrays.reduce((sum, array) => sum + array.length, 0));
-  let offset = 0;
-  for (const array of arrays) {
-    out.set(array, offset);
-    offset += array.length;
-  }
-  return out;
-}
-
-/** Ein kleines erfundenes PDF mit einer Totalszeile, als FlateDecode-Stream wie die echten Rechnungen. */
-export async function fakePdf(line: string): Promise<Uint8Array> {
-  const content = `BT\n/F1 10 Tf\n1 0 0 1 40 400 Tm\n(${line})Tj\nET\n`;
-  const compressed = await deflate(new TextEncoder().encode(content));
-  return concatBytes([
-    "%PDF-1.4\n",
-    "1 0 obj <</Type/Page/Contents 4 0 R/Resources<</Font<</F1 2 0 R>>>>>> endobj\n",
-    "2 0 obj <</Type/Font/Subtype/Type1/BaseFont/Helvetica>> endobj\n",
-    `4 0 obj <</Filter/FlateDecode/Length ${compressed.length}>> stream\n`,
-    compressed,
-    "\nendstream endobj\n%%EOF\n",
-  ]);
-}
-
-/** Ein erfundenes PDF mit Type0-Font, ToUnicode-CMap und einer als Hex-String kodierten Totalszeile. */
-export async function fakeCmapPdf(text: string): Promise<Uint8Array> {
-  const chars = [...new Set(text)];
-  const pairs = chars
-    .map((char) => {
-      const hex = char.charCodeAt(0).toString(16).padStart(4, "0");
-      return `<${hex}><${hex}>`;
-    })
-    .join("\n");
-  const cmap = `/CIDInit /ProcSet findresource begin
-12 dict begin
-begincmap
-/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def
-/CMapName /Adobe-Identity-UCS def
-/CMapType 2 def
-1 begincodespacerange
-<0000><FFFF>
-endcodespacerange
-${chars.length} beginbfchar
-${pairs}
-endbfchar
-endcmap
-CMapName currentdict /CMap defineresource pop
-end
-end
-`;
-  const encoded = [...text]
-    .map((char) => char.charCodeAt(0).toString(16).padStart(4, "0"))
-    .join("");
-  const content = `BT\n/F1 10 Tf\n1 0 0 1 40 400 Tm\n<${encoded}>Tj\nET\n`;
-  const compressed = await deflate(new TextEncoder().encode(content));
-  const cmapBytes = new TextEncoder().encode(cmap);
-  return concatBytes([
-    "%PDF-1.4\n",
-    "1 0 obj <</Type/Page/Contents 5 0 R/Resources<</Font<</F1 2 0 R>>>>>> endobj\n",
-    "2 0 obj <</Type/Font/Subtype/Type0/BaseFont/Test/ToUnicode 3 0 R>> endobj\n",
-    `3 0 obj <</Length ${cmapBytes.length}>> stream\n`,
-    cmapBytes,
-    "\nendstream endobj\n",
-    `5 0 obj <</Filter/FlateDecode/Length ${compressed.length}>> stream\n`,
-    compressed,
-    "\nendstream endobj\n%%EOF\n",
-  ]);
-}
-
 /**
  * `context.request` geht an page.route vorbei; der Abruf mit Sitzung ist deshalb nachgebaut. Seite und
  * Navigation laufen im echten Chromium mit erfundenen Seiten.
@@ -210,7 +125,6 @@ export function ctxFor(
   browserCtx: BrowserContext,
   log: (line: string) => void = () => {},
   post?: (payload: Record<string, string>) => FakeResponse,
-  pdfs: Map<string, Uint8Array> = new Map(),
   get?: (url: string) => FakeResponse,
 ) {
   const posts: Record<string, string>[] = [];
@@ -228,15 +142,12 @@ export function ctxFor(
             }),
           );
     },
-    get: async (url: string) => {
-      if (get) return get(url);
-      const match = url.match(/\/documents\/download\/test\/([^/]+)\.pdf$/);
-      const invoice = match ? decodeURIComponent(match[1]!) : "";
-      const pdf = pdfs.get(invoice);
-      return url.includes("/documents/download/")
-        ? answer(200, "application/pdf", pdf ?? "%PDF-1.4\n%%EOF\n")
-        : answer(404, "text/plain", "not found");
-    },
+    get: async (url: string) =>
+      get
+        ? get(url)
+        : url.includes("/documents/download/")
+          ? answer(200, "application/pdf", "%PDF-1.4\n%%EOF\n")
+          : answer(404, "text/plain", "not found"),
   };
   const fakeContext = { request } as unknown as BrowserContext;
   const base = baseContext(recipe, { secrets: {}, log });
