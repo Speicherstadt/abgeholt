@@ -12,7 +12,8 @@ wenn sie nicht Euro ist.
   Login-Fenster den Marktplatz wählen.
 - **Umfang:** alle Rechnungen aus der Liste des Kontos, auch für andere Marktplätze (die Rechnungsart und der
   Marktplatz stehen im Titel). Amazon zeigt zunächst die 1.000 neuesten Rechnungen; „Load More“ am Seitenende
-  lädt ältere nach, das Rezept klickt weiter, solange der Knopf da ist (höchstens 50 Seiten).
+  lädt ältere nach, das Rezept klickt weiter, solange der Knopf da ist (höchstens 50-mal; ist er danach noch
+  da, bricht der Abruf mit einem Fehler ab).
 - **Betrag nicht lesbar:** fehlt der Betrag in einer Rechnung oder ist ihr PDF gerade nicht abrufbar, bleibt
   der Betrag dieser Rechnung leer. Die Rechnung selbst wird trotzdem gelistet.
 - **Nicht dabei:** die getrennte Seite „Gutschriften der Verkäufergebühr“ sowie Umsatzsteuerberichte und

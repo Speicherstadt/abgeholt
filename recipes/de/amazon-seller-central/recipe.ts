@@ -480,7 +480,7 @@ async function loadAllPages(page: Page, step: Step): Promise<void> {
       );
     });
   }
-  throw new Error("Zu viele Seiten Rechnungen");
+  if (await button.isVisible().catch(() => false)) throw new Error("Zu viele Seiten Rechnungen");
 }
 
 function readTable(page: Page): Promise<SellerFeeRow[]> {
@@ -549,10 +549,13 @@ async function amountForRow(
 ): Promise<InvoiceAmount | null> {
   const url = await invoiceDownloadUrl(context, invoiceData(row));
   const file = await fetchFile(url);
-  if (file.status === 401 || file.status === 403 || /text\/html/i.test(file.contentType)) {
+  if (file.status === 401 || file.status === 403) {
     throw new LoginRequiredError("Sitzung abgelaufen");
   }
   if (file.status !== 200) return null;
+  if (/text\/html/i.test(file.contentType)) {
+    throw new LoginRequiredError("Sitzung abgelaufen");
+  }
   return extractPdfTotal(file.bytes, /credit note|gutschrift/i.test(row.kind));
 }
 
