@@ -77,12 +77,12 @@ function pad2(value: number): string {
   return String(value).padStart(2, "0");
 }
 
-/** „Mon Nov 30 23:00:00 UTC 2026“ → „2026-11-30“ */
+/** „Mon Nov 30 23:00:00 UTC 2026“ → „2026-11-30“; die Zeitzone ist in den beobachteten Zeilen UTC. */
 export function parsePortalDate(text: string): string {
   const iso = text.match(/^(\d{4})-(\d{2})-(\d{2})$/);
   if (iso) return text;
   const m = text.match(
-    /^[A-Za-z]{3}\s+([A-Za-z]{3})\s+(\d{1,2})\s+\d{2}:\d{2}:\d{2}\s+UTC\s+(\d{4})$/,
+    /^[A-Za-z]{3}\s+([A-Za-z]{3})\s+(\d{1,2})\s+\d{2}:\d{2}:\d{2}(?:\s+[A-Za-z]{2,5})?\s+(\d{4})$/,
   );
   const month = m ? MONTHS[m[1]!.toLowerCase()] : undefined;
   if (!m || !month) throw new Error(`Datum nicht lesbar: ${text}`);
@@ -466,10 +466,23 @@ function checkInvoicePage(page: Page): void {
   throw new Error(`Unerwartete Seite ${path}`);
 }
 
-async function loadAllPages(page: Page, step: Step): Promise<void> {
+async function hasRowsBeforeSince(page: Page, since: string): Promise<boolean> {
+  const endDates = await page.locator("table tbody tr").evaluateAll((rows) =>
+    rows.flatMap((row) => {
+      const button = row.querySelector('button[data-filetype="PDF"]') as HTMLButtonElement | null;
+      const endDate = button?.dataset.enddate;
+      return endDate ? [endDate] : [];
+    }),
+  );
+  return endDates.some((text) => parsePortalDate(text) < since);
+}
+
+async function loadAllPages(page: Page, step: Step, since: string): Promise<void> {
   const button = page.locator("#load_more_invoices_button");
   for (const _ of Array.from({ length: MAX_LOAD_MORE_PAGES })) {
     if (!(await button.isVisible().catch(() => false))) return;
+    // Die Liste kommt neueste zuerst: liegt eine Zeile vor since, liegen ältere Seiten ganz davor.
+    if (await hasRowsBeforeSince(page, since)) return;
     const before = await page.locator("table tbody tr").count();
     await step("Weitere Rechnungen laden", async () => {
       await button.click();
@@ -621,7 +634,7 @@ export default defineBrowserRecipe({
         if ((await page.getByText(/keine .*rechnungen/i).count()) > 0) return [];
         throw new Error("Rechnungsliste nicht gefunden");
       }
-      await loadAllPages(page, step);
+      await loadAllPages(page, step, since);
       const all = await readTable(page);
       return all.filter((row) => parsePortalDate(row.endDate) >= since);
     });

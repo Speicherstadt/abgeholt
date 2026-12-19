@@ -20,6 +20,7 @@ describe("Amazon Seller Central: Hilfsfunktionen", () => {
 
   it("liest das Enddatum der Portalspalte als ISO-Datum", () => {
     expect(parsePortalDate("Mon Nov 30 23:00:00 UTC 2026")).toBe("2026-11-30");
+    expect(parsePortalDate("Mon Nov 30 23:00:00 2026")).toBe("2026-11-30");
     expect(parsePortalDate("Tue Sep 30 22:00:00 UTC 2025")).toBe("2025-09-30");
     expect(parsePortalDate("2026-01-05")).toBe("2026-01-05");
     expect(() => parsePortalDate("irgendwann")).toThrow(/Datum nicht lesbar/);

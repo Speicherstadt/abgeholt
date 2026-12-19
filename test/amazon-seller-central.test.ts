@@ -60,13 +60,13 @@ const invoicesHtml = table(
   ].join(""),
 );
 
-const pdfRow = (invoice: string) =>
+const pdfRow = (invoice: string, endDate = "Mon Nov 30 23:00:00 UTC 2026") =>
   row({
     kind: "Merchant VAT Invoice",
     marketplace: "Amazon.de",
     fileType: "PDF",
     invoice,
-    endDate: "Mon Nov 30 23:00:00 UTC 2026",
+    endDate,
   });
 
 describe("Rezept amazon-seller-central-de im Browser", () => {
@@ -258,6 +258,21 @@ describe("Rezept amazon-seller-central-de im Browser", () => {
       expect(list).toHaveLength(51);
       expect(list[0]!.id).toBe("REVIEW-1");
       expect(list.at(-1)!.id).toBe("REVIEW-51");
+    } finally {
+      await context.close();
+    }
+  });
+
+  it("lädt keine weitere Seite, wenn die älteste geladene Zeile vor dem Stichtag liegt", async () => {
+    const html = pagedTable(pdfRow("REVIEW-1"), [
+      pdfRow("REVIEW-2", "Thu Dec 31 23:00:00 UTC 2020"),
+      pdfRow("REVIEW-3"),
+    ]);
+    const { context, page } = await openFake(browser, html);
+    try {
+      const { ctx } = ctxFor(page, context);
+      const list = await recipe.listInvoices(ctx, { since: "2025-01-01" });
+      expect(list.map((invoice) => invoice.id)).toEqual(["REVIEW-1"]);
     } finally {
       await context.close();
     }

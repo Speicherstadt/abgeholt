@@ -5,6 +5,12 @@ import type { Browser, BrowserContext, Page } from "playwright";
 import recipe from "../recipes/de/amazon-seller-central/recipe.ts";
 import { baseContext, browserContext } from "../src/recipe/execute.ts";
 
+/**
+ * Nachgebaut nach dem DOM der Seite /tax/seller-fee-invoices (Steuerdokumente › Rechnungen über
+ * Verkaufsgebühren): 15 Kopfzellen, je PDF-Zeile 17 Zellen (drei versteckte, zehn beschriftete,
+ * drei versteckte, eine Aktion). Der Knopf trägt die data-Attribute der Portalschaltfläche und
+ * value=documentVersionId. Die beobachteten Enddaten haben die Form „Mon Nov 30 23:00:00 UTC 2026“.
+ */
 export function row(options: {
   kind: string;
   marketplace: string;
