@@ -215,7 +215,7 @@ async function invoiceDownloadUrl(
 
 export default defineBrowserRecipe({
   id: "amazon-seller-central-de",
-  name: "Amazon Seller Central",
+  name: "Amazon Seller Central – Verkaufsgebühren",
   version: "1.0.0",
   loginUrl: INVOICES,
   hosts: ["sellercentral.amazon.de"],

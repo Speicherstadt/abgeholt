@@ -9,7 +9,7 @@ import recipe, {
   type SellerFeeInvoiceData,
 } from "../recipes/de/amazon-seller-central/recipe.ts";
 
-describe("Amazon Seller Central: Hilfsfunktionen", () => {
+describe("Amazon Seller Central – Verkaufsgebühren: Hilfsfunktionen", () => {
   it("ist ein Browser-Rezept mit Version 1.0.0", () => {
     expect(recipe.kind).toBe("browser");
     expect(recipe.version).toBe("1.0.0");

@@ -1,4 +1,4 @@
-# Amazon Seller Central
+# Amazon Seller Central – Verkaufsgebühren
 
 Holt die Rechnungen über Verkaufsgebühren aus **Finanzen › Steuerdokumente › Rechnungen über Verkaufsgebühren**
 als PDF, samt der dort gelisteten Gutschriften (z. B. Merchant VAT Credit Note, Fulfillment by Amazon Tax
