@@ -171,7 +171,8 @@ export const Forwarding = () => {
           title={m.deliveries_title()}
           id={DELIVERIES_ID}
           action={
-            <Button size="sm" variant="outline" onClick={reload}>
+            // Ohne Rahmen und um den Innenabstand der Liste eingerückt: So endet der Text über dem von „Jetzt senden“
+            <Button size="sm" variant="ghost" class="me-4" onClick={reload}>
               <Icon icon={RefreshCw} />
               {m.refresh()}
             </Button>
