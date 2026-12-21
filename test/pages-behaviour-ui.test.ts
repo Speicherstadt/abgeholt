@@ -152,6 +152,35 @@ describe("Verhalten der Seiten Konten, Rechnungen und Weitergabe", () => {
     await uiPoll(() => page.getByRole("alert").count()).toBe(1);
   });
 
+  it("Weitergabe: ist das Ziel anderswo gelöscht, steht der Fehler auf der Seite, sonst verschwindet der Dialog stumm", async () => {
+    await seed([]);
+    const page = await open("forwarding");
+    await page.getByRole("button", { name: "Konten für „Ziel 1“ ändern" }).click();
+    const all = page.getByRole("checkbox", { name: "Alle Konten, auch künftige" });
+    await all.waitFor();
+    app.service.deleteWebhook((await app.service.listWebhooks())[0]?.id ?? "");
+    await all.click();
+    await uiPoll(() => page.getByRole("dialog").count()).toBe(0);
+    await uiPoll(() => page.getByRole("alert").count()).toBe(1);
+  });
+
+  it("Konten: ein im Dialog gelesener Fehler steht nach dem Schließen nicht noch einmal auf der Seite", async () => {
+    await seed([]);
+    const page = await open("accounts");
+    await page.route("**/api/v1/webhooks/*/accounts/*", (route) =>
+      route.fulfill({ status: 500, contentType: "application/json", body: '{"error":"kaputt"}' }),
+    );
+    await page.getByRole("button", { name: /Ziele von Telekom.* ändern/ }).click();
+    await page.getByRole("checkbox", { name: "Ziel 1" }).click();
+    await page.getByRole("dialog").getByRole("alert").waitFor();
+    await uiPoll(() =>
+      page.locator('[role="dialog"] [aria-disabled="true"], dialog [aria-disabled="true"]').count(),
+    ).toBe(0);
+    await page.getByRole("button", { name: "Schließen" }).click();
+    await uiPoll(() => page.getByRole("dialog").count()).toBe(0);
+    expect(await page.getByRole("alert").count()).toBe(0);
+  });
+
   it("Schneller zweiter Klick: „Alle“ direkt nach einem abgewählten Konto rechnet mit dem gespeicherten Stand", async () => {
     await seed([]);
     await app.service.createAccount({ recipeId: "cloudflare", name: "B" });
@@ -164,7 +193,7 @@ describe("Verhalten der Seiten Konten, Rechnungen und Weitergabe", () => {
       await route.continue();
     });
     await page.getByRole("checkbox", { name: "B", exact: true }).click();
-    await page.getByText("Gespeichert.").waitFor();
+    await page.getByText("Gespeichert.", { exact: true }).waitFor();
     await all.click();
     await page.waitForTimeout(2500);
     // Ein Konto abgewählt (Strich), dann „Alle“: voll, nicht leer

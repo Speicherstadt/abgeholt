@@ -223,21 +223,30 @@ type Data = {
 /** Offen ist eine Kennung, damit der Dialog nach jedem Haken den neuen Stand zeigt */
 function createSelectionDialog(
   data: Data,
+  entries: () => { id: string }[],
   Content: (props: { id: string; selection: TargetSelection; onClose: () => void }) => JSX.Element,
 ) {
   const selection = createTargetSelection(data.onSaved);
   const [openId, setOpenId] = createSignal<string | null>(null);
+  const close = () => {
+    // Was im Dialog schon zu lesen war, muss nicht noch auf die Seite; ein laufendes Speichern meldet sich dort
+    if (!selection.locked()) selection.reset();
+    setOpenId(null);
+  };
   return {
     open: (id: string) => {
       selection.reset();
       setOpenId(id);
     },
-    /** Für die Seite: ein Fehler, der erst nach dem Schließen des Dialogs kam */
-    error: () => (openId() === null ? selection.error() : null),
+    /** Für die Seite: ein Fehler, den kein Dialog zeigt (schon geschlossen, oder sein Eintrag anderswo gelöscht) */
+    error: () => {
+      const error = selection.error();
+      return error !== null && entries().some((e) => e.id === openId()) ? null : error;
+    },
     Dialogs: () => (
       <>
         <Show when={openId()}>
-          {(id) => <Content id={id()} selection={selection} onClose={() => setOpenId(null)} />}
+          {(id) => <Content id={id()} selection={selection} onClose={close} />}
         </Show>
         <selection.Confirm />
       </>
@@ -247,7 +256,7 @@ function createSelectionDialog(
 
 /** Die Ziele eines Kontos zum Öffnen */
 export const createAccountTargets = (data: Data) =>
-  createSelectionDialog(data, (props) => (
+  createSelectionDialog(data, data.accounts, (props) => (
     <Show when={data.accounts().find((a) => a.id === props.id)}>
       {(account) => (
         <AccountTargetsDialog
@@ -262,7 +271,7 @@ export const createAccountTargets = (data: Data) =>
 
 /** Die Konten eines Ziels zum Öffnen */
 export const createTargetAccounts = (data: Data) =>
-  createSelectionDialog(data, (props) => (
+  createSelectionDialog(data, data.targets, (props) => (
     <Show when={data.targets().find((t) => t.id === props.id)}>
       {(target) => (
         <TargetAccountsDialog

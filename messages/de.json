@@ -199,7 +199,7 @@
   "show_more": "{count} weitere anzeigen",
   "download_number": "Rechnung {number} herunterladen",
   "forwarding_title": "Weitergabe",
-  "forwarding_intro": "Jede neue Rechnung geht von selbst an deine Ziele, etwa Buchhaltung, Archiv oder Steuerberatung.",
+  "forwarding_intro": "Jede neue Rechnung geht von selbst an die Ziele ihres Kontos, etwa Buchhaltung, Archiv oder Steuerberatung.",
   "other_target": "Anderes Ziel (Webhook)",
   "target_add": "Ziel hinzufügen",
   "other_target_text": "Schickt jede Rechnung der ausgewählten Konten als Datei an die Adresse einer anderen App; alle Felder selbst ausfüllen.",

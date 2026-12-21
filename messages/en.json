@@ -199,7 +199,7 @@
   "show_more": "Show {count} more",
   "download_number": "Download invoice {number}",
   "forwarding_title": "Forwarding",
-  "forwarding_intro": "Every new invoice goes to your destinations on its own, such as bookkeeping, an archive or your tax advisor.",
+  "forwarding_intro": "Every new invoice goes on its own to its account's destinations, such as bookkeeping, an archive or your tax advisor.",
   "other_target": "Other destination (webhook)",
   "target_add": "Add destination",
   "other_target_text": "Sends every invoice of the selected accounts as a file to the address of another app; you fill in all fields yourself.",
