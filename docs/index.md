@@ -53,8 +53,8 @@ account needs you, it notifies you on the desktop.
 [Signing in](anmelden.md)
 </div>
 <div class="showcase-shot" markdown>
-![Accounts in Abgeholt: Amazon, Cloudflare, GitHub, mobile contract and eBay with sign-in, last fetch, the next step and a tick per destination](assets/screenshots/konten-hell.png#only-light){ width="1280" height="800" loading="lazy" }
-![Accounts in Abgeholt: Amazon, Cloudflare, GitHub, mobile contract and eBay with sign-in, last fetch, the next step and a tick per destination](assets/screenshots/konten-dunkel.png#only-dark){ width="1280" height="800" loading="lazy" }
+![Accounts in Abgeholt: Amazon, Cloudflare, GitHub, mobile contract and eBay with sign-in, destinations, last fetch and the next step](assets/screenshots/konten-hell.png#only-light){ width="1280" height="800" loading="lazy" }
+![Accounts in Abgeholt: Amazon, Cloudflare, GitHub, mobile contract and eBay with sign-in, destinations, last fetch and the next step](assets/screenshots/konten-dunkel.png#only-dark){ width="1280" height="800" loading="lazy" }
 </div>
 </div>
 
@@ -108,8 +108,8 @@ fetch go to the destinations ([first fetch](weitergabe.md#erster-abruf)). If a d
 [Forwarding](weitergabe.md)
 </div>
 <div class="showcase-shot" markdown>
-![Forwarding in Abgeholt: destinations Belegt and Haben with the accounts each one gets and the deliveries with state and last response](assets/screenshots/weitergabe-hell.png#only-light){ width="1280" height="800" loading="lazy" }
-![Forwarding in Abgeholt: destinations Belegt and Haben with the accounts each one gets and the deliveries with state and last response](assets/screenshots/weitergabe-dunkel.png#only-dark){ width="1280" height="800" loading="lazy" }
+![Forwarding in Abgeholt: destinations Belegt and Haben with the accounts each one gets and the delivery that is still waiting](assets/screenshots/weitergabe-hell.png#only-light){ width="1280" height="800" loading="lazy" }
+![Forwarding in Abgeholt: destinations Belegt and Haben with the accounts each one gets and the delivery that is still waiting](assets/screenshots/weitergabe-dunkel.png#only-dark){ width="1280" height="800" loading="lazy" }
 </div>
 </div>
 
