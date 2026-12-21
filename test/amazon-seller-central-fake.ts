@@ -86,6 +86,10 @@ export async function openFake(browser: Browser, invoices: string) {
   return { context, page };
 }
 
+/**
+ * Landet auf der Anmeldeseite wie nach der Umleitung des Portals. Nicht als echte 302: Deren Ziel fängt
+ * `context.route` nicht ab, der Test ginge an das echte Amazon.
+ */
 export async function openLoginRedirect(browser: Browser) {
   const context = await browser.newContext();
   const page = await context.newPage();
@@ -93,11 +97,11 @@ export async function openLoginRedirect(browser: Browser) {
     const path = new URL(route.request().url()).pathname;
     if (path === "/tax/seller-fee-invoices") {
       return route.fulfill({
-        status: 302,
-        headers: { location: "/ap/signin?return_to=%2Ftax%2Fseller-fee-invoices" },
+        contentType: "text/html",
+        body: `<!doctype html><script>history.replaceState(null, "", "/ap/signin")</script><h1>Anmelden</h1>`,
       });
     }
-    return route.fulfill({ contentType: "text/html", body: "<h1>Anmelden</h1>" });
+    return route.fulfill({ status: 404, body: "not found" });
   });
   return { context, page };
 }

@@ -68,6 +68,10 @@ const pdfRow = (invoice: string, endDate = "Mon Nov 30 23:00:00 UTC 2026") =>
     endDate,
   });
 
+/** Wie nach einem Umbau des Portals: Das Rezept erkennt den Knopf der PDF-Zeile nicht mehr */
+const unreadableRow = (invoice: string) =>
+  pdfRow(invoice).replace("data-filetype", "data-file-type");
+
 describe("Rezept amazon-seller-central-de im Browser", () => {
   it("liest nur PDF-Zeilen und filtert nach dem Stichtag", async () => {
     const { context, page } = await openFake(browser, invoicesHtml);
@@ -257,6 +261,53 @@ describe("Rezept amazon-seller-central-de im Browser", () => {
       await expect(recipe.listInvoices(ctx, { since: "2020-01-01" })).rejects.toThrow(
         /Rechnungsliste nicht gefunden/,
       );
+    } finally {
+      await context.close();
+    }
+  });
+
+  it.each([
+    ["ohne Hinweis", ""],
+    ["neben einem anderen „keine …rechnungen“", "<p>Hier finden Sie keine Werberechnungen.</p>"],
+    ["neben einem versteckten Hinweis", '<p style="display:none">Sie haben keine Rechnungen.</p>'],
+  ])("meldet eine Tabelle ohne erkennbare PDF-Zeile als Fehler, %s", async (_, extra) => {
+    const { context, page } = await openFake(browser, table(unreadableRow("REVIEW-1")) + extra);
+    try {
+      const { ctx } = ctxFor(page, context);
+      await expect(recipe.listInvoices(ctx, { since: "2020-01-01" })).rejects.toThrow(
+        /Keine PDF-Rechnung in der Liste erkannt/,
+      );
+    } finally {
+      await context.close();
+    }
+  });
+
+  it("meldet eine einzelne PDF-Zeile ohne Schaltfläche als Fehler, sonst fehlt sie unbemerkt", async () => {
+    const { context, page } = await openFake(
+      browser,
+      table(pdfRow("REVIEW-1") + unreadableRow("REVIEW-2")),
+    );
+    try {
+      const { ctx } = ctxFor(page, context);
+      await expect(recipe.listInvoices(ctx, { since: "2020-01-01" })).rejects.toThrow(
+        /PDF-Zeile ohne Schaltfläche/,
+      );
+    } finally {
+      await context.close();
+    }
+  });
+
+  it("wartet auf Zeilen, die erst nach der Tabelle kommen", async () => {
+    const late = `<script>
+      setTimeout(() => {
+        document.getElementById("invoice-rows").innerHTML = ${JSON.stringify(pdfRow("REVIEW-1"))};
+      }, 500);
+    </script>`;
+    const { context, page } = await openFake(browser, table("") + late);
+    try {
+      const { ctx } = ctxFor(page, context);
+      const list = await recipe.listInvoices(ctx, { since: "2020-01-01" });
+      expect(list.map((invoice) => invoice.id)).toEqual(["REVIEW-1"]);
     } finally {
       await context.close();
     }

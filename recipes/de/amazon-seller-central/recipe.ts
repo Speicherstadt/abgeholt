@@ -154,6 +154,27 @@ async function loadAllPages(page: Page, step: Step, since: string): Promise<void
   if (await button.isVisible().catch(() => false)) throw new Error("Zu viele Seiten Rechnungen");
 }
 
+/**
+ * Wartet auf die erste PDF-Zeile oder den Hinweis des Portals, dass es keine Rechnungen gibt. Fehlt beides, ist das
+ * ein Fehler: Sonst sähe eine geänderte Seite aus wie „0 Rechnungen“.
+ */
+async function hasInvoices(page: Page): Promise<boolean> {
+  const table = page.getByRole("table").first();
+  const pdfButton = table.locator('button[data-filetype="PDF"]').first();
+  const emptyNotice = page.getByText(/keine .*rechnungen/i).filter({ visible: true });
+  await pdfButton
+    .or(emptyNotice)
+    .first()
+    .waitFor({ state: "attached", timeout: 10_000 })
+    .catch(() => {});
+  if ((await pdfButton.count()) > 0) return true;
+  // Mit Zeilen in der Tabelle zählt der Hinweis nicht: Er kann etwas anderes meinen
+  const cells = await table.locator("tbody tr td:nth-child(2)").count();
+  if (cells === 0 && (await emptyNotice.count()) > 0) return false;
+  if ((await table.count()) === 0) throw new Error("Rechnungsliste nicht gefunden");
+  throw new Error("Keine PDF-Rechnung in der Liste erkannt");
+}
+
 function readTable(page: Page): Promise<SellerFeeRow[]> {
   return page
     .getByRole("table")
@@ -171,7 +192,11 @@ function readTable(page: Page): Promise<SellerFeeRow[]> {
       return [...source.querySelectorAll("tbody tr")].flatMap((row) => {
         const tr = row as HTMLTableRowElement;
         const button = tr.querySelector('button[data-filetype="PDF"]') as HTMLButtonElement | null;
-        if (!button) return [];
+        if (!button) {
+          if (cellText(tr, "Dateityp der Rechnung") === "PDF")
+            throw new Error("PDF-Zeile ohne Schaltfläche");
+          return [];
+        }
         const data = button.dataset;
         return [
           {
@@ -237,15 +262,7 @@ export default defineBrowserRecipe({
     });
     const rows = await step("Rechnungen lesen", async () => {
       await page.getByRole("heading", { name: "Steuerdokumente" }).waitFor({ timeout: 20_000 });
-      const table = page.getByRole("table").first();
-      const hasTable = await table
-        .waitFor({ state: "attached", timeout: 10_000 })
-        .then(() => true)
-        .catch(() => false);
-      if (!hasTable) {
-        if ((await page.getByText(/keine .*rechnungen/i).count()) > 0) return [];
-        throw new Error("Rechnungsliste nicht gefunden");
-      }
+      if (!(await hasInvoices(page))) return [];
       await loadAllPages(page, step, since);
       const all = await readTable(page);
       return all.filter((row) => parsePortalDate(row.endDate) >= since);
