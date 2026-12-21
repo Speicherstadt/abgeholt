@@ -25,9 +25,12 @@ const discardOf = (error: unknown): Discard | null => {
 
 /**
  * Speichern der Haken. Solange ein Klick gespeichert wird oder die Rückfrage offen ist, sind die Haken gesperrt:
- * schnelle Klicks hintereinander gehen so nicht durcheinander.
+ * schnelle Klicks hintereinander gehen so nicht durcheinander. Gesperrt bleibt es, bis der neue Stand geladen ist:
+ * Der nächste Klick rechnet sonst mit den alten Haken.
  */
-function createTargetSelection(onSaved: () => void) {
+function createTargetSelection(onSaved: Data["onSaved"]) {
+  // Scheitert nur das Neuladen, ist trotzdem gespeichert; den Ladefehler zeigt die Seite
+  const reload = () => onSaved().catch(() => undefined);
   const action = createAction();
   const [saved, setSaved] = createSignal(false);
   const [confirm, setConfirm] = createSignal<{
@@ -37,22 +40,21 @@ function createTargetSelection(onSaved: () => void) {
   } | null>(null);
   const run = (target: Webhook, save: Save) => {
     setSaved(false);
-    void action
-      .run(async () => {
-        try {
-          await save(false);
-        } catch (error) {
-          const discard = discardOf(error);
-          if (discard === null) throw error;
-          setConfirm({ target, discard, save });
-          return;
+    void action.run(async () => {
+      try {
+        await save(false);
+      } catch (error) {
+        const discard = discardOf(error);
+        if (discard === null) {
+          await reload();
+          throw error;
         }
-        setSaved(true);
-        onSaved();
-      })
-      .then((ok) => {
-        if (!ok) onSaved();
-      });
+        setConfirm({ target, discard, save });
+        return;
+      }
+      await reload();
+      setSaved(true);
+    });
   };
   return {
     locked: () => action.running() || confirm() !== null,
@@ -86,14 +88,14 @@ function createTargetSelection(onSaved: () => void) {
             onCancel={() => {
               setConfirm(null);
               // Nach einem Fehler beim Verwerfen kann sich etwas geändert haben (etwa das Ziel gelöscht)
-              onSaved();
+              void reload();
             }}
             onConfirm={async () => {
               // Schlägt es fehl, bleibt die Rückfrage offen und zeigt den Fehler (ConfirmDialog)
               await c().save(true);
+              await reload();
               setConfirm(null);
               setSaved(true);
-              onSaved();
             }}
           />
         )}
@@ -211,28 +213,31 @@ const TargetAccountsDialog = (props: {
   </SelectionDialog>
 );
 
-type Data = { accounts: () => Account[]; targets: () => Webhook[]; onSaved: () => void };
+type Data = {
+  accounts: () => Account[];
+  targets: () => Webhook[];
+  /** Lädt neu; fertig, wenn der neue Stand da ist */
+  onSaved: () => Promise<unknown>;
+};
 
-/** Die Ziele eines Kontos zum Öffnen; offen ist eine Kennung, damit der Dialog nach jedem Haken den neuen Stand zeigt */
-export function createAccountTargets(data: Data) {
+/** Offen ist eine Kennung, damit der Dialog nach jedem Haken den neuen Stand zeigt */
+function createSelectionDialog(
+  data: Data,
+  Content: (props: { id: string; selection: TargetSelection; onClose: () => void }) => JSX.Element,
+) {
   const selection = createTargetSelection(data.onSaved);
   const [openId, setOpenId] = createSignal<string | null>(null);
   return {
-    open: (accountId: string) => {
+    open: (id: string) => {
       selection.reset();
-      setOpenId(accountId);
+      setOpenId(id);
     },
+    /** Für die Seite: ein Fehler, der erst nach dem Schließen des Dialogs kam */
+    error: () => (openId() === null ? selection.error() : null),
     Dialogs: () => (
       <>
-        <Show when={data.accounts().find((a) => a.id === openId())}>
-          {(account) => (
-            <AccountTargetsDialog
-              account={account()}
-              targets={data.targets()}
-              selection={selection}
-              onClose={() => setOpenId(null)}
-            />
-          )}
+        <Show when={openId()}>
+          {(id) => <Content id={id()} selection={selection} onClose={() => setOpenId(null)} />}
         </Show>
         <selection.Confirm />
       </>
@@ -240,29 +245,32 @@ export function createAccountTargets(data: Data) {
   };
 }
 
-/** Die Konten eines Ziels zum Öffnen, wie createAccountTargets */
-export function createTargetAccounts(data: Data) {
-  const selection = createTargetSelection(data.onSaved);
-  const [openId, setOpenId] = createSignal<string | null>(null);
-  return {
-    open: (targetId: string) => {
-      selection.reset();
-      setOpenId(targetId);
-    },
-    Dialogs: () => (
-      <>
-        <Show when={data.targets().find((t) => t.id === openId())}>
-          {(target) => (
-            <TargetAccountsDialog
-              target={target()}
-              accounts={data.accounts()}
-              selection={selection}
-              onClose={() => setOpenId(null)}
-            />
-          )}
-        </Show>
-        <selection.Confirm />
-      </>
-    ),
-  };
-}
+/** Die Ziele eines Kontos zum Öffnen */
+export const createAccountTargets = (data: Data) =>
+  createSelectionDialog(data, (props) => (
+    <Show when={data.accounts().find((a) => a.id === props.id)}>
+      {(account) => (
+        <AccountTargetsDialog
+          account={account()}
+          targets={data.targets()}
+          selection={props.selection}
+          onClose={props.onClose}
+        />
+      )}
+    </Show>
+  ));
+
+/** Die Konten eines Ziels zum Öffnen */
+export const createTargetAccounts = (data: Data) =>
+  createSelectionDialog(data, (props) => (
+    <Show when={data.targets().find((t) => t.id === props.id)}>
+      {(target) => (
+        <TargetAccountsDialog
+          target={target()}
+          accounts={data.accounts()}
+          selection={props.selection}
+          onClose={props.onClose}
+        />
+      )}
+    </Show>
+  ));

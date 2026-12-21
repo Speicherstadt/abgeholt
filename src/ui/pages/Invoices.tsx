@@ -53,7 +53,10 @@ export const Invoices = () => {
           )),
     );
   });
-  const months = createMemo(() => byMonth(matches(), shown()));
+  /** Der älteste geladene Monat, wenn es mehr Rechnungen gibt als geladen: Seine Summe wäre zu klein */
+  const incomplete = () =>
+    invoices().total > INVOICE_LIMIT ? invoices().data.at(-1)?.date.slice(0, 7) : undefined;
+  const months = createMemo(() => byMonth(matches(), shown(), incomplete()));
   const applyFilter = (fn: () => void) => {
     fn();
     setShown(PAGE_SIZE);

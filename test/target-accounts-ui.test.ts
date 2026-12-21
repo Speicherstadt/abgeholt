@@ -1,9 +1,9 @@
 /**
  * Konten je Ziel (#64) in der Oberfläche: die Haken im Dialog „Konten für <Ziel>“ (dreistufiger Haken oben, Haken je
- * Konto, Rückfrage mit Anzahl, Sperre gegen schnelle Klicks) und im Dialog „Ziele von <Konto>“, die Dialoge „Ziel hinzufügen“ (Webhook, Vorlage, E-Mail) und
- * „Ziel bearbeiten“ und die Anzeige „Kein Konto ausgewählt“ auf der Seite Weitergabe. Die ersten sechs Tests stammen
- * aus der Prüfung (TDD-Review). Echte Oberfläche (im Test gebaut), echter Server,
- * Chromium von Playwright. Alle Ziele erfunden (.example).
+ * Konto, Rückfrage mit Anzahl, Sperre gegen schnelle Klicks) und im Dialog „Ziele von <Konto>“, die Dialoge „Ziel
+ * hinzufügen“ (Webhook, Vorlage, E-Mail) und „Ziel bearbeiten“ und die Anzeige „Kein Konto ausgewählt“ auf der Seite
+ * Weitergabe. Die ersten sechs Tests stammen aus der Prüfung (TDD-Review). Echte Oberfläche (im Test gebaut), echter
+ * Server, Chromium von Playwright. Alle Ziele erfunden (.example).
  */
 import { Database } from "bun:sqlite";
 import { join } from "node:path";

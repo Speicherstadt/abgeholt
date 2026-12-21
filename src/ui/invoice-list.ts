@@ -16,13 +16,17 @@ export const totals = (list: Amount[]) => {
 
 /**
  * Die ersten `limit` Rechnungen nach Monat, in der Reihenfolge der Liste. Die Summe eines Monats zählt alle seine
- * Rechnungen, auch die noch nicht gezeigten.
+ * Rechnungen, auch die noch nicht gezeigten; für `incomplete` (dort endet, was geladen ist) bleibt sie leer.
  */
-export const byMonth = <T extends Amount>(list: T[], limit: number) => {
+export const byMonth = <T extends Amount>(list: T[], limit: number, incomplete?: string) => {
   const visible = list.slice(0, limit);
   const months = [...new Set(visible.map((i) => i.date.slice(0, 7)))];
   return months.map((month) => {
     const inMonth = (i: T) => i.date.startsWith(month);
-    return { month, shown: visible.filter(inMonth), total: totals(list.filter(inMonth)) };
+    return {
+      month,
+      shown: visible.filter(inMonth),
+      total: month === incomplete ? "" : totals(list.filter(inMonth)),
+    };
   });
 };

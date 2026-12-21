@@ -1,6 +1,7 @@
 /**
- * Welche Konten ein Ziel bekommt (#64), Bausteine für die Dialoge der Ziele und die Seite Weitergabe. Die Auswahl eines Ziels ist „all“ (alle Konten, auch künftige) oder eine Liste von Kennungen; der Haken
- * oben je Ziel hat drei Zustände: voll = alle, Strich = einige, leer = keins.
+ * Welche Konten ein Ziel bekommt (#64), Bausteine für die Dialoge der Ziele und die Seite Weitergabe. Die Auswahl
+ * eines Ziels ist „all“ (alle Konten, auch künftige) oder eine Liste von Kennungen; der Haken oben je Ziel hat drei
+ * Zustände: voll = alle, Strich = einige, leer = keins.
  */
 import type { JSX } from "@solidjs/web";
 import { createMemo, createSignal, For, Show } from "solid-js";

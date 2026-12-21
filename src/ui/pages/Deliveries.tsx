@@ -74,7 +74,11 @@ const SentDelivery = (props: { delivery: Delivery; target: string }) => (
 );
 
 /** Angekommenes, eingeklappt; die Zeilen entstehen erst beim Aufklappen */
-const SentDeliveries = (props: { list: Delivery[]; targetName: (id: string) => string }) => {
+const SentDeliveries = (props: {
+  list: Delivery[];
+  total: number;
+  targetName: (id: string) => string;
+}) => {
   const [open, setOpen] = createSignal(false);
   return (
     <details
@@ -82,7 +86,7 @@ const SentDeliveries = (props: { list: Delivery[]; targetName: (id: string) => s
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
       <summary class="px-4 py-3 font-medium max-md:min-h-11">
-        {m.deliveries_sent({ count: props.list.length })}
+        {m.deliveries_sent({ count: Math.max(props.total, props.list.length) })}
       </summary>
       <Show when={open()}>
         <Show when={props.list.length >= DELIVERY_LIMIT}>
@@ -113,6 +117,8 @@ export const Deliveries = (props: {
   /** Gescheiterte und wartende, die gescheiterten zuerst */
   open: Delivery[];
   sent: Delivery[];
+  /** Alle zugestellten, auch die nicht geladenen */
+  sentTotal: number;
   targetName: (id: string) => string;
   locked: boolean;
   onSend: (d: Delivery) => void;
@@ -147,7 +153,7 @@ export const Deliveries = (props: {
       </Panel>
     </Show>
     <Show when={props.sent.length > 0}>
-      <SentDeliveries list={props.sent} targetName={props.targetName} />
+      <SentDeliveries list={props.sent} total={props.sentTotal} targetName={props.targetName} />
     </Show>
   </div>
 );

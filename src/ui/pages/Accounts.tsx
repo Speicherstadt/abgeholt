@@ -42,9 +42,8 @@ export const Accounts = () => {
     accounts,
     targets,
     onSaved: () => {
-      refresh(targets);
-      refresh(accounts);
       void refreshOverview();
+      return Promise.all([refresh(targets), refresh(accounts)]);
     },
   });
   const [form, setForm] = createSignal<AccountFormState | null>(null);
@@ -101,7 +100,7 @@ export const Accounts = () => {
         onFetchAll={fetchAll}
         onAdd={() => setForm({ account: null })}
       />
-      <ErrorMessage text={stepAction.error() ?? allAction.error()} />
+      <ErrorMessage text={stepAction.error() ?? allAction.error() ?? accountTargets.error()} />
       <StatusMessage text={notice()} reserve />
       <LoadingArea fallback={<LoadingText />}>
         <Show when={accounts().length > 0} fallback={<Empty>{m.accounts_empty()}</Empty>}>

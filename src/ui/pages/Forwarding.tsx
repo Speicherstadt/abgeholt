@@ -111,10 +111,11 @@ export const Forwarding = () => {
   const accounts = createMemo(() => api.accounts());
   const [form, setForm] = createSignal<FormState | null>(null);
   const reload = () => {
-    refresh(webhooks);
-    refresh(deliveries);
     void refreshOverview();
+    return Promise.all([refresh(webhooks), refresh(deliveries)]);
   };
+  /** Aus den Zählern der Ziele: Die Liste endet an der Grenze der Abfrage */
+  const sentTotal = () => webhooks().data.reduce((sum, w) => sum + (w.deliveries.sent ?? 0), 0);
   const targetName = (id: string) => webhooks().data.find((w) => w.id === id)?.name ?? "–";
   const sending = createSending(targetName, reload);
   const targetAccounts = createTargetAccounts({
@@ -143,22 +144,22 @@ export const Forwarding = () => {
           </Button>
         }
       />
-      <ErrorMessage text={sending.error()} />
+      <ErrorMessage text={sending.error() ?? targetAccounts.error()} />
       <StatusMessage text={sending.notice()} reserve />
       <LoadingArea fallback={<LoadingText />}>
         <Section title={m.targets_title()}>
           <Show when={webhooks().data.length > 0} fallback={<Empty>{m.webhooks_empty()}</Empty>}>
             <Panel class="@container">
               <ul class="divide-y divide-border" aria-label={m.targets_title()}>
-                <For each={webhooks().data}>
+                <For each={webhooks().data} keyed={(w) => w.id}>
                   {(webhook) => (
                     <Target
-                      webhook={webhook}
+                      webhook={webhook()}
                       accounts={accounts()}
                       locked={sending.running()}
-                      onSend={() => sending.askExisting(webhook)}
-                      onEdit={() => setForm(editForm(webhook))}
-                      onChangeAccounts={() => changeAccounts(webhook.id)}
+                      onSend={() => sending.askExisting(webhook())}
+                      onEdit={() => setForm(editForm(webhook()))}
+                      onChangeAccounts={() => changeAccounts(webhook().id)}
                     />
                   )}
                 </For>
@@ -183,6 +184,7 @@ export const Forwarding = () => {
             <Deliveries
               open={[...deliveries().failed, ...deliveries().pending]}
               sent={deliveries().sent}
+              sentTotal={sentTotal()}
               targetName={targetName}
               locked={sending.running()}
               onSend={sending.retry}
