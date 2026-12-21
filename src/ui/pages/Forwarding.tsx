@@ -148,7 +148,7 @@ export const Forwarding = () => {
       <LoadingArea fallback={<LoadingText />}>
         <Section title={m.targets_title()}>
           <Show when={webhooks().data.length > 0} fallback={<Empty>{m.webhooks_empty()}</Empty>}>
-            <Panel>
+            <Panel class="@container">
               <ul class="divide-y divide-border" aria-label={m.targets_title()}>
                 <For each={webhooks().data}>
                   {(webhook) => (
@@ -275,7 +275,7 @@ const Target = (props: {
   onEdit: () => void;
   onChangeAccounts: () => void;
 }) => (
-  <li class="grid gap-x-4 gap-y-2 px-4 py-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
+  <li class="grid gap-x-4 gap-y-2 px-4 py-3 @md:grid-cols-[minmax(0,1fr)_auto] @md:items-center">
     <div class="flex min-w-0 flex-col gap-1">
       <span class="flex flex-wrap items-center gap-2">
         <span class="font-medium">{props.webhook.name}</span>
@@ -309,7 +309,7 @@ const Target = (props: {
       </span>
       <TargetAddress target={props.webhook} />
     </div>
-    <div class="flex flex-wrap items-center gap-1 max-md:-ms-4">
+    <div class="flex flex-wrap items-center gap-1 @max-md:-ms-4">
       <Button
         size="sm"
         variant="ghost"

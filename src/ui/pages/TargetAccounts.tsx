@@ -125,7 +125,7 @@ export const AccountsSummary = (props: { selection: Selection; onChange: () => v
           {selectionNames(props.selection, accounts())}{" "}
           <button
             type="button"
-            class="text-muted-foreground underline underline-offset-4"
+            class="text-muted-foreground underline underline-offset-4 max-md:-my-2.5 max-md:min-h-11 max-md:min-w-11"
             onClick={props.onChange}
           >
             {m.target_accounts_change()}

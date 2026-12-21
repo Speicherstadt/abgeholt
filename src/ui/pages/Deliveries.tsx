@@ -103,6 +103,12 @@ const SentDeliveries = (props: { list: Delivery[]; targetName: (id: string) => s
   );
 };
 
+/** Abgefragt wird je Zustand; am Limit fehlen in der Liste womöglich ältere */
+const reachesLimit = (list: Delivery[]) =>
+  (["failed", "pending"] as const).some(
+    (status) => list.filter((d) => d.status === status).length >= DELIVERY_LIMIT,
+  );
+
 export const Deliveries = (props: {
   /** Gescheiterte und wartende, die gescheiterten zuerst */
   open: Delivery[];
@@ -133,6 +139,11 @@ export const Deliveries = (props: {
             )}
           </For>
         </ul>
+        <Show when={reachesLimit(props.open)}>
+          <p class="border-t border-border px-4 py-2 text-meta text-muted-foreground">
+            {m.deliveries_newest({ count: DELIVERY_LIMIT })}
+          </p>
+        </Show>
       </Panel>
     </Show>
     <Show when={props.sent.length > 0}>

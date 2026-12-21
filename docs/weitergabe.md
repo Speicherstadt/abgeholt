@@ -74,7 +74,7 @@ Ticking every account one by one gives the full tick again.
 
 - **Unticking an account**, one by one or with the tick at the top, discards the deliveries of its invoices to this
   destination that are still waiting or failed. If there are any, Abgeholt first asks with their number; cancelling
-  changes nothing. Delivered ones stay in the list. Ticking an account never asks.
+  changes nothing. Delivered ones stay under **History**. Ticking an account never asks.
 - **Leaving “all accounts”** also discards the waiting and failed deliveries of invoices without an account (their
   account was deleted); they count in the number, and the question says how many of them have no account.
 - **A deleted account** drops out of every choice, and its waiting and failed deliveries to destinations without all
@@ -221,8 +221,9 @@ If a delivery cannot be prepared, for either kind of destination, it fails right
 other deliveries go on: for example when the invoice file is missing, the headers cannot be decrypted or the URL or
 request cannot be built.
 
-Under **Deliveries**, failed and waiting deliveries are listed with the last response; **Send now** retries one right
-away and says whether it arrived. Delivered ones are folded up below under **History**, the newest 200.
+Under **Deliveries**, failed and waiting deliveries are listed with the last response, if there is one, and the time of
+the next attempt; **Send now** sends one right away and says whether it arrived. Delivered ones are folded up below
+under **History**. Each of the three states shows its newest 200.
 
 ## To Belegt { #an-belegt }
 

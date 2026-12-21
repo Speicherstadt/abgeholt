@@ -6,7 +6,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/rechnungen-dunkel.png">
-  <img src="docs/assets/screenshots/rechnungen-hell.png" alt="Abgeholt: invoices from Amazon, Cloudflare, GitHub, eBay and smartmobil with search, filters, amount and status of forwarding to Haben" width="900">
+  <img src="docs/assets/screenshots/rechnungen-hell.png" alt="Abgeholt: invoices from Amazon, Cloudflare, GitHub, eBay and smartmobil by month, with search, filters, amount and forwarding status" width="900">
 </picture>
 
 Abgeholt fetches your invoices from online portals, from Amazon to your mobile provider, and hands them on,

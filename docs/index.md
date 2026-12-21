@@ -28,8 +28,8 @@ with you.</p>
 </div>
 
 <div class="showcase-shot showcase-shot--hero" markdown>
-![Invoices in Abgeholt: Amazon, Cloudflare, GitHub, eBay and smartmobil with date, amount and forwarding status to Haben](assets/screenshots/rechnungen-hell.png#only-light){ width="1280" height="800" }
-![Invoices in Abgeholt: Amazon, Cloudflare, GitHub, eBay and smartmobil with date, amount and forwarding status to Haben](assets/screenshots/rechnungen-dunkel.png#only-dark){ width="1280" height="800" }
+![Invoices in Abgeholt: Amazon, Cloudflare, GitHub, eBay and smartmobil by month, with date, amount and forwarding status](assets/screenshots/rechnungen-hell.png#only-light){ width="1280" height="800" }
+![Invoices in Abgeholt: Amazon, Cloudflare, GitHub, eBay and smartmobil by month, with date, amount and forwarding status](assets/screenshots/rechnungen-dunkel.png#only-dark){ width="1280" height="800" }
 </div>
 
 <ul class="showcase-portale" aria-label="Portals with a recipe">
