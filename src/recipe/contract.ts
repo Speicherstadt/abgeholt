@@ -22,7 +22,7 @@ export interface MailCodeOptions {
 
 /** Eine zusätzliche Dokumentenart, die ein Rezept neben Rechnungen liefert (etwa Auszahlungen). */
 export interface DocumentKindSpec {
-  /** Kennung in Kleinbuchstaben, Ziffern und -, etwa `payout`; `invoice` ist immer vorhanden. */
+  /** Kennung: beginnt mit Kleinbuchstaben, danach Kleinbuchstaben, Ziffern und -, höchstens 32 Zeichen; `invoice` ist immer vorhanden. */
   id: string;
   /** Anzeigename in der Oberfläche, deutsch und englisch */
   label: { de: string; en: string };

@@ -3,7 +3,7 @@ import type { DocumentKindSpec, Recipe } from "./contract.ts";
 
 export const DEFAULT_DOCUMENT_KIND = "invoice";
 
-/** Kennung einer Dokumentenart: klein geschrieben, beginnt mit einem Buchstaben */
+/** Kennung einer Dokumentenart: beginnt mit Kleinbuchstaben, danach Kleinbuchstaben, Ziffern und -, höchstens 32 Zeichen */
 export const DOCUMENT_KIND_ID = /^[a-z][a-z0-9-]{0,31}$/;
 
 /** Die deklarierten Arten eines Rezepts, ohne die eingebaute Rechnung */

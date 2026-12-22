@@ -1,6 +1,5 @@
 /** Schemas der Ziele der Weitergabe (Webhook oder E-Mail), ihrer Auswahlen und Ziel-Vorlagen. */
 import { z } from "@hono/zod-openapi";
-import { DOCUMENT_KIND_ID } from "../../recipe/document-kind.ts";
 
 const stringMap = z.record(z.string().min(1).max(200), z.string().max(2000));
 /** Welche Konten ein Ziel bekommt (#64) */
@@ -10,7 +9,7 @@ const accountSelection = z
     "„all“: Rechnungen aller Konten, auch künftiger und solcher ohne Konto. Sonst die Kennungen der Konten, deren Rechnungen das Ziel bekommt; eine leere Liste heißt nichts. Eine Liste bleibt eine Liste, auch wenn sie jedes Konto nennt",
   );
 const documentKindList = z
-  .array(z.string().regex(DOCUMENT_KIND_ID))
+  .array(z.string().min(1).max(100))
   .max(100)
   .describe(
     "Dokumentenarten, die das Ziel bekommt: `invoice` und deklarierte Arten der Rezepte; eine leere Liste heißt nichts",
@@ -73,7 +72,7 @@ const createCommon = {
   documentKinds: documentKindList
     .optional()
     .describe(
-      "Dokumentenarten; ohne Angabe nur Rechnungen (`invoice`). Ungültige oder doppelte Kennungen: 400",
+      "Dokumentenarten; ohne Angabe nur Rechnungen (`invoice`). Ungültige Kennung: messageCode target_kind_invalid, doppelte: target_kind_duplicate; jeweils 400",
     ),
 };
 /** Nur beim Anlegen: aus welcher Ziel-Vorlage das Ziel entstand (GET /target-templates) */

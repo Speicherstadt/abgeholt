@@ -7,6 +7,7 @@ import { defineApiRecipe } from "../src/recipe/contract.ts";
 import { createApp } from "../src/server/app.ts";
 import { type Db, openDb } from "../src/server/db/index.ts";
 import { deliveries, invoices } from "../src/server/db/schema.ts";
+import { MCP_TOOLS } from "../src/server/mcp/tools.ts";
 import { loadCipher } from "../src/server/secrets.ts";
 import { createService, type Service } from "../src/server/service.ts";
 import { testDir } from "./helpers.ts";
@@ -143,6 +144,7 @@ describe("Dokumentenarten im Abruf", () => {
         file: "csv",
         filename: "beleg.txt",
       },
+      { id: "XML-P", date: "2026-11-05", documentKind: "payout", file: "xml" },
     );
     const run = await fetchNow(account.id);
     expect(run.status).toBe("failed");
@@ -150,7 +152,8 @@ describe("Dokumentenarten im Abruf", () => {
     expect(run.errors.map((e) => [e.invoiceId, e.step, e.message])).toEqual([
       ["FALSCH", "List invoices", "Unknown document kind “gift”"],
       ["CSV-R", "Check file", "Download is neither PDF nor XML"],
-      ["CSV-P", "Check file", "Download is neither PDF, XML nor CSV"],
+      ["CSV-P", "Check file", "Download is neither PDF nor CSV"],
+      ["XML-P", "Check file", "Download is neither PDF nor CSV"],
     ]);
     expect(service.listInvoices({}).data.map((i) => i.invoiceId)).toEqual(["GUT"]);
   });
@@ -212,13 +215,22 @@ describe("Arten an Ziele", () => {
       url: "https://archiv.example/upload",
       documentKinds: ["invoice", "payout"],
     });
-    offer(
-      { id: "R1", date: "2026-11-01", file: "pdf" },
-      { id: "P1", date: "2026-11-02", documentKind: "payout", file: "pdf" },
-    );
+    offer({ id: "R1", date: "2026-11-01", file: "pdf" });
+    await fetchNow(account.id);
+    offer({ id: "P1", date: "2026-11-02", documentKind: "payout", file: "pdf" });
     failFetch = true;
     await fetchNow(account.id);
-    expect(db.select().from(deliveries).all()).toHaveLength(2);
+    const states = db
+      .select({ invoiceId: invoices.invoiceId, status: deliveries.status })
+      .from(deliveries)
+      .innerJoin(invoices, eq(invoices.id, deliveries.invoiceId))
+      .all()
+      .map((d) => [d.invoiceId, d.status])
+      .sort();
+    expect(states).toEqual([
+      ["P1", "pending"],
+      ["R1", "sent"],
+    ]);
     await expect(
       Promise.resolve(service.updateWebhook(hook.id, { documentKinds: ["invoice"] })),
     ).rejects.toMatchObject({
@@ -305,14 +317,15 @@ describe("REST für Dokumentenarten", () => {
       });
       expect(created.json.documentKinds).toEqual(["invoice"]);
       expect(
-        (
-          await call("POST", "/webhooks", {
-            name: "Falsch",
-            url: "https://ziel.example/upload",
-            documentKinds: ["GIFT"],
-          })
-        ).status,
-      ).toBe(400);
+        await call("POST", "/webhooks", {
+          name: "Falsch",
+          url: "https://ziel.example/upload",
+          documentKinds: ["GIFT"],
+        }),
+      ).toMatchObject({
+        status: 400,
+        json: { error: { messageCode: "target_kind_invalid" } },
+      });
       expect(
         (
           await call("PATCH", `/webhooks/${created.json.id}`, {
@@ -345,5 +358,31 @@ describe("REST für Dokumentenarten", () => {
       await app.close();
       await t.cleanup();
     }
+  });
+});
+
+describe("MCP-Werkzeug invoices", () => {
+  it("filtert nach Dokumentenart und nennt documentKind an jedem Dokument", async () => {
+    const account = await service.createAccount({ recipeId: "beispiel", name: "Konto" });
+    service.releaseAccount(account.id, { send: false });
+    offer(
+      { id: "R1", date: "2026-11-01", file: "pdf" },
+      { id: "P1", date: "2026-11-02", documentKind: "payout", file: "csv" },
+    );
+    await fetchNow(account.id);
+    const tool = MCP_TOOLS.find((t) => t.name === "invoices")!;
+    const filtered = (await tool.run(
+      { documentKind: "payout", limit: 50 },
+      { service, base: "http://localhost" },
+    )) as { count: number; invoices: { number: string; documentKind: string }[] };
+    expect(filtered.count).toBe(1);
+    expect(filtered.invoices.map((i) => [i.number, i.documentKind])).toEqual([["P1", "payout"]]);
+    const all = (await tool.run({ limit: 50 }, { service, base: "http://localhost" })) as {
+      invoices: { number: string; documentKind: string }[];
+    };
+    expect(all.invoices.map((i) => [i.number, i.documentKind]).sort()).toEqual([
+      ["P1", "payout"],
+      ["R1", "invoice"],
+    ]);
   });
 });

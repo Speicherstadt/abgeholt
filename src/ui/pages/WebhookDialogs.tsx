@@ -5,7 +5,8 @@ import { Button } from "../components/button.tsx";
 import { Dialog } from "../components/dialog.tsx";
 import { Input } from "../components/input.tsx";
 import { Textarea } from "../components/textarea.tsx";
-import { type Discard, discardOf, discardText } from "../discard-text.ts";
+import { DiscardConfirmDialog } from "../discard-confirm.tsx";
+import { type Discard, discardOf } from "../discard-text.ts";
 import { DEFAULT_TARGET_KINDS, DocumentKindsField } from "../document-kinds-field.tsx";
 import { m } from "../paraglide/messages.js";
 import { ConfirmDialog, createAction, ErrorMessage } from "./Shared.tsx";
@@ -105,6 +106,8 @@ const WebhookFields = (props: {
   draft: Draft;
   placeholders: Record<string, string>;
   accounts: ReturnType<typeof createAccountsField>;
+  documentKinds: string[];
+  onDocumentKinds: (next: string[]) => void;
   onChangeAccounts: () => void;
 }) => {
   const accounts = props.accounts;
@@ -146,7 +149,7 @@ const WebhookFields = (props: {
         hint={m.parameters_hint()}
       />
       <EnabledField checked={props.webhook?.enabled ?? true} />
-      <DocumentKindsField selected={props.webhook?.documentKinds ?? DEFAULT_TARGET_KINDS} />
+      <DocumentKindsField selected={props.documentKinds} onChange={props.onDocumentKinds} />
       <Show when={props.webhook} fallback={<accounts.Field />}>
         {(w) => <AccountsSummary selection={w().accounts} onChange={props.onChangeAccounts} />}
       </Show>
@@ -168,6 +171,9 @@ export const WebhookForm = (props: {
     body: Record<string, unknown>;
     discard: Discard;
   } | null>(null);
+  const [documentKinds, setDocumentKinds] = createSignal<string[]>(
+    props.webhook?.documentKinds ?? DEFAULT_TARGET_KINDS,
+  );
   const accounts = createAccountsField();
 
   const submit = async (event: SubmitEvent) => {
@@ -180,7 +186,7 @@ export const WebhookForm = (props: {
       fileField: String(form.get("fileField")).trim(),
       headers: parseLines(String(form.get("headers") ?? ""), ":"),
       params: parseLines(String(form.get("params") ?? ""), "="),
-      documentKinds: form.getAll("documentKinds").map(String),
+      documentKinds: documentKinds(),
       enabled: form.get("enabled") === "on",
     };
     const ok = await save.run(async () => {
@@ -238,6 +244,8 @@ export const WebhookForm = (props: {
           draft={props.draft}
           placeholders={props.placeholders}
           accounts={accounts}
+          documentKinds={documentKinds()}
+          onDocumentKinds={(next) => setDocumentKinds(next)}
           onChangeAccounts={props.onChangeAccounts}
         />
       </form>
@@ -255,25 +263,21 @@ export const WebhookForm = (props: {
           />
         )}
       </Show>
-      <Show when={discard()}>
-        {(pending) => (
-          <ConfirmDialog
-            title={m.target_accounts_discard_title()}
-            text={discardText(pending().discard, props.webhook?.name ?? "")}
-            confirmLabel={m.target_accounts_discard_confirm()}
-            onCancel={() => setDiscard(null)}
-            onConfirm={async () => {
-              if (!props.webhook) return;
-              await api.updateWebhook(props.webhook.id, {
-                ...pending().body,
-                discardOpen: true,
-              });
-              setDiscard(null);
-              props.onDone();
-            }}
-          />
-        )}
-      </Show>
+      <DiscardConfirmDialog
+        pending={discard()}
+        targetName={props.webhook?.name ?? ""}
+        onCancel={() => setDiscard(null)}
+        onConfirm={async () => {
+          const pending = discard();
+          if (!pending || !props.webhook) return;
+          await api.updateWebhook(props.webhook.id, {
+            ...pending.body,
+            discardOpen: true,
+          });
+          setDiscard(null);
+          props.onDone();
+        }}
+      />
     </Dialog>
   );
 };

@@ -8,7 +8,8 @@ import { Button } from "../components/button.tsx";
 import { Dialog } from "../components/dialog.tsx";
 import { Input } from "../components/input.tsx";
 import { Textarea } from "../components/textarea.tsx";
-import { type Discard, discardOf, discardText } from "../discard-text.ts";
+import { DiscardConfirmDialog } from "../discard-confirm.tsx";
+import { type Discard, discardOf } from "../discard-text.ts";
 import { DEFAULT_TARGET_KINDS, DocumentKindsField } from "../document-kinds-field.tsx";
 import { m } from "../paraglide/messages.js";
 import { ConfirmDialog, createAction, ErrorMessage, LoadingArea } from "./Shared.tsx";
@@ -95,6 +96,9 @@ export const EmailTargetForm = (props: {
     discard: Discard;
   } | null>(null);
   const t = () => props.target;
+  const [documentKinds, setDocumentKinds] = createSignal<string[]>(
+    props.target?.documentKinds ?? DEFAULT_TARGET_KINDS,
+  );
   const accounts = createAccountsField();
 
   const submit = async (event: SubmitEvent) => {
@@ -106,7 +110,7 @@ export const EmailTargetForm = (props: {
       subject: String(form.get("subject")).trim(),
       text: String(form.get("text") ?? ""),
       from: String(form.get("from") ?? "").trim(),
-      documentKinds: form.getAll("documentKinds").map(String),
+      documentKinds: documentKinds(),
       enabled: form.get("enabled") === "on",
     };
     const target = t();
@@ -166,7 +170,10 @@ export const EmailTargetForm = (props: {
         <SmtpMissing />
         <ErrorMessage text={save.error()} />
         <EmailFields target={t()} />
-        <DocumentKindsField selected={props.target?.documentKinds ?? DEFAULT_TARGET_KINDS} />
+        <DocumentKindsField
+          selected={documentKinds()}
+          onChange={(next) => setDocumentKinds(next)}
+        />
         <Show when={t()} fallback={<accounts.Field />}>
           {(target) => (
             <AccountsSummary selection={target().accounts} onChange={props.onChangeAccounts} />
@@ -188,25 +195,19 @@ export const EmailTargetForm = (props: {
           />
         )}
       </Show>
-      <Show when={discard()}>
-        {(pending) => (
-          <ConfirmDialog
-            title={m.target_accounts_discard_title()}
-            text={discardText(pending().discard, t()?.name ?? "")}
-            confirmLabel={m.target_accounts_discard_confirm()}
-            onCancel={() => setDiscard(null)}
-            onConfirm={async () => {
-              if (!t()) return;
-              await api.updateWebhook(t()!.id, {
-                ...pending().body,
-                discardOpen: true,
-              });
-              setDiscard(null);
-              props.onDone();
-            }}
-          />
-        )}
-      </Show>
+      <DiscardConfirmDialog
+        pending={discard()}
+        targetName={t()?.name ?? ""}
+        onCancel={() => setDiscard(null)}
+        onConfirm={async () => {
+          const pending = discard();
+          const target = t();
+          if (!pending || !target) return;
+          await api.updateWebhook(target.id, { ...pending.body, discardOpen: true });
+          setDiscard(null);
+          props.onDone();
+        }}
+      />
     </Dialog>
   );
 };

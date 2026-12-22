@@ -123,6 +123,72 @@ describe("Dokumentenarten in der Oberfläche (#123)", () => {
     expect(download.suggestedFilename()).toContain(".csv");
   });
 
+  /** Seite mit angehaltener Rezeptliste; `release` gibt `/api/v1/recipes` erst frei */
+  async function openWithDelayedRecipes(hash: string, freeRequests = 0) {
+    const context = await uiContext(browser, {
+      locale: "de-DE",
+      viewport: { width: 1400, height: 900 },
+    });
+    const page = await context.newPage();
+    let release = () => {};
+    const blocked = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let calls = 0;
+    await page.route("**/api/v1/recipes", async (route) => {
+      calls++;
+      if (calls <= freeRequests) {
+        await route.continue();
+        return;
+      }
+      await blocked;
+      await route.continue();
+    });
+    await page.goto(`http://127.0.0.1:${server.port}/#${hash}`);
+    return { page, context, release };
+  }
+
+  it("speichert beim neuen Ziel den Standard, auch wenn die Rezeptliste noch lädt", async () => {
+    const { page, context, release } = await openWithDelayedRecipes("forwarding");
+    try {
+      await page.getByRole("button", { name: "Ziel hinzufügen" }).click();
+      await page.getByRole("button", { name: /Anderes Ziel \(Webhook\)/ }).click();
+      const dialog = page.getByRole("dialog");
+      await dialog.getByLabel("Name").fill("Schnell");
+      await dialog.getByLabel("URL").fill("https://schnell.example/upload");
+      await dialog.getByRole("button", { name: "Speichern" }).click();
+      await uiPoll(
+        async () =>
+          (await app.service.listWebhooks()).find((w) => w.name === "Schnell")?.documentKinds,
+      ).toEqual(["invoice"]);
+    } finally {
+      release();
+      await context.close();
+    }
+  });
+
+  it("behält die Arten beim Bearbeiten, auch wenn die Rezeptliste noch lädt", async () => {
+    const hook = await app.service.createWebhook({
+      name: "Archiv",
+      url: "https://archiv.example/upload",
+      documentKinds: ["invoice", "payout"],
+    });
+    const { page, context, release } = await openWithDelayedRecipes("forwarding", 1);
+    try {
+      await page.getByRole("button", { name: "Archiv bearbeiten" }).click();
+      const dialog = page.getByRole("dialog");
+      await dialog.getByRole("button", { name: "Speichern" }).click();
+      await uiPoll(async () => (await app.service.getWebhook(hook.id)).documentKinds).toEqual([
+        "invoice",
+        "payout",
+      ]);
+      await uiPoll(() => page.getByRole("dialog").count()).toBe(0);
+    } finally {
+      release();
+      await context.close();
+    }
+  });
+
   it("Weitergabe: Arten beim Anlegen wählen, im Ziel sehen, ändern und beim Entfernen offener Zustellungen nachfragen", async () => {
     await seedDocuments();
     const page = await open("forwarding");

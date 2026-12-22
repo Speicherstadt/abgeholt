@@ -12,8 +12,10 @@ import { samplePdf } from "./pdf.ts";
 import { type Body, DemoError, type Route } from "./route.ts";
 import { resetSettings, settingsRoutes } from "./settings.ts";
 import {
+  discardChanged,
   discardForDeletedAccount,
   discardOutside,
+  kindsFrom,
   receivesAccount,
   selectionFrom,
   toggledSelection,
@@ -316,9 +318,10 @@ function saveWebhook(id: string | null, b: Body) {
   const accounts = selectionFrom(state, b.accounts);
   if (existing) {
     const { accounts: _, discardOpen, documentKinds: rawKinds, ...rest } = b;
-    const kinds =
-      rawKinds === undefined ? existing.documentKinds : (rawKinds as string[]).slice().sort();
-    if (accounts !== undefined) discardOutside(state, existing.id, accounts, discardOpen === true);
+    const nextKinds = kindsFrom(rawKinds);
+    const kinds = nextKinds ?? existing.documentKinds;
+    if (accounts !== undefined || nextKinds !== undefined)
+      discardChanged(state, existing.id, accounts, nextKinds, discardOpen === true);
     const merged = { ...existing, ...rest } as Body;
     state.webhooks[index] = {
       ...existing,
@@ -334,8 +337,7 @@ function saveWebhook(id: string | null, b: Body) {
     createdAt: now(),
     template: typeof b.template === "string" ? b.template : null,
     accounts: accounts ?? "all",
-    documentKinds:
-      b.documentKinds === undefined ? ["invoice"] : (b.documentKinds as string[]).slice().sort(),
+    documentKinds: kindsFrom(b.documentKinds) ?? ["invoice"],
     ...targetData(kind, b),
   } as DemoTarget;
   state.webhooks.push(created);

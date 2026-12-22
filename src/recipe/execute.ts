@@ -340,12 +340,15 @@ async function run<C extends ApiContext | BrowserContextForRecipe>(
       );
       const kind = detectFileKind(file.bytes, file.filename);
       const invoiceDocument = invoice.documentKind === DEFAULT_DOCUMENT_KIND;
-      if (!kind || (invoiceDocument && kind === "csv")) {
+      const allowed = invoiceDocument
+        ? kind === "pdf" || kind === "xml"
+        : kind === "pdf" || kind === "csv";
+      if (!kind || !allowed) {
         throw new RecipeStepError(
           recipe.id,
           recipe.version,
           t.checkFile,
-          invoiceDocument ? t.notPdfOrXml : t.notPdfXmlOrCsv,
+          invoiceDocument ? t.notPdfOrXml : t.notPdfOrCsv,
         );
       }
       await options.onInvoice(invoice, { bytes: file.bytes, filename: file.filename, kind });

@@ -23,7 +23,12 @@ const recipeSchema = z.object({
     .array(
       z
         .object({
-          id: z.string().regex(DOCUMENT_KIND_ID, "nur Kleinbuchstaben, Ziffern und -"),
+          id: z
+            .string()
+            .regex(
+              DOCUMENT_KIND_ID,
+              "beginnt mit einem Kleinbuchstaben, danach Kleinbuchstaben, Ziffern und -, höchstens 32 Zeichen",
+            ),
           label: z.object({ de: z.string().min(1), en: z.string().min(1) }).strict(),
         })
         .strict(),

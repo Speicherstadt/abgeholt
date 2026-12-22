@@ -116,12 +116,11 @@ const TemplateInput = (props: { field: TemplateField; onInput: (value: string) =
 
 export const TemplateDialog = (props: { template: TargetTemplate; onDone: () => void }) => {
   const [values, setValues] = createSignal<Record<string, string>>({});
+  const [documentKinds, setDocumentKinds] = createSignal<string[]>(DEFAULT_TARGET_KINDS);
   const save = createAction();
   const accounts = createAccountsField();
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
-    const form = new FormData(event.currentTarget as HTMLFormElement);
-    const documentKinds = form.getAll("documentKinds").map(String);
     const ok = await save.run(async () => {
       if (invalidFields(props.template, values()).length > 0)
         throw new Error(m.template_fields_error());
@@ -130,7 +129,7 @@ export const TemplateDialog = (props: { template: TargetTemplate; onDone: () => 
       await api.createWebhook({
         ...targetFromTemplate(props.template, values()),
         accounts: selection,
-        documentKinds,
+        documentKinds: documentKinds(),
       });
     });
     if (ok) props.onDone();
@@ -167,7 +166,10 @@ export const TemplateDialog = (props: { template: TargetTemplate; onDone: () => 
           )}
         </For>
         <Destination url={templateUrl(props.template, values())} />
-        <DocumentKindsField selected={DEFAULT_TARGET_KINDS} />
+        <DocumentKindsField
+          selected={documentKinds()}
+          onChange={(next) => setDocumentKinds(next)}
+        />
         <accounts.Field />
       </form>
     </Dialog>

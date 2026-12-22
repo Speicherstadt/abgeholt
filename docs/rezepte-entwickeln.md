@@ -183,12 +183,14 @@ export default defineApiRecipe({
 });
 ```
 
-- Kind IDs are lowercase letters, digits and `-`; `invoice` is always present and must not be declared. Every kind
-  needs a German and an English label. Documents naming an undeclared kind fail the fetch with an error.
+- Kind IDs begin with a lowercase letter, continue with lowercase letters, digits and `-`, and have at most 32
+  characters; `invoice` is always present and must not be declared. Every kind needs a German and an English label.
+  Documents naming an undeclared kind fail the fetch with an error.
 - One document is one file (an `InvoiceRef` becomes one download). PDF and CSV of the same payout are separate
   documents with their own IDs, so each is fetched once.
-- Invoices accept PDF and XML (including e-invoices). Other kinds accept PDF, XML and CSV. CSV is recognized by a
-  `filename` ending in `.csv` and must be text; set the filename in `download`. Invoices with CSV fail the file check.
+- Invoices accept PDF and XML (including e-invoices). Other kinds accept PDF and CSV; XML fails the file check.
+  CSV is recognized by a `filename` ending in `.csv` and must be valid UTF-8 text without NUL bytes; set the
+  filename in `download`. Invoices with CSV fail the file check.
 - Destinations receive only invoices by default. In Abgeholt you tick which kinds a destination gets; the
   [forwarding docs](weitergabe.md#arten-je-ziel) describe the rules.
 
