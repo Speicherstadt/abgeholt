@@ -41,6 +41,12 @@ describe("Rezept amazon-de: Betrag", () => {
   it("liefert ohne Betrag nichts", () => {
     expect(cents("")).toBeUndefined();
   });
+
+  it("behält das Minus bei negativen Beträgen in beiden Formaten", () => {
+    expect(cents("-12,34 €")).toBe(-1234);
+    expect(cents("-€12.34")).toBe(-1234);
+    expect(cents("€-12.34")).toBe(-1234);
+  });
 });
 
 describe("Rezept amazon-de: Rechnungs-Links", () => {
