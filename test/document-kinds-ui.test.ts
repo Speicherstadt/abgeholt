@@ -189,24 +189,53 @@ describe("Dokumentenarten in der Oberfläche (#123)", () => {
     }
   });
 
+  it("Rechnungen und Weitergabe bleiben nutzbar, wenn die Rezeptliste nicht geladen werden kann", async () => {
+    await seedDocuments();
+    const hook = await app.service.createWebhook({
+      name: "Archiv",
+      url: "https://archiv.example/upload",
+    });
+    const context = await uiContext(browser, {
+      locale: "de-DE",
+      viewport: { width: 1400, height: 900 },
+    });
+    const page = await context.newPage();
+    await page.route("**/api/v1/recipes", (route) =>
+      route.fulfill({ status: 500, contentType: "text/plain", body: "kaputt" }),
+    );
+    try {
+      await page.goto(`http://127.0.0.1:${server.port}/#invoices`);
+      await uiPoll(() =>
+        page.getByRole("button", { name: /Rechnung R1 herunterladen/ }).count(),
+      ).toBe(1);
+      await page.goto(`http://127.0.0.1:${server.port}/#forwarding`);
+      await uiPoll(() => page.getByRole("button", { name: "Archiv bearbeiten" }).count()).toBe(1);
+      expect(hook.id).toBeTruthy();
+    } finally {
+      await context.close();
+    }
+  });
+
   it("Weitergabe: Arten beim Anlegen wählen, im Ziel sehen, ändern und beim Entfernen offener Zustellungen nachfragen", async () => {
     await seedDocuments();
     const page = await open("forwarding");
     await page.getByRole("button", { name: "Ziel hinzufügen" }).click();
     await page.getByRole("button", { name: /Anderes Ziel \(Webhook\)/ }).click();
     const dialog = page.getByRole("dialog");
-    await uiPoll(() =>
-      dialog.getByRole("checkbox", { name: "Rechnung", exact: true }).count(),
-    ).toBe(1);
+    const payoutBox = dialog.getByRole("checkbox", { name: "Auszahlung", exact: true });
+    await uiPoll(() => payoutBox.count()).toBe(1);
     expect(await dialog.getByRole("checkbox", { name: "Rechnung", exact: true }).isChecked()).toBe(
       true,
     );
-    expect(
-      await dialog.getByRole("checkbox", { name: "Auszahlung", exact: true }).isChecked(),
-    ).toBe(false);
+    expect(await payoutBox.isChecked()).toBe(false);
     await dialog.getByLabel("Name").fill("Archiv");
     await dialog.getByLabel("URL").fill("https://archiv.example/upload");
-    await dialog.getByRole("checkbox", { name: "Auszahlung", exact: true }).check();
+    await payoutBox.focus();
+    await page.keyboard.press("Space");
+    expect(await payoutBox.isChecked()).toBe(true);
+    expect(await page.evaluate(() => (document.activeElement as HTMLInputElement)?.value)).toBe(
+      "payout",
+    );
     await dialog.getByRole("button", { name: "Speichern" }).click();
     await uiPoll(() => page.getByRole("button", { name: "Archiv bearbeiten" }).count()).toBe(1);
     await uiPoll(async () =>
@@ -231,6 +260,13 @@ describe("Dokumentenarten in der Oberfläche (#123)", () => {
     const confirm = page.getByRole("dialog", { name: "Offene Zustellungen verwerfen?" });
     await confirm.waitFor();
     expect(await confirm.textContent()).toContain("Eine Zustellung an „Archiv“");
+    await confirm.getByRole("button", { name: "Abbrechen" }).click();
+    await uiPoll(() => confirm.count()).toBe(0);
+    await uiPoll(() =>
+      page.evaluate(() => (document.activeElement as HTMLElement)?.textContent),
+    ).toBe("Speichern");
+    await edit.getByRole("button", { name: "Speichern" }).click();
+    await confirm.waitFor();
     await confirm.getByRole("button", { name: "Verwerfen" }).click();
     await uiPoll(async () => (await app.service.getWebhook(hook.id)).documentKinds).toEqual([
       "invoice",

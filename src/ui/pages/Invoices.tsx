@@ -13,6 +13,7 @@ import {
 import { byMonth, totals } from "../invoice-list.ts";
 import { goTo } from "../navigation.ts";
 import { m } from "../paraglide/messages.js";
+import { createRecipes } from "../recipes.ts";
 import { isWide } from "../wide.ts";
 import { InvoiceCards, InvoicePreview, InvoiceTable } from "./InvoiceViews.tsx";
 import { Empty, LoadingArea, LoadingText, PageHeader } from "./Shared.tsx";
@@ -129,7 +130,7 @@ const InvoiceResults = (props: {
 export const Invoices = () => {
   const invoices = createMemo(() => api.invoices());
   const accounts = createMemo(() => api.accounts());
-  const recipes = createMemo(() => api.recipes().then((r) => r.data));
+  const recipes = createRecipes();
   const [selected, setSelected] = createSignal<Invoice | null>(null);
   const [query, setQuery] = createSignal("");
   const [account, setAccount] = createSignal("");

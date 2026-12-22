@@ -156,7 +156,8 @@ export const EmailTargetForm = (props: {
           <Button
             type="submit"
             form="email-form"
-            disabled={save.running() || (!t() && accounts.selection() === null)}
+            locked={save.running()}
+            disabled={!t() && accounts.selection() === null}
           >
             {m.save()}
           </Button>

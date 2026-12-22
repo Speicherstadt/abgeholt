@@ -9,7 +9,7 @@ const accountSelection = z
     "„all“: Rechnungen aller Konten, auch künftiger und solcher ohne Konto. Sonst die Kennungen der Konten, deren Rechnungen das Ziel bekommt; eine leere Liste heißt nichts. Eine Liste bleibt eine Liste, auch wenn sie jedes Konto nennt",
   );
 const documentKindList = z
-  .array(z.string().min(1).max(100))
+  .array(z.string())
   .max(100)
   .describe(
     "Dokumentenarten, die das Ziel bekommt: `invoice` und deklarierte Arten der Rezepte; eine leere Liste heißt nichts",

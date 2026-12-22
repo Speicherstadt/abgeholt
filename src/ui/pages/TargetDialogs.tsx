@@ -147,7 +147,8 @@ export const TemplateDialog = (props: { template: TargetTemplate; onDone: () => 
           <Button
             type="submit"
             form="template-form"
-            disabled={save.running() || accounts.selection() === null}
+            locked={save.running()}
+            disabled={accounts.selection() === null}
           >
             {m.connect()}
           </Button>

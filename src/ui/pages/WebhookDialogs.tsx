@@ -68,7 +68,7 @@ export const EnabledField = (props: { checked: boolean }) => {
   const id = createUniqueId();
   return (
     <div class="flex flex-col gap-1">
-      <label class="flex min-h-9 items-center gap-2">
+      <label class="flex min-h-9 items-center gap-2 max-md:min-h-11">
         <input
           type="checkbox"
           name="enabled"
@@ -158,6 +158,16 @@ const WebhookFields = (props: {
   );
 };
 
+const webhookBody = (form: FormData, documentKinds: string[]) => ({
+  name: String(form.get("name")).trim(),
+  url: String(form.get("url")).trim(),
+  fileField: String(form.get("fileField")).trim(),
+  headers: parseLines(String(form.get("headers") ?? ""), ":"),
+  params: parseLines(String(form.get("params") ?? ""), "="),
+  documentKinds,
+  enabled: form.get("enabled") === "on",
+});
+
 export const WebhookForm = (props: {
   webhook: WebhookTarget | null;
   draft: Draft;
@@ -180,15 +190,7 @@ export const WebhookForm = (props: {
     event.preventDefault();
     const form = new FormData(event.currentTarget as HTMLFormElement);
     const selection = accounts.selection();
-    const body = {
-      name: String(form.get("name")).trim(),
-      url: String(form.get("url")).trim(),
-      fileField: String(form.get("fileField")).trim(),
-      headers: parseLines(String(form.get("headers") ?? ""), ":"),
-      params: parseLines(String(form.get("params") ?? ""), "="),
-      documentKinds: documentKinds(),
-      enabled: form.get("enabled") === "on",
-    };
+    const body = webhookBody(form, documentKinds());
     const ok = await save.run(async () => {
       if (props.webhook) {
         try {
@@ -230,7 +232,8 @@ export const WebhookForm = (props: {
           <Button
             type="submit"
             form="webhook-form"
-            disabled={save.running() || (!props.webhook && accounts.selection() === null)}
+            locked={save.running()}
+            disabled={!props.webhook && accounts.selection() === null}
           >
             {m.save()}
           </Button>

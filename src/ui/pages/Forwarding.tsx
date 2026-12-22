@@ -16,6 +16,7 @@ import { documentKindLabel } from "../document-kinds.ts";
 import { deliveryErrorText } from "../errors.ts";
 import { refreshOverview } from "../overview.ts";
 import { m } from "../paraglide/messages.js";
+import { createRecipes } from "../recipes.ts";
 import { triState } from "../target-selection.ts";
 import type { TargetTemplate } from "../target-template.ts";
 import { createTargetAccounts } from "./AccountTargets.tsx";
@@ -111,7 +112,7 @@ export const Forwarding = () => {
   const webhooks = createMemo(() => api.webhooks());
   const deliveries = createMemo(() => api.deliveries());
   const accounts = createMemo(() => api.accounts());
-  const recipes = createMemo(() => api.recipes().then((r) => r.data));
+  const recipes = createRecipes();
   const [form, setForm] = createSignal<FormState | null>(null);
   const reload = () => {
     void refreshOverview();

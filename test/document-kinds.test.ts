@@ -316,16 +316,18 @@ describe("REST für Dokumentenarten", () => {
         url: "https://ziel.example/upload",
       });
       expect(created.json.documentKinds).toEqual(["invoice"]);
-      expect(
-        await call("POST", "/webhooks", {
-          name: "Falsch",
-          url: "https://ziel.example/upload",
-          documentKinds: ["GIFT"],
-        }),
-      ).toMatchObject({
-        status: 400,
-        json: { error: { messageCode: "target_kind_invalid" } },
-      });
+      for (const documentKinds of [["GIFT"], [""], ["a".repeat(33)]]) {
+        expect(
+          await call("POST", "/webhooks", {
+            name: "Falsch",
+            url: "https://ziel.example/upload",
+            documentKinds,
+          }),
+        ).toMatchObject({
+          status: 400,
+          json: { error: { messageCode: "target_kind_invalid" } },
+        });
+      }
       expect(
         (
           await call("PATCH", `/webhooks/${created.json.id}`, {

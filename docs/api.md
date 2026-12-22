@@ -118,7 +118,7 @@ curl -s -X POST localhost:4317/api/v1/accounts -H 'Content-Type: application/jso
 
 ## First fetch of a new account { #erster-abruf }
 
-A new account holds its invoices back up to and including its first successful fetch and asks before they go to the
+A new account holds its documents back up to and including its first successful fetch and asks before they go to the
 destinations; the rules are under [Forwarding](weitergabe.md#erster-abruf). The account shows the open question as
 `heldInvoices`:
 

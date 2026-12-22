@@ -22,8 +22,8 @@ e-mail destination it first asks with the number of e-mails.
 
 ## The first fetch of a new account { #erster-abruf }
 
-The first fetch of a new account often brings a whole year of invoices. So that they don't all go out unasked, a new
-account holds its invoices back up to and including its first successful fetch, also those from fetches before it
+The first fetch of a new account often brings a whole year of documents. So that they don't all go out unasked, a new
+account holds its documents back up to and including its first successful fetch, also those from fetches before it
 that failed. Abgeholt stores them, but sends them to no destination, e-mail or webhook, until you answer. Under
 **Accounts**, the account then shows:
 
@@ -174,8 +174,8 @@ changes.
 
 ## By e-mail { #per-e-mail }
 
-Under **Add destination › E-mail** Abgeholt sends every invoice of the selected accounts as its own e-mail to one
-address, the file attached:
+Under **Add destination › E-mail** Abgeholt sends every document of the selected accounts and kinds as its own e-mail
+to one address, the file attached:
 
 | Field | Meaning |
 |---|---|

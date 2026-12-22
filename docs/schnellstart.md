@@ -89,7 +89,7 @@ host or origin). All data is in the data folder: from source `data/`, as an app
 | File | Contents |
 |---|---|
 | `abgeholt.db` | SQLite: accounts, fetches, invoices, webhook destinations, deliveries, settings |
-| `invoices/<recipe>/` | The documents: PDF or XML, for other kinds also CSV |
+| `invoices/<recipe>/` | The documents: invoices as PDF or XML, other kinds as PDF or CSV |
 | `secret.key` | Key that encrypts sessions, tokens, credentials and webhook headers (AES-256-GCM) in the database |
 | `recipes/<id>/` | Your own recipes, by you or your agent ([Developing recipes](rezepte-entwickeln.md#aus-der-app)); next to them `src/recipe/contract.ts`, the contract they import |
 | `window/` | Browser profile of the app window (size, position) |
