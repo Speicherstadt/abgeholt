@@ -8,7 +8,8 @@ Holt aus **Meine Bestellungen** zu jeder Bestellung die Rechnungen und Gutschrif
 - **Ohne Rechnung:** Bestellungen bei Marktplatz-Händlern, die noch keine Rechnung hochgeladen haben,
   überspringt das Rezept; ein späterer Abruf holt sie nach (er schaut 31 Tage zurück).
 - **Kontosprache:** Deutsch oder Englisch; das Rezept liest Datum, Summe und Rechnungs-Links in beiden
-  Sprachen. Abo-Karten (Prime …) zählen mit ihrem Abrechnungsdatum.
+  Sprachen.
+- **Prime-Mitgliedschaft:** zählt mit dem Abrechnungsdatum ihrer Karte.
 - **Nicht abgedeckt:** digitale Bestellungen (Kindle, Prime Video, Apps), Amazon Business (dafür gäbe es
   eine API).
 
