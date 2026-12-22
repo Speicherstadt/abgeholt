@@ -82,6 +82,25 @@ Ticking every account one by one gives the full tick again.
   invoices stay in Abgeholt without an account and go only to destinations with all accounts.
 - Destinations from before this choice get all accounts and behave as before.
 
+## Kinds per destination { #arten-je-ziel }
+
+A recipe can fetch documents other than invoices, such as payout statements. Each destination chooses which kinds it
+gets: under **Forwarding**, the form for a webhook, e-mail or template destination shows **Kinds** with checkboxes.
+The default, also for destinations from before this choice, is only **Invoice**. **Payout** and other kinds declared
+by recipes appear as soon as a recipe declares them; no tick means the destination gets nothing of that kind. The
+destination card lists the chosen kinds.
+
+- The choice of accounts and the choice of kinds both apply: a document goes only to an enabled destination that gets
+  its account and its kind.
+- **Send existing** also respects the kinds: for a destination that gets only invoices it sends no other documents,
+  and the count before it says how many it would send.
+- Unticking a kind discards the waiting and failed deliveries of documents of that kind to this destination, after
+  asking for confirmation with their number (as when unticking an account). Delivered documents stay under **History**.
+  Ticking a kind never asks and never sends old documents by itself.
+- The [question after the first fetch](#erster-abruf) counts only held documents that would go to an enabled
+  destination, and **Send** hands each held document only to destinations that get its kind.
+- CSV documents are downloaded as CSV and shown without a preview; invoices remain PDF or XML.
+
 ## From a template { #vorlagen }
 
 A template asks only for its own fields, usually the address and a token. **Before saving, the dialog shows the

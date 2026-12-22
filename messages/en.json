@@ -87,6 +87,8 @@
   "column_forwarding": "Forwarding",
   "fetched_at": "fetched {time}",
   "invoice_title": "Invoice {number}",
+  "document_title": "{kind} {number}",
+  "download_document": "Download {kind} {number}",
   "count_delivered": "{count} delivered",
   "count_pending": "{count} waiting",
   "count_failed": "{count} failed",
@@ -98,7 +100,7 @@
   "target_delete_question": "Delete target “{name}”?",
   "target_off": "off",
   "existing_send": "Send existing",
-  "existing_queued": "{count} existing invoices queued for “{target}”.",
+  "existing_queued": "{count} existing documents queued for “{target}”.",
   "deliveries_title": "Deliveries",
   "deliveries_empty": "Nothing delivered yet.",
   "send_now": "Send now",
@@ -153,8 +155,8 @@
       ],
       "selectors": ["countPlural"],
       "match": {
-        "countPlural=one": "Fetched 1 invoice from {name}. Send it to {targets}?",
-        "countPlural=other": "Fetched {count} invoices from {name}. Send them to {targets}?"
+        "countPlural=one": "Fetched 1 document from {name}. Send it to {targets}?",
+        "countPlural=other": "Fetched {count} documents from {name}. Send them to {targets}?"
       }
     }
   ],
@@ -170,7 +172,7 @@
       }
     }
   ],
-  "held_kept": "{name} is released: future invoices go out.",
+  "held_kept": "{name} is released: future documents go out.",
   "quoted": "“{name}”",
   "fetch_all_queued": "{count} accounts will be fetched one after another.",
   "enter_code": "Enter code",
@@ -185,7 +187,11 @@
   "log_lines": "Log ({count} lines)",
   "later": "Later",
   "account_delete_title": "Delete account",
-  "invoices_intro": "All fetched invoices, newest first. Click one to view it.",
+  "invoices_intro": "All fetched invoices and documents, newest first. Click one to view the preview.",
+  "document_kind": "Kind",
+  "all_kinds": "All kinds",
+  "document_kind_invoice": "Invoice",
+  "document_preview_unavailable": "This file cannot be shown in the preview. Please download it.",
   "go_to_accounts": "Go to accounts",
   "search": "Search",
   "search_placeholder": "Number, title or account",
@@ -197,7 +203,6 @@
   "invoices_newest": "the newest {count}",
   "no_matches": "No invoice matches the search and filters.",
   "show_more": "Show {count} more",
-  "download_number": "Download invoice {number}",
   "forwarding_title": "Forwarding",
   "forwarding_intro": "Every new invoice goes to its account's destinations, such as bookkeeping, an archive or your tax advisor.",
   "other_target": "Other destination (webhook)",
@@ -484,8 +489,8 @@
       "declarations": ["input count", "local countPlural = count: plural"],
       "selectors": ["countPlural"],
       "match": {
-        "countPlural=one": "One delivery to “{target}” is still waiting or has failed. It will be discarded and the invoice no longer goes to this destination; delivered invoices stay.",
-        "countPlural=other": "{count} deliveries to “{target}” are still waiting or have failed. They will be discarded and the invoices no longer go to this destination; delivered invoices stay."
+        "countPlural=one": "One delivery to “{target}” is still waiting or has failed. It will be discarded and the document no longer goes to this destination; delivered documents stay.",
+        "countPlural=other": "{count} deliveries to “{target}” are still waiting or have failed. They will be discarded and the documents no longer go to this destination; delivered documents stay."
       }
     }
   ],
@@ -499,6 +504,12 @@
   "target_accounts_change": "change",
   "error_target_account_duplicate": "Account given twice: {id}",
   "error_target_account_unknown": "Unknown account: {id}",
+  "error_target_kind_duplicate": "Document kind given twice: {kind}",
+  "error_target_kind_invalid": "Invalid document kind: {kind}",
+  "target_kinds_field": "Kinds",
+  "target_kinds_field_hint": "The destination gets only documents of these kinds. Without a tick it gets nothing.",
+  "target_kinds_none_selected": "No kind selected",
+  "target_kinds_label": "Kinds: {kinds}",
   "error_target_discards_open_deliveries": [
     {
       "declarations": ["input count", "local countPlural = count: plural"],
@@ -514,8 +525,8 @@
       "declarations": ["input count", "local countPlural = count: plural"],
       "selectors": ["countPlural"],
       "match": {
-        "countPlural=one": "One of the deliveries to be discarded belongs to an invoice without an account (its account was deleted).",
-        "countPlural=other": "{count} of the deliveries to be discarded belong to invoices without an account (their account was deleted)."
+        "countPlural=one": "One of the deliveries to be discarded belongs to a document without an account (its account was deleted).",
+        "countPlural=other": "{count} of the deliveries to be discarded belong to documents without an account (their account was deleted)."
       }
     }
   ],
@@ -524,8 +535,8 @@
       "declarations": ["input count", "local countPlural = count: plural"],
       "selectors": ["countPlural"],
       "match": {
-        "countPlural=one": "It belongs to an invoice without an account (its account was deleted).",
-        "countPlural=other": "All of them belong to invoices without an account (their account was deleted)."
+        "countPlural=one": "It belongs to a document without an account (its account was deleted).",
+        "countPlural=other": "All of them belong to documents without an account (their account was deleted)."
       }
     }
   ],

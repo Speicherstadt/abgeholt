@@ -5,12 +5,14 @@ import {
   api,
   type Delivery,
   type EmailTarget,
+  type Recipe,
   type Webhook,
   type WebhookTarget,
 } from "../api.ts";
 import { Badge } from "../components/badge.tsx";
 import { Button } from "../components/button.tsx";
 import { Icon } from "../components/icon.tsx";
+import { documentKindLabel } from "../document-kinds.ts";
 import { deliveryErrorText } from "../errors.ts";
 import { refreshOverview } from "../overview.ts";
 import { m } from "../paraglide/messages.js";
@@ -109,6 +111,7 @@ export const Forwarding = () => {
   const webhooks = createMemo(() => api.webhooks());
   const deliveries = createMemo(() => api.deliveries());
   const accounts = createMemo(() => api.accounts());
+  const recipes = createMemo(() => api.recipes().then((r) => r.data));
   const [form, setForm] = createSignal<FormState | null>(null);
   const reload = () => {
     void refreshOverview();
@@ -156,6 +159,7 @@ export const Forwarding = () => {
                     <Target
                       webhook={webhook()}
                       accounts={accounts()}
+                      recipes={recipes()}
                       locked={sending.running()}
                       onSend={() => sending.askExisting(webhook())}
                       onEdit={() => setForm(editForm(webhook()))}
@@ -273,6 +277,7 @@ const TargetState = (props: { counts: Webhook["deliveries"] }) => {
 const Target = (props: {
   webhook: Webhook;
   accounts: Account[];
+  recipes: Recipe[];
   locked: boolean;
   onSend: () => void;
   onEdit: () => void;
@@ -309,6 +314,18 @@ const Target = (props: {
         >
           {m.target_accounts_change()}
         </button>
+      </span>
+      <span class="text-meta text-muted-foreground">
+        <Show
+          when={props.webhook.documentKinds.length > 0}
+          fallback={<span class="text-warning">{m.target_kinds_none_selected()}</span>}
+        >
+          {m.target_kinds_label({
+            kinds: props.webhook.documentKinds
+              .map((kind) => documentKindLabel(kind, props.recipes))
+              .join(", "),
+          })}
+        </Show>
       </span>
       <TargetAddress target={props.webhook} />
     </div>

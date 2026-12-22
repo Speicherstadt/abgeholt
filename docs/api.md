@@ -56,11 +56,11 @@ the complete description as OpenAPI 3.1 under `/api/v1/openapi.json`.
 | `GET /runs` | List fetches, newest first |
 | `GET /runs/{id}` | Read a fetch, with error report (recipe, version, step) |
 | `POST /runs/{id}/answer` | Answer an open question of a fetch (code by SMS or e-mail) |
-| `GET /invoices` | List invoices, newest first |
-| `GET /invoices/{id}` | Read an invoice, with the state of its deliveries |
-| `GET /invoices/{id}/file` | The invoice's file (PDF or XML); `?download=1` as an attachment |
-| `GET /webhooks` | List destinations (`kind`: `webhook` or `email`, `template`: the template it came from, `accounts`: [which accounts](#konten-je-ziel)), with placeholders |
-| `POST /webhooks` | Add a destination: a webhook, or with `kind: "email"` one e-mail per invoice (`to`, `subject`, `text`, `from`); optionally `template` with the ID of the [template](weitergabe.md#vorlagen) it was filled from and `accounts` (default `"all"`) |
+| `GET /invoices` | List documents, newest first; optionally filtered by `documentKind` |
+| `GET /invoices/{id}` | Read a document, with its `documentKind`, file `kind` (`pdf`, `xml` or `csv`) and the state of its deliveries |
+| `GET /invoices/{id}/file` | The document's file (PDF, XML or CSV); `?download=1` as an attachment |
+| `GET /webhooks` | List destinations (`kind`: `webhook` or `email`, `documentKinds`: [which kinds](#arten-je-ziel), `template`: the template it came from, `accounts`: [which accounts](#konten-je-ziel)), with placeholders |
+| `POST /webhooks` | Add a destination: a webhook, or with `kind: "email"` one e-mail per invoice (`to`, `subject`, `text`, `from`); optionally `template` with the ID of the [template](weitergabe.md#vorlagen) it was filled from, `accounts` (default `"all"`) and `documentKinds` (default `["invoice"]`) |
 | `PATCH /webhooks/{id}` | Change a destination (empty header values stay unchanged; the kind stays), also `accounts` with `discardOpen` |
 | `PUT /webhooks/{id}/accounts/{accountId}` | Tick or untick one account for a destination (`selected`, `discardOpen`) |
 | `DELETE /webhooks/{id}` | Delete a destination |
@@ -173,4 +173,30 @@ curl -s -X PUT localhost:4317/api/v1/webhooks/<id>/accounts/<account-id> \
   -H 'Content-Type: application/json' -d '{"selected":false,"discardOpen":true}'
 curl -s -X PATCH localhost:4317/api/v1/webhooks/<id> \
   -H 'Content-Type: application/json' -d '{"accounts":"all"}'
+```
+
+## Kinds per destination { #arten-je-ziel }
+
+`documentKinds` on a destination is a list of kind IDs: `invoice` and the kinds recipes declare; an empty list means
+the destination gets nothing of any kind ([Forwarding](weitergabe.md#arten-je-ziel)). Existing destinations and new
+ones without `documentKinds` get only `["invoice"]`.
+
+- `POST /webhooks` and `PATCH /webhooks/{id}` take `documentKinds`; without it, `PATCH` keeps the choice. Kind IDs are
+  lowercase letters, digits and `-`; invalid or duplicate IDs are rejected with `400` (`target_kind_invalid` or
+  `target_kind_duplicate`).
+- Removing a kind works like unticking an account: if waiting or failed deliveries of that kind would be discarded,
+  the answer is `409` `target_discards_open_deliveries` with `params.count` and `params.withoutAccount`; repeat with
+  `"discardOpen": true` to discard them. Delivered ones stay. `accounts` and `documentKinds` in one request are
+  checked together.
+- `GET /invoices?documentKind=payout` filters the document list; `GET /recipes` lists each recipe's declared
+  `documentKinds` with German and English labels. Documents always carry `documentKind`; their `kind` remains the file
+  format (`pdf`, `xml`, `csv`). A CSV file is served as `text/csv; charset=utf-8`.
+- `send-existing` and its count only include documents of the destination's kinds and accounts; the
+  [first-fetch question](#erster-abruf) likewise counts only held documents that would go to an enabled destination.
+
+```sh
+curl -s -X PATCH localhost:4317/api/v1/webhooks/<id> \
+  -H 'Content-Type: application/json' \
+  -d '{"documentKinds":["invoice","payout"],"discardOpen":true}'
+curl -s localhost:4317/api/v1/invoices?documentKind=payout
 ```

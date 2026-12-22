@@ -87,6 +87,8 @@
   "column_forwarding": "Weitergabe",
   "fetched_at": "abgeholt {time}",
   "invoice_title": "Rechnung {number}",
+  "document_title": "{kind} {number}",
+  "download_document": "{kind} {number} herunterladen",
   "count_delivered": "{count} zugestellt",
   "count_pending": "{count} wartet",
   "count_failed": "{count} gescheitert",
@@ -98,7 +100,7 @@
   "target_delete_question": "Ziel „{name}“ löschen?",
   "target_off": "aus",
   "existing_send": "Vorhandene senden",
-  "existing_queued": "{count} vorhandene Rechnungen an „{target}“ eingereiht.",
+  "existing_queued": "{count} vorhandene Dokumente an „{target}“ eingereiht.",
   "deliveries_title": "Zustellungen",
   "deliveries_empty": "Noch nichts zugestellt.",
   "send_now": "Jetzt senden",
@@ -154,8 +156,8 @@
       ],
       "selectors": ["countPlural"],
       "match": {
-        "countPlural=one": "1 Rechnung von {name} abgeholt. An {targets} senden?",
-        "countPlural=other": "{count} Rechnungen von {name} abgeholt. An {targets} senden?"
+        "countPlural=one": "1 Dokument von {name} abgeholt. An {targets} senden?",
+        "countPlural=other": "{count} Dokumente von {name} abgeholt. An {targets} senden?"
       }
     }
   ],
@@ -171,7 +173,7 @@
       }
     }
   ],
-  "held_kept": "{name} ist freigegeben: Künftige Rechnungen gehen raus.",
+  "held_kept": "{name} ist freigegeben: Künftige Dokumente gehen raus.",
   "quoted": "„{name}“",
   "enter_code": "Code eingeben",
   "fetch_again": "Erneut abrufen",
@@ -185,7 +187,11 @@
   "log_lines": "Protokoll ({count} Zeilen)",
   "later": "Später",
   "account_delete_title": "Konto löschen",
-  "invoices_intro": "Alle abgeholten Rechnungen, neueste zuerst. Ein Klick zeigt die Rechnung.",
+  "invoices_intro": "Alle abgeholten Rechnungen und Dokumente, neueste zuerst. Ein Klick zeigt die Vorschau.",
+  "document_kind": "Art",
+  "all_kinds": "Alle Arten",
+  "document_kind_invoice": "Rechnung",
+  "document_preview_unavailable": "Diese Datei lässt sich nicht in der Vorschau anzeigen. Bitte herunterladen.",
   "go_to_accounts": "Zu den Konten",
   "search": "Suchen",
   "search_placeholder": "Nummer, Titel oder Konto",
@@ -197,7 +203,6 @@
   "invoices_newest": "die neuesten {count}",
   "no_matches": "Keine Rechnung passt zu Suche und Filter.",
   "show_more": "{count} weitere anzeigen",
-  "download_number": "Rechnung {number} herunterladen",
   "forwarding_title": "Weitergabe",
   "forwarding_intro": "Jede neue Rechnung geht von selbst an die Ziele ihres Kontos, etwa Buchhaltung, Archiv oder Steuerberatung.",
   "other_target": "Anderes Ziel (Webhook)",
@@ -484,8 +489,8 @@
       "declarations": ["input count", "local countPlural = count: plural"],
       "selectors": ["countPlural"],
       "match": {
-        "countPlural=one": "Eine Zustellung an „{target}“ wartet noch oder ist gescheitert. Sie wird verworfen, die Rechnung geht nicht mehr an dieses Ziel; Zugestelltes bleibt.",
-        "countPlural=other": "{count} Zustellungen an „{target}“ warten noch oder sind gescheitert. Sie werden verworfen, die Rechnungen gehen nicht mehr an dieses Ziel; Zugestelltes bleibt."
+        "countPlural=one": "Eine Zustellung an „{target}“ wartet noch oder ist gescheitert. Sie wird verworfen, das Dokument geht nicht mehr an dieses Ziel; Zugestelltes bleibt.",
+        "countPlural=other": "{count} Zustellungen an „{target}“ warten noch oder sind gescheitert. Sie werden verworfen, die Dokumente gehen nicht mehr an dieses Ziel; Zugestelltes bleibt."
       }
     }
   ],
@@ -499,6 +504,12 @@
   "target_accounts_change": "ändern",
   "error_target_account_duplicate": "Konto doppelt angegeben: {id}",
   "error_target_account_unknown": "Unbekanntes Konto: {id}",
+  "error_target_kind_duplicate": "Dokumentenart doppelt angegeben: {kind}",
+  "error_target_kind_invalid": "Ungültige Dokumentenart: {kind}",
+  "target_kinds_field": "Arten",
+  "target_kinds_field_hint": "Das Ziel bekommt nur Dokumente dieser Arten. Ohne Häkchen bekommt es nichts.",
+  "target_kinds_none_selected": "Keine Art ausgewählt",
+  "target_kinds_label": "Arten: {kinds}",
   "error_target_discards_open_deliveries": [
     {
       "declarations": ["input count", "local countPlural = count: plural"],
@@ -514,8 +525,8 @@
       "declarations": ["input count", "local countPlural = count: plural"],
       "selectors": ["countPlural"],
       "match": {
-        "countPlural=one": "Eine der Zustellungen, die verworfen würden, gehört zu einer Rechnung ohne Konto (ihr Konto wurde gelöscht).",
-        "countPlural=other": "{count} der Zustellungen, die verworfen würden, gehören zu Rechnungen ohne Konto (ihr Konto wurde gelöscht)."
+        "countPlural=one": "Eine der Zustellungen, die verworfen würden, gehört zu einem Dokument ohne Konto (sein Konto wurde gelöscht).",
+        "countPlural=other": "{count} der Zustellungen, die verworfen würden, gehören zu Dokumenten ohne Konto (ihr Konto wurde gelöscht)."
       }
     }
   ],
@@ -524,8 +535,8 @@
       "declarations": ["input count", "local countPlural = count: plural"],
       "selectors": ["countPlural"],
       "match": {
-        "countPlural=one": "Sie gehört zu einer Rechnung ohne Konto (ihr Konto wurde gelöscht).",
-        "countPlural=other": "Alle gehören zu Rechnungen ohne Konto (ihr Konto wurde gelöscht)."
+        "countPlural=one": "Es gehört zu einem Dokument ohne Konto (sein Konto wurde gelöscht).",
+        "countPlural=other": "Alle gehören zu Dokumenten ohne Konto (ihr Konto wurde gelöscht)."
       }
     }
   ],

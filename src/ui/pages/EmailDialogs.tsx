@@ -8,6 +8,8 @@ import { Button } from "../components/button.tsx";
 import { Dialog } from "../components/dialog.tsx";
 import { Input } from "../components/input.tsx";
 import { Textarea } from "../components/textarea.tsx";
+import { type Discard, discardOf, discardText } from "../discard-text.ts";
+import { DEFAULT_TARGET_KINDS, DocumentKindsField } from "../document-kinds-field.tsx";
 import { m } from "../paraglide/messages.js";
 import { ConfirmDialog, createAction, ErrorMessage, LoadingArea } from "./Shared.tsx";
 import { AccountsSummary, createAccountsField } from "./TargetAccounts.tsx";
@@ -88,6 +90,10 @@ export const EmailTargetForm = (props: {
 }) => {
   const save = createAction();
   const [confirmDelete, setConfirmDelete] = createSignal(false);
+  const [discard, setDiscard] = createSignal<{
+    body: Record<string, unknown>;
+    discard: Discard;
+  } | null>(null);
   const t = () => props.target;
   const accounts = createAccountsField();
 
@@ -100,16 +106,28 @@ export const EmailTargetForm = (props: {
       subject: String(form.get("subject")).trim(),
       text: String(form.get("text") ?? ""),
       from: String(form.get("from") ?? "").trim(),
+      documentKinds: form.getAll("documentKinds").map(String),
       enabled: form.get("enabled") === "on",
     };
     const target = t();
     const selection = accounts.selection();
     const ok = await save.run(async () => {
-      if (target) return api.updateWebhook(target.id, fields);
+      if (target) {
+        try {
+          return await api.updateWebhook(target.id, fields);
+        } catch (error) {
+          const problem = discardOf(error);
+          if (problem) {
+            setDiscard({ body: fields, discard: problem });
+            return;
+          }
+          throw error;
+        }
+      }
       if (selection === null) throw new Error(m.target_accounts_required());
       return api.createWebhook({ kind: "email", ...fields, accounts: selection });
     });
-    if (ok) props.onDone();
+    if (ok && !discard()) props.onDone();
   };
 
   return (
@@ -148,6 +166,7 @@ export const EmailTargetForm = (props: {
         <SmtpMissing />
         <ErrorMessage text={save.error()} />
         <EmailFields target={t()} />
+        <DocumentKindsField selected={props.target?.documentKinds ?? DEFAULT_TARGET_KINDS} />
         <Show when={t()} fallback={<accounts.Field />}>
           {(target) => (
             <AccountsSummary selection={target().accounts} onChange={props.onChangeAccounts} />
@@ -164,6 +183,25 @@ export const EmailTargetForm = (props: {
             onCancel={() => setConfirmDelete(false)}
             onConfirm={async () => {
               await api.deleteWebhook(target().id);
+              props.onDone();
+            }}
+          />
+        )}
+      </Show>
+      <Show when={discard()}>
+        {(pending) => (
+          <ConfirmDialog
+            title={m.target_accounts_discard_title()}
+            text={discardText(pending().discard, t()?.name ?? "")}
+            confirmLabel={m.target_accounts_discard_confirm()}
+            onCancel={() => setDiscard(null)}
+            onConfirm={async () => {
+              if (!t()) return;
+              await api.updateWebhook(t()!.id, {
+                ...pending().body,
+                discardOpen: true,
+              });
+              setDiscard(null);
               props.onDone();
             }}
           />

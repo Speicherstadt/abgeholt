@@ -10,6 +10,7 @@ import { Button } from "../components/button.tsx";
 import { Dialog } from "../components/dialog.tsx";
 import { Icon } from "../components/icon.tsx";
 import { Input } from "../components/input.tsx";
+import { DEFAULT_TARGET_KINDS, DocumentKindsField } from "../document-kinds-field.tsx";
 import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
 import {
@@ -119,6 +120,8 @@ export const TemplateDialog = (props: { template: TargetTemplate; onDone: () => 
   const accounts = createAccountsField();
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
+    const form = new FormData(event.currentTarget as HTMLFormElement);
+    const documentKinds = form.getAll("documentKinds").map(String);
     const ok = await save.run(async () => {
       if (invalidFields(props.template, values()).length > 0)
         throw new Error(m.template_fields_error());
@@ -127,6 +130,7 @@ export const TemplateDialog = (props: { template: TargetTemplate; onDone: () => 
       await api.createWebhook({
         ...targetFromTemplate(props.template, values()),
         accounts: selection,
+        documentKinds,
       });
     });
     if (ok) props.onDone();
@@ -163,6 +167,7 @@ export const TemplateDialog = (props: { template: TargetTemplate; onDone: () => 
           )}
         </For>
         <Destination url={templateUrl(props.template, values())} />
+        <DocumentKindsField selected={DEFAULT_TARGET_KINDS} />
         <accounts.Field />
       </form>
     </Dialog>

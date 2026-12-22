@@ -183,12 +183,15 @@ function deliver(d: DemoState["deliveries"][number]) {
   );
 }
 
-/** Rechnungen der ausgewählten Konten, die noch nicht an das Ziel gingen */
+/** Dokumente der ausgewählten Konten und Arten, die noch nicht an das Ziel gingen */
 function existingFor(webhookId: string) {
-  const selection = state.webhooks.find((w) => w.id === webhookId)?.accounts ?? "all";
+  const target = state.webhooks.find((w) => w.id === webhookId);
+  const selection = target?.accounts ?? "all";
+  const kinds = target?.documentKinds ?? ["invoice"];
   return state.invoices.filter(
     (i) =>
       receivesAccount(selection, i.accountId) &&
+      kinds.includes(i.documentKind) &&
       !state.deliveries.some((d) => d.webhookId === webhookId && d.invoiceId === i.id),
   );
 }
@@ -312,13 +315,16 @@ function saveWebhook(id: string | null, b: Body) {
   const existing = state.webhooks[index];
   const accounts = selectionFrom(state, b.accounts);
   if (existing) {
-    const { accounts: _, discardOpen, ...rest } = b;
+    const { accounts: _, discardOpen, documentKinds: rawKinds, ...rest } = b;
+    const kinds =
+      rawKinds === undefined ? existing.documentKinds : (rawKinds as string[]).slice().sort();
     if (accounts !== undefined) discardOutside(state, existing.id, accounts, discardOpen === true);
     const merged = { ...existing, ...rest } as Body;
     state.webhooks[index] = {
       ...existing,
       ...targetData(existing.kind, merged),
       accounts: accounts ?? existing.accounts,
+      documentKinds: kinds,
     } as DemoTarget;
     return webhook(state.webhooks[index]!);
   }
@@ -328,6 +334,8 @@ function saveWebhook(id: string | null, b: Body) {
     createdAt: now(),
     template: typeof b.template === "string" ? b.template : null,
     accounts: accounts ?? "all",
+    documentKinds:
+      b.documentKinds === undefined ? ["invoice"] : (b.documentKinds as string[]).slice().sort(),
     ...targetData(kind, b),
   } as DemoTarget;
   state.webhooks.push(created);
