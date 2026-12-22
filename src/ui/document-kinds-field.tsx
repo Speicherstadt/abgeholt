@@ -27,17 +27,17 @@ export const DocumentKindsField = (props: {
     <fieldset class="flex flex-col gap-1" aria-describedby={hintId}>
       <legend class="mb-1 font-medium">{m.target_kinds_field()}</legend>
       <div class="flex flex-col overflow-hidden rounded-lg border border-border">
-        <For each={options()}>
+        <For each={options()} keyed={(option) => option.id}>
           {(option) => (
             <label class="flex min-h-9 items-center gap-2 border-b border-border px-3 last:border-b-0 max-md:min-h-11">
               <input
                 type="checkbox"
-                value={option.id}
+                value={option().id}
                 class="size-4 accent-primary max-md:size-5"
-                checked={props.selected.includes(option.id)}
-                onChange={(event) => toggle(option.id, event.currentTarget.checked)}
+                checked={props.selected.includes(option().id)}
+                onChange={(event) => toggle(option().id, event.currentTarget.checked)}
               />
-              {option.label}
+              {option().label}
             </label>
           )}
         </For>

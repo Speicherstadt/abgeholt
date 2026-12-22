@@ -107,7 +107,7 @@ lists the chosen kinds.
 ## From a template { #vorlagen }
 
 A template asks only for its own fields, usually the address and a token. **Before saving, the dialog shows the
-finished address** that invoices and token go to. The result is an ordinary destination you can change freely
+finished address** that documents and token go to. The result is an ordinary destination you can change freely
 afterwards; it only remembers which template it came from (`template` in the [API](api.md)), and a later change to the
 template leaves it as it is.
 

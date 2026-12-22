@@ -167,6 +167,28 @@ describe("Dokumentenarten in der Oberfläche (#123)", () => {
     }
   });
 
+  it("behält den Fokus auf der Rechnung, wenn die Rezeptliste nach dem Öffnen des Dialogs ankommt", async () => {
+    const { page, context, release } = await openWithDelayedRecipes("forwarding");
+    try {
+      await page.getByRole("button", { name: "Ziel hinzufügen" }).click();
+      await page.getByRole("button", { name: /Anderes Ziel \(Webhook\)/ }).click();
+      const dialog = page.getByRole("dialog");
+      const invoiceBox = dialog.getByRole("checkbox", { name: "Rechnung", exact: true });
+      await uiPoll(() => invoiceBox.count()).toBe(1);
+      await invoiceBox.focus();
+      release();
+      await uiPoll(() =>
+        dialog.getByRole("checkbox", { name: "Auszahlung", exact: true }).count(),
+      ).toBe(1);
+      expect(await page.evaluate(() => (document.activeElement as HTMLInputElement)?.value)).toBe(
+        "invoice",
+      );
+    } finally {
+      release();
+      await context.close();
+    }
+  });
+
   it("behält die Arten beim Bearbeiten, auch wenn die Rezeptliste noch lädt", async () => {
     const hook = await app.service.createWebhook({
       name: "Archiv",
