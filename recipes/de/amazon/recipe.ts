@@ -26,6 +26,9 @@ const months = [
   "dezember",
 ];
 
+// Die Sprache der Seiten folgt der Spracheinstellung des Kontos auf amazon.de (Cookie lc-acbde),
+// nicht dem Browser; das Präfix /-/de/ in der Adresse erzwingt kein Deutsch (geprüft 2026-12).
+// Umstellen hieße, eine Einstellung des Kontos zu ändern, deshalb liest das Rezept beide Sprachen.
 const monthsEn = [
   "january",
   "february",
@@ -41,15 +44,10 @@ const monthsEn = [
   "december",
 ];
 
-/** „1. November 2026“, „1 November 2026“ oder „November 1, 2026“ → 2026-11-01 */
+/** „1. November 2026“ (Konto auf Deutsch) oder „1 November 2026“ (Konto auf Englisch) → 2026-11-01 */
 export function isoDate(text: string): string {
-  const dayFirst = text.match(/(\d{1,2})\.?\s*([A-Za-zäÄ]+)\s+(\d{4})/);
-  const monthFirst = text.match(/([A-Za-z]+)\s+(\d{1,2}),\s*(\d{4})/);
-  const [day, name, year] = dayFirst
-    ? [dayFirst[1]!, dayFirst[2]!, dayFirst[3]!]
-    : monthFirst
-      ? [monthFirst[2]!, monthFirst[1]!, monthFirst[3]!]
-      : ["", "", ""];
+  const [, day = "", name = "", year = ""] =
+    text.match(/(\d{1,2})\.?\s*([A-Za-zäÄ]+)\s+(\d{4})/) ?? [];
   const lower = name.toLowerCase();
   const month = Math.max(months.indexOf(lower), monthsEn.indexOf(lower)) + 1;
   if (!year || month === 0) return text;

@@ -17,10 +17,6 @@ describe("Rezept amazon-de: Datum", () => {
     expect(isoDate("9 May 2025")).toBe("2025-05-09");
   });
 
-  it("liest das englische Format mit Monat vorn", () => {
-    expect(isoDate("November 1, 2026")).toBe("2026-11-01");
-  });
-
   it("gibt Unlesbares unverändert zurück, damit der Schritt fehlschlägt", () => {
     expect(isoDate("Bestellung vor kurzem")).toBe("Bestellung vor kurzem");
     expect(isoDate("")).toBe("");
