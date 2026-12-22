@@ -58,10 +58,11 @@ export function isoDate(text: string): string {
 
 /** „1.234,56 €“ oder „€1,234.56“ → 123456 */
 export function cents(text: string): number | undefined {
-  const de = text.match(/(-?[\d.]+),(\d{2})(?!\d)/);
-  if (de) return Number(de[1]!.replace(/\./g, "")) * 100 + Number(de[2]);
-  const en = text.match(/(-?[\d,]+)\.(\d{2})(?!\d)/);
-  return en ? Number(en[1]!.replace(/,/g, "")) * 100 + Number(en[2]) : undefined;
+  const [, euros, decimals] =
+    text.match(/([\d.]+),(\d{2})(?!\d)/) ?? text.match(/([\d,]+)\.(\d{2})(?!\d)/) ?? [];
+  if (!euros || !decimals) return undefined;
+  const sign = text.includes("-") ? -1 : 1;
+  return sign * (Number(euros.replace(/[.,]/g, "")) * 100 + Number(decimals));
 }
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
