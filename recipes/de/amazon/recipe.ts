@@ -26,18 +26,57 @@ const months = [
   "dezember",
 ];
 
-/** „1. November 2026“ → 2026-11-01 */
-function isoDate(text: string): string {
-  const m = text.match(/(\d{1,2})\.\s*([A-Za-zäÄ]+)\s+(\d{4})/);
-  const month = m ? months.indexOf(m[2]!.toLowerCase()) + 1 : 0;
-  if (!m || month === 0) return text;
-  return `${m[3]}-${String(month).padStart(2, "0")}-${m[1]!.padStart(2, "0")}`;
+const monthsEn = [
+  "january",
+  "february",
+  "march",
+  "april",
+  "may",
+  "june",
+  "july",
+  "august",
+  "september",
+  "october",
+  "november",
+  "december",
+];
+
+/** „1. November 2026“, „1 November 2026“ oder „November 1, 2026“ → 2026-11-01 */
+export function isoDate(text: string): string {
+  const dayFirst = text.match(/(\d{1,2})\.?\s*([A-Za-zäÄ]+)\s+(\d{4})/);
+  const monthFirst = text.match(/([A-Za-z]+)\s+(\d{1,2}),\s*(\d{4})/);
+  const [day, name, year] = dayFirst
+    ? [dayFirst[1]!, dayFirst[2]!, dayFirst[3]!]
+    : monthFirst
+      ? [monthFirst[2]!, monthFirst[1]!, monthFirst[3]!]
+      : ["", "", ""];
+  const lower = name.toLowerCase();
+  const month = Math.max(months.indexOf(lower), monthsEn.indexOf(lower)) + 1;
+  if (!year || month === 0) return text;
+  return `${year}-${String(month).padStart(2, "0")}-${day.padStart(2, "0")}`;
 }
 
-/** „1.234,56 €“ → 123456 */
-function cents(text: string): number | undefined {
-  const m = text.match(/(-?[\d.]+),(\d{2})/);
-  return m ? Number(m[1]!.replace(/\./g, "")) * 100 + Number(m[2]) : undefined;
+/** „1.234,56 €“ oder „€1,234.56“ → 123456 */
+export function cents(text: string): number | undefined {
+  const de = text.match(/(-?[\d.]+),(\d{2})(?!\d)/);
+  if (de) return Number(de[1]!.replace(/\./g, "")) * 100 + Number(de[2]);
+  const en = text.match(/(-?[\d,]+)\.(\d{2})(?!\d)/);
+  return en ? Number(en[1]!.replace(/,/g, "")) * 100 + Number(en[2]) : undefined;
+}
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Rechnungs-Links aus dem Popover einer Bestellung; bei englischer Kontosprache mit Präfix /-/en/ */
+export function documentLinks(html: string): { path: string; documentId: string; label: string }[] {
+  return [
+    ...html.matchAll(
+      /href="((?:\/-\/[a-z]{2})?\/documents\/download\/([\w-]+)\/[^"]+\.pdf)"[^>]*>\s*([^<]*?)\s*</g,
+    ),
+  ].map(([, path, documentId, label]) => ({
+    path: path!.replace(/&amp;/g, "&"),
+    documentId: documentId!,
+    label: label ?? "",
+  }));
 }
 
 interface AmazonInvoiceData {
@@ -47,7 +86,7 @@ interface AmazonInvoiceData {
 export default defineBrowserRecipe({
   id: "amazon-de",
   name: "Amazon.de",
-  version: "1.0.0",
+  version: "1.1.0",
   // Ohne Sitzung leitet Amazon zur Anmeldung um und danach zurück zu den Bestellungen
   loginUrl: ORDERS,
 
@@ -66,9 +105,9 @@ export default defineBrowserRecipe({
             waitUntil: "domcontentloaded",
           });
           await page
-            .getByRole("heading", { name: "Meine Bestellungen" })
+            .getByRole("heading", { name: /^(Meine Bestellungen|Your Orders)$/ })
             .waitFor({ timeout: 20_000 });
-          return page.locator(".order-card").evaluateAll((cards) =>
+          const cards = await page.locator(".order-card").evaluateAll((cards) =>
             cards.map((card) => {
               const head = card.querySelector(".order-header") as HTMLElement | null;
               // innerText statt textContent: die Zeilen (Beschriftung, darunter Wert) tragen das Format
@@ -84,12 +123,21 @@ export default defineBrowserRecipe({
               );
               return {
                 orderId: header.match(/\d{3}-\d{7}-\d{7}/)?.[0] ?? "",
-                date: after(/BESTELLUNG AUFGEGEBEN/i),
-                total: after(/^SUMME/i),
+                // Sprache folgt dem Amazon-Konto: Deutsch oder Englisch
+                // Abo-Karten (Prime …) nennen statt der Bestellung das Abrechnungsdatum
+                date: after(/BESTELLUNG AUFGEGEBEN|ORDER PLACED|ABGERECHNET AM|CHARGED ON/i),
+                total: after(/^(SUMME|TOTAL)/i),
                 popover: invoiceLink?.getAttribute("href") ?? null,
               };
             }),
           );
+          // Fehlendes Pflichtfeld: Fehler statt still weniger Rechnungen (docs/rezepte-entwickeln.md)
+          if (cards.some((card) => !ISO_DATE.test(isoDate(card.date)))) {
+            throw new Error(
+              "Bestellung ohne lesbares Datum: Kopf der Bestellkarte hat sich geändert",
+            );
+          }
+          return cards;
         });
         if (orders.length === 0) break;
         let older = false;
@@ -103,30 +151,25 @@ export default defineBrowserRecipe({
           const popover = await step("Rechnungen der Bestellung abfragen", () =>
             fetchFile(order.popover!),
           );
-          const html = new TextDecoder().decode(popover.bytes);
-          const documents = [
-            ...html.matchAll(
-              /href="(\/documents\/download\/([\w-]+)\/[^"]+\.pdf)"[^>]*>\s*([^<]*?)\s*</g,
-            ),
-          ];
+          const documents = documentLinks(new TextDecoder().decode(popover.bytes));
           if (documents.length === 0) {
             log(`Bestellung vom ${date}: noch keine Rechnung`);
             continue;
           }
-          for (const [, path, documentId, label] of documents) {
+          for (const { path, documentId, label } of documents) {
             invoices.push({
               // Bestellnummer plus Dokument: kommt später eine Gutschrift dazu, bleibt die erste ID gleich
-              id: `${order.orderId}/${documentId!.slice(0, 8)}`,
+              id: `${order.orderId}/${documentId.slice(0, 8)}`,
               date,
               total: documents.length === 1 ? cents(order.total) : undefined,
               title: `Amazon ${label || "Rechnung"} ${order.orderId}`,
-              data: { path: path!.replace(/&amp;/g, "&") } satisfies AmazonInvoiceData,
+              data: { path } satisfies AmazonInvoiceData,
             });
           }
         }
         // Bestellungen kommen neueste zuerst: ab einer älteren als der Stichtag ist das Jahr fertig
         if (older) break;
-        const next = page.getByRole("link", { name: /^Weiter/ });
+        const next = page.getByRole("link", { name: /^(Weiter|Next)/ });
         if ((await next.count()) === 0) break;
       }
     }
