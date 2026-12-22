@@ -1,5 +1,6 @@
 /** Schemas und Bausteine der REST-API (OpenAPI über Zod). */
 import { z } from "@hono/zod-openapi";
+import { accountLogin, accountLoginUpdate, loginMethod, recipeLogin } from "./login-schemas.ts";
 
 /** Die in eine Meldung eingesetzten Werte (Issue #80) */
 const messageParams = z.record(z.string(), z.union([z.string(), z.number()]));
@@ -53,6 +54,7 @@ export const Recipe = z
     kind: z.enum(["api", "browser"]),
     secrets: z.array(z.object({ name: z.string(), label: z.string() })),
     autoLogin: z.boolean().describe("Kann sich mit hinterlegten Zugangsdaten selbst anmelden"),
+    ...recipeLogin,
     readme: z.string().nullable(),
     origin: z
       .enum(["builtin", "own"])
@@ -88,6 +90,9 @@ export const Account = z
       .describe(
         "Vom Nutzer bestätigter Verweis für die Vorlage (Domain oder Eintrags-ID), kein Geheimnis",
       ),
+    loginMethod: loginMethod
+      .nullable()
+      .describe("Gewählter Anmeldeweg; null: nie gewählt, dann gilt die Vorgabe des Rezepts"),
     sessionSavedAt: z.string().nullable(),
     startDate: z
       .string()
@@ -133,32 +138,12 @@ const secrets = z
   .describe(
     "Geheimnisse des Rezepts und Zugangsdaten (login.username, login.password, login.totp); leer behält, - löscht. Bei credentialMode source werden login.* nicht gespeichert",
   );
-const credentialSource = {
-  credentialMode: z
-    .enum(["stored", "source"])
-    .optional()
-    .describe(
-      "stored: Zugangsdaten verschlüsselt am Konto (wie bisher). source: Vorlage und Verweis, kein Befehl und keine Zugangsdaten am Konto",
-    ),
-  credentialTemplate: z
-    .string()
-    .max(100)
-    .optional()
-    .describe("Kennung einer Vorlage aus GET /credential-sources (nur bei credentialMode source)"),
-  credentialRef: z
-    .string()
-    .max(200)
-    .optional()
-    .describe(
-      "Vom Nutzer bestätigter Verweis für die Vorlage, etwa Domain oder Eintrags-ID; nur Buchstaben, Ziffern und . _ : -, nicht mit -, höchstens 200 Zeichen",
-    ),
-};
 export const AccountCreate = z
   .object({
     recipeId: z.string(),
     name: z.string().min(1).max(100),
     secrets,
-    ...credentialSource,
+    ...accountLogin,
     startDate: z
       .string()
       .date()
@@ -173,7 +158,7 @@ export const AccountUpdate = z
   .object({
     name: z.string().min(1).max(100).optional(),
     secrets,
-    ...credentialSource,
+    ...accountLoginUpdate,
   })
   .strict()
   .openapi("AccountUpdate");
