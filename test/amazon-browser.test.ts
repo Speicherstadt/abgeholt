@@ -69,12 +69,19 @@ describe("Rezept amazon-de: Bestellkarten", () => {
     ]);
   });
 
-  it("liest Abo-Karten mit dem Abrechnungsdatum", async () => {
-    const invoices = await list("Your Orders", [
-      card(["CHARGED ON", "1 December 2026", "TOTAL", "€8.99", `ORDER # ${ORDER}`]),
+  it("liest Abo-Karten mit dem Abrechnungsdatum und ihrer Abo-Nummer", async () => {
+    // Abo-Karten tragen eine Nummer wie D01-…, nicht 302-…; Kopf wie am Portal (geprüft 2026-12)
+    const invoices = await list("Meine Bestellungen", [
+      card([
+        "ABONNEMENT ABGERECHNET AM",
+        "12. Dezember 2026",
+        "SUMME",
+        "9,95 €",
+        "BESTELLNR. D01-1234567-7654321",
+      ]),
     ]);
-    expect(invoices.map(({ date, total }) => ({ date, total }))).toEqual([
-      { date: "2026-12-01", total: 899 },
+    expect(invoices.map(({ id, date, total }) => ({ id, date, total }))).toEqual([
+      { id: "D01-1234567-7654321/0a1b2c3d", date: "2026-12-12", total: 995 },
     ]);
   });
 
