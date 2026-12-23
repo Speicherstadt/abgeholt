@@ -121,7 +121,7 @@ export default defineBrowserRecipe({
                 (a.getAttribute("href") ?? "").includes("/your-orders/invoice/popover"),
               );
               return {
-                orderId: header.match(/\d{3}-\d{7}-\d{7}/)?.[0] ?? "",
+                orderId: header.match(/\b(?:\d{3}|[A-Z]\d{2})-\d{7}-\d{7}\b/)?.[0] ?? "",
                 // Sprache folgt dem Amazon-Konto: Deutsch oder Englisch
                 // Abo-Karten (Prime …) nennen statt der Bestellung das Abrechnungsdatum
                 date: after(/BESTELLUNG AUFGEGEBEN|ORDER PLACED|ABGERECHNET AM|CHARGED ON/i),
