@@ -5,6 +5,7 @@
  * keine hochgeladen haben) bleiben liegen und kommen bei einem späteren Abruf dran.
  * Eine API gibt es nur für Amazon Business.
  */
+import type { Page } from "playwright";
 import type { InvoiceRef } from "../../../src/recipe/contract.ts";
 import { defineBrowserRecipe } from "../../../src/recipe/contract.ts";
 
@@ -78,6 +79,44 @@ export function documentLinks(html: string): { path: string; documentId: string;
   }));
 }
 
+/**
+ * Bestellkarten der offenen Seite. Ein fehlendes Pflichtfeld ist ein Fehler statt still weniger Rechnungen
+ * (docs/rezepte-entwickeln.md, „Rules“).
+ */
+async function readCards(page: Page, since: string) {
+  const cards = await page.locator(".order-card").evaluateAll((cards) =>
+    cards.map((card) => {
+      const head = card.querySelector(".order-header") as HTMLElement | null;
+      // innerText statt textContent: die Zeilen (Beschriftung, darunter Wert) tragen das Format
+      // biome-ignore lint/performance/useDomNodeTextContent: siehe oben
+      const header = head?.innerText ?? "";
+      const after = (label: RegExp) =>
+        header
+          .split("\n")
+          .map((l) => l.trim())
+          .find((_, i, lines) => i > 0 && label.test(lines[i - 1]!)) ?? "";
+      const invoiceLink = [...card.querySelectorAll("a")].find((a) =>
+        (a.getAttribute("href") ?? "").includes("/your-orders/invoice/popover"),
+      );
+      return {
+        orderId: header.match(/\b(?:\d{3}|[A-Z]\d{2})-\d{7}-\d{7}\b/)?.[0] ?? "",
+        // Sprache folgt dem Amazon-Konto: Deutsch oder Englisch
+        // Abo-Karten (Prime …) nennen statt der Bestellung das Abrechnungsdatum
+        date: after(/BESTELLUNG AUFGEGEBEN|ORDER PLACED|ABGERECHNET AM|CHARGED ON/i),
+        total: after(/^(SUMME|TOTAL)/i),
+        popover: invoiceLink?.getAttribute("href") ?? null,
+      };
+    }),
+  );
+  if (cards.some((card) => !ISO_DATE.test(isoDate(card.date)))) {
+    throw new Error("Bestellung ohne lesbares Datum: Kopf der Bestellkarte hat sich geändert");
+  }
+  if (cards.some((card) => card.popover && !card.orderId && isoDate(card.date) >= since)) {
+    throw new Error("Bestellung ohne lesbare Nummer: Kopf der Bestellkarte hat sich geändert");
+  }
+  return cards;
+}
+
 interface AmazonInvoiceData {
   path: string;
 }
@@ -106,37 +145,7 @@ export default defineBrowserRecipe({
           await page
             .getByRole("heading", { name: /^(Meine Bestellungen|Your Orders)$/ })
             .waitFor({ timeout: 20_000 });
-          const cards = await page.locator(".order-card").evaluateAll((cards) =>
-            cards.map((card) => {
-              const head = card.querySelector(".order-header") as HTMLElement | null;
-              // innerText statt textContent: die Zeilen (Beschriftung, darunter Wert) tragen das Format
-              // biome-ignore lint/performance/useDomNodeTextContent: siehe oben
-              const header = head?.innerText ?? "";
-              const after = (label: RegExp) =>
-                header
-                  .split("\n")
-                  .map((l) => l.trim())
-                  .find((_, i, lines) => i > 0 && label.test(lines[i - 1]!)) ?? "";
-              const invoiceLink = [...card.querySelectorAll("a")].find((a) =>
-                (a.getAttribute("href") ?? "").includes("/your-orders/invoice/popover"),
-              );
-              return {
-                orderId: header.match(/\b(?:\d{3}|[A-Z]\d{2})-\d{7}-\d{7}\b/)?.[0] ?? "",
-                // Sprache folgt dem Amazon-Konto: Deutsch oder Englisch
-                // Abo-Karten (Prime …) nennen statt der Bestellung das Abrechnungsdatum
-                date: after(/BESTELLUNG AUFGEGEBEN|ORDER PLACED|ABGERECHNET AM|CHARGED ON/i),
-                total: after(/^(SUMME|TOTAL)/i),
-                popover: invoiceLink?.getAttribute("href") ?? null,
-              };
-            }),
-          );
-          // Fehlendes Pflichtfeld: Fehler statt still weniger Rechnungen (docs/rezepte-entwickeln.md)
-          if (cards.some((card) => !ISO_DATE.test(isoDate(card.date)))) {
-            throw new Error(
-              "Bestellung ohne lesbares Datum: Kopf der Bestellkarte hat sich geändert",
-            );
-          }
-          return cards;
+          return readCards(page, since);
         });
         if (orders.length === 0) break;
         let older = false;
@@ -146,7 +155,7 @@ export default defineBrowserRecipe({
             older = true;
             continue;
           }
-          if (!order.orderId || !order.popover) continue;
+          if (!order.popover) continue;
           const popover = await step("Rechnungen der Bestellung abfragen", () =>
             fetchFile(order.popover!),
           );
