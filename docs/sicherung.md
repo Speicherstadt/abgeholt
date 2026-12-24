@@ -44,7 +44,8 @@ The service keeps running when you close its window. Stop it before you copy or 
 | Installed, Windows | `taskkill /im abgeholt.exe /f` | Start menu › **Abgeholt** |
 | From source | Ctrl+C | `bun run start` |
 
-Started another way (AppImage, Linux without systemd, `abgeholt open`), end the `abgeholt` process. Before you copy,
+Started another way (AppImage, Linux without systemd, `abgeholt open`), end the `abgeholt` process; started from the
+AppImage, it is listed as `AppRun`. Before you copy,
 check that <http://localhost:4317> no longer answers.
 
 ## Move to another computer { #umziehen }
