@@ -33,12 +33,14 @@ describe("README der Rezepte je Land", () => {
 
   it.each(folders)("%s beginnt mit einem kurzen Satz für die Rezeptkarte", (folder) => {
     const summary = shortDescription(readFileSync(join(root, folder, "README.md"), "utf8"));
-    expect(summary.length).toBeGreaterThan(0);
+    // Sagt bei rotem Test, was zu tun ist
+    const hint = `${folder}/README.md: als ersten Absatz unter der Überschrift einen kurzen Satz ergänzen, was man bekommt (höchstens 80 Zeichen, mit Punkt). Jetzt: „${summary}“`;
+    expect(summary.length, hint).toBeGreaterThan(0);
     // Passt am Handy in zwei Zeilen der Karte, ohne abgeschnitten zu werden
-    expect(summary.length, summary).toBeLessThanOrEqual(80);
-    expect(summary).toMatch(/\.$/);
+    expect(summary.length, hint).toBeLessThanOrEqual(80);
+    expect(summary, hint).toMatch(/\.$/);
     // Was man bekommt, nicht der Weg durch die Menüs des Portals
-    expect(summary).not.toMatch(/[›→]/);
+    expect(summary, hint).not.toMatch(/[›→]/);
   });
 
   it.each(folders)("%s hat eine README mit der Zeile seines Landes am Ende", (folder) => {
