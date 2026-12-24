@@ -223,6 +223,13 @@ export function downloadInvoice(invoiceId: string) {
   a.click();
 }
 
+/** Die zum Filter passenden Rechnungen als ZIP mit CSV in der Sprache der Oberfläche; in der Demo gibt es das nicht */
+export function downloadExport(filter: InvoiceFilter) {
+  const a = document.createElement("a");
+  a.href = `/api/v1/invoices/export?${new URLSearchParams({ ...filter, language: getLocale() })}`;
+  a.click();
+}
+
 /** Sprache der Oberfläche als Locale für Datum und Betrag */
 const intl = () => (getLocale() === "en" ? "en-GB" : "de-DE");
 

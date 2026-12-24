@@ -1,12 +1,14 @@
-import { Search } from "lucide";
+import { Download, Search } from "lucide";
 import { createDeferred, createMemo, createSignal, For, Show } from "solid-js";
 import {
   type Account,
   api,
+  downloadExport,
   formatMonth,
   type Invoice,
   type InvoiceFilter,
   type InvoiceList,
+  isDemo,
 } from "../api.ts";
 import { Button } from "../components/button.tsx";
 import { Icon } from "../components/icon.tsx";
@@ -23,7 +25,7 @@ import { m } from "../paraglide/messages.js";
 import { createRecipes } from "../recipes.ts";
 import { isWide } from "../wide.ts";
 import { InvoiceCards, InvoicePreview, InvoiceTable } from "./InvoiceViews.tsx";
-import { Empty, LoadingArea, LoadingText, PageHeader } from "./Shared.tsx";
+import { Empty, LoadingArea, LoadingText, PageHeader, StatusMessage } from "./Shared.tsx";
 
 /** So viele Zeilen auf einmal; „Mehr anzeigen“ holt die nächsten */
 const PAGE_SIZE = 100;
@@ -145,17 +147,34 @@ function createFilter() {
   };
 }
 
-/** Anzahl und Summen aller passenden Rechnungen */
-const InvoiceSummary = (props: { list: InvoiceList }) => (
-  <p class="text-muted-foreground tabular-nums" aria-live="polite">
-    {m.invoices_count({ count: props.list.total })}
-    {/* Kein Show mit Funktion: die liefe nur einmal, die Summe bliebe beim Filtern stehen */}
-    {totals(props.list.sums) && ` · ${totals(props.list.sums)}`}
-    <Show when={props.list.total > props.list.data.length}>
-      {` · ${m.invoices_newest({ count: props.list.data.length })}`}
-    </Show>
-  </p>
-);
+/** Anzahl und Summen aller passenden Rechnungen, daneben ihr Export für die Steuerberatung */
+const InvoiceSummary = (props: { list: InvoiceList; filter: () => InvoiceFilter }) => {
+  const [note, setNote] = createSignal<string | null>(null);
+  return (
+    <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <p class="text-muted-foreground tabular-nums" aria-live="polite">
+        {m.invoices_count({ count: props.list.total })}
+        {/* Kein Show mit Funktion: die liefe nur einmal, die Summe bliebe beim Filtern stehen */}
+        {totals(props.list.sums) && ` · ${totals(props.list.sums)}`}
+        <Show when={props.list.total > props.list.data.length}>
+          {` · ${m.invoices_newest({ count: props.list.data.length })}`}
+        </Show>
+      </p>
+      <Button
+        size="sm"
+        variant="outline"
+        class="max-md:h-11"
+        disabled={props.list.total === 0}
+        title={m.export_hint()}
+        onClick={() => (isDemo() ? setNote(m.export_demo()) : downloadExport(props.filter()))}
+      >
+        <Icon icon={Download} />
+        {m.export_zip()}
+      </Button>
+      <StatusMessage text={note()} />
+    </div>
+  );
+};
 
 const InvoiceResults = (props: {
   months: ReturnType<typeof byMonth<Invoice>>;
@@ -248,7 +267,7 @@ export const Invoices = () => {
               onTo={filter.onTo}
               onKind={filter.onKind}
             />
-            <InvoiceSummary list={invoices()} />
+            <InvoiceSummary list={invoices()} filter={filter.request} />
             <InvoiceResults
               months={months()}
               nameOf={nameOf}

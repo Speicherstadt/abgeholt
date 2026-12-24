@@ -2,12 +2,14 @@
  * Rechnungen: Zeitraum und Suche fragen den Server, finden also auch, was jenseits der 500 geladenen liegt (#204).
  * Echte Oberfläche (im Test gebaut), echter Server, Chromium.
  */
+import { readFile } from "node:fs/promises";
 import { type Browser, chromium, type Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../src/server/app.ts";
 import { testDir, uiContext, uiPoll } from "./helpers.ts";
 import { insertInvoices } from "./invoice-rows.ts";
 import { buildUi } from "./ui-build.ts";
+import { readZip } from "./zip-reader.ts";
 
 describe("Rechnungen filtern in der Oberfläche", () => {
   let app: Awaited<ReturnType<typeof createApp>>;
@@ -49,7 +51,7 @@ describe("Rechnungen filtern in der Oberfläche", () => {
   });
 
   const summary = async () =>
-    (await page.locator("p[aria-live]").textContent()).replaceAll(/\s/g, " ");
+    ((await page.locator("p[aria-live]").textContent()) ?? "").replaceAll(/\s/g, " ");
   const old = () => page.getByRole("button", { name: "ALT-2024", exact: true });
   const period = () => page.getByLabel("Zeitraum");
 
@@ -89,5 +91,26 @@ describe("Rechnungen filtern in der Oberfläche", () => {
     await page.getByLabel("Suchen").pressSequentially("alt-2024", { delay: 5 });
     await uiPoll(summary).toBe("1 Rechnung · 42,00 €");
     expect(await page.getByLabel("Suchen").inputValue()).toBe("alt-2024");
+  });
+
+  it("„Als ZIP exportieren“ lädt, was der Filter zeigt", async () => {
+    await page.reload();
+    await period().selectOption("2024");
+    await uiPoll(summary).toBe("1 Rechnung · 42,00 €");
+    const download = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Als ZIP exportieren" }).click();
+    const file = await download;
+    expect(file.suggestedFilename()).toBe("abgeholt_2024-01-01_2024-12-31.zip");
+    const zip = readZip(new Uint8Array(await readFile(await file.path())));
+    // Die Datei zur Zeile gibt es in diesem Test nicht: nur die CSV, mit der einen Rechnung
+    const csv = new TextDecoder().decode(zip.get("rechnungen.csv"));
+    expect(csv.trim().split("\r\n")).toHaveLength(2);
+    expect(csv).toContain('"ALT-2024"');
+  });
+
+  it("ohne passende Rechnung gibt es nichts zu exportieren", async () => {
+    await page.getByLabel("Suchen").fill("gibt es nicht");
+    const button = page.getByRole("button", { name: "Als ZIP exportieren" });
+    await uiPoll(() => button.isDisabled()).toBe(true);
   });
 });

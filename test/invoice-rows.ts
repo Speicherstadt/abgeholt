@@ -19,7 +19,7 @@ export type InvoiceRow = {
 export function insertInvoices(dataDir: string, rows: InvoiceRow[]) {
   const db = new Database(join(dataDir, "abgeholt.db"));
   const insert = db.prepare(
-    "INSERT INTO invoices (id, recipe_id, account_id, invoice_id, date, total, currency, title, document_kind, kind, path, sha256, size) VALUES (?, 'cloudflare', ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?)",
+    "INSERT INTO invoices (id, recipe_id, account_id, invoice_id, date, total, currency, title, document_kind, kind, path, sha256, size, fetched_at) VALUES (?, 'cloudflare', ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, '2026-01-01T00:00:00.000Z')",
   );
   db.transaction(() => {
     for (const r of rows)

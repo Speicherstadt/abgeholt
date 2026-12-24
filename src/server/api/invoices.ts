@@ -42,6 +42,25 @@ const getInvoices = createRoute({
   },
 });
 
+const getInvoicesExport = createRoute({
+  method: "get",
+  path: "/invoices/export",
+  tags: ["Invoices"],
+  summary: "Die passenden Rechnungen als ZIP mit CSV",
+  request: {
+    query: filterQuery.extend({
+      language: z
+        .enum(["de", "en"])
+        .optional()
+        .describe("Sprache und Zahlenformat der CSV; Vorgabe de"),
+    }),
+  },
+  responses: {
+    200: { description: "ZIP", content: { "application/zip": { schema: z.any() } } },
+    ...errors,
+  },
+});
+
 const getInvoicesId = createRoute({
   method: "get",
   path: "/invoices/{id}",
@@ -75,6 +94,15 @@ const getInvoicesIdFile = createRoute({
 
 export function registerInvoices(api: OpenAPIHono, service: Service) {
   api.openapi(getInvoices, (c) => c.json(service.listInvoices(c.req.valid("query")), 200));
+  // Vor /invoices/{id}, sonst gälte „export“ als Kennung
+  api.openapi(getInvoicesExport, (c) => {
+    const { stream, filename } = service.exportInvoices(c.req.valid("query"));
+    return c.body(stream as ReadableStream<Uint8Array<ArrayBuffer>>, 200, {
+      "Content-Type": "application/zip",
+      "Content-Disposition": `attachment; filename="${filename}"`,
+      "X-Content-Type-Options": "nosniff",
+    });
+  });
   api.openapi(getInvoicesId, (c) => c.json(service.getInvoice(c.req.valid("param").id), 200));
   api.openapi(getInvoicesIdFile, async (c) => {
     const file = await service.getInvoiceFile(c.req.valid("param").id);

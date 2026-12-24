@@ -225,6 +225,9 @@
       "match": { "countPlural=one": "{count} invoice", "countPlural=other": "{count} invoices" }
     }
   ],
+  "export_zip": "Export as ZIP",
+  "export_hint": "The current selection as files with a CSV list, for example for your tax advisor",
+  "export_demo": "There is no export in the demo.",
   "invoices_newest": "list shows the newest {count}",
   "no_matches": "Nothing matches the search and filters.",
   "show_more": "Show {count} more",
@@ -436,6 +439,7 @@
   "error_delivery_already_sent": "Already delivered",
   "error_delivery_not_found": "Delivery not found",
   "error_delivery_preparation_failed": "The delivery could not be prepared",
+  "error_export_too_large": "Too much for one ZIP: please choose a shorter period",
   "error_fetch_all_running": "“Fetch all” is already running",
   "error_invoice_not_found": "Invoice not found",
   "error_login_browser_only": "Only browser recipes need a sign-in",

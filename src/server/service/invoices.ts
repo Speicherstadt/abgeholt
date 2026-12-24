@@ -55,7 +55,7 @@ export function matchingInvoices(c: Ctx, filter: InvoiceFilter) {
         filter.to ? lte(invoices.date, filter.to) : undefined,
       ),
     )
-    .orderBy(desc(invoices.date), desc(invoices.fetchedAt))
+    .orderBy(desc(invoices.date), desc(invoices.fetchedAt), invoices.id)
     .all();
   const q = filter.q?.trim().toLowerCase();
   if (!q) return rows;
@@ -102,8 +102,8 @@ export function getInvoice(c: Ctx, id: string) {
   return invoiceView(c, getInvoiceRow(c, id));
 }
 
-function fileName(row: typeof invoices.$inferSelect) {
-  return `${safeName(row.recipeId)}_${row.date}_${safeName(row.invoiceId)}.${row.kind}`;
+export function fileName(row: typeof invoices.$inferSelect) {
+  return `${safeName(row.recipeId)}_${safeName(row.date)}_${safeName(row.invoiceId)}.${row.kind}`;
 }
 
 export async function getInvoiceFile(c: Ctx, id: string) {
