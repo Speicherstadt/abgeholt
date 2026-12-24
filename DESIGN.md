@@ -70,7 +70,7 @@ Kein Rot/Grün als einziges Merkmal: dazu immer Text. Text auf `--warning-surfac
 - **Inhalt** höchstens 72 rem breit, mittig; Listen in einer umrandeten Fläche, Abschnitte mit Titel links und
   Aktion rechts. Ein Link „Zum Inhalt springen“ steht als erstes im Tab-Ablauf.
 - **Leer**: gestrichelter Kasten mit einem Satz, was hier erscheint und wie es dahin kommt.
-- **Wenig Platz (Handy, Tablet)**: Auf Konten, Rechnungen und Weitergabe scrollt nichts seitlich; Listen stapeln
+- **Wenig Platz (Handy, Tablet)**: Auf Konten, Rechnungen, Weitergabe und Rezepte scrollt nichts seitlich; Listen stapeln
   ihre Zeilen, sobald die Liste selbst zu schmal ist (Container-Abfrage, nicht `md`: am Tablet nimmt die Seitenleiste Platz),
   und Rechnungen werden unter 1100 px zur Liste. Eine Tabelle, die
   trotzdem zu breit ist, scrollt in ihrem Rahmen, die Seite nie.
