@@ -34,6 +34,12 @@ describe("kurzbeschreibung", () => {
     expect(shortDescription("# X\n\nZuletzt geprüft: 2026-12-01\n")).toBe("");
     expect(shortDescription("# X\n\nLast checked: 2026-12-01\n")).toBe("");
   });
+
+  it("behält den Absatz, unter dem die Zeile ohne Leerzeile steht (eigene Rezepte)", () => {
+    expect(shortDescription("# X\n\nHolt Rechnungen.\nZuletzt geprüft: 2026-12-01\n")).toBe(
+      "Holt Rechnungen.",
+    );
+  });
 });
 
 describe("zuletzt geprüft", () => {
