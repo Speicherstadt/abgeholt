@@ -56,9 +56,6 @@ check that <http://localhost:4317> no longer answers.
 4. Run `abgeholt uninstall` on the old computer. Otherwise both fetch on the same schedule and send to your
    destinations.
 
-**Windows to Linux or macOS:** the database stores the paths of the documents the way Windows writes them, so
-Abgeholt on Linux or macOS does not find the files fetched on Windows.
-
 ### Sessions and logins { #sitzungen }
 
 Stored sessions, credentials, the mailbox and Microsoft connections move with the data folder. A portal may not
