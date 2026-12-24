@@ -6,6 +6,7 @@
  */
 import { eq } from "drizzle-orm";
 import { settings } from "../db/schema.ts";
+import { unreadableAsNull } from "../secrets.ts";
 import type { Ctx } from "./context.ts";
 
 const REPOSITORY = "Speicherstadt/abgeholt";
@@ -20,9 +21,16 @@ export interface UpdateStatus {
   newer: { version: string; url: string } | null;
 }
 
+/** null, wenn Gespeichertes nicht lesbar ist (secret.key fehlt oder passt nicht) */
 async function read(c: Ctx, key: "update" | "updateCheck") {
   const row = c.db.select().from(settings).where(eq(settings.key, key)).get();
-  return row ? await c.cipher.decrypt(row.valueCiphertext) : {};
+  return row ? await unreadableAsNull(c.cipher.decrypt(row.valueCiphertext)) : {};
+}
+
+/** Ab Werk an; ein nicht lesbarer Schalter gilt als aus, er könnte abgeschaltet gewesen sein */
+async function isEnabled(c: Ctx) {
+  const stored = await read(c, "update");
+  return stored !== null && stored.enabled !== "0";
 }
 
 async function write(c: Ctx, key: "update" | "updateCheck", value: Record<string, string>) {
@@ -51,8 +59,8 @@ function isNewer(latest: string, current: string): boolean {
 
 export async function getUpdateStatus(c: Ctx): Promise<UpdateStatus> {
   const current = c.options.version;
-  const enabled = (await read(c, "update")).enabled !== "0";
-  const latest = (await read(c, "updateCheck")).latest ?? "";
+  const enabled = await isEnabled(c);
+  const latest = (await read(c, "updateCheck"))?.latest ?? "";
   const show = enabled && current !== undefined && isNewer(latest, current);
   return {
     supported: current !== undefined,
@@ -90,8 +98,9 @@ async function fetchLatestVersion(request: typeof fetch): Promise<string | null>
 /** Im Takt aufgerufen (app.ts): fragt, wenn die letzte Anfrage einen Tag her ist, ob erfolgreich oder nicht */
 export async function checkForUpdateIfDue(c: Ctx): Promise<void> {
   if (c.options.version === undefined) return;
-  if ((await read(c, "update")).enabled === "0") return;
-  const last = await read(c, "updateCheck");
+  if (!(await isEnabled(c))) return;
+  // Ein nicht lesbarer letzter Stand wird überschrieben, er lässt sich neu holen
+  const last = (await read(c, "updateCheck")) ?? {};
   if (last.checkedAt && c.now().getTime() - Date.parse(last.checkedAt) < DAY_MS) return;
   const check = { checkedAt: c.iso(), latest: last.latest ?? "" };
   // Vor der Anfrage gemerkt: auch ein Abbruch mittendrin zählt als die Anfrage des Tages
