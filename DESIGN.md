@@ -105,7 +105,8 @@ Eigene Komponenten in `src/ui/components/`, ohne Bibliothek, auf nativen Element
 Aktionen sperren sich, solange sie laufen (kein doppelter Klick), und melden Erfolg in einer bleibenden
 Live-Region (`role="status"`), Fehler mit `role="alert"`; über einer Liste ist die Zeile für die
 Erfolgsmeldung freigehalten (`reserve`), damit nichts springt; ein Fehler schiebt die Liste nach unten. In den Formularen der
-Einstellungen (Postfach, Versand, Zeitplan) steht die Rückmeldung nach Speichern oder Testen bei den Knöpfen.
+Einstellungen (Postfach, Versand, Zeitplan) steht die Rückmeldung nach Speichern oder Testen bei den Knöpfen. Kann ein Bereich nicht
+laden, weil Abgeholt nicht erreichbar ist, steht unter der Meldung „Erneut versuchen“ (`outline`), je Seite einmal.
 
 Zustände eines Abrufs und einer Zustellung als Badge; eine Fläche haben nur Warnung und Fehler, damit sie auffallen: läuft (`warning`), wartet auf dich (`warning`), erfolgreich
 (`success`), Anmeldung nötig (`warning`), fehlgeschlagen (`danger`); wartet, zugestellt, gescheitert.
