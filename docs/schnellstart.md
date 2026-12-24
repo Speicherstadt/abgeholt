@@ -97,7 +97,7 @@ host or origin). All data is in the data folder: from source `data/`, as an app
 Back up the data folder as a whole; without `secret.key` the stored logins are lost, the invoices are not. If the
 key is missing or does not match, Abgeholt still starts and marks what it cannot read: enter credentials, tokens and
 settings again and sign in to the portals again. The unreadable data stays in the database until you replace it, so
-restoring the matching `secret.key` brings it back.
+restoring the matching `secret.key` brings it back. How to back up, restore and move it: [Backup and moving](sicherung.md).
 
 On Linux and macOS, Abgeholt creates the data folder with `700`, so only your account can read it, and at start
 tightens its own folder if it is more open. A folder you set with `ABGEHOLT_DATA`, or one reached through a link at the
