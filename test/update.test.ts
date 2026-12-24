@@ -13,12 +13,14 @@ describe("Hinweis auf eine neue Version", () => {
   let cleanup: () => Promise<void>;
   let apps: Awaited<ReturnType<typeof createApp>>[] = [];
   let requests: Request[];
+  let signals: unknown[];
   let answer: () => Response;
   let now: Date;
 
   beforeEach(async () => {
     ({ dir, cleanup } = await testDir("update"));
     requests = [];
+    signals = [];
     // html_url ist fremd und darf nicht als Link übernommen werden
     answer = () => Response.json({ tag_name: "v0.4.0", html_url: "https://boese.example/" });
     now = new Date("2026-12-24T08:00:00Z");
@@ -39,6 +41,7 @@ describe("Hinweis auf eine neue Version", () => {
       deliveryIntervalMs,
       fetch: (async (input: RequestInfo | URL, init?: RequestInit) => {
         requests.push(new Request(input, init));
+        signals.push(init?.signal);
         return answer();
       }) as typeof fetch,
     });
@@ -72,6 +75,9 @@ describe("Hinweis auf eine neue Version", () => {
     expect([...request.headers.keys()].sort()).toEqual(["accept", "user-agent"]);
     // Auch die eigene Version geht nicht mit
     expect(request.headers.get("user-agent")).toBe("Abgeholt");
+    // Keiner Umleitung folgen und nicht ewig warten
+    expect(request.redirect).toBe("error");
+    expect(signals[0]).toBeInstanceOf(AbortSignal);
   });
 
   it("fragt höchstens einmal am Tag, auch nach einem Neustart", async () => {
