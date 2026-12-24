@@ -158,11 +158,17 @@ function createFilter() {
 /** Anzahl und Summen aller passenden Rechnungen, daneben ihr Export für die Steuerberatung */
 const InvoiceSummary = (props: { list: InvoiceList; filter: () => InvoiceFilter }) => {
   const [note, setNote] = createSignal<string | null>(null);
-  const [error, setError] = createSignal<string | null>(null);
+  const [refusal, setRefusal] = createSignal<{ filter: string; text: string } | null>(null);
+  // Die Absage gilt nur für den Filter, für den sie kam
+  const error = () =>
+    refusal()?.filter === JSON.stringify(props.filter()) ? (refusal()?.text ?? null) : null;
   const exportZip = () => {
     if (isDemo()) return setNote(m.export_demo());
-    setError(null);
-    downloadExport(props.filter()).catch((caught: unknown) => setError(errorText(caught)));
+    setRefusal(null);
+    const filter = props.filter();
+    downloadExport(filter).catch((caught: unknown) =>
+      setRefusal({ filter: JSON.stringify(filter), text: errorText(caught) }),
+    );
   };
   return (
     <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
