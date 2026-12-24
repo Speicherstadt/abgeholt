@@ -144,7 +144,7 @@ A recipe's context (`ctx`) offers:
 |---|---|
 | `step(name, fn)` | Named step; an error in it names recipe, version and step |
 | `log(text)` | Line in the fetch's log (without personal data) |
-| `signal` | `AbortSignal` when the fetch is canceled; in `isLoggedIn` in the login window when the window's time runs out or the caller of `interactiveLogin` cancels (closing the window does not abort it) |
+| `signal` | `AbortSignal`; when it aborts is described at `signal` in the contract (`src/recipe/contract.ts`) |
 | `secrets` | Secrets of the account (API recipes, for example `token`) |
 | `fetch` | API recipes only |
 | `page`, `context` | Browser recipes only: own tab and context with the account's session |
@@ -163,6 +163,38 @@ stays as it was. An API recipe has no login window: there it is an ordinary erro
 Testing: `bun run start`, add an account, fetch, look at every step in the log. Then `bun run check` and a pull
 request.
 
+## Documents other than invoices { #dokumentenarten }
+
+A recipe can fetch more than invoices, for example payout statements. It declares its additional kinds in the recipe
+metadata and names one on each document; without `documentKind`, a document is an invoice (`invoice`):
+
+```ts
+export default defineApiRecipe({
+  // …
+  documentKinds: [{ id: "payout", label: { de: "Auszahlung", en: "Payout" } }],
+  async listInvoices() {
+    return [
+      { id: "INV-1", date: "2026-11-01" }, // invoice
+      { id: "PAYOUT-1-PDF", date: "2026-11-02", documentKind: "payout" },
+      { id: "PAYOUT-1-CSV", date: "2026-11-02", documentKind: "payout" },
+    ];
+  },
+  // …
+});
+```
+
+- Kind IDs begin with a lowercase letter, continue with lowercase letters, digits and `-`, and have at most 32
+  characters; `invoice` is always present and must not be declared. Every kind needs a German and an English label.
+  Documents naming an undeclared kind fail the fetch with an error.
+- One document is one file (an `InvoiceRef` becomes one download). PDF and CSV of the same payout are separate
+  documents with their own IDs, so each is fetched once.
+- Invoices accept PDF and XML (including e-invoices). Other kinds accept PDF and CSV; XML fails the file check.
+  CSV is recognized by a `filename` ending in `.csv` and must be valid UTF-8 text without NUL bytes, not empty and
+  not starting with `<` (an HTML page instead of the file fails the check); set the filename in `download`.
+  Invoices with CSV fail the file check.
+- Destinations receive only invoices by default. In Abgeholt you tick which kinds a destination gets; the
+  [forwarding docs](weitergabe.md#arten-je-ziel) describe the rules.
+
 ## Rules { #regeln }
 
 - No AI at runtime.
@@ -176,6 +208,12 @@ request.
   zone. A country Abgeholt doesn't know yet gets the defaults of the browser; add it to the table in
   `src/recipe/recipe-path.ts`. Your own recipes follow the same rule by their ID.
 - No personal data in the repo: no customer numbers, invoice numbers, names or recordings.
+- Missing required fields are an error, not “0 invoices”: the step fails if the portal's answer lacks the list, if an
+  entry has no readable date, or if an entry in the fetch period lacks its `id` or an amount the list otherwise shows.
+  Entries dated before `since` may be skipped, and an explicitly empty list may stay empty. Add a test, and check that
+  it fails without the check.
+- Credit notes are always negative (`-Math.abs(total)`, however the portal delivers the sign). The pull request says
+  whether this was checked on a real account or only on made-up data.
 - Read only: never order, cancel or confirm anything.
 - The recipe doesn't solve captchas; that's what the login window is for.
 - Only trust endpoints from an API doc once a real fetch confirms them. At Cloudflare, for example, the documented

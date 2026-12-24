@@ -28,12 +28,12 @@ with you.</p>
 </div>
 
 <div class="showcase-shot showcase-shot--hero" markdown>
-![Invoices in Abgeholt: Amazon, Cloudflare, GitHub, eBay and smartmobil with date, amount and forwarding status to Haben](assets/screenshots/rechnungen-hell.png#only-light){ width="1280" height="800" }
-![Invoices in Abgeholt: Amazon, Cloudflare, GitHub, eBay and smartmobil with date, amount and forwarding status to Haben](assets/screenshots/rechnungen-dunkel.png#only-dark){ width="1280" height="800" }
+![Invoices in Abgeholt: Amazon, Cloudflare, GitHub, eBay and smartmobil by month, with date, amount and forwarding status](assets/screenshots/rechnungen-hell.png#only-light){ width="1280" height="800" }
+![Invoices in Abgeholt: Amazon, Cloudflare, GitHub, eBay and smartmobil by month, with date, amount and forwarding status](assets/screenshots/rechnungen-dunkel.png#only-dark){ width="1280" height="800" }
 </div>
 
 <ul class="showcase-portale" aria-label="Portals with a recipe">
-  <li>Airbnb</li><li>AliExpress</li><li>Amazon.de</li><li>Bambu Lab</li><li>Bitwarden</li><li>Booking.com</li>
+  <li>Airbnb</li><li>AliExpress</li><li>Amazon.de</li><li>Amazon Seller Central – Verkaufsgebühren</li><li>Bambu Lab</li><li>Bitwarden</li><li>Booking.com</li>
   <li>CHECK24</li><li>Claude</li><li>Cloudflare</li><li>ddownload</li><li>eBay.de</li><li>freenet</li>
   <li>GitHub</li><li>Google</li><li>handyvertrag.de</li><li>o2</li><li>Proton</li><li>Setapp</li><li>Skool</li>
   <li>smartmobil.de</li><li>Temu</li><li>Tesla</li><li>Xentra</li>
@@ -53,8 +53,8 @@ account needs you, it notifies you on the desktop.
 [Signing in](anmelden.md)
 </div>
 <div class="showcase-shot" markdown>
-![Accounts in Abgeholt: Amazon, Cloudflare, GitHub, mobile contract and eBay with sign-in, last fetch, the next step and a tick per destination](assets/screenshots/konten-hell.png#only-light){ width="1280" height="800" loading="lazy" }
-![Accounts in Abgeholt: Amazon, Cloudflare, GitHub, mobile contract and eBay with sign-in, last fetch, the next step and a tick per destination](assets/screenshots/konten-dunkel.png#only-dark){ width="1280" height="800" loading="lazy" }
+![Accounts in Abgeholt: Amazon, Cloudflare, GitHub, mobile contract and eBay with sign-in, destinations, last fetch and the next step](assets/screenshots/konten-hell.png#only-light){ width="1280" height="800" loading="lazy" }
+![Accounts in Abgeholt: Amazon, Cloudflare, GitHub, mobile contract and eBay with sign-in, destinations, last fetch and the next step](assets/screenshots/konten-dunkel.png#only-dark){ width="1280" height="800" loading="lazy" }
 </div>
 </div>
 
@@ -108,8 +108,8 @@ fetch go to the destinations ([first fetch](weitergabe.md#erster-abruf)). If a d
 [Forwarding](weitergabe.md)
 </div>
 <div class="showcase-shot" markdown>
-![Forwarding in Abgeholt: destinations Belegt and Haben with the accounts each one gets and the deliveries with state and last response](assets/screenshots/weitergabe-hell.png#only-light){ width="1280" height="800" loading="lazy" }
-![Forwarding in Abgeholt: destinations Belegt and Haben with the accounts each one gets and the deliveries with state and last response](assets/screenshots/weitergabe-dunkel.png#only-dark){ width="1280" height="800" loading="lazy" }
+![Forwarding in Abgeholt: destinations Belegt and Haben with the accounts each one gets and the delivery that is still waiting](assets/screenshots/weitergabe-hell.png#only-light){ width="1280" height="800" loading="lazy" }
+![Forwarding in Abgeholt: destinations Belegt and Haben with the accounts each one gets and the delivery that is still waiting](assets/screenshots/weitergabe-dunkel.png#only-dark){ width="1280" height="800" loading="lazy" }
 </div>
 </div>
 

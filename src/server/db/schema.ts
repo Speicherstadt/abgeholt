@@ -15,8 +15,14 @@ export const accounts = sqliteTable("accounts", {
   id: text("id").primaryKey(),
   recipeId: text("recipe_id").notNull(),
   name: text("name").notNull(),
-  /** Geheimnisse und Zugangsdaten als AES-GCM-Chiffrat (secrets.ts), nie im Klartext. */
+  /** Geheimnisse des Rezepts als AES-GCM-Chiffrat (secrets.ts), nie im Klartext. */
   secretsCiphertext: text("secrets_ciphertext"),
+  /** Zugangsdaten: gespeichert (wie bisher, verschlüsselt) oder aus einer Vorlage in credential-sources/ */
+  credentialMode: text("credential_mode").$type<"stored" | "source">().notNull().default("stored"),
+  /** Kennung der Zugangsdaten-Vorlage bei Modus source; sonst leer */
+  credentialTemplate: text("credential_template"),
+  /** Vom Nutzer bestätigter Verweis für die Vorlage (Domain oder Eintrags-ID), kein Geheimnis */
+  credentialRef: text("credential_ref"),
   /** Browser-Rezepte: Sitzung (Playwright storageState) als Chiffrat */
   sessionCiphertext: text("session_ciphertext"),
   sessionSavedAt: text("session_saved_at"),
@@ -76,7 +82,10 @@ export const invoices = sqliteTable(
     total: integer("total"),
     currency: text("currency"),
     title: text("title"),
-    kind: text("kind").$type<"pdf" | "xml">().notNull(),
+    /** Dokumentenart: Rechnung (`invoice`) oder eine vom Rezept deklarierte Art */
+    documentKind: text("document_kind").notNull().default("invoice"),
+    /** Dateiformat */
+    kind: text("kind").$type<"pdf" | "xml" | "csv">().notNull(),
     /** Pfad relativ zum Datenordner */
     path: text("path").notNull(),
     sha256: text("sha256").notNull(),
@@ -138,6 +147,21 @@ export const webhookAccounts = sqliteTable(
   (t) => [
     primaryKey({ columns: [t.webhookId, t.accountId] }),
     index("webhook_accounts_account_idx").on(t.accountId),
+  ],
+);
+
+/** Dokumentenarten, die ein Ziel bekommt; je Paar eine Zeile. Leer: das Ziel bekommt nichts. */
+export const webhookDocumentKinds = sqliteTable(
+  "webhook_document_kinds",
+  {
+    webhookId: text("webhook_id")
+      .notNull()
+      .references(() => webhooks.id, { onDelete: "cascade" }),
+    documentKind: text("document_kind").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.webhookId, t.documentKind] }),
+    index("webhook_document_kinds_kind_idx").on(t.documentKind),
   ],
 );
 

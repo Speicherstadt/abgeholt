@@ -3,15 +3,19 @@
  * der Server aus einem Zustand im Speicher. Abrufe, Anmeldung und Zustellung laufen nur zum Schein, mit kurzen
  * Pausen; GitHub fragt beim ersten Abruf einen Code ab, damit man den Dialog sieht. Neuladen setzt alles zurück.
  */
-import type { Account, Delivery, Run } from "../api.ts";
+import type { Account, Run } from "../api.ts";
+import { credentialFields, credentialSourceRoutes, secretNamesOf } from "./credentials.ts";
 import { type DemoState, daysAgo, initialState, recipes, targetTemplates } from "./data.ts";
+import { delivery, deliveryList } from "./deliveries.ts";
 import { releaseAccount } from "./held-invoices.ts";
 import { samplePdf } from "./pdf.ts";
 import { type Body, DemoError, type Route } from "./route.ts";
 import { resetSettings, settingsRoutes } from "./settings.ts";
 import {
+  discardChanged,
   discardForDeletedAccount,
   discardOutside,
+  kindsFrom,
   receivesAccount,
   selectionFrom,
   toggledSelection,
@@ -49,17 +53,6 @@ const invoice = (i: DemoState["invoices"][number]) => ({
       lastError,
     })),
 });
-
-function delivery(d: DemoState["deliveries"][number]): Delivery {
-  const i = state.invoices.find((x) => x.id === d.invoiceId);
-  return {
-    ...d,
-    recipeId: i?.recipeId ?? "",
-    externalInvoiceId: i?.invoiceId ?? "",
-    date: i?.date ?? "",
-    accountName: state.accounts.find((a) => a.id === i?.accountId)?.name ?? null,
-  };
-}
 
 const webhook = (w: DemoTarget) => {
   const counts: Record<string, number> = {};
@@ -192,12 +185,15 @@ function deliver(d: DemoState["deliveries"][number]) {
   );
 }
 
-/** Rechnungen der ausgewählten Konten, die noch nicht an das Ziel gingen */
+/** Dokumente der ausgewählten Konten und Arten, die noch nicht an das Ziel gingen */
 function existingFor(webhookId: string) {
-  const selection = state.webhooks.find((w) => w.id === webhookId)?.accounts ?? "all";
+  const target = state.webhooks.find((w) => w.id === webhookId);
+  const selection = target?.accounts ?? "all";
+  const kinds = target?.documentKinds ?? ["invoice"];
   return state.invoices.filter(
     (i) =>
       receivesAccount(selection, i.accountId) &&
+      kinds.includes(i.documentKind) &&
       !state.deliveries.some((d) => d.webhookId === webhookId && d.invoiceId === i.id),
   );
 }
@@ -274,9 +270,10 @@ const routes: Route[] = [
   ],
   ["GET", /^\/webhooks\/([^/]+)\/send-existing$/, (m) => countExisting(m[1] ?? "")],
   ["POST", /^\/webhooks\/([^/]+)\/send-existing$/, (m) => sendExisting(m[1] ?? "")],
-  ["GET", /^\/deliveries/, () => ({ data: [...state.deliveries].reverse().map(delivery) })],
+  ["GET", /^\/deliveries(?:\?status=(\w+))?/, (m) => ({ data: deliveryList(state, m[1]) })],
   ["POST", /^\/deliveries\/([^/]+)\/retry$/, (m) => retry(m[1] ?? "")],
   ...settingsRoutes,
+  ...credentialSourceRoutes,
 ];
 
 function createAccount(b: Body) {
@@ -285,7 +282,8 @@ function createAccount(b: Body) {
     id,
     recipeId: String(b.recipeId),
     name: String(b.name),
-    secretNames: Object.entries(b.secrets ?? {}).flatMap(([k, v]) => (v ? [k] : [])),
+    secretNames: secretNamesOf(b),
+    ...credentialFields(b),
     sessionSavedAt: null,
     startDate: typeof b.startDate === "string" ? b.startDate : null,
     login: null,
@@ -309,6 +307,8 @@ function updateAccount(id: string, b: Body) {
   const a = state.accounts.find((x) => x.id === id);
   if (!a) throw new DemoError("Konto nicht gefunden");
   if (typeof b.name === "string") a.name = b.name;
+  if (b.credentialMode === "source" || b.credentialMode === "stored")
+    Object.assign(a, credentialFields(b));
   return account(id);
 }
 
@@ -317,13 +317,17 @@ function saveWebhook(id: string | null, b: Body) {
   const existing = state.webhooks[index];
   const accounts = selectionFrom(state, b.accounts);
   if (existing) {
-    const { accounts: _, discardOpen, ...rest } = b;
-    if (accounts !== undefined) discardOutside(state, existing.id, accounts, discardOpen === true);
+    const { accounts: _, discardOpen, documentKinds: rawKinds, ...rest } = b;
+    const nextKinds = kindsFrom(rawKinds);
+    const kinds = nextKinds ?? existing.documentKinds;
+    if (accounts !== undefined || nextKinds !== undefined)
+      discardChanged(state, existing.id, accounts, nextKinds, discardOpen === true);
     const merged = { ...existing, ...rest } as Body;
     state.webhooks[index] = {
       ...existing,
       ...targetData(existing.kind, merged),
       accounts: accounts ?? existing.accounts,
+      documentKinds: kinds,
     } as DemoTarget;
     return webhook(state.webhooks[index]!);
   }
@@ -333,6 +337,7 @@ function saveWebhook(id: string | null, b: Body) {
     createdAt: now(),
     template: typeof b.template === "string" ? b.template : null,
     accounts: accounts ?? "all",
+    documentKinds: kindsFrom(b.documentKinds) ?? ["invoice"],
     ...targetData(kind, b),
   } as DemoTarget;
   state.webhooks.push(created);
@@ -357,7 +362,7 @@ function retry(id: string) {
   const d = state.deliveries.find((x) => x.id === id);
   if (!d) throw new DemoError("Zustellung nicht gefunden");
   deliver(d);
-  return delivery(d);
+  return delivery(state, d);
 }
 
 /** Antwort auf einen Aufruf von /api/v1…, wie vom Server; ein Fehler mit der Meldung, die der Server gäbe */

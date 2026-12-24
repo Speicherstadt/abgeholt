@@ -1,5 +1,5 @@
 ---
-description: How Abgeholt signs in to portals – login window, stored session per account, automatic login with credentials and TOTP, codes by SMS or e-mail.
+description: How Abgeholt signs in to portals – login window, stored session per account, automatic login with stored credentials or a credential source and TOTP, codes by SMS or e-mail.
 ---
 
 # Signing in
@@ -11,25 +11,28 @@ keeps the **session**, not your password.
 
 1. **Session valid?** Before every fetch, the recipe checks whether the stored session is still signed in. It
    usually lasts for weeks.
-2. **Sign in automatically**, if credentials are stored on the account and the recipe supports login. Abgeholt
-   generates the TOTP code itself from the stored secret.
+2. **Sign in automatically**, if credentials are stored on the account or come from a credential source
+   ([credential sources](zugangsdaten-quellen.md)) and the recipe supports login. Abgeholt generates the TOTP code
+   itself from the secret.
 3. **Otherwise “sign-in required”.** A click on **Sign in** opens a window with the portal's real login page. You
    sign in – with 2FA, captcha, passkey, whatever the portal wants. Abgeholt notices when it has worked, stores the
-   session and closes the window.
+   session and closes the window. “Sign-in required” can also come in the middle of a fetch, when the recipe notices
+   that the session has expired ([rule for recipes](rezepte-entwickeln.md#von-hand)).
 
 Each account has its own session, encrypted in the data folder. That way two accounts at the same portal work too,
 say a private and a business one.
 
 ## Storing credentials (optional) { #zugangsdaten-hinterlegen-optional }
 
-Under **Accounts › Edit › Sign in automatically**, for recipes that support it:
+Under **Accounts › Edit › Sign in automatically**, for recipes that support it, choose **Credentials**:
 
-- **User name or e-mail** and **Password**
-- **TOTP secret**: from setting up the authenticator app, that is the text behind the QR code (Base32) or the
-  `otpauth://` link.
-
-Everything is stored encrypted; the API only returns *that* something is stored. Leaving a field empty keeps the
-stored value, `-` deletes it.
+- **Stored on the account:** **User name or e-mail** and **Password**, and the **TOTP secret** from setting up the
+  authenticator app, that is the text behind the QR code (Base32) or the `otpauth://` link. Everything is stored
+  encrypted; the API only returns *that* something is stored. Leaving a field empty keeps the stored value, `-`
+  deletes it.
+- **From a source:** choose a **Template** and enter a **Reference**. When it has to sign in, Abgeholt fetches user
+  name, password and TOTP from that source, for example the Bitwarden CLI, and stores only template and reference. See
+  [Credentials from a source](zugangsdaten-quellen.md).
 
 ## Codes during a fetch { #codes-wahrend-eines-abrufs }
 
@@ -86,9 +89,10 @@ interface, the API, the MCP server or a log.
 - **Address:** it must be exactly the account you sign in with at Microsoft. Otherwise Microsoft rejects the mailbox,
   even though **Connected** is shown.
 - **No longer valid:** if the connection expires or you remove Abgeholt's access in your Microsoft account, the test
-  and the fetch say so, and the mailbox offers **Reconnect**.
+  and the fetch say so, and the mailbox offers **Reconnect**, with a note next to its buttons.
 
 ## On a server { #auf-einem-server }
 
 Fetches run headless and don't need a screen. For the login window, you sign in on your own computer and transfer
-the session with `PUT /api/v1/accounts/{id}/session` (Playwright `storageState`), or you store credentials.
+the session with `PUT /api/v1/accounts/{id}/session` (Playwright `storageState`), or store credentials or use a
+[credential source](zugangsdaten-quellen.md) for automatic login.

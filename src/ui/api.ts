@@ -6,6 +6,7 @@ import type { TargetTemplate } from "./target-template.ts";
 
 export type Recipe = ReturnType<Service["listRecipes"]>[number];
 export type Account = Awaited<ReturnType<Service["listAccounts"]>>[number];
+export type CredentialSource = ReturnType<Service["listCredentialSources"]>[number];
 export type Run = ReturnType<Service["getRun"]>;
 export type Invoice = ReturnType<Service["getInvoice"]>;
 export type Webhook = Awaited<ReturnType<Service["listWebhooks"]>>[number];
@@ -76,6 +77,9 @@ async function call<T>(
 /** So viele Rechnungen lädt die Oberfläche auf einmal; Suche und Filter laufen über diese */
 export const INVOICE_LIMIT = 500;
 
+/** So viele Zustellungen je Stand lädt die Seite Weitergabe */
+export const DELIVERY_LIMIT = 200;
+
 export const api = {
   recipes: () =>
     call<{ data: Recipe[]; errors: { id: string; message: string }[] }>("GET", "/recipes"),
@@ -94,6 +98,8 @@ export const api = {
     }),
   deleteRecipe: (id: string) => call<void>("DELETE", `/recipes/${encodeURIComponent(id)}`),
   accounts: () => call<{ data: Account[] }>("GET", "/accounts").then((r) => r.data),
+  credentialSources: () =>
+    call<{ data: CredentialSource[] }>("GET", "/credential-sources").then((r) => r.data),
   createAccount: (body: unknown) => call<Account>("POST", "/accounts", body),
   updateAccount: (id: string, body: unknown) => call<Account>("PATCH", `/accounts/${id}`, body),
   deleteAccount: (id: string) => call<void>("DELETE", `/accounts/${id}`),
@@ -165,7 +171,19 @@ export const api = {
   createToken: (name: string, scopes: TokenScope[]) =>
     call<AccessToken & { token: string }>("POST", "/settings/access/tokens", { name, scopes }),
   revokeToken: (id: string) => call<void>("DELETE", `/settings/access/tokens/${id}`),
-  deliveries: () => call<{ data: Delivery[] }>("GET", "/deliveries?limit=200").then((r) => r.data),
+  /** Je Stand einzeln: So fehlt keine offene Zustellung, wenn danach viele andere angekommen sind */
+  deliveries: async (): Promise<Record<Delivery["status"], Delivery[]>> => {
+    const [failed, pending, sent] = await Promise.all(
+      (["failed", "pending", "sent"] as const).map((status) =>
+        call<{ data: Delivery[] }>("GET", `/deliveries?status=${status}&limit=${DELIVERY_LIMIT}`),
+      ),
+    );
+    return {
+      failed: failed?.data ?? [],
+      pending: pending?.data ?? [],
+      sent: sent?.data ?? [],
+    };
+  },
   retryDelivery: (id: string) => call<Delivery>("POST", `/deliveries/${id}/retry`),
 };
 

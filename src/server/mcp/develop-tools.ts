@@ -26,6 +26,8 @@ const GUIDE = `How to build a recipe with Abgeholt:
 6. portal_close when you are done.
 
 Rules:
+- Missing required fields are an error, never “0 invoices”: the list is missing, an entry has no readable date, or an
+  entry dated \`since\` or later has no id or no total the list otherwise shows. Credit notes have a negative total.
 - No personal data in the recipe or the README: no names, customer numbers, invoice numbers, addresses,
   recordings. What you see in the page and the network is private.
 - Read only: do not order, cancel, confirm or change settings; only navigate in the window.
@@ -47,6 +49,10 @@ Rules:
 - In isLoggedIn, check \`new URL(page.url()).pathname\` rather than \`page.url().includes(…)\` (avoids false positives on
   login redirect query parameters). In listInvoices, respect \`since\` and avoid downloading every PDF during listing.
 - hosts: the domains the recipe calls (shown for the review).
+- Documents other than invoices: declare their kinds in documentKinds (id plus label de/en; invoice is always
+  present) and set documentKind on those InvoiceRefs. Invoices are PDF or XML; other kinds may also be CSV (filename
+  ending in .csv). One document is one file, so PDF and CSV are separate entries with unique IDs. Destinations get
+  only invoices unless configured otherwise.
 - If the recipe needs the portal's German page (German text in selectors, German date or amount formats, a German
   address such as /de/ or hl=de), the ID ends in -de, the name is the portal's name without the country (the
   catalog shows it) and the README is in German; otherwise in English.

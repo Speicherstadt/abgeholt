@@ -1,6 +1,12 @@
 /** Schemas und Bausteine der REST-API (OpenAPI über Zod). */
 import { z } from "@hono/zod-openapi";
-import { EMAIL_MAX } from "../targets.ts";
+
+export {
+  Webhook,
+  WebhookAccountSet,
+  WebhookCreate,
+  WebhookUpdate,
+} from "./target-schemas.ts";
 
 /** Die in eine Meldung eingesetzten Werte (Issue #80) */
 const messageParams = z.record(z.string(), z.union([z.string(), z.number()]));
@@ -53,6 +59,14 @@ export const Recipe = z
     version: z.string(),
     kind: z.enum(["api", "browser"]),
     secrets: z.array(z.object({ name: z.string(), label: z.string() })),
+    documentKinds: z
+      .array(
+        z.object({
+          id: z.string(),
+          label: z.object({ de: z.string(), en: z.string() }),
+        }),
+      )
+      .describe("Zusätzliche Dokumentarten neben Rechnungen (`invoice`), mit Anzeigename de/en"),
     autoLogin: z.boolean().describe("Kann sich mit hinterlegten Zugangsdaten selbst anmelden"),
     readme: z.string().nullable(),
     origin: z
@@ -74,6 +88,21 @@ export const Account = z
     recipeId: z.string(),
     name: z.string(),
     secretNames: z.array(z.string()),
+    credentialMode: z
+      .enum(["stored", "source"])
+      .describe(
+        "Zugangsdaten im Konto gespeichert oder aus einer Vorlage (credential-sources/) geholt",
+      ),
+    credentialTemplate: z
+      .string()
+      .nullable()
+      .describe("Kennung der Zugangsdaten-Vorlage bei credentialMode source; sonst null"),
+    credentialRef: z
+      .string()
+      .nullable()
+      .describe(
+        "Vom Nutzer bestätigter Verweis für die Vorlage (Domain oder Eintrags-ID), kein Geheimnis",
+      ),
     sessionSavedAt: z.string().nullable(),
     startDate: z
       .string()
@@ -117,13 +146,34 @@ const secrets = z
   .record(z.string(), z.string().max(4000))
   .optional()
   .describe(
-    "Geheimnisse des Rezepts und Zugangsdaten (login.username, login.password, login.totp); leer behält, - löscht",
+    "Geheimnisse des Rezepts und Zugangsdaten (login.username, login.password, login.totp); leer behält, - löscht. Bei credentialMode source werden login.* nicht gespeichert",
   );
+const credentialSource = {
+  credentialMode: z
+    .enum(["stored", "source"])
+    .optional()
+    .describe(
+      "stored: Zugangsdaten verschlüsselt am Konto (wie bisher). source: Vorlage und Verweis, kein Befehl und keine Zugangsdaten am Konto",
+    ),
+  credentialTemplate: z
+    .string()
+    .max(100)
+    .optional()
+    .describe("Kennung einer Vorlage aus GET /credential-sources (nur bei credentialMode source)"),
+  credentialRef: z
+    .string()
+    .max(200)
+    .optional()
+    .describe(
+      "Vom Nutzer bestätigter Verweis für die Vorlage, etwa Domain oder Eintrags-ID; nur Buchstaben, Ziffern und . _ : -, nicht mit -, höchstens 200 Zeichen",
+    ),
+};
 export const AccountCreate = z
   .object({
     recipeId: z.string(),
     name: z.string().min(1).max(100),
     secrets,
+    ...credentialSource,
     startDate: z
       .string()
       .date()
@@ -138,6 +188,7 @@ export const AccountUpdate = z
   .object({
     name: z.string().min(1).max(100).optional(),
     secrets,
+    ...credentialSource,
   })
   .strict()
   .openapi("AccountUpdate");
@@ -175,7 +226,10 @@ export const Invoice = z
     total: z.number().int().nullable(),
     currency: z.string().nullable(),
     title: z.string().nullable(),
-    kind: z.enum(["pdf", "xml"]),
+    documentKind: z
+      .string()
+      .describe("Art des Dokuments: `invoice` oder eine vom Rezept deklarierte Art"),
+    kind: z.enum(["pdf", "xml", "csv"]).describe("Dateiformat"),
     sha256: z.string(),
     size: z.number().int(),
     originalFilename: z.string().nullable(),
@@ -183,121 +237,6 @@ export const Invoice = z
     deliveries: z.array(Delivery),
   })
   .openapi("Invoice");
-
-const stringMap = z.record(z.string().min(1).max(200), z.string().max(2000));
-/** Welche Konten ein Ziel bekommt (#64) */
-const accountSelection = z
-  .union([z.literal("all"), z.array(z.string().min(1).max(100)).max(1000)])
-  .describe(
-    "„all“: Rechnungen aller Konten, auch künftiger und solcher ohne Konto. Sonst die Kennungen der Konten, deren Rechnungen das Ziel bekommt; eine leere Liste heißt nichts. Eine Liste bleibt eine Liste, auch wenn sie jedes Konto nennt",
-  );
-const targetCommon = {
-  id: z.string(),
-  name: z.string(),
-  enabled: z.boolean(),
-  createdAt: z.string(),
-  deliveries: z.record(z.string(), z.number().int()),
-  template: z
-    .string()
-    .nullable()
-    .describe("Kennung der Ziel-Vorlage, aus der das Ziel entstand; nur zur Auskunft"),
-  accounts: accountSelection,
-};
-/** Ziel der Weitergabe: Datei-Webhook oder E-Mail an eine Adresse (Feld `kind`) */
-export const Webhook = z
-  .discriminatedUnion("kind", [
-    z.object({
-      ...targetCommon,
-      kind: z.literal("webhook"),
-      url: z.string(),
-      headerNames: z.array(z.string()),
-      fileField: z.string(),
-      params: stringMap,
-    }),
-    z.object({
-      ...targetCommon,
-      kind: z.literal("email"),
-      to: z.string(),
-      subject: z.string(),
-      text: z.string(),
-      /** Abweichender Absender; leer heißt die Adresse des SMTP-Zugangs */
-      from: z.string(),
-    }),
-  ])
-  .openapi("Webhook");
-const webhookFields = {
-  url: z.string().min(1).max(2000),
-  headers: stringMap.optional(),
-  fileField: z.string().max(100).optional(),
-  params: stringMap.optional(),
-};
-const emailFields = {
-  to: z.string().min(3).max(320),
-  subject: z.string().min(1).max(EMAIL_MAX.subject),
-  text: z.string().max(EMAIL_MAX.text).optional(),
-  from: z.string().max(320).optional(),
-};
-const createCommon = {
-  name: z.string().min(1).max(100),
-  enabled: z.boolean().optional(),
-  accounts: accountSelection
-    .optional()
-    .describe(
-      "Konten, deren Rechnungen das Ziel bekommt; ohne Angabe „all“. Unbekannte oder doppelte Kennungen: 400",
-    ),
-};
-/** Nur beim Anlegen: aus welcher Ziel-Vorlage das Ziel entstand (GET /target-templates) */
-const fromTemplate = {
-  template: z.string().max(100).optional().describe("Kennung einer Ziel-Vorlage gleicher Art"),
-};
-/** Ohne `kind` ein Webhook (wie vor dem E-Mail-Ziel) */
-export const WebhookCreate = z
-  .union([
-    z
-      .object({ ...createCommon, ...fromTemplate, kind: z.literal("email"), ...emailFields })
-      .strict()
-      .openapi("EmailTargetCreate"),
-    z
-      .object({
-        ...createCommon,
-        ...fromTemplate,
-        kind: z.literal("webhook").optional(),
-        ...webhookFields,
-      })
-      .strict()
-      .openapi("WebhookTargetCreate"),
-  ])
-  .openapi("WebhookCreate");
-/** Die Art bleibt; Felder der anderen Art lehnt der Dienst ab */
-const discardOpen = z
-  .boolean()
-  .optional()
-  .describe(
-    "Bestätigt, dass wartende und gescheiterte Zustellungen von Rechnungen, die das Ziel nach der neuen Auswahl nicht mehr bekommt, verworfen werden. Ohne: 409 mit params.count (Anzahl) und params.withoutAccount (davon Zustellungen von Rechnungen ohne Konto), und nichts ändert sich",
-  );
-export const WebhookUpdate = z
-  .object({
-    ...createCommon,
-    ...webhookFields,
-    ...emailFields,
-    accounts: accountSelection
-      .optional()
-      .describe(
-        "Neue Auswahl der Konten; ohne Angabe bleibt sie unverändert. Unbekannte oder doppelte Kennungen: 400. Fallen offene Zustellungen weg: 409, siehe discardOpen",
-      ),
-    discardOpen,
-  })
-  .partial()
-  .strict()
-  .openapi("WebhookUpdate");
-/** Ein Konto an einem Ziel an- oder abhaken */
-export const WebhookAccountSet = z
-  .object({
-    selected: z.boolean().describe("true: das Ziel bekommt die Rechnungen dieses Kontos"),
-    discardOpen,
-  })
-  .strict()
-  .openapi("WebhookAccountSet");
 
 const localized = z.object({ de: z.string(), en: z.string() });
 const templateCommon = {

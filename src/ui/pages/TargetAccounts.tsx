@@ -1,10 +1,10 @@
 /**
- * Welche Konten ein Ziel bekommt (#64), Bausteine für die Kontenliste, die Dialoge der Ziele und die Seite
- * Weitergabe. Die Auswahl eines Ziels ist „all“ (alle Konten, auch künftige) oder eine Liste von Kennungen; der Haken
- * oben je Ziel hat drei Zustände: voll = alle, Strich = einige, leer = keins.
+ * Welche Konten ein Ziel bekommt (#64), Bausteine für die Dialoge der Ziele und die Seite Weitergabe. Die Auswahl
+ * eines Ziels ist „all“ (alle Konten, auch künftige) oder eine Liste von Kennungen; der Haken oben je Ziel hat drei
+ * Zustände: voll = alle, Strich = einige, leer = keins.
  */
 import type { JSX } from "@solidjs/web";
-import { createMemo, createSignal, For, Loading, Show } from "solid-js";
+import { createMemo, createSignal, For, Show } from "solid-js";
 import { type Account, api } from "../api.ts";
 import { m } from "../paraglide/messages.js";
 import {
@@ -15,16 +15,9 @@ import {
   type Tri,
   triState,
 } from "../target-selection.ts";
+import { LoadingArea } from "./Shared.tsx";
 
-/** Kurz, für Fußzeile und Handy: „alle Konten“, „2 Konten“, „kein Konto“ */
-export const selectionCount = (s: Selection) =>
-  s === "all"
-    ? m.target_accounts_all_accounts()
-    : s.length === 0
-      ? m.target_accounts_none()
-      : m.target_accounts_count({ count: s.length });
-
-/** Lang, für die Seite Weitergabe und den Dialog: „alle Konten“, die Namen oder „Kein Konto ausgewählt“ */
+/** Für die Seite Weitergabe und den Dialog: „alle Konten“, die Namen oder „Kein Konto ausgewählt“ */
 export const selectionNames = (s: Selection, accounts: Account[]) => {
   if (s === "all") return m.target_accounts_all_accounts();
   if (s.length === 0) return m.target_accounts_none_selected();
@@ -41,9 +34,8 @@ export const selectionNames = (s: Selection, accounts: Account[]) => {
  */
 export const TriCheckbox = (props: {
   state: Tri;
-  /** Name für Screenreader, wenn der sichtbare Text allein nicht reicht */
-  label?: string;
-  disabled?: boolean;
+  /** Gesperrt, solange ein Klick gespeichert wird; anders als disabled bleibt der Tastaturfokus auf dem Haken */
+  locked?: boolean;
   onToggle: (event: MouseEvent) => void;
   /** Klassen der umgebenden Beschriftung; der sichtbare Text steht in children */
   class?: string;
@@ -52,43 +44,17 @@ export const TriCheckbox = (props: {
   <label class={props.class ?? "flex items-center gap-1.5"}>
     <input
       type="checkbox"
-      class="size-4 shrink-0 accent-primary max-md:size-5"
-      aria-label={props.label}
+      class="size-4 shrink-0 accent-primary aria-disabled:opacity-50 max-md:size-5"
       checked={props.state === "all"}
       prop:indeterminate={props.state === "some"}
-      disabled={props.disabled}
-      onClick={(event) => props.onToggle(event)}
+      aria-disabled={props.locked ? "true" : undefined}
+      onClick={(event) => {
+        if (props.locked) event.preventDefault();
+        else props.onToggle(event);
+      }}
     />
     {props.children}
   </label>
-);
-
-/** Legende über der Kontenliste, solange es Ziele gibt */
-export const SelectionLegend = () => (
-  // inert statt disabled: die Kästchen sehen aus wie die echten Haken, lassen sich aber nicht bedienen
-  <ul
-    class="flex flex-wrap gap-x-5 gap-y-1 text-meta text-muted-foreground"
-    aria-hidden="true"
-    inert
-  >
-    <For
-      each={
-        [
-          ["all", m.target_accounts_legend_all()],
-          ["some", m.target_accounts_legend_some()],
-          ["none", m.target_accounts_legend_none()],
-        ] as const
-      }
-    >
-      {(entry) => (
-        <li>
-          <TriCheckbox state={entry[0]} onToggle={(e) => e.preventDefault()}>
-            {entry[1]}
-          </TriCheckbox>
-        </li>
-      )}
-    </For>
-  </ul>
 );
 
 /**
@@ -113,7 +79,7 @@ const AccountsField = (props: {
   return (
     <fieldset class="flex flex-col gap-1">
       <legend class="mb-1 font-medium">{m.target_accounts_field()}</legend>
-      <Loading>
+      <LoadingArea repeat>
         <div class="flex flex-col overflow-hidden rounded-lg border border-border">
           <TriCheckbox
             state={triState(props.selection)}
@@ -144,25 +110,29 @@ const AccountsField = (props: {
         <Show when={triState(props.selection) === "none"}>
           <p class="text-meta text-danger">{m.target_accounts_required()}</p>
         </Show>
-      </Loading>
+      </LoadingArea>
     </fieldset>
   );
 };
 
-/** „Ziel bearbeiten“: die Auswahl nur ansehen, geändert wird sie in der Kontenliste */
-export const AccountsSummary = (props: { selection: Selection }) => {
+/** „Ziel bearbeiten“: die Auswahl nur ansehen; „ändern“ öffnet stattdessen die Haken des Ziels */
+export const AccountsSummary = (props: { selection: Selection; onChange: () => void }) => {
   const accounts = createMemo(() => api.accounts());
   return (
     <div class="flex flex-col gap-1">
       <span class="font-medium">{m.target_accounts_field()}</span>
-      <Loading>
+      <LoadingArea repeat>
         <p>
           {selectionNames(props.selection, accounts())}{" "}
-          <a href="#accounts" class="text-muted-foreground underline underline-offset-4">
+          <button
+            type="button"
+            class="text-muted-foreground underline underline-offset-4 max-md:-my-2.5 max-md:min-h-11 max-md:min-w-11"
+            onClick={props.onChange}
+          >
             {m.target_accounts_change()}
-          </a>
+          </button>
         </p>
-      </Loading>
+      </LoadingArea>
     </div>
   );
 };

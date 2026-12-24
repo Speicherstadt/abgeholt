@@ -100,7 +100,7 @@ describe("Dialog einer Vorlage", () => {
       template: "sevdesk",
       to: "autobox@sevdesk.email",
       from: "buchhaltung@example.org",
-      subject: "Rechnung {{invoice_id}} von {{recipe_name}}",
+      subject: "Dokument {{invoice_id}} von {{recipe_name}}",
     });
     await page.getByRole("main").getByText("autobox@sevdesk.email").first().waitFor();
 
@@ -130,7 +130,7 @@ describe("Dialog einer Vorlage", () => {
   it("eine Webhook-Vorlage zeigt vor dem Anbinden die fertige Adresse, sonst sähe man nicht, wohin Rechnung und Token gehen", async () => {
     const { context, dialog } = await open();
     await dialog.getByRole("button", { name: /^Haben/ }).click();
-    await dialog.getByText("Rechnungen und Token gehen an diese Adresse:").waitFor();
+    await dialog.getByText("Dokumente und Token gehen an diese Adresse:").waitFor();
     await dialog.getByLabel("Adresse von Haben").fill("https://haben.example/");
     await dialog.getByText("https://haben.example/api/v1/belege", { exact: true }).waitFor();
     await context.close();
@@ -139,7 +139,7 @@ describe("Dialog einer Vorlage", () => {
   it("die Vorschau einer Webhook-Vorlage ist keine Live-Region, sonst läse ein Vorleseprogramm bei jedem Tastendruck mit", async () => {
     const { context, dialog } = await open();
     await dialog.getByRole("button", { name: /^Haben/ }).click();
-    await dialog.getByText("Rechnungen und Token gehen an diese Adresse:").waitFor();
+    await dialog.getByText("Dokumente und Token gehen an diese Adresse:").waitFor();
     expect(await dialog.locator("output, [aria-live], [role=status]").count()).toBe(0);
     await context.close();
   });
@@ -200,8 +200,8 @@ describe("Dialog einer Vorlage", () => {
     expect((await targets())[0]).toMatchObject({
       kind: "email",
       template: "sevdesk",
-      subject: "Invoice {{invoice_id}} from {{recipe_name}}",
-      text: "Invoice {{invoice_id}} from {{recipe_name}} ({{account}}) dated {{date}}, attached.",
+      subject: "Document {{invoice_id}} from {{recipe_name}}",
+      text: "Document {{invoice_id}} from {{recipe_name}} ({{account}}) dated {{date}}, attached.",
     });
     await context.close();
   });

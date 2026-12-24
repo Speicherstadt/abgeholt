@@ -1,12 +1,12 @@
 /** Kleine Bausteine, die mehrere Seiten teilen. */
 import type { JSX } from "@solidjs/web";
 import { Copy } from "lucide";
-import { createSignal, Show } from "solid-js";
+import { createSignal, Errored, Loading, Show } from "solid-js";
 import { Badge } from "../components/badge.tsx";
 import { Button } from "../components/button.tsx";
 import { Dialog } from "../components/dialog.tsx";
 import { Icon } from "../components/icon.tsx";
-import { errorText } from "../errors.ts";
+import { errorText, ServerUnreachableError } from "../errors.ts";
 import { m } from "../paraglide/messages.js";
 
 /** Fehler einer Aktion; role=alert, damit Screenreader ihn sofort ansagen */
@@ -18,9 +18,12 @@ export const ErrorMessage = (props: { text: string | null }) => (
   </Show>
 );
 
-/** Rückmeldung nach einer Aktion; die Live-Region bleibt stehen, nur der Text wechselt */
-export const StatusMessage = (props: { text: string | null }) => (
-  <p role="status" class="text-success empty:hidden">
+/**
+ * Rückmeldung nach einer Aktion; die Live-Region bleibt stehen, nur der Text wechselt. `reserve` hält über einer Liste
+ * die Zeile frei, damit sie nicht springt, wenn der Text kommt
+ */
+export const StatusMessage = (props: { text: string | null; reserve?: boolean }) => (
+  <p role="status" class={["text-success", props.reserve ? "-my-4 min-h-6" : "empty:sr-only"]}>
     {props.text ?? ""}
   </p>
 );
@@ -37,7 +40,7 @@ export const PageHeader = (props: {
   description?: string;
   actions?: JSX.Element;
 }) => (
-  <div class="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+  <div class="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
     <div class="flex min-w-0 max-w-2xl flex-col gap-1">
       <h1 class="font-semibold text-page tracking-tight">{props.title}</h1>
       <Show when={props.description}>
@@ -50,10 +53,18 @@ export const PageHeader = (props: {
   </div>
 );
 
-export const Section = (props: { title: string; action?: JSX.Element; children: JSX.Element }) => (
+export const Section = (props: {
+  title: string;
+  /** Kennung der Überschrift, damit sie den Fokus bekommen kann */
+  id?: string;
+  action?: JSX.Element;
+  children: JSX.Element;
+}) => (
   <section class="flex flex-col gap-3">
     <div class="flex flex-wrap items-center justify-between gap-3">
-      <h2 class="font-semibold text-title">{props.title}</h2>
+      <h2 id={props.id} tabindex={props.id ? -1 : undefined} class="font-semibold text-title">
+        {props.title}
+      </h2>
       {props.action}
     </div>
     {props.children}
@@ -75,6 +86,33 @@ export const Panel = (props: {
 );
 
 export const LoadingText = () => <p class="text-muted-foreground">{m.loading()}</p>;
+
+/**
+ * Ladebereich mit Fehlergrenze (#131): Scheitert das Laden, steht statt „Lädt …“ die Meldung des Fehlers, etwa
+ * „nicht erreichbar“, und die übrige App läuft weiter. „Nicht erreichbar“ steht je Dialog und Tab nur einmal: ein
+ * Bereich mit `repeat` blendet es aus, wenn ein anderer ohne `repeat` es schon sagt (components/styles.css)
+ */
+export const LoadingArea = (props: {
+  fallback?: JSX.Element;
+  repeat?: boolean;
+  children: JSX.Element;
+}) => (
+  <Errored
+    fallback={(error) => {
+      const mark = () => {
+        if (!(error() instanceof ServerUnreachableError)) return undefined;
+        return props.repeat ? "repeat" : "first";
+      };
+      return (
+        <div data-unreachable={mark()}>
+          <ErrorMessage text={errorText(error())} />
+        </div>
+      );
+    }}
+  >
+    <Loading fallback={props.fallback}>{props.children}</Loading>
+  </Errored>
+);
 
 const runStatus = {
   running: { tone: "warning", text: m.status_running },

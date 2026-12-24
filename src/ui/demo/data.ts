@@ -6,6 +6,7 @@
 import { countryOfRecipe, recipeIdFromPath } from "../../recipe/recipe-path.ts";
 import type {
   Account,
+  CredentialSource,
   Delivery,
   EmailTarget,
   Invoice,
@@ -50,6 +51,7 @@ export const recipes: Recipe[] = Object.entries(sources).map(([path, source]) =>
     version: field("version") ?? "1.0.0",
     readme: readmes[path.replace("recipe.ts", "README.md")] ?? null,
     secrets,
+    documentKinds: [],
     autoLogin: kind === "browser" && /\basync login\(/.test(source),
     origin: "builtin" as const,
     hosts: [],
@@ -139,6 +141,34 @@ export const targetTemplates: TargetTemplate[] = Object.entries(templateFiles)
   )
   .sort((a, b) => a.name.localeCompare(b.name, "de"));
 
+// Die Zugangsdaten-Vorlagen (credential-sources/) wie GET /credential-sources sie liefert: ohne Befehl
+const credentialSourceFiles = import.meta.glob<string>(
+  "../../../credential-sources/*/source.json",
+  {
+    query: "?raw",
+    import: "default",
+    eager: true,
+  },
+);
+const credentialSourceReadmes = import.meta.glob<string>(
+  "../../../credential-sources/*/README.md",
+  { query: "?raw", import: "default", eager: true },
+);
+export const credentialSources: CredentialSource[] = Object.entries(credentialSourceFiles)
+  .map(([path, json]) => {
+    const source = JSON.parse(json) as {
+      name: string;
+      description?: { de: string; en: string };
+    };
+    return {
+      id: path.split("/").at(-2) ?? "",
+      name: source.name,
+      description: source.description ?? null,
+      readme: credentialSourceReadmes[path.replace(/source\.json$/, "README.md")] ?? null,
+    };
+  })
+  .sort((a, b) => a.name.localeCompare(b.name, "de"));
+
 /**
  * Ein Ziel je Vorlage mit eigener Adresse, wie nach „Ziel hinzufügen“ mit den Beispielwerten der Vorlage. Das letzte
  * steht für eine Buchhaltung, die gerade nicht erreichbar ist (Zustellungen warten noch).
@@ -155,6 +185,7 @@ const sampleWebhooks = (): DemoState["webhooks"] =>
       kind: "webhook",
       headerNames: Object.keys(headers),
       accounts: "all",
+      documentKinds: ["invoice"],
       createdAt: daysAgo(40),
     };
   });
@@ -223,6 +254,9 @@ export function initialState(): DemoState {
       recipeId: sample.recipe,
       name: sample.name,
       secretNames: sample.recipe === "cloudflare" ? ["token"] : [],
+      credentialMode: "stored",
+      credentialTemplate: null,
+      credentialRef: null,
       // Die Sitzung des Handyvertrags ist älter als der Abruf: nächster Schritt „Anmelden“
       sessionSavedAt:
         sample.recipe === "cloudflare" ? null : daysAgo(sample.recipe === "smartmobil-de" ? 40 : 2),
@@ -244,6 +278,7 @@ export function initialState(): DemoState {
         total: total,
         currency: currency,
         title: title,
+        documentKind: "invoice",
         kind: "pdf",
         sha256: "",
         size: 0,

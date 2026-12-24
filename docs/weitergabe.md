@@ -4,41 +4,44 @@ description: Forward invoices via file webhook or e-mail – from templates for 
 
 # Forwarding
 
-For every new invoice, Abgeholt sends the file to every enabled destination that gets the invoice's
-[account](#konten-je-ziel) (the first fetch of a new account [asks first](#erster-abruf)): a `multipart/form-data` POST, or an [e-mail](#per-e-mail) with the file attached. **Forwarding › Add destination** lists every way to add one:
+For every new document, Abgeholt sends the file to every enabled destination that gets the document's
+[account](#konten-je-ziel) and [kind](#arten-je-ziel) (the first fetch of a new account [asks first](#erster-abruf)):
+a `multipart/form-data` POST, or an [e-mail](#per-e-mail) with the file attached. **Forwarding › Add destination**
+lists every way to add one:
 
 - the [templates](#vorlagen): [Belegt](#an-belegt), [Haben](#an-haben) and [Lexware Office](#an-lexware-office);
 - **Other destination (webhook)** for any app with an upload interface, such as Paperless-ngx, with all
   [fields](#ein-ziel-anlegen);
-- **E-mail**, one e-mail per invoice to an address, for example the sevDesk [Autobox](#an-sevdesk).
+- **E-mail**, one e-mail per document to an address, for example the sevDesk [Autobox](#an-sevdesk).
 
-![Forwarding in Abgeholt: destinations with the accounts each one gets and the deliveries with state and last response](assets/screenshots/weitergabe-hell.png#only-light)
+![Forwarding in Abgeholt: destinations with the accounts each one gets and the delivery that is still waiting](assets/screenshots/weitergabe-hell.png#only-light)
 ![Forwarding in Abgeholt, dark theme](assets/screenshots/weitergabe-dunkel.png#only-dark)
 
-**Send existing** sends all invoices fetched so far from the destination's accounts to it. For an e-mail destination
-it first asks with the number of e-mails.
+**Send existing** sends all documents fetched so far that match the destination's accounts and kinds to it. For an
+e-mail destination it first asks with the number of e-mails.
 
 ## The first fetch of a new account { #erster-abruf }
 
-The first fetch of a new account often brings a whole year of invoices. So that they don't all go out unasked, a new
-account holds its invoices back up to and including its first successful fetch, also those from fetches before it
+The first fetch of a new account often brings a whole year of documents. So that they don't all go out unasked, a new
+account holds its documents back up to and including its first successful fetch, also those from fetches before it
 that failed. Abgeholt stores them, but sends them to no destination, e-mail or webhook, until you answer. Under
 **Accounts**, the account then shows:
 
-> Fetched 3 invoices from Telekom. Send them to “Bookkeeping” and “Tax advisor”?
+> Fetched 3 documents from Telekom. Send them to “Bookkeeping” and “Tax advisor”?
 
-- The question names exactly the enabled destinations that get the account right now, sorted by name. Without one
-  it doesn't show; the invoices wait, and the question appears as soon as such a destination is added, enabled or
-  ticked for the account.
-- **Send** sends every held invoice once to each of these destinations, as they are at the moment of the click.
-  An invoice that already has a delivery there (for example through **Send existing**) isn't sent again. If no
-  enabled destination gets the account any more at that moment (for example, it was switched off in another tab),
-  **Send** sends nothing, says so and doesn't count as an answer.
-- **Don't send, only future ones** sends nothing. The invoices stay in Abgeholt, and **Send existing** on a
+- The question names exactly the enabled destinations that get the account and at least one kind of the held
+  documents right now, sorted by name. Without one it doesn't show; the documents wait, and the question appears as
+  soon as such a destination is added, enabled, ticked for the account or given the kind.
+- **Send** sends every held document once to each of these destinations that gets its kind, as they are at the moment
+  of the click. A document that already has a delivery there (for example through **Send existing**) isn't sent
+  again. If no enabled destination gets the account and the kind of any held document any more at that moment (for
+  example, it was switched off in another tab or its kind was unticked), **Send** sends nothing, says so and doesn't
+  count as an answer.
+- **Don't send, only future ones** sends nothing. The documents stay in Abgeholt, and **Send existing** on a
   destination still sends them.
 - The first answer, whichever it is (apart from a **Send** without destination), releases the account for good:
   everything after it goes out as usual, and there is no second question. This also holds for an answer while a fetch of the account is still running.
-- After the first successful fetch, new invoices go out as usual even while the question is still open; only the
+- After the first successful fetch, new documents go out as usual even while the question is still open; only the
   held ones wait for the answer.
 - **Send existing** while the question is open sends everything to that destination, as always; the question stays.
 - While the question shows, the dot next to **Accounts** in the navigation is on. A desktop notification appears
@@ -53,13 +56,16 @@ that failed. Abgeholt stores them, but sends them to no destination, e-mail or w
 
 Each destination gets either **all accounts**, including accounts you add later, or only the accounts ticked for it.
 Adding a destination asks for the accounts, with **All accounts, including future ones** ticked; without a tick it
-can't be saved. Afterwards you change the choice in the account list, not in the destination's dialog, which only
-shows it.
+can't be saved. Afterwards you change the choice from either side; every click saves right away:
 
-Under **Accounts**, every destination has its own column behind **Last fetch**, with a tick per account; a click saves
-right away. The tick at the top of a column has three states:
+- **Under Forwarding**, each destination shows its accounts: “all accounts”, their names or “No account selected”.
+  **change** next to them opens the ticks of the destination.
+- **Under Accounts**, each account shows under **Goes to** the destinations that get it, or “no destination”. A click
+  on them opens a tick per destination.
 
-| Top tick | Meaning | A click |
+The tick **All accounts, including future ones** of a destination has three states:
+
+| Tick | Meaning | A click |
 |---|---|---|
 | ticked | all accounts, including future ones | unticks all accounts |
 | dash | some accounts; new accounts aren't added | ticks all accounts |
@@ -67,25 +73,41 @@ right away. The tick at the top of a column has three states:
 
 Unticking one account from “all” gives the dash: the other accounts stay ticked, future ones no longer come along
 (with only one account, it gives an empty tick).
-Ticking every account one by one gives the full tick again. The row **Destination receives** at the bottom shows “all
-accounts”, the number of accounts or “no account”. On a phone, every account shows **Goes to** with a tick per
-destination, and **All accounts to this destination** stands once above the list.
+Ticking every account one by one gives the full tick again.
 
-- **Unticking an account**, one by one or with the tick at the top, discards the deliveries of its invoices to this
+- **Unticking an account**, one by one or with the tick at the top, discards the deliveries of its documents to this
   destination that are still waiting or failed. If there are any, Abgeholt first asks with their number; cancelling
-  changes nothing. Delivered ones stay in the list. Ticking an account never asks.
-- **Leaving “all accounts”** also discards the waiting and failed deliveries of invoices without an account (their
+  changes nothing. Delivered ones stay under **History**. Ticking an account never asks.
+- **Leaving “all accounts”** also discards the waiting and failed deliveries of documents without an account (their
   account was deleted); they count in the number, and the question says how many of them have no account.
 - **A deleted account** drops out of every choice, and its waiting and failed deliveries to destinations without all
   accounts are discarded. If it was the only one, the destination shows “No account selected” and gets nothing. Its
-  invoices stay in Abgeholt without an account and go only to destinations with all accounts.
-- **Under Forwarding**, each destination shows its accounts: “all accounts”, their names or “No account selected”.
+  documents stay in Abgeholt without an account and go only to destinations with all accounts.
 - Destinations from before this choice get all accounts and behave as before.
+
+## Kinds per destination { #arten-je-ziel }
+
+A recipe can fetch documents other than invoices, such as payout statements. Each destination chooses which kinds it
+gets: under **Forwarding**, the form for a webhook, e-mail or template destination shows **Kinds** with checkboxes.
+The default, also for destinations from before this choice, is only **Invoice**. Further kinds such as **Payout**
+appear once a recipe declares them; no tick means the destination gets nothing of that kind. The destination card
+lists the chosen kinds.
+
+- The choice of accounts and the choice of kinds both apply: a document goes only to an enabled destination that gets
+  its account and its kind.
+- **Send existing** also respects the kinds: for a destination that gets only invoices it sends no other documents,
+  and the count before it says how many it would send.
+- Unticking a kind discards the waiting and failed deliveries of documents of that kind to this destination, after
+  asking for confirmation with their number (as when unticking an account). Delivered documents stay under **History**.
+  Ticking a kind never asks and never sends old documents by itself.
+- The [question after the first fetch](#erster-abruf) counts only held documents that would go to an enabled
+  destination, and **Send** hands each held document only to destinations that get its kind.
+- CSV documents are downloaded as CSV and shown without a preview; invoices remain PDF or XML.
 
 ## From a template { #vorlagen }
 
 A template asks only for its own fields, usually the address and a token. **Before saving, the dialog shows where
-the invoices go:** the finished address that invoices and token go to, or for an e-mail template the recipient and the
+the documents go:** the finished address that documents and token go to, or for an e-mail template the recipient and the
 sender. The result is an ordinary destination you can change freely
 afterwards; it only remembers which template it came from (`template` in the [API](api.md)), and a later change to the
 template leaves it as it is.
@@ -173,8 +195,8 @@ changes.
 
 ## By e-mail { #per-e-mail }
 
-Under **Add destination › E-mail** Abgeholt sends every invoice of the selected accounts as its own e-mail to one
-address, the file attached:
+Under **Add destination › E-mail** Abgeholt sends every document of the selected accounts and kinds as its own e-mail
+to one address, the file attached:
 
 | Field | Meaning |
 |---|---|
@@ -242,8 +264,9 @@ If a delivery cannot be prepared, for either kind of destination, it fails right
 other deliveries go on: for example when the invoice file is missing, the headers cannot be decrypted or the URL or
 request cannot be built.
 
-Under **Deliveries** every delivery is listed with the last response; **Send now** retries a waiting or failed one
-right away.
+Under **Deliveries**, failed and waiting deliveries are listed with the last response, if there is one, and the time of
+the next attempt; **Send now** sends one right away and says whether it arrived. Delivered ones are folded up below
+under **History**. Each of the three states shows its newest 200.
 
 ## To Belegt { #an-belegt }
 

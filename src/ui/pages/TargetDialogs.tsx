@@ -5,12 +5,13 @@
  * Absender.
  */
 import { Mail, Send, Webhook } from "lucide";
-import { createMemo, createSignal, For, Loading, Show } from "solid-js";
+import { createMemo, createSignal, For, Show } from "solid-js";
 import { api } from "../api.ts";
 import { Button } from "../components/button.tsx";
 import { Dialog } from "../components/dialog.tsx";
 import { Icon } from "../components/icon.tsx";
 import { Input } from "../components/input.tsx";
+import { DEFAULT_TARGET_KINDS, DocumentKindsField } from "../document-kinds-field.tsx";
 import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
 import {
@@ -23,7 +24,7 @@ import {
   templateUrl,
 } from "../target-template.ts";
 import { emailDefaults, SmtpMissing } from "./EmailDialogs.tsx";
-import { createAction, ErrorMessage, LoadingText } from "./Shared.tsx";
+import { createAction, ErrorMessage, LoadingArea, LoadingText } from "./Shared.tsx";
 import { createAccountsField } from "./TargetAccounts.tsx";
 
 export type TargetChoice =
@@ -69,7 +70,7 @@ export const AddTargetDialog = (props: {
         </Button>
       }
     >
-      <Loading fallback={<LoadingText />}>
+      <LoadingArea fallback={<LoadingText />}>
         <ul
           class="divide-y divide-border overflow-hidden rounded-lg border border-border"
           aria-label={m.target_add()}
@@ -97,7 +98,7 @@ export const AddTargetDialog = (props: {
             onChoose={() => props.onChoose({ kind: "email" })}
           />
         </ul>
-      </Loading>
+      </LoadingArea>
     </Dialog>
   );
 };
@@ -124,6 +125,7 @@ const TemplateInput = (props: {
 
 export const TemplateDialog = (props: { template: TargetTemplate; onDone: () => void }) => {
   const [values, setValues] = createSignal<Record<string, string>>({});
+  const [documentKinds, setDocumentKinds] = createSignal<string[]>(DEFAULT_TARGET_KINDS);
   const save = createAction();
   const accounts = createAccountsField();
   // Nur E-Mail-Vorlagen: die Namen der Felder, an denen nach „Anbinden“ eine Meldung steht
@@ -155,7 +157,7 @@ export const TemplateDialog = (props: { template: TargetTemplate; onDone: () => 
         template.kind === "email"
           ? emailFromTemplate(template, values(), emailDefaults())
           : targetFromTemplate(template, values());
-      await api.createWebhook({ ...target, accounts: selection });
+      await api.createWebhook({ ...target, accounts: selection, documentKinds: documentKinds() });
     });
     if (ok) props.onDone();
   };
@@ -172,7 +174,8 @@ export const TemplateDialog = (props: { template: TargetTemplate; onDone: () => 
           <Button
             type="submit"
             form="template-form"
-            disabled={save.running() || accounts.selection() === null}
+            locked={save.running()}
+            disabled={accounts.selection() === null}
           >
             {m.connect()}
           </Button>
@@ -200,6 +203,10 @@ export const TemplateDialog = (props: { template: TargetTemplate; onDone: () => 
           )}
         </For>
         <Destination template={props.template} values={values()} />
+        <DocumentKindsField
+          selected={documentKinds()}
+          onChange={(next) => setDocumentKinds(next)}
+        />
         <accounts.Field />
       </form>
     </Dialog>

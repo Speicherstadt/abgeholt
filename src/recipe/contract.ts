@@ -20,12 +20,25 @@ export interface MailCodeOptions {
   timeoutMs?: number;
 }
 
-/** Eine Rechnung, wie das Portal sie auflistet. */
+/** Eine zusätzliche Dokumentenart, die ein Rezept neben Rechnungen liefert (etwa Auszahlungen). */
+export interface DocumentKindSpec {
+  /** Kennung: beginnt mit Kleinbuchstaben, danach Kleinbuchstaben, Ziffern und -, höchstens 32 Zeichen; `invoice` ist immer vorhanden. */
+  id: string;
+  /** Anzeigename in der Oberfläche, deutsch und englisch */
+  label: { de: string; en: string };
+}
+
+/** Ein Dokument, wie das Portal es auflistet. */
 export interface InvoiceRef {
   /** Kennung im Portal, stabil über Abrufe hinweg (Rechnungsnummer o. Ä.). */
   id: string;
   /** Rechnungsdatum als JJJJ-MM-TT. */
   date: string;
+  /**
+   * Art des Dokuments; ohne Angabe eine Rechnung (`invoice`). Andere Arten müssen in `documentKinds` des Rezepts
+   * stehen. Je Dokument eine Datei: PDF und CSV sind eigene Einträge mit eigenen IDs.
+   */
+  documentKind?: string;
   /** Betrag in ganzen Cent, wenn die Liste ihn zeigt. */
   total?: number;
   /** Währung (ISO 4217), Vorgabe EUR. */
@@ -36,10 +49,13 @@ export interface InvoiceRef {
   data?: unknown;
 }
 
-/** Die heruntergeladene Datei: PDF oder E-Rechnungs-XML (XRechnung, ZUGFeRD). */
+/**
+ * Die heruntergeladene Datei: PDF oder E-Rechnungs-XML (XRechnung, ZUGFeRD). Bei Dokumenten anderer Art auch CSV;
+ * dann muss `filename` auf `.csv` enden.
+ */
 export interface InvoiceFile {
   bytes: Uint8Array;
-  /** Name, unter dem das Portal die Datei liefert (optional). */
+  /** Name, unter dem das Portal die Datei liefert (optional); für CSV nötig, damit die Art erkannt wird. */
   filename?: string;
 }
 
@@ -58,8 +74,8 @@ export interface BaseContext {
   /** Geheimnisse des Kontos (API-Token …), nie im Protokoll. */
   secrets: Readonly<Record<string, string>>;
   /**
-   * Bricht ab, wenn der Abruf abgebrochen wird. Im Login-Fenster (`isLoggedIn`): wenn die Frist des Fensters abläuft
-   * oder der Aufrufer von `interactiveLogin` abbricht; das Schließen des Fensters bricht es nicht ab.
+   * Bricht ab, wenn der Abruf abgebrochen wird. Im Login-Fenster (`isLoggedIn`): wenn die Frist des Fensters abläuft,
+   * der Aufrufer von `interactiveLogin` abbricht oder das Fenster geschlossen wird.
    */
   signal: AbortSignal;
   /** Ist am Konto ein TOTP-Geheimnis hinterlegt? */
@@ -121,6 +137,11 @@ interface RecipeMeta {
   /** Geheimnisse, die das Konto braucht (Token …). */
   secrets?: SecretSpec[];
   /**
+   * Zusätzliche Dokumentarten neben Rechnungen; je Dokument in `InvoiceRef.documentKind` genannt. Ohne Angabe liefert
+   * das Rezept nur Rechnungen.
+   */
+  documentKinds?: DocumentKindSpec[];
+  /**
    * Domains, die das Rezept aufruft, etwa `["www.tesla.com", "auth.tesla.com"]`: für Nutzer und Review sichtbar.
    * Keine Sperre; ein Rezept läuft mit den Rechten der App.
    */
@@ -137,8 +158,7 @@ export interface BrowserRecipe extends RecipeMeta {
   kind: "browser";
   /**
    * Ist die Sitzung angemeldet? Die App fragt das vor jedem Abruf und, während das Login-Fenster
-   * offen ist, nach jedem Seitenwechsel. Darf navigieren. Im Login-Fenster bricht `ctx.signal` ab, sobald die Frist
-   * des Fensters abläuft oder der Aufrufer von `interactiveLogin` abbricht, nicht beim Schließen des Fensters.
+   * offen ist, nach jedem Seitenwechsel. Darf navigieren. Wann dabei abgebrochen wird, steht an `ctx.signal`.
    */
   isLoggedIn(ctx: BrowserContextForRecipe): Promise<boolean>;
   /** Login-Seite des Portals; das Login-Fenster öffnet sie. */
