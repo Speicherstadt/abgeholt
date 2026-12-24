@@ -123,31 +123,37 @@ const TemplateInput = (props: {
   />
 );
 
+/** Nur E-Mail-Vorlagen: die Felder, an denen nach „Anbinden“ eine Meldung steht */
+const createMarkedFields = (template: () => TargetTemplate) => {
+  const [marked, setMarked] = createSignal<string[]>([]);
+  return {
+    error: (field: TemplateField) => {
+      if (template().kind !== "email" || !marked().includes(field.name)) return undefined;
+      return field.type === "email" ? m.template_email_invalid() : m.template_field_invalid();
+    },
+    /** Markiert die Felder und setzt den Fokus auf das erste; false, wenn alles passt */
+    mark: (names: string[], form: HTMLFormElement) => {
+      if (names.length === 0) return false;
+      setMarked(names);
+      // Mit dem Fokus liest ein Vorleseprogramm die Meldung am Feld vor
+      (form.elements.namedItem(names[0] ?? "") as HTMLInputElement | null)?.focus();
+      return true;
+    },
+    clear: (name: string) => setMarked((names) => names.filter((n) => n !== name)),
+  };
+};
+
 export const TemplateDialog = (props: { template: TargetTemplate; onDone: () => void }) => {
   const [values, setValues] = createSignal<Record<string, string>>({});
   const [documentKinds, setDocumentKinds] = createSignal<string[]>(DEFAULT_TARGET_KINDS);
   const save = createAction();
   const accounts = createAccountsField();
-  // Nur E-Mail-Vorlagen: die Namen der Felder, an denen nach „Anbinden“ eine Meldung steht
-  const [marked, setMarked] = createSignal<string[]>([]);
-  const fieldError = (field: TemplateField) => {
-    if (!marked().includes(field.name)) return undefined;
-    return field.type === "email" ? m.template_email_invalid() : m.template_field_invalid();
-  };
-  const input = (name: string, value: string) => {
-    setValues((v) => ({ ...v, [name]: value }));
-    setMarked((names) => names.filter((n) => n !== name));
-  };
+  const marks = createMarkedFields(() => props.template);
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
     const form = event.currentTarget as HTMLFormElement;
     const invalid = invalidFields(props.template, values()).map((f) => f.name);
-    if (props.template.kind === "email" && invalid.length > 0) {
-      setMarked(invalid);
-      // Mit dem Fokus liest ein Vorleseprogramm die Meldung am Feld vor
-      (form.elements.namedItem(invalid[0] ?? "") as HTMLInputElement | null)?.focus();
-      return;
-    }
+    if (props.template.kind === "email" && marks.mark(invalid, form)) return;
     const ok = await save.run(async () => {
       if (invalid.length > 0) throw new Error(m.template_fields_error());
       const selection = accounts.selection();
@@ -197,8 +203,11 @@ export const TemplateDialog = (props: { template: TargetTemplate; onDone: () => 
           {(field) => (
             <TemplateInput
               field={field}
-              error={fieldError(field)}
-              onInput={(value) => input(field.name, value)}
+              error={marks.error(field)}
+              onInput={(value) => {
+                setValues((v) => ({ ...v, [field.name]: value }));
+                marks.clear(field.name);
+              }}
             />
           )}
         </For>
