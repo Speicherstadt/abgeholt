@@ -28,6 +28,7 @@ import { updateSmtpSettings } from "./smtp-store.ts";
 export type MicrosoftStatus = "idle" | "pending" | "connected" | "declined" | "expired" | "failed";
 
 export interface MicrosoftFlow {
+  target: MicrosoftTarget;
   status: MicrosoftStatus;
   userCode: string;
   verificationUri: string;
@@ -121,6 +122,7 @@ export async function startMicrosoft(
     throw microsoftServiceError(error, target);
   }
   const flow: MicrosoftFlow = {
+    target,
     status: "pending",
     userCode: code.userCode,
     verificationUri: code.verificationUri,
@@ -186,7 +188,13 @@ async function waitForConfirmation(
 function finishFailed(flow: MicrosoftFlow, error: unknown) {
   const reason = error instanceof MicrosoftError ? error.reason : "other";
   flow.message = (error as Error).message;
-  if (reason === "declined" || reason === "expired") flow.status = reason;
+  // Beim Versandkonto nennt „erneut verbinden“ die Weitergabe, nicht das Postfach
+  if (reason === "revoked" && flow.target === "smtp") {
+    const coded = microsoftServiceError(error, flow.target);
+    flow.status = "failed";
+    flow.message = coded.message;
+    flow.messageCode = coded.messageCode ?? null;
+  } else if (reason === "declined" || reason === "expired") flow.status = reason;
   else {
     flow.status = "failed";
     flow.reason = reason === "consent" || reason === "client" ? reason : null;
