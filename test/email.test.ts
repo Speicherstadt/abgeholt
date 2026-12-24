@@ -317,6 +317,8 @@ describe("Ziel E-Mail", () => {
     await service.saveSmtpSettings({ ...input, from: " belege@example.org " });
     await service.testSmtp();
     expect(smtp.mails.map((m) => m.from)).toEqual(["belege@example.org"]);
+    // Die Oberfläche füllt das Feld daraus; ohne ihn würde das nächste Speichern ihn löschen
+    expect((await service.getSmtpSettings())?.from).toBe("belege@example.org");
     await expect(service.saveSmtpSettings({ ...input, from: "keine Adresse" })).rejects.toThrow(
       "Absender",
     );

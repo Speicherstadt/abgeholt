@@ -1,7 +1,7 @@
 /**
  * #131: Ohne Zugang zum Senden führt „Versand einrichten“ aus dem Dialog eines E-Mail-Ziels in die Einstellungen. Die
  * Eingaben im offenen Dialog bleiben dabei stehen, und kommt man zurück, ist der Hinweis weg. Echte Oberfläche, echter
- * Server, Chromium von Playwright. Alle Werte erfunden.
+ * Server, Chromium von Playwright. Dazu der Standard-Absender im Formular der Einstellungen. Alle Werte erfunden.
  */
 import { type Browser, chromium } from "playwright";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -76,5 +76,26 @@ describe("„Versand einrichten“ im Dialog eines E-Mail-Ziels (Oberfläche)", 
     await uiPoll(() => dialog.getByRole("link", { name: "Versand einrichten" }).count()).toBe(0);
     expect(await dialog.getByLabel("Name").inputValue()).toBe("Kanzlei");
     expect(await dialog.getByLabel("Empfänger").inputValue()).toBe("belege@kanzlei.example");
+  });
+
+  it("der Standard-Absender aus dem Formular wird gespeichert und steht nach dem Neuladen im Feld", async () => {
+    await app.service.saveSmtpSettings({
+      source: "own",
+      host: "smtp.beispiel.test",
+      port: 587,
+      user: "ich@beispiel.test",
+      password: "Pw-versand-4k8x",
+    });
+    const context = await uiContext(browser, { locale: "de-DE" });
+    const page = await context.newPage();
+    await page.goto(`http://127.0.0.1:${server.port}/#settings/forwarding`);
+    const field = page.getByLabel("Standard-Absender (optional)");
+    await field.fill("belege@beispiel.test");
+    await page.getByRole("button", { name: "Speichern" }).click();
+    await uiPoll(async () => (await app.service.getSmtpSettings())?.from).toBe(
+      "belege@beispiel.test",
+    );
+    await page.reload();
+    await uiPoll(() => field.inputValue()).toBe("belege@beispiel.test");
   });
 });
