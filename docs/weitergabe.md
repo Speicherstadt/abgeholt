@@ -216,14 +216,14 @@ you need a [recipe](rezepte.md).
 3. In your mailbox, create a rule for the portal's sender address that sends these e-mails to the upload address.
 4. Check with the next invoice that it arrived in your app.
 
-Which sender arrives depends on the kind of rule, and upload addresses often accept only known senders. In Outlook, a
-**forwarded** message appears to come from you, a **redirected** one from the original sender; not every Outlook version
-offers redirecting
-([Microsoft](https://support.microsoft.com/en-us/outlook/mail/use-rules-to-automatically-forward-messages)).
+Which sender arrives depends on the mail program and the kind of rule, and upload addresses often accept only known
+senders. In Outlook, a **forwarded** message appears to come from you, a **redirected** one from the original sender
+([Microsoft](https://support.microsoft.com/en-us/outlook/mail/use-rules-to-automatically-forward-messages)). A rule
+called “forward” in another program may keep the portal as sender, so check which address your app receives.
 
 | App | Upload by e-mail |
 | --- | --- |
-| sevDesk | `autobox@sevdesk.email`; the sender must be the address you are registered with ([sevDesk help](https://hilfe.sevdesk.de/de/articles/9453113-belege-erfassen)), so forward rather than redirect |
+| sevDesk | `autobox@sevdesk.email`; the sender must be the address you are registered with ([sevDesk help](https://hilfe.sevdesk.de/de/articles/9453113-belege-erfassen)) |
 | Lexware Office | your own address under **Belegempfang** (version XL), with up to 20 approved senders; the invoice must be attached as a file ([Lexware help](https://help.lexware.de/de-form/articles/617012-automatischen-belegempfang-per-e-mail-einrichten)) |
 | DATEV Unternehmen online | **DATEV Upload Mail** ([DATEV help](https://wissensplattform.apps.datev.de/help/document/1048780)) |
 
