@@ -17,14 +17,20 @@ export const contentTypes: Record<FileKind, string> = {
  *   https://github.com/ZUGFeRD/mustangproject/blob/master/library/src/main/java/org/mustangproject/ZUGFeRD/ZUGFeRDInvoiceImporter.java
  * - `FatturaElettronica` (FatturaPA, Italien):
  *   https://github.com/invopop/gobl.fatturapa/blob/main/schemas/Schema_VFPR12_v1.2.4.xsd
+ * - `FatturaElettronicaSemplificata` (FatturaPA, vereinfachte Rechnung):
+ *   https://github.com/invopop/gobl.it.sdi/blob/a086507e6528b49ca22a858832dc1852c02f5430/schemas/Schema_VFSM10_v1.0.3.xsd
  * - `Facturae` (Spanien):
  *   https://github.com/josemmo/Facturae-PHP/blob/master/src/FacturaeTraits/ExportableTrait.php
  */
 const E_INVOICE_ROOT =
-  /^<(?:[^\s<>/:]+:)?(?:Invoice|CreditNote|CrossIndustryInvoice|CrossIndustryDocument|FatturaElettronica|Facturae)[\s/>]/;
+  /^<(?:[^\s<>/:]+:)?(?:Invoice|CreditNote|CrossIndustryInvoice|CrossIndustryDocument|FatturaElettronica|FatturaElettronicaSemplificata|Facturae)[\s/>]/;
 
-/** Was vor dem Wurzelelement stehen darf: Leerraum, XML-Deklaration und andere Anweisungen, Kommentare, DOCTYPE */
-const PROLOG_PART = /\s+|<\?[\s\S]*?\?>|<!--[\s\S]*?-->|<!DOCTYPE(?:[^[>]|\[[\s\S]*?\])*>/gy;
+/**
+ * Was vor dem Wurzelelement stehen darf: Leerraum, XML-Deklaration und andere Anweisungen, Kommentare, DOCTYPE.
+ * Beim DOCTYPE endet die interne Teilmenge am ersten `]` vor `>`. Eine Wiederholung über mehrere `[…]` würde bei
+ * einem DOCTYPE ohne Ende exponentiell zurücksetzen.
+ */
+const PROLOG_PART = /\s+|<\?[\s\S]*?\?>|<!--[\s\S]*?-->|<!DOCTYPE[^[>]*(?:\[[\s\S]*?\]\s*)?>/gy;
 
 /**
  * CSV ist nicht sicher am Inhalt zu erkennen: Dafür muss der Dateiname auf `.csv` enden und der Inhalt Text sein, der
