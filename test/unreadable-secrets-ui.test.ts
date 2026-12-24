@@ -28,6 +28,12 @@ describe("Unlesbare Geheimnisse (Oberfläche)", () => {
       url: "https://example.com/upload",
       headers: { Authorization: "geheim" },
     });
+    await first.service.saveMailSettings({
+      host: "imap.example.com",
+      port: 993,
+      user: "ich@example.com",
+      password: "geheim",
+    });
     await first.service.saveSchedule({ enabled: true, time: "06:00" });
     await first.close();
     await rm(join(t.dir, "secret.key"));
@@ -55,6 +61,10 @@ describe("Unlesbare Geheimnisse (Oberfläche)", () => {
       await uiPoll(() => page.getByRole("alert").allTextContents()).toContainEqual(
         expect.stringContaining("Die gespeicherten Angaben sind nicht lesbar"),
       );
+      // Nicht zugleich behaupten, es sei nie etwas hinterlegt worden
+      await page.getByRole("button", { name: "Speichern" }).last().waitFor();
+      await uiPoll(() => page.getByRole("alert").count()).toBe(2);
+      expect(await page.getByText("Noch kein Postfach hinterlegt").count()).toBe(0);
     } finally {
       await browser.close();
       server.stop(true);
