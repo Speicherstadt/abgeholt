@@ -53,9 +53,10 @@ check that <http://localhost:4317> no longer answers.
 1. Stop Abgeholt on the old computer and copy the data folder.
 2. On the new computer, put the copy in place **before** you start Abgeholt there. If it already ran there, stop it
    and move its data folder away; don't mix the two.
-3. Run [`abgeholt install`](schnellstart.md#als-app). Autostart and start menu entry are not part of the data folder.
-4. Run `abgeholt uninstall` on the old computer. Otherwise both fetch on the same schedule and send to your
-   destinations.
+3. As an app, run [`install`](schnellstart.md#als-app) there; autostart and start menu entry are not part of the data
+   folder. From source, run `bun run start`.
+4. On the old computer, run `abgeholt uninstall` if it is installed there, otherwise don't start it there again. Two
+   copies would fetch on the same schedule and send to your destinations.
 
 ### Sessions and logins { #sitzungen }
 
