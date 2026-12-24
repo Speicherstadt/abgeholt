@@ -218,6 +218,14 @@ describe("Versandkonto mit Microsoft ohne Postfach", () => {
     expect(s.ms.calls.at(-1)!.body.get("refresh_token")).toBe("rt-2-Geheim");
   });
 
+  // Etwa bedingter Zugriff oder Zwei-Faktor-Pflicht der Firma: invalid_grant schon beim Warten auf die Bestätigung
+  it("lehnt Microsoft schon das Verbinden mit invalid_grant ab, nennt die Meldung das Versandkonto", async () => {
+    s.ms.tokenReplies.push({ error: "invalid_grant", error_codes: [50076] });
+    const status = await s.connect();
+    expect(status).toMatchObject({ status: "failed", messageCode: "microsoft_smtp_reconnect" });
+    expect(status.message).not.toContain("Postfach erneut");
+  });
+
   it("abgelaufene Verbindung: eigene Meldung, merkt „erneut verbinden“", async () => {
     s.ms.tokenReplies.push(granted("at-1-Geheim", "rt-1-Geheim", 0));
     await s.connect();

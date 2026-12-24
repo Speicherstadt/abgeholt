@@ -141,4 +141,16 @@ describe("Versandkonto mit Microsoft in der Oberfläche", () => {
       .getByText(en.mailbox_reconnect_hint.replace("{button}", en.microsoft_reconnect))
       .waitFor();
   });
+
+  it("fehlt beim Test eine Zustimmung, steht der Grund da, nicht nur „gilt nicht mehr“", async () => {
+    const replies: Reply[] = [];
+    const { page } = await open(replies);
+    await connect(page);
+    replies.push(granted(0));
+    await page.getByRole("button", { name: en.smtp_test }).waitFor();
+    replies.push({ error: "invalid_grant", error_codes: [65001] });
+    await page.getByRole("button", { name: en.smtp_test }).click();
+    await page.getByText(en.microsoft_needs_reconnect).waitFor();
+    await page.getByText(en.error_microsoft_consent_missing).waitFor({ timeout: 5000 });
+  });
 });
