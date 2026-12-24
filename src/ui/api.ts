@@ -58,26 +58,33 @@ async function call<T>(
   signal?: AbortSignal,
 ): Promise<T> {
   if (demo) return demo.demoResponse<T>(method, path, body);
-  const response = await fetch(`/api/v1${path}`, {
+  const response = await request(`/api/v1${path}`, {
     method,
     signal,
     headers: body === undefined ? {} : { "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
-  }).catch((caught: unknown) => {
-    // Alle Browser werfen bei einem Netzwerkfehler einen TypeError (nur der Text unterscheidet sich)
-    throw caught instanceof TypeError ? new ServerUnreachableError(caught) : caught;
   });
   if (response.status === 204) return undefined as T;
+  if (!response.ok) throw await apiError(response);
+  return (await response.json().catch(() => null)) as T;
+}
+
+async function apiError(response: Response) {
   const data = (await response.json().catch(() => null)) as {
     error?: { message: string } & ErrorText;
   } | null;
-  if (!response.ok)
-    throw new ApiError({
-      ...data?.error,
-      message: data?.error?.message ?? `HTTP ${response.status}`,
-    });
-  return data as T;
+  return new ApiError({
+    ...data?.error,
+    message: data?.error?.message ?? `HTTP ${response.status}`,
+  });
 }
+
+/** fetch, das einen nicht erreichbaren Server als solchen meldet */
+const request = (url: string, init?: RequestInit) =>
+  fetch(url, init).catch((caught: unknown) => {
+    // Alle Browser werfen bei einem Netzwerkfehler einen TypeError (nur der Text unterscheidet sich)
+    throw caught instanceof TypeError ? new ServerUnreachableError(caught) : caught;
+  });
 
 /** So viele Rechnungen lädt die Oberfläche auf einmal, die neuesten, die zum Filter passen */
 const INVOICE_LIMIT = 500;
@@ -224,9 +231,14 @@ export function downloadInvoice(invoiceId: string) {
 }
 
 /** Die zum Filter passenden Rechnungen als ZIP mit CSV in der Sprache der Oberfläche; in der Demo gibt es das nicht */
-export function downloadExport(filter: InvoiceFilter) {
+export async function downloadExport(filter: InvoiceFilter) {
+  const url = `/api/v1/invoices/export?${new URLSearchParams({ ...filter, language: getLocale() })}`;
+  // Erst anfragen: Eine Absage soll als Text erscheinen, nicht als JSON an Stelle der App
+  const response = await request(url);
+  if (!response.ok) throw await apiError(response);
+  await response.body?.cancel();
   const a = document.createElement("a");
-  a.href = `/api/v1/invoices/export?${new URLSearchParams({ ...filter, language: getLocale() })}`;
+  a.href = url;
   a.click();
 }
 

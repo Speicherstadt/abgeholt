@@ -19,13 +19,21 @@ import {
   documentKindFilterOptions,
   documentKindLabel,
 } from "../document-kinds.ts";
+import { errorText } from "../errors.ts";
 import { byMonth, periodRange, totals } from "../invoice-list.ts";
 import { goTo } from "../navigation.ts";
 import { m } from "../paraglide/messages.js";
 import { createRecipes } from "../recipes.ts";
 import { isWide } from "../wide.ts";
 import { InvoiceCards, InvoicePreview, InvoiceTable } from "./InvoiceViews.tsx";
-import { Empty, LoadingArea, LoadingText, PageHeader, StatusMessage } from "./Shared.tsx";
+import {
+  Empty,
+  ErrorMessage,
+  LoadingArea,
+  LoadingText,
+  PageHeader,
+  StatusMessage,
+} from "./Shared.tsx";
 
 /** So viele Zeilen auf einmal; „Mehr anzeigen“ holt die nächsten */
 const PAGE_SIZE = 100;
@@ -150,6 +158,12 @@ function createFilter() {
 /** Anzahl und Summen aller passenden Rechnungen, daneben ihr Export für die Steuerberatung */
 const InvoiceSummary = (props: { list: InvoiceList; filter: () => InvoiceFilter }) => {
   const [note, setNote] = createSignal<string | null>(null);
+  const [error, setError] = createSignal<string | null>(null);
+  const exportZip = () => {
+    if (isDemo()) return setNote(m.export_demo());
+    setError(null);
+    downloadExport(props.filter()).catch((caught: unknown) => setError(errorText(caught)));
+  };
   return (
     <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
       <p class="text-muted-foreground tabular-nums" aria-live="polite">
@@ -166,12 +180,17 @@ const InvoiceSummary = (props: { list: InvoiceList; filter: () => InvoiceFilter 
         class="max-md:h-11"
         disabled={props.list.total === 0}
         title={m.export_hint()}
-        onClick={() => (isDemo() ? setNote(m.export_demo()) : downloadExport(props.filter()))}
+        onClick={exportZip}
       >
         <Icon icon={Download} />
         {m.export_zip()}
       </Button>
       <StatusMessage text={note()} />
+      <Show when={error()}>
+        <div class="basis-full">
+          <ErrorMessage text={error()} />
+        </div>
+      </Show>
     </div>
   );
 };

@@ -17,10 +17,12 @@ describe("Rechnungen filtern in der Oberfläche", () => {
   let browser: Browser;
   let cleanup: () => Promise<void>;
   let page: Page;
+  let dataDir: string;
 
   beforeAll(async () => {
     const t = await testDir("invoice-filter-ui");
     cleanup = t.cleanup;
+    dataDir = t.dir;
     const uiDir = `${t.dir}/dist`;
     await buildUi(uiDir);
     app = await createApp({
@@ -112,5 +114,25 @@ describe("Rechnungen filtern in der Oberfläche", () => {
     await page.getByLabel("Suchen").fill("gibt es nicht");
     const button = page.getByRole("button", { name: "Als ZIP exportieren" });
     await uiPoll(() => button.isDisabled()).toBe(true);
+  });
+
+  it("ein Jahr mit fünf Ziffern im Datumsfeld wirft die Ansicht nicht weg", async () => {
+    await page.reload();
+    await period().selectOption("custom");
+    // Chromium lässt im Jahresfeld bis zu sechs Ziffern tippen
+    await page.getByLabel("Von").fill("20244-03-15");
+    await page.getByLabel("Bis").fill("2024-03-15");
+    await uiPoll(summary).toBe("1 Rechnung · 42,00 €");
+    expect(await page.getByLabel("Von").count()).toBe(1);
+  });
+
+  it("ein abgelehnter Export bleibt in der App und sagt warum", async () => {
+    insertInvoices(dataDir, [{ id: "riesig", date: "2019-01-01", size: 2 ** 32 }]);
+    await page.reload();
+    await period().selectOption("2019");
+    await uiPoll(summary).toBe("1 Rechnung · 1,00 €");
+    await page.getByRole("button", { name: "Als ZIP exportieren" }).click();
+    await uiPoll(() => page.getByText("Zu viel für ein ZIP").count()).toBe(1);
+    expect(new URL(page.url()).hash).toBe("#invoices");
   });
 });
