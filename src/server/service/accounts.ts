@@ -170,8 +170,10 @@ export async function updateAccount(
       }
     }
     validateTotp(next);
-    // Unlesbares überschreiben nur neu eingegebene Werte, nie bloßes Speichern
-    if (current || Object.keys(next).length > 0)
+    // Unlesbares überschreiben nur neu eingegebene Werte, nie bloßes Speichern; außer beim Wechsel zur Quelle, wenn das
+    // Rezept keine eigenen Geheimnisse hat: dann gibt es nichts einzugeben, und das Konto bliebe unlesbar
+    const nothingToEnter = mode === "source" && !recipe.secrets?.length;
+    if (current || nothingToEnter || Object.keys(next).length > 0)
       patch.secretsCiphertext = await cipher.encrypt(next);
   }
   if (Object.keys(patch).length > 0)
