@@ -59,7 +59,7 @@ describe("Rechnungen filtern in der Oberfläche", () => {
 
   it("ein Jahr zeigt auch, was beim Öffnen nicht geladen war", async () => {
     await period().selectOption("2024");
-    await uiPoll(summary).toBe("1 Rechnungen · 42,00 €");
+    await uiPoll(summary).toBe("1 Rechnung · 42,00 €");
     await uiPoll(() => old().count()).toBe(1);
     // Die Auswahl behält alle Jahre und Monate
     expect(await period().locator("option").allInnerTexts()).toEqual([
@@ -76,7 +76,7 @@ describe("Rechnungen filtern in der Oberfläche", () => {
     await period().selectOption("custom");
     await page.getByLabel("Von").fill("2024-03-15");
     await page.getByLabel("Bis").fill("2024-03-15");
-    await uiPoll(summary).toBe("1 Rechnungen · 42,00 €");
+    await uiPoll(summary).toBe("1 Rechnung · 42,00 €");
     await page.getByLabel("Von").fill("2024-03-16");
     await uiPoll(() => page.getByText("Keine Übereinstimmung mit Suche und Filter.").count()).toBe(
       1,
@@ -87,7 +87,7 @@ describe("Rechnungen filtern in der Oberfläche", () => {
 
   it("die Suche findet auch ältere, Zeichen für Zeichen getippt", async () => {
     await page.getByLabel("Suchen").pressSequentially("alt-2024", { delay: 5 });
-    await uiPoll(summary).toBe("1 Rechnungen · 42,00 €");
+    await uiPoll(summary).toBe("1 Rechnung · 42,00 €");
     expect(await page.getByLabel("Suchen").inputValue()).toBe("alt-2024");
   });
 });

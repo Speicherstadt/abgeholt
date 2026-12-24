@@ -66,7 +66,7 @@ async function fetchRun(accountId: string): Promise<Run> {
     downloaded: 0,
     skipped: 0,
     errors: [],
-    log: ["Sitzung geladen"],
+    log: ["Anmeldung geprüft"],
     startedAt: now(),
     finishedAt: null,
     prompt: null,
