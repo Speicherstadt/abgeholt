@@ -1,0 +1,27 @@
+{
+  "name": "sevDesk",
+  "kind": "email",
+  "description": {
+    "de": "Buchhaltung: schickt die Rechnungen der ausgewählten Konten per E-Mail an die Autobox; sevDesk legt sie als Beleg-Entwürfe an.",
+    "en": "Bookkeeping: e-mails the invoices of the selected accounts to the Autobox; sevDesk files them as draft receipts."
+  },
+  "fields": [
+    {
+      "name": "sender",
+      "type": "email",
+      "label": {
+        "de": "Bei sevDesk registrierte E-Mail-Adresse",
+        "en": "E-mail address registered with sevDesk"
+      },
+      "hint": {
+        "de": "sevDesk nimmt Belege nur von der Adresse an, mit der du dort registriert bist (in sevDesk unter Einstellungen › Benutzer). Sie wird der Absender; dein Anbieter muss diesen Absender erlauben.",
+        "en": "sevDesk only accepts receipts from the address you are registered with there (in sevDesk under Einstellungen › Benutzer). It becomes the sender; your provider has to allow this sender."
+      },
+      "example": "rechnungen@example.org"
+    }
+  ],
+  "email": {
+    "to": "autobox@sevdesk.email",
+    "from": "{{sender}}"
+  }
+}

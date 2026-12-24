@@ -14,7 +14,12 @@ import type {
   Run,
   WebhookTarget,
 } from "../api.ts";
-import { exampleValues, type TargetTemplate, targetFromTemplate } from "../target-template.ts";
+import {
+  exampleValues,
+  type TargetTemplate,
+  targetFromTemplate,
+  type WebhookTemplate,
+} from "../target-template.ts";
 
 export const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
 const isoDaysAgo = (days: number) => daysAgo(days).slice(0, 10);
@@ -126,11 +131,14 @@ const templateReadmes = import.meta.glob<string>("../../../targets/*/README.md",
 });
 
 export const targetTemplates: TargetTemplate[] = Object.entries(templateFiles)
-  .map(([path, json]) => ({
-    ...(JSON.parse(json) as Omit<TargetTemplate, "id" | "readme">),
-    id: path.split("/").at(-2) ?? "",
-    readme: templateReadmes[path.replace(/target\.json$/, "README.md")] ?? null,
-  }))
+  .map(
+    ([path, json]) =>
+      ({
+        ...JSON.parse(json),
+        id: path.split("/").at(-2) ?? "",
+        readme: templateReadmes[path.replace(/target\.json$/, "README.md")] ?? null,
+      }) as TargetTemplate,
+  )
   .sort((a, b) => a.name.localeCompare(b.name, "de"));
 
 // Die Zugangsdaten-Vorlagen (credential-sources/) wie GET /credential-sources sie liefert: ohne Befehl
@@ -165,7 +173,9 @@ export const credentialSources: CredentialSource[] = Object.entries(credentialSo
  * Ein Ziel je Vorlage mit eigener Adresse, wie nach „Ziel hinzufügen“ mit den Beispielwerten der Vorlage. Das letzte
  * steht für eine Buchhaltung, die gerade nicht erreichbar ist (Zustellungen warten noch).
  */
-const demoTemplates = targetTemplates.filter((t) => t.fields.some((f) => f.type === "url"));
+const demoTemplates = targetTemplates.filter(
+  (t): t is WebhookTemplate => t.kind === "webhook" && t.fields.some((f) => f.type === "url"),
+);
 const sampleWebhooks = (): DemoState["webhooks"] =>
   demoTemplates.map((t) => {
     const { headers, ...target } = targetFromTemplate(t, exampleValues(t));

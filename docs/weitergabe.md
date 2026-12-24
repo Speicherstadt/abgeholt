@@ -1,5 +1,5 @@
 ---
-description: Forward invoices via file webhook or e-mail – from templates for Belegt, Haben and Lexware Office, to sevDesk by e-mail, to any app with an upload or any e-mail address, with placeholders and retries.
+description: Forward invoices via file webhook or e-mail – from templates for Belegt, Haben, Lexware Office and sevDesk, to any app with an upload or any e-mail address, with placeholders and retries.
 ---
 
 # Forwarding
@@ -106,8 +106,9 @@ lists the chosen kinds.
 
 ## From a template { #vorlagen }
 
-A template asks only for its own fields, usually the address and a token. **Before saving, the dialog shows the
-finished address** that documents and token go to. The result is an ordinary destination you can change freely
+A template asks only for its own fields, usually the address and a token. **Before saving, the dialog shows where
+the documents go:** the finished address that documents and token go to, or for an e-mail template the recipient and the
+sender. The result is an ordinary destination you can change freely
 afterwards; it only remembers which template it came from (`template` in the [API](api.md)), and a later change to the
 template leaves it as it is.
 
@@ -138,23 +139,43 @@ assistants.
 
 | Key | Meaning |
 |---|---|
-| `kind` | `webhook`; e-mail templates are planned |
+| `kind` | `webhook` or `email` |
 | `description`, `label`, `hint` | Texts in German and English, shown in the list and the dialog |
-| `fields` | What the dialog asks for; `type` is `url`, `secret` (entered hidden, stored encrypted) or `text` |
-| `webhook` | URL, headers, file field and parameters as for [another destination](#ein-ziel-anlegen) |
+| `fields` | What the dialog asks for; `type` is `url`, `email`, `secret` (entered hidden, stored encrypted) or `text` |
+| `webhook` | For `kind: "webhook"`: URL, headers, file field and parameters as for [another destination](#ein-ziel-anlegen) |
+| `email` | For `kind: "email"`: `to`, optionally `subject`, `text` and `from`, as for an [e-mail destination](#per-e-mail) |
+
+An e-mail template looks like the [sevDesk one](https://github.com/Speicherstadt/abgeholt/blob/main/targets/sevdesk/target.json):
+
+```json
+{
+  "name": "sevDesk",
+  "kind": "email",
+  "description": { "de": "…", "en": "…" },
+  "fields": [
+    { "name": "sender", "type": "email", "label": { "de": "…", "en": "…" } }
+  ],
+  "email": { "to": "autobox@sevdesk.email", "from": "{{sender}}" }
+}
+```
+
+Without `subject` or `text`, the destination gets the suggestions of the e-mail dialog in the language of the interface.
+Without `from`, the e-mail comes from the address of the account for sending.
 
 Abgeholt fills in the fields (`{{address}}`, `{{token}}`) once when the destination is added; the
 [placeholders](#platzhalter) of the invoice stay and are replaced per invoice. When loading, it rejects a template if:
 
 - a field is named like a placeholder of the invoice, or a placeholder is neither a field nor a placeholder of the
   invoice;
-- a field does not appear in the webhook, or a `secret` field appears anywhere but in a header;
-- the URL (with `url` fields filled in) breaks the [rules for the URL](#ein-ziel-anlegen) of another destination, a
-  text is missing a language, or there is an unknown key.
+- a field does not appear in the webhook or e-mail, a text is missing a language, or there is an unknown key;
+- webhook: a `secret` field appears anywhere but in a header, or the URL (with `url` fields filled in) breaks the
+  [rules for the URL](#ein-ziel-anlegen) of another destination;
+- e-mail: there is a `secret` field, `to` or `from` contains a placeholder of the invoice or is not an e-mail address
+  (with `email` fields filled in), or `subject` is longer than 500 or `text` longer than 5000 characters.
 
-A template describes exactly one upload per invoice, without scripts, follow-up requests or reading the response, and
-never contains credentials. In the review of a new template, its URL must follow from the fields or be the documented
-endpoint of the provider, and any token belongs in a field of type `secret` (which may only appear in a header).
+A template describes exactly one upload or e-mail per invoice, without scripts, follow-up requests or reading the
+response, and never contains credentials. In the review of a new template, its URL or recipient must follow from the
+fields or be the documented one of the provider, and any token belongs in a field of type `secret`.
 
 ## Other destination (webhook) { #ein-ziel-anlegen }
 
@@ -311,17 +332,21 @@ The invoices appear in Lexware Office under **Belege** as “Zu prüfen” (to r
 
 ## To sevDesk { #an-sevdesk }
 
-sevDesk has no endpoint that takes a file and creates the voucher in one request (it takes two:
-`Voucher/Factory/uploadTempFile`, then `Voucher/Factory/saveVoucher`), so there is no template for it.
+sevDesk has no endpoint that takes a file and creates the receipt in one request (it takes two:
+`Voucher/Factory/uploadTempFile`, then `Voucher/Factory/saveVoucher`), but it takes receipts by e-mail.
 
-**Recommended: by e-mail to the Autobox.** Add an [e-mail destination](#per-e-mail) with your Autobox address
-from sevDesk as the recipient. sevDesk only accepts e-mails from a sender registered there: if the address of your
-account for sending is not registered, enter the registered one as the different sender, if your provider allows it.
-No intermediate step, no code.
+**Recommended: by e-mail to the Autobox.** Under **Add destination › sevDesk**, enter the e-mail address you are
+registered with at sevDesk. The destination sends every invoice to `autobox@sevdesk.email` with that address as the
+sender, and sevDesk saves the attachment as a draft receipt. It needs the [account for sending](#per-e-mail), and your
+provider has to allow this sender. Don't clear the sender when you edit the destination, or sevDesk won't accept the
+receipt. The sevDesk help lists PDF, PNG and JPG for
+[uploading by hand](https://hilfe.sevdesk.de/de/articles/9453113-belege-erfassen) (section 2); its section on e-mail
+(section 5) names no formats, and whether the Autobox accepts e-invoices as XML is not documented. “Delivered” means the
+mail server accepted the e-mail; whether the draft arrived only shows in sevDesk. No intermediate step, no code.
 
 **Only if e-mail does not work: an intermediate step** outside Abgeholt that makes the two requests, for example
 [n8n](https://n8n.io/) (any tool with a webhook will do). The workflow below takes the invoice from Abgeholt, uploads
-the file and creates a draft voucher (status `50`) that you complete in sevDesk; nothing is read from the invoice.
+the file and creates a draft receipt (status `50`) that you complete in sevDesk; nothing is read from the invoice.
 
 1. In n8n, import the workflow (**Import from File** or paste) and create two **Header Auth** credentials: one for
    the webhook (name `Authorization`, a long random value), one with your sevDesk API token (name `Authorization`,
@@ -330,8 +355,8 @@ the file and creates a draft voucher (status `50`) that you complete in sevDesk;
 3. In Abgeholt, add an **Other destination (webhook)** with that URL, the header `Authorization: <value from step 1>`,
    file field `file` and the parameter `date={{date}}`.
 
-The tax rule `9` in **Create draft voucher** stands for deductible expenses; change it if your vouchers need
-another. If sevDesk rejects the voucher, n8n answers with an error and Abgeholt tries again, so the file can be
+The tax rule `9` in **Create draft receipt** stands for deductible expenses; change it if your receipts need
+another. If sevDesk rejects the receipt, n8n answers with an error and Abgeholt tries again, so the file can be
 uploaded a second time. This example has not been tested against a real sevDesk account.
 
 ```json
@@ -370,7 +395,7 @@ uploaded a second time. This example has not been tested against a real sevDesk 
       }
     },
     {
-      "name": "Create draft voucher",
+      "name": "Create draft receipt",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [440, 0],
@@ -388,7 +413,7 @@ uploaded a second time. This example has not been tested against a real sevDesk 
   ],
   "connections": {
     "Invoice from Abgeholt": { "main": [[{ "node": "Upload file", "type": "main", "index": 0 }]] },
-    "Upload file": { "main": [[{ "node": "Create draft voucher", "type": "main", "index": 0 }]] }
+    "Upload file": { "main": [[{ "node": "Create draft receipt", "type": "main", "index": 0 }]] }
   }
 }
 ```

@@ -1,5 +1,6 @@
 /** Schemas der Ziele der Weitergabe (Webhook oder E-Mail), ihrer Auswahlen und Ziel-Vorlagen. */
 import { z } from "@hono/zod-openapi";
+import { EMAIL_MAX } from "../targets.ts";
 
 const stringMap = z.record(z.string().min(1).max(200), z.string().max(2000));
 /** Welche Konten ein Ziel bekommt (#64) */
@@ -57,8 +58,8 @@ const webhookFields = {
 };
 const emailFields = {
   to: z.string().min(3).max(320),
-  subject: z.string().min(1).max(500),
-  text: z.string().max(5000).optional(),
+  subject: z.string().min(1).max(EMAIL_MAX.subject),
+  text: z.string().max(EMAIL_MAX.text).optional(),
   from: z.string().max(320).optional(),
 };
 const createCommon = {

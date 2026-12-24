@@ -1,10 +1,11 @@
 /**
  * „Ziel hinzufügen“: eine Liste aller Wege, zuerst die Ziel-Vorlagen aus targets/, dann „Anderes Ziel (Webhook)“ mit
  * allen Feldern und „E-Mail“. Der Dialog einer Vorlage entsteht aus der Datei, fragt nur deren Felder ab und zeigt vor
- * dem Speichern die fertige Adresse, an die Rechnungen und Token gehen.
+ * dem Speichern die fertige Adresse, an die Rechnungen und Token gehen, bei einer E-Mail-Vorlage Empfänger und
+ * Absender.
  */
 import { Mail, Send, Webhook } from "lucide";
-import { createMemo, createSignal, For } from "solid-js";
+import { createMemo, createSignal, For, Show } from "solid-js";
 import { api } from "../api.ts";
 import { Button } from "../components/button.tsx";
 import { Dialog } from "../components/dialog.tsx";
@@ -14,12 +15,15 @@ import { DEFAULT_TARGET_KINDS, DocumentKindsField } from "../document-kinds-fiel
 import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
 import {
+  emailFromTemplate,
   invalidFields,
   type TargetTemplate,
   type TemplateField,
   targetFromTemplate,
+  templateAddresses,
   templateUrl,
 } from "../target-template.ts";
+import { emailDefaults, SmtpMissing } from "./EmailDialogs.tsx";
 import { createAction, ErrorMessage, LoadingArea, LoadingText } from "./Shared.tsx";
 import { createAccountsField } from "./TargetAccounts.tsx";
 
@@ -99,38 +103,67 @@ export const AddTargetDialog = (props: {
   );
 };
 
-const TemplateInput = (props: { field: TemplateField; onInput: (value: string) => void }) => (
+const TemplateInput = (props: {
+  field: TemplateField;
+  error: string | undefined;
+  onInput: (value: string) => void;
+}) => (
   <Input
     label={local(props.field.label)}
     name={props.field.name}
-    type={{ url: "url", secret: "password", text: "text" }[props.field.type]}
+    type={{ url: "url", secret: "password", text: "text", email: "email" }[props.field.type]}
     required
-    autocomplete="off"
+    autocomplete={props.field.type === "email" ? "email" : "off"}
     spellcheck="false"
     autocapitalize="off"
+    error={props.error}
     placeholder={props.field.example}
     hint={props.field.hint ? local(props.field.hint) : undefined}
     onInput={(event) => props.onInput(event.currentTarget.value)}
   />
 );
 
+/** Nur E-Mail-Vorlagen: die Felder, an denen nach „Anbinden“ eine Meldung steht */
+const createMarkedFields = (template: () => TargetTemplate) => {
+  const [marked, setMarked] = createSignal<string[]>([]);
+  return {
+    error: (field: TemplateField) => {
+      if (template().kind !== "email" || !marked().includes(field.name)) return undefined;
+      return field.type === "email" ? m.template_email_invalid() : m.template_field_invalid();
+    },
+    /** Markiert die Felder und setzt den Fokus auf das erste; false, wenn alles passt */
+    mark: (names: string[], form: HTMLFormElement) => {
+      if (names.length === 0) return false;
+      setMarked(names);
+      // Mit dem Fokus liest ein Vorleseprogramm die Meldung am Feld vor
+      (form.elements.namedItem(names[0] ?? "") as HTMLInputElement | null)?.focus();
+      return true;
+    },
+    clear: (name: string) => setMarked((names) => names.filter((n) => n !== name)),
+  };
+};
+
 export const TemplateDialog = (props: { template: TargetTemplate; onDone: () => void }) => {
   const [values, setValues] = createSignal<Record<string, string>>({});
   const [documentKinds, setDocumentKinds] = createSignal<string[]>(DEFAULT_TARGET_KINDS);
   const save = createAction();
   const accounts = createAccountsField();
+  const marks = createMarkedFields(() => props.template);
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
+    const form = event.currentTarget as HTMLFormElement;
+    const invalid = invalidFields(props.template, values()).map((f) => f.name);
+    if (props.template.kind === "email" && marks.mark(invalid, form)) return;
     const ok = await save.run(async () => {
-      if (invalidFields(props.template, values()).length > 0)
-        throw new Error(m.template_fields_error());
+      if (invalid.length > 0) throw new Error(m.template_fields_error());
       const selection = accounts.selection();
       if (selection === null) throw new Error(m.target_accounts_required());
-      await api.createWebhook({
-        ...targetFromTemplate(props.template, values()),
-        accounts: selection,
-        documentKinds: documentKinds(),
-      });
+      const template = props.template;
+      const target =
+        template.kind === "email"
+          ? emailFromTemplate(template, values(), emailDefaults())
+          : targetFromTemplate(template, values());
+      await api.createWebhook({ ...target, accounts: selection, documentKinds: documentKinds() });
     });
     if (ok) props.onDone();
   };
@@ -155,18 +188,30 @@ export const TemplateDialog = (props: { template: TargetTemplate; onDone: () => 
         </>
       }
     >
-      <form id="template-form" class="flex flex-col gap-4" onSubmit={submit}>
+      <form
+        id="template-form"
+        class="flex flex-col gap-4"
+        novalidate={props.template.kind === "email"}
+        onSubmit={submit}
+      >
         <p class="text-muted-foreground">{local(props.template.description)}</p>
+        <Show when={props.template.kind === "email"}>
+          <SmtpMissing />
+        </Show>
         <ErrorMessage text={save.error()} />
         <For each={props.template.fields}>
           {(field) => (
             <TemplateInput
               field={field}
-              onInput={(value) => setValues((v) => ({ ...v, [field.name]: value }))}
+              error={marks.error(field)}
+              onInput={(value) => {
+                setValues((v) => ({ ...v, [field.name]: value }));
+                marks.clear(field.name);
+              }}
             />
           )}
         </For>
-        <Destination url={templateUrl(props.template, values())} />
+        <Destination template={props.template} values={values()} />
         <DocumentKindsField
           selected={documentKinds()}
           onChange={(next) => setDocumentKinds(next)}
@@ -177,12 +222,45 @@ export const TemplateDialog = (props: { template: TargetTemplate; onDone: () => 
   );
 };
 
-/** Vor dem Speichern sichtbar, wohin Rechnungen und Token gehen (aus Vorlage und Eingabe zusammengesetzt) */
-const Destination = (props: { url: string }) => (
+/**
+ * Eine Adresse der Vorschau, als Code, damit man sie Zeichen für Zeichen lesen kann. Kein <output>: Als Live-Region
+ * läse ein Vorleseprogramm bei jedem Tastendruck mit.
+ */
+const Value = (props: { text: string }) => (
+  <span class="font-mono text-meta wrap-anywhere" translate="no">
+    {props.text}
+  </span>
+);
+
+/** Empfänger und Absender einer E-Mail-Vorlage */
+const Addresses = (props: { to: string; from: string | null }) => (
+  <dl class="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3">
+    <dt class="text-meta text-muted-foreground">{m.email_to()}</dt>
+    <dd>
+      <Value text={props.to} />
+    </dd>
+    <dt class="text-meta text-muted-foreground">{m.email_sender()}</dt>
+    <dd>
+      <Show when={props.from} fallback={<span class="text-meta">{m.email_sender_account()}</span>}>
+        {(from) => <Value text={from()} />}
+      </Show>
+    </dd>
+  </dl>
+);
+
+/** Vor dem Speichern sichtbar, wohin die Rechnungen gehen (aus Vorlage und Eingabe zusammengesetzt) */
+const Destination = (props: { template: TargetTemplate; values: Record<string, string> }) => (
   <div class="flex flex-col gap-1 rounded-md bg-muted px-3 py-2">
-    <span class="text-meta text-muted-foreground">{m.template_destination()}</span>
-    <output class="font-mono text-meta wrap-anywhere" translate="no" aria-live="polite">
-      {props.url}
-    </output>
+    {props.template.kind === "email" ? (
+      <>
+        <span class="text-meta text-muted-foreground">{m.template_destination_email()}</span>
+        <Addresses {...templateAddresses(props.template, props.values)} />
+      </>
+    ) : (
+      <>
+        <span class="text-meta text-muted-foreground">{m.template_destination()}</span>
+        <Value text={templateUrl(props.template, props.values)} />
+      </>
+    )}
   </div>
 );
