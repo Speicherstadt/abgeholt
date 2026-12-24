@@ -58,6 +58,7 @@
   "credential_source_ref_hint": "Domain oder Eintrags-ID. Ein Vorschlag aus dem Rezept ist eingetragen, wenn vorhanden; Abgeholt speichert nur den von dir bestätigten Verweis.",
   "credential_source_hint": "Abgeholt fragt die Quelle erst, wenn eine Anmeldung nötig ist, und gibt Benutzername, Passwort und TOTP nur dorthin weiter. Gespeichert werden nur Vorlage und Verweis. Welches Programm läuft, legt die Vorlage fest.",
   "credential_source_none": "Keine Vorlagen gefunden, darum gibt es „Aus einer Quelle“ hier nicht. Abgeholt bringt Vorlagen mit; ob eine nicht geladen wurde, steht in der Ausgabe beim Start.",
+  "credential_source_missing": "Keine Vorlagen gefunden, darum lässt sich dieses Konto mit „Aus einer Quelle“ nicht speichern. Wähle „Hier eingeben“ oder sorge dafür, dass die Vorlage wieder geladen wird; die Ausgabe beim Start sagt, warum sie fehlt.",
   "credential_source_requirements": "Voraussetzungen der Vorlage",
   "start_label": "Rechnungen abholen",
   "start_today": "Nur neue ab heute",

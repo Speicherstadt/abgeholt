@@ -232,6 +232,10 @@ describe("Zugangsdaten-Quelle im Kontodialog", () => {
     await expect(dialog.getByRole("radio", { name: "Aus einer Quelle" }).isChecked()).resolves.toBe(
       true,
     );
+    // Die Wahl ist hier gesetzt: der leere Zustand darf sie nicht als fehlend melden und nennt den Ausweg
+    const text = await dialog.textContent();
+    expect(text).not.toContain("gibt es „Aus einer Quelle“ hier nicht");
+    expect(text).toContain("Wähle „Hier eingeben“");
     await dialog.getByRole("button", { name: "Speichern" }).click();
     // Der Server lehnt ab; die Meldung nennt die Vorlage, und am Konto bleibt alles, wie es war
     await uiPoll(() => dialog.getByRole("alert").textContent()).toBe(
