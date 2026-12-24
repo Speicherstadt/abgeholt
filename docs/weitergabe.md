@@ -225,7 +225,7 @@ called “forward” in another program may keep the portal as sender, so check 
 | --- | --- |
 | sevDesk | `autobox@sevdesk.email`; the sender must be the address you are registered with ([sevDesk help](https://hilfe.sevdesk.de/de/articles/9453113-belege-erfassen)) |
 | Lexware Office | your own address under **Belegempfang** (version XL), with up to 20 approved senders; the invoice must be attached as a file ([Lexware help](https://help.lexware.de/de-form/articles/617012-automatischen-belegempfang-per-e-mail-einrichten)) |
-| DATEV Unternehmen online | **DATEV Upload Mail** ([DATEV help](https://wissensplattform.apps.datev.de/help/document/1048780)) |
+| DATEV Unternehmen online | **DATEV Upload Mail** ([DATEV help](https://apps.datev.de/knowledge/redirects/v1/hilfe/1007550)) |
 
 Gmail forwards to an address only after it is confirmed with the message Google sends *to that address*
 ([Gmail help](https://support.google.com/mail/answer/10957)). If you can't get that message out of your app, Gmail
