@@ -1,0 +1,93 @@
+/**
+ * Rechnungen: Zeitraum und Suche fragen den Server, finden also auch, was jenseits der 500 geladenen liegt (#204).
+ * Echte Oberfläche (im Test gebaut), echter Server, Chromium.
+ */
+import { type Browser, chromium, type Page } from "playwright";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createApp } from "../src/server/app.ts";
+import { testDir, uiContext, uiPoll } from "./helpers.ts";
+import { insertInvoices } from "./invoice-rows.ts";
+import { buildUi } from "./ui-build.ts";
+
+describe("Rechnungen filtern in der Oberfläche", () => {
+  let app: Awaited<ReturnType<typeof createApp>>;
+  let server: ReturnType<typeof Bun.serve>;
+  let browser: Browser;
+  let cleanup: () => Promise<void>;
+  let page: Page;
+
+  beforeAll(async () => {
+    const t = await testDir("invoice-filter-ui");
+    cleanup = t.cleanup;
+    const uiDir = `${t.dir}/dist`;
+    await buildUi(uiDir);
+    app = await createApp({
+      dataDir: t.dir,
+      recipesDir: "recipes",
+      uiDir,
+      deliveryIntervalMs: 0,
+    });
+    insertInvoices(t.dir, [
+      ...Array.from({ length: 510 }, (_, n) => ({ id: `neu-${n}`, date: "2026-05-01" })),
+      { id: "ALT-2024", date: "2024-03-15", total: 4200 },
+    ]);
+    server = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: app.app.fetch });
+    browser = await chromium.launch();
+    const context = await uiContext(browser, {
+      locale: "de-DE",
+      viewport: { width: 1400, height: 900 },
+    });
+    page = await context.newPage();
+    await page.goto(`http://127.0.0.1:${server.port}/#invoices`);
+  });
+
+  afterAll(async () => {
+    await browser.close();
+    server.stop(true);
+    await app.close();
+    await cleanup();
+  });
+
+  const summary = async () =>
+    (await page.locator("p[aria-live]").textContent()).replaceAll(/\s/g, " ");
+  const old = () => page.getByRole("button", { name: "ALT-2024", exact: true });
+  const period = () => page.getByLabel("Zeitraum");
+
+  it("ohne Filter zählt und summiert die Kopfzeile alle, die Liste zeigt die neuesten 500", async () => {
+    await uiPoll(summary).toBe("511 Rechnungen · 552,00 € · in der Liste die neuesten 500");
+  });
+
+  it("ein Jahr zeigt auch, was beim Öffnen nicht geladen war", async () => {
+    await period().selectOption("2024");
+    await uiPoll(summary).toBe("1 Rechnungen · 42,00 €");
+    await uiPoll(() => old().count()).toBe(1);
+    // Die Auswahl behält alle Jahre und Monate
+    expect(await period().locator("option").allInnerTexts()).toEqual([
+      "Gesamter Zeitraum",
+      "2026",
+      "2024",
+      "Mai 2026",
+      "März 2024",
+      "Eigener Zeitraum",
+    ]);
+  });
+
+  it("eigener Zeitraum mit Von und Bis", async () => {
+    await period().selectOption("custom");
+    await page.getByLabel("Von").fill("2024-03-15");
+    await page.getByLabel("Bis").fill("2024-03-15");
+    await uiPoll(summary).toBe("1 Rechnungen · 42,00 €");
+    await page.getByLabel("Von").fill("2024-03-16");
+    await uiPoll(() => page.getByText("Keine Übereinstimmung mit Suche und Filter.").count()).toBe(
+      1,
+    );
+    await period().selectOption("");
+    await uiPoll(() => page.getByLabel("Von").count()).toBe(0);
+  });
+
+  it("die Suche findet auch ältere, Zeichen für Zeichen getippt", async () => {
+    await page.getByLabel("Suchen").pressSequentially("alt-2024", { delay: 5 });
+    await uiPoll(summary).toBe("1 Rechnungen · 42,00 €");
+    expect(await page.getByLabel("Suchen").inputValue()).toBe("alt-2024");
+  });
+});

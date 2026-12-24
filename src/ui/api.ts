@@ -9,6 +9,11 @@ export type Account = Awaited<ReturnType<Service["listAccounts"]>>[number];
 export type CredentialSource = ReturnType<Service["listCredentialSources"]>[number];
 export type Run = ReturnType<Service["getRun"]>;
 export type Invoice = ReturnType<Service["getInvoice"]>;
+export type InvoiceList = ReturnType<Service["listInvoices"]>;
+/** Filter der Rechnungsliste; leere Werte lässt man weg */
+export type InvoiceFilter = Partial<
+  Record<"accountId" | "documentKind" | "from" | "to" | "q", string>
+>;
 export type Webhook = Awaited<ReturnType<Service["listWebhooks"]>>[number];
 export type WebhookTarget = Extract<Webhook, { kind: "webhook" }>;
 export type EmailTarget = Extract<Webhook, { kind: "email" }>;
@@ -74,8 +79,8 @@ async function call<T>(
   return data as T;
 }
 
-/** So viele Rechnungen lädt die Oberfläche auf einmal; Suche und Filter laufen über diese */
-export const INVOICE_LIMIT = 500;
+/** So viele Rechnungen lädt die Oberfläche auf einmal, die neuesten, die zum Filter passen */
+const INVOICE_LIMIT = 500;
 
 /** So viele Zustellungen je Stand lädt die Seite Weitergabe */
 export const DELIVERY_LIMIT = 200;
@@ -122,8 +127,11 @@ export const api = {
     call<{ data: Run[] }>("GET", `/runs?accountId=${encodeURIComponent(accountId)}&limit=20`).then(
       (r) => r.data,
     ),
-  invoices: () =>
-    call<{ data: Invoice[]; total: number }>("GET", `/invoices?limit=${INVOICE_LIMIT}`),
+  invoices: (filter: InvoiceFilter) =>
+    call<InvoiceList>(
+      "GET",
+      `/invoices?${new URLSearchParams({ limit: String(INVOICE_LIMIT), ...filter })}`,
+    ),
   webhooks: () =>
     call<{ data: Webhook[]; placeholders: Record<string, string> }>("GET", "/webhooks"),
   targetTemplates: () => call<{ data: TargetTemplate[] }>("GET", "/target-templates"),

@@ -4,16 +4,23 @@ import { contentTypes } from "../../recipe/file-kind.ts";
 import type { Service } from "../service.ts";
 import { errors, Invoice, idParam, json } from "./schemas.ts";
 
+/** Filter der Liste; der Export nimmt dieselben */
+const filterQuery = z.object({
+  recipeId: z.string().optional(),
+  accountId: z.string().optional(),
+  documentKind: z.string().optional(),
+  from: z.string().date().optional().describe("Rechnungsdatum ab (YYYY-MM-DD), einschließlich"),
+  to: z.string().date().optional().describe("Rechnungsdatum bis (YYYY-MM-DD), einschließlich"),
+  q: z.string().optional().describe("Teil von Nummer, Titel oder Kontoname"),
+});
+
 const getInvoices = createRoute({
   method: "get",
   path: "/invoices",
   tags: ["Invoices"],
   summary: "Rechnungen auflisten, neueste zuerst",
   request: {
-    query: z.object({
-      recipeId: z.string().optional(),
-      accountId: z.string().optional(),
-      documentKind: z.string().optional(),
+    query: filterQuery.extend({
       limit: z.coerce.number().int().min(1).max(500).optional(),
       offset: z.coerce.number().int().min(0).optional(),
     }),
@@ -25,6 +32,11 @@ const getInvoices = createRoute({
         total: z.number().int(),
         limit: z.number().int(),
         offset: z.number().int(),
+        sums: z
+          .array(z.object({ currency: z.string(), total: z.number().int() }))
+          .describe("Summen in Cent über alle passenden Rechnungen"),
+        months: z.array(z.string()).describe("Monate (YYYY-MM) aller Rechnungen, neueste zuerst"),
+        kinds: z.array(z.string()).describe("Dokumentenarten aller Rechnungen"),
       }),
     ),
   },
