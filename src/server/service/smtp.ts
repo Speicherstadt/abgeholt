@@ -195,10 +195,13 @@ export async function saveSmtpSettings(c: Ctx, input: SmtpInput) {
  */
 export async function saveSmtpSender(c: Ctx, input: { from: string }) {
   const from = checkedSender(input.from);
-  // Ein gerade laufendes „Erneut verbinden“ bringt danach nicht den älteren Absender zurück
   const { flow } = c.state.microsoft.smtp;
-  if (flow) flow.from = from;
-  await updateSmtpSettings(c, (latest) => (latest ? { ...latest, from } : null));
+  await updateSmtpSettings(c, (latest) => {
+    if (!latest) return null;
+    // Ein gerade laufendes „Erneut verbinden“ bringt danach nicht den älteren Absender zurück
+    if (flow) flow.from = from;
+    return { ...latest, from };
+  });
   const saved = await getSmtpSettings(c);
   if (!saved)
     throw new ServiceError(400, "smtp_not_configured", "Versand per E-Mail ist nicht eingerichtet");
