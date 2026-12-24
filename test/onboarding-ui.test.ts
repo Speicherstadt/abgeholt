@@ -161,7 +161,19 @@ describe("Einstieg auf der Seite „Konten“ (Oberfläche)", () => {
     await page.getByRole("button", { name: "Konto anlegen" }).click();
     const option = page.getByRole("dialog").getByRole("option", { name: "Cloudflare (API)" });
     await option.waitFor();
-    expect(await option.evaluate((o) => o.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+    const height = await option.evaluate((o) => o.getBoundingClientRect().height);
+    expect(height).toBeGreaterThanOrEqual(44);
+  });
+
+  it("das gewählte Portal bleibt sichtbar hervorgehoben, wenn die Liste den Fokus verliert", async () => {
+    const page = await open();
+    await page.getByRole("button", { name: "Konto anlegen" }).click();
+    const dialog = page.getByRole("dialog", { name: "Konto anlegen" });
+    await dialog.getByLabel("Rezept", { exact: true }).selectOption("cloudflare");
+    await dialog.getByLabel("Name", { exact: true }).click();
+    const background = (name: string) =>
+      dialog.getByRole("option", { name }).evaluate((o) => getComputedStyle(o).backgroundColor);
+    expect(await background("Cloudflare (API)")).not.toBe(await background("GitHub (Browser)"));
   });
 
   it("nach dem ersten erfolgreichen Abruf wird der tägliche Abruf angeboten, aber erst der Klick schaltet ihn ein", async () => {
