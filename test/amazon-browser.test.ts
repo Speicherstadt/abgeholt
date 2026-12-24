@@ -20,9 +20,9 @@ afterAll(async () => {
 });
 
 /** Kopfzeilen einer Bestellkarte: Beschriftung, darunter Wert */
-const card = (lines: string[]) =>
+const card = (lines: string[], { invoiceLink = true } = {}) =>
   `<div class="order-card"><div class="order-header">${lines.map((l) => `<div>${l}</div>`).join("")}</div>
-<a href="/your-orders/invoice/popover?orderId=${ORDER}">Invoice</a></div>`;
+${invoiceLink ? `<a href="/your-orders/invoice/popover?orderId=${ORDER}">Invoice</a>` : ""}</div>`;
 
 async function list(heading: string, cards: string[], since = "2026-01-01") {
   const context = await browser.newContext();
@@ -106,5 +106,21 @@ describe("Rezept amazon-de: Bestellkarten", () => {
     ]).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(RecipeStepError);
     expect((error as RecipeStepError).step).toMatch(/^Bestellungen \d{4} lesen$/);
+  });
+
+  it("übergeht eine Karte ohne Nummer und ohne Rechnungs-Link", async () => {
+    const invoices = await list("Meine Bestellungen", [
+      card(["BESTELLUNG AUFGEGEBEN", "3. März 2026", "SUMME", "29,99 €"], { invoiceLink: false }),
+    ]);
+    expect(invoices).toEqual([]);
+  });
+
+  it("übergeht eine Karte ohne Nummer, die vor dem Stichtag liegt", async () => {
+    const invoices = await list(
+      "Meine Bestellungen",
+      [card(["BESTELLUNG AUFGEGEBEN", "3. März 2026", "SUMME", "29,99 €"])],
+      "2026-03-04",
+    );
+    expect(invoices).toEqual([]);
   });
 });
