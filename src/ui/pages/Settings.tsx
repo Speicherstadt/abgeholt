@@ -20,6 +20,7 @@ import {
   PageHeader,
   SettingsActions,
   StatusMessage,
+  Unreadable,
 } from "./Shared.tsx";
 import { SmtpForm } from "./SmtpSettings.tsx";
 import { WindowPicker } from "./WindowPicker.tsx";
@@ -124,7 +125,7 @@ const AboutPanel = () => (
 /** Einstellungen in Tabs; der Tab steht im Anker (#settings/ai), damit Links und Zurück dorthin führen */
 export const Settings = () => {
   const mail = createMemo(() => api.mailSettings());
-  const smtp = createMemo(() => api.smtpSettings());
+  const smtp = createMemo(() => api.smtpState());
   const activeTab = (): Tab => TABS.find((t) => t.id === part())?.id ?? "fetching";
   return (
     <>
@@ -143,6 +144,7 @@ export const Settings = () => {
           <SettingsSection title={m.mailbox_title()} text={m.mailbox_intro()}>
             {/* Der Zeitplan darüber sagt „nicht erreichbar“ schon */}
             <LoadingArea repeat fallback={<LoadingText />}>
+              <Unreadable when={mail().unreadable} />
               <MailboxForm
                 saved={mail().data}
                 presets={mail().presets}
@@ -159,8 +161,9 @@ export const Settings = () => {
         <Show when={activeTab() === "forwarding"}>
           <SettingsSection title={m.smtp_title()} text={m.smtp_intro()}>
             <LoadingArea fallback={<LoadingText />}>
+              <Unreadable when={smtp().unreadable} />
               <SmtpForm
-                saved={smtp()}
+                saved={smtp().data}
                 mailbox={mail().data}
                 presets={mail().presets}
                 builtInClientId={mail().microsoft.builtInClientId}

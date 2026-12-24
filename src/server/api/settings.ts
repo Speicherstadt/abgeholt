@@ -2,8 +2,21 @@
 import { createRoute, type OpenAPIHono, z } from "@hono/zod-openapi";
 import { mailPresets } from "../mail.ts";
 import { CLIENT_ID_PATTERN, TENANT_PATTERN } from "../microsoft.ts";
+import { unreadableAsNull } from "../secrets.ts";
 import type { Service } from "../service.ts";
 import { body, errors, json } from "./schemas.ts";
+
+const UNREADABLE =
+  "Gespeichert, aber nicht lesbar (secret.key fehlt oder passt nicht): neu hinterlegen";
+
+/** data ist null, wenn nichts gespeichert oder das Gespeicherte nicht lesbar ist; unreadable unterscheidet das */
+const readStored = async <T>(read: Promise<T>) =>
+  (await unreadableAsNull(
+    read.then((data) => ({ data, unreadable: undefined as true | undefined })),
+  )) ?? {
+    data: null,
+    unreadable: true as const,
+  };
 
 /** Verbindung eines mit Microsoft verbundenen Kontos, ohne Tokens */
 const MicrosoftConnection = z.object({
@@ -35,6 +48,7 @@ const getSettingsMail = createRoute({
     200: json(
       z.object({
         data: MailSettings.nullable(),
+        unreadable: z.boolean().optional().describe(UNREADABLE),
         presets: z.record(
           z.string(),
           z.object({
@@ -181,7 +195,14 @@ const getSettingsSmtp = createRoute({
   path: "/settings/smtp",
   tags: ["Settings"],
   summary: "Zugang zum Senden per E-Mail (ohne Passwort)",
-  responses: { 200: json(z.object({ data: SmtpSettings.nullable() })) },
+  responses: {
+    200: json(
+      z.object({
+        data: SmtpSettings.nullable(),
+        unreadable: z.boolean().optional().describe(UNREADABLE),
+      }),
+    ),
+  },
 });
 
 const putSettingsSmtp = createRoute({
@@ -287,6 +308,7 @@ const Schedule = z
     enabled: z.boolean(),
     time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "HH:MM"),
     lastRun: z.string().nullable(),
+    unreadable: z.boolean().optional().describe(UNREADABLE),
   })
   .openapi("Schedule");
 
@@ -341,7 +363,7 @@ export function registerSettings(api: OpenAPIHono, service: Service) {
   api.openapi(getSettingsMail, async (c) =>
     c.json(
       {
-        data: await service.getMailSettings(),
+        ...(await readStored(service.getMailSettings())),
         presets: mailPresets,
         microsoft: service.microsoftInfo(),
       },
@@ -364,7 +386,9 @@ export function registerSettings(api: OpenAPIHono, service: Service) {
     service.cancelMicrosoft();
     return c.body(null, 204);
   });
-  api.openapi(getSettingsSmtp, async (c) => c.json({ data: await service.getSmtpSettings() }, 200));
+  api.openapi(getSettingsSmtp, async (c) =>
+    c.json(await readStored(service.getSmtpSettings()), 200),
+  );
   api.openapi(putSettingsSmtp, async (c) =>
     c.json((await service.saveSmtpSettings(c.req.valid("json")))!, 200),
   );
