@@ -23,8 +23,9 @@ export const ScheduleSettings = () => {
 };
 
 const ScheduleForm = (props: { plan: Schedule; onSaved: () => void }) => {
-  const [enabled, setEnabled] = createSignal(props.plan.enabled);
-  const [time, setTime] = createSignal(props.plan.time);
+  // Abgeleitet statt im Rumpf gelesen: Der Zeitplan kann dann noch laden, sonst wirft Solid im Entwicklungsmodus
+  const [enabled, setEnabled] = createSignal(() => props.plan.enabled);
+  const [time, setTime] = createSignal(() => props.plan.time);
   const [notice, setNotice] = createSignal<string | null>(null);
   const save = createAction();
   const submit = async (event: SubmitEvent) => {

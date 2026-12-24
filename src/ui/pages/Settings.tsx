@@ -284,7 +284,7 @@ const MailboxForm = (props: {
   onChanged: () => void;
 }) => {
   const { host, changeHost, microsoft, askStatus } = createMailboxHost(
-    props.saved?.host ?? "",
+    () => props.saved?.host ?? "",
     () => props.presets.microsoft?.host.toLowerCase(),
     // Das Ergebnis des letzten Tests und der Fehler beim Speichern gelten für die andere Art der Anmeldung
     () => {
@@ -292,7 +292,8 @@ const MailboxForm = (props: {
       save.setError(null);
     },
   );
-  const [port, setPort] = createSignal(String(props.saved?.port ?? 993));
+  const savedPort = createMemo(() => String(props.saved?.port ?? 993));
+  const [port, setPort] = createSignal(() => savedPort());
   const [notice, setNotice] = createSignal<string | null>(null);
   const save = createAction();
   // Solange „Erneut verbinden“ auf Microsoft wartet, ist der Knopf weg
