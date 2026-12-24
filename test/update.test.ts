@@ -2,6 +2,8 @@
  * #204 Punkt 1: Hinweis auf eine neue Version. Höchstens eine anonyme Anfrage am Tag an die GitHub-Releases,
  * abschaltbar; ohne Versionsnummer (aus dem Repo) keine. GitHub ist hier nachgestellt.
  */
+import { rm } from "node:fs/promises";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../src/server/app.ts";
 import { testDir, until } from "./helpers.ts";
@@ -104,6 +106,36 @@ describe("Hinweis auf eine neue Version", () => {
     now = new Date("2026-12-30T08:00:00Z");
     await app.service.checkForUpdateIfDue();
     expect(requests).toHaveLength(1);
+  });
+
+  // Wie nach dem Zurückspielen einer Sicherung ohne secret.key (#204): Ein neuer Schlüssel entsteht
+  async function restartWithoutKey() {
+    for (const a of apps.splice(0)) await a.close();
+    await rm(join(dir, "secret.key"));
+    return start();
+  }
+
+  it("meldet nach verlorenem Schlüssel wieder neue Versionen", async () => {
+    const first = await start();
+    await first.service.checkForUpdateIfDue();
+    const app = await restartWithoutKey();
+
+    expect((await status(app)).supported).toBe(true);
+    await app.service.checkForUpdateIfDue();
+    expect((await status(app)).newer.version).toBe("0.4.0");
+  });
+
+  it("fragt nach verlorenem Schlüssel nicht, solange ein Abschalten nicht lesbar ist", async () => {
+    const first = await start();
+    await enable(first, false);
+    const app = await restartWithoutKey();
+
+    await app.service.checkForUpdateIfDue();
+    expect(requests).toHaveLength(0);
+    expect(await status(app)).toEqual({ supported: true, enabled: false, newer: null });
+    expect((await enable(app, true)).status).toBe(200);
+    await app.service.checkForUpdateIfDue();
+    expect((await status(app)).newer.version).toBe("0.4.0");
   });
 
   it("fragt ohne eigene Versionsnummer nie (aus dem Repo)", async () => {
