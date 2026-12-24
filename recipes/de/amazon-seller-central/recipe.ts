@@ -161,24 +161,32 @@ async function loadAllPages(page: Page, step: Step, since: string): Promise<void
 }
 
 /**
- * Wartet auf die erste PDF-Zeile oder den Hinweis des Portals, dass es keine Rechnungen gibt. Fehlt beides, ist das
- * ein Fehler: Sonst sähe eine geänderte Seite aus wie „0 Rechnungen“.
+ * Wartet auf die erste PDF- oder CSV-Zeile oder den Hinweis des Portals, dass es keine Rechnungen gibt. Fehlt beides,
+ * ist das ein Fehler: Sonst sähe eine geänderte Seite aus wie „0 Rechnungen“.
  */
 async function hasInvoices(page: Page): Promise<boolean> {
   const table = page.getByRole("table").first();
-  const fileButton = table.locator("button[data-filetype]").first();
+  const fileButtons = table.locator("button[data-filetype]");
   const emptyNotice = page.getByText(/keine .*rechnungen/i).filter({ visible: true });
-  await fileButton
+  await fileButtons
+    .first()
     .or(emptyNotice)
     .first()
     .waitFor({ state: "attached", timeout: 10_000 })
     .catch(() => {});
-  if ((await fileButton.count()) > 0) return true;
+  const recognized = await fileButtons.evaluateAll(
+    (buttons, known) =>
+      buttons.some((button) =>
+        known.includes(((button as HTMLButtonElement).dataset.filetype ?? "").toUpperCase()),
+      ),
+    ["PDF", "CSV"],
+  );
+  if (recognized) return true;
   // Mit Zeilen in der Tabelle zählt der Hinweis nicht: Er kann etwas anderes meinen
   const cells = await table.locator("tbody tr td:nth-child(2)").count();
   if (cells === 0 && (await emptyNotice.count()) > 0) return false;
   if ((await table.count()) === 0) throw new Error("Rechnungsliste nicht gefunden");
-  throw new Error("Keine PDF-Rechnung in der Liste erkannt");
+  throw new Error("Keine PDF- oder CSV-Rechnung in der Liste erkannt");
 }
 
 function readTable(page: Page): Promise<SellerFeeRow[]> {
@@ -205,9 +213,13 @@ function readTable(page: Page): Promise<SellerFeeRow[]> {
           return [];
         }
         const data = button.dataset;
-        const fileType = data.filetype ?? fileTypeCell ?? "PDF";
+        const fileType = data.filetype || fileTypeCell;
         const normalized = fileType.toUpperCase();
-        if (normalized !== "PDF" && normalized !== "CSV") return [];
+        if (normalized !== "PDF" && normalized !== "CSV") {
+          if (fileTypeCell === "PDF" || fileTypeCell === "CSV")
+            throw new Error(`${fileTypeCell}-Zeile mit unbekanntem Dateityp ${fileType}`);
+          return [];
+        }
         return [
           {
             kind: cellText(tr, "Rechnungsart"),

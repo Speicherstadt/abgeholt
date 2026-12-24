@@ -1,6 +1,6 @@
 /**
  * Rezept amazon-seller-central-de im echten Chromium gegen erfundene Seiten von Seller Central:
- * PDF-Zeilen, Pagination, Login-Fälle und Download-Nutzlast. Alle Werte sind erfunden.
+ * PDF- und CSV-Zeilen, Pagination, Login-Fälle und Download-Nutzlast. Alle Werte sind erfunden.
  */
 import { type Browser, chromium } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -343,17 +343,80 @@ describe("Rezept amazon-seller-central-de im Browser", () => {
     ["ohne Hinweis", ""],
     ["neben einem anderen „keine …rechnungen“", "<p>Hier finden Sie keine Werberechnungen.</p>"],
     ["neben einem versteckten Hinweis", '<p style="display:none">Sie haben keine Rechnungen.</p>'],
-  ])("meldet eine Tabelle ohne erkennbare PDF-Zeile als Fehler, %s", async (_, extra) => {
+  ])("meldet eine Tabelle ohne erkennbare PDF- oder CSV-Zeile als Fehler, %s", async (_, extra) => {
     const { context, page } = await openFake(browser, table(unreadableRow("REVIEW-1")) + extra);
     try {
       const { ctx } = ctxFor(page, context);
       await expect(recipe.listInvoices(ctx, { since: "2020-01-01" })).rejects.toThrow(
-        /Keine PDF-Rechnung in der Liste erkannt/,
+        /Keine PDF- oder CSV-Rechnung in der Liste erkannt/,
       );
     } finally {
       await context.close();
     }
   });
+
+  it("meldet eine Tabelle mit nur unbekannter Dateiart als Fehler, sonst wirkt sie leer", async () => {
+    const unknown = row({
+      kind: "Merchant VAT Invoice",
+      marketplace: "Amazon.de",
+      fileType: "CSV",
+      invoice: "REVIEW-1",
+      endDate: "Mon Nov 30 23:00:00 UTC 2026",
+    }).replaceAll("CSV", "XML");
+    const { context, page } = await openFake(browser, table(unknown));
+    try {
+      const { ctx } = ctxFor(page, context);
+      await expect(recipe.listInvoices(ctx, { since: "2020-01-01" })).rejects.toThrow(
+        /Keine PDF- oder CSV-Rechnung in der Liste erkannt/,
+      );
+    } finally {
+      await context.close();
+    }
+  });
+
+  it.each(["PDF", "CSV"] as const)(
+    "meldet eine %s-Zeile mit unbekanntem data-filetype als Fehler",
+    async (fileType) => {
+      const unknown = row({
+        kind: "Merchant VAT Invoice",
+        marketplace: "Amazon.de",
+        fileType,
+        invoice: "REVIEW-1",
+        endDate: "Mon Nov 30 23:00:00 UTC 2026",
+      }).replace(`data-filetype="${fileType}"`, `data-filetype="${fileType}v2"`);
+      const { context, page } = await openFake(browser, table(unknown));
+      try {
+        const { ctx } = ctxFor(page, context);
+        await expect(recipe.listInvoices(ctx, { since: "2020-01-01" })).rejects.toThrow(
+          /Keine PDF- oder CSV-Rechnung in der Liste erkannt/,
+        );
+      } finally {
+        await context.close();
+      }
+    },
+  );
+
+  it.each(["PDF", "CSV"] as const)(
+    "meldet eine %s-Zeile mit unbekanntem data-filetype neben gültigen Zeilen",
+    async (fileType) => {
+      const unknown = row({
+        kind: "Merchant VAT Invoice",
+        marketplace: "Amazon.de",
+        fileType,
+        invoice: "REVIEW-2",
+        endDate: "Mon Nov 30 23:00:00 UTC 2026",
+      }).replace(`data-filetype="${fileType}"`, `data-filetype="${fileType}v2"`);
+      const { context, page } = await openFake(browser, table(pdfRow("REVIEW-1") + unknown));
+      try {
+        const { ctx } = ctxFor(page, context);
+        await expect(recipe.listInvoices(ctx, { since: "2020-01-01" })).rejects.toThrow(
+          new RegExp(`${fileType}-Zeile mit unbekanntem Dateityp ${fileType}v2`),
+        );
+      } finally {
+        await context.close();
+      }
+    },
+  );
 
   it("meldet eine einzelne PDF-Zeile ohne Schaltfläche als Fehler, sonst fehlt sie unbemerkt", async () => {
     const { context, page } = await openFake(
