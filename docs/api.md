@@ -13,7 +13,7 @@ the complete description as OpenAPI 3.1 under `/api/v1/openapi.json`.
   another computer; what a token may do is described under [AI assistants and API tokens](ki-assistenten.md).
 - **The API never hands out secrets:** tokens, credentials and webhook headers only as names
   (`secretNames`, `headerNames`), passwords of mailbox and SMTP account only as `hasPassword`; the tokens of a
-  mailbox connected with Microsoft never.
+  mailbox or sending account connected with Microsoft never.
 - **With a token**, only the token's permissions apply ([REST with a token](ki-assistenten.md#rest-mit-token));
   `/settings/*` and everything that changes accounts, destinations or recipes only without a token from the interface.
 - **Errors** always have the form `{ "error": { "code": "…", "message": "…" } }`, with a German message. An error from
