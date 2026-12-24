@@ -28,3 +28,16 @@ describe("detectFileKind", () => {
     expect(detectFileKind(new Uint8Array([0x89, 0x50, 0x4e, 0x47]))).toBeNull();
   });
 });
+
+describe("detectFileKind: Ersatzantworten mit .csv-Name", () => {
+  it("verwirft eine HTML-Seite, die mit <!DOCTYPE oder Kommentar beginnt", () => {
+    const login = "<!DOCTYPE html>\n<html><body>Bitte melden Sie sich an</body></html>";
+    expect(detectFileKind(bytes(login), "auszahlung.csv")).toBeNull();
+    expect(detectFileKind(bytes("\ufeff\n<!-- Wartung -->\n<html></html>"), "a.csv")).toBeNull();
+  });
+
+  it("verwirft eine leere Datei und eine nur aus Leerraum", () => {
+    expect(detectFileKind(new Uint8Array(), "auszahlung.csv")).toBeNull();
+    expect(detectFileKind(bytes("\ufeff \r\n"), "auszahlung.csv")).toBeNull();
+  });
+});
