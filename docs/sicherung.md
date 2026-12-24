@@ -4,8 +4,8 @@ description: Back up Abgeholt and move it to another computer – the data folde
 
 # Backup and moving
 
-A backup is a copy of the whole data folder, taken while Abgeholt is stopped. Moving to another computer means
-putting that copy in place there.
+A backup is a copy of the whole data folder, taken while Abgeholt is stopped. To restore it, stop Abgeholt, move the
+present data folder away and put the copy in its place; don't copy into it.
 
 ## The data folder { #datenordner }
 
