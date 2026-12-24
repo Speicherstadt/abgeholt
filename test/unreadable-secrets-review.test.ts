@@ -1,8 +1,8 @@
 /** Review zu den unlesbaren Geheimnissen: Wechsel zur Quelle, und was bei der Zustellung nie passieren darf. */
-import { rm } from "node:fs/promises";
+import { readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { defineApiRecipe } from "../src/recipe/contract.ts";
+import { defineApiRecipe, defineBrowserRecipe } from "../src/recipe/contract.ts";
 import { createApp } from "../src/server/app.ts";
 import { type Db, openDb } from "../src/server/db/index.ts";
 import { type Cipher, loadCipher } from "../src/server/secrets.ts";
@@ -46,6 +46,67 @@ describe("Konto mit unlesbaren Zugangsdaten auf eine Quelle umstellen", () => {
       expect(account).toMatchObject({ credentialMode: "source", secretsUnreadable: false });
     } finally {
       await app.close();
+    }
+  });
+});
+
+/** Wie ein eigenes Rezept: automatische Anmeldung und zusätzlich ein eigenes Geheimnis */
+const withOwnSecret = defineBrowserRecipe({
+  id: "eigenes",
+  name: "Eigenes",
+  version: "1.0.0",
+  hosts: ["example.com"],
+  secrets: [{ name: "token", label: "API-Token" }],
+  loginUrl: "https://example.com/login",
+  async isLoggedIn() {
+    return false;
+  },
+  async login() {},
+  async listInvoices() {
+    return [];
+  },
+  async download() {
+    return { bytes: new Uint8Array(), filename: "x.pdf" };
+  },
+});
+
+describe("Speichern ohne Eingaben lässt Unlesbares liegen, der passende Schlüssel bringt es zurück", () => {
+  const own = withOwnSecret.secrets;
+  it.each([
+    ["im Modus „Hier eingeben“", [], { credentialMode: "stored" as const }],
+    [
+      "beim Wechsel zur Quelle, wenn das Rezept eigene Geheimnisse hat",
+      own,
+      { credentialMode: "source" as const, credentialTemplate: "bw", credentialRef: "x" },
+    ],
+  ])("%s", async (_, secrets, change) => {
+    const db = openDb(join(dir, "abgeholt.db"));
+    try {
+      const service = async () =>
+        createService({
+          db,
+          dataDir: dir,
+          recipes: new Map([["eigenes", { recipe: { ...withOwnSecret, secrets }, readme: null }]]),
+          cipher: await loadCipher(dir),
+          credentialSources: [{ id: "bw" }],
+        } as unknown as Parameters<typeof createService>[0]);
+      const first = await service();
+      const { id } = await first.createAccount({
+        recipeId: "eigenes",
+        name: "E",
+        secrets: { token: "t", "login.username": "ich", "login.password": "geheim" },
+      });
+      const key = await readFile(join(dir, "secret.key"), "utf8");
+      await rm(join(dir, "secret.key"));
+      const second = await service();
+      // wie das Formular mit leeren Feldern
+      const account = await second.updateAccount(id, { name: "E2", secrets: {}, ...change });
+      expect(account.secretsUnreadable).toBe(true);
+      await writeFile(join(dir, "secret.key"), key);
+      const restored = await (await service()).getAccount(id);
+      expect(restored.secretNames).toContain("login.password");
+    } finally {
+      db.$client.close();
     }
   });
 });
