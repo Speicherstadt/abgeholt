@@ -25,8 +25,7 @@ unpacks them again at the start.
 Sessions, tokens, stored credentials, webhook headers and several settings are encrypted in `abgeholt.db` with the
 key in `secret.key`. Database and key only work together.
 
-If the key is missing, Abgeholt creates a new one at the start, without a warning. It can't decrypt what is already
-in the database: the list of accounts fails with an internal error, even for accounts without stored credentials.
+If the key is missing, Abgeholt creates a new one at the start. It can't decrypt what is already in the database.
 Restore `secret.key` from your backup. Without it, set Abgeholt up again with an empty data folder and keep the old
 `invoices/` folder: the documents in it are not encrypted. A new account asks before it sends the documents of its
 [first fetch](weitergabe.md#erster-abruf), so you don't have to send them to your destinations twice.
