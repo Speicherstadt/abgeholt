@@ -135,4 +135,10 @@ describe("Rechnungen filtern in der Oberfläche", () => {
     await uiPoll(() => page.getByText("Zu viel für ein ZIP").count()).toBe(1);
     expect(new URL(page.url()).hash).toBe("#invoices");
   });
+
+  it("die Absage verschwindet, sobald ein anderer Filter gilt", async () => {
+    await period().selectOption("2024");
+    await uiPoll(summary).toBe("1 Rechnung · 42,00 €");
+    await uiPoll(() => page.getByText("Zu viel für ein ZIP").count()).toBe(0);
+  });
 });
