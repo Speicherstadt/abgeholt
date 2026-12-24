@@ -52,8 +52,8 @@ den Weg einmal, das Rezept spielt ihn danach immer gleich ab. Vertrag: `src/reci
 
 1. **Portal prüfen, zuerst den Mailweg:** In der Hilfe und den Rechnungseinstellungen des Portals suchen, ob die
    Rechnung als Anhang per Mail kommt, ggf. erst nach einer Einstellung. Dann den Nutzer auf `docs/weitergabe.md`,
-   „Invoices that arrive by e-mail“, hinweisen und ein Rezept nur bauen, wenn trotzdem eines gewünscht ist. Eine Mail nur mit
-   Link zum Portal zählt nicht.
+   „Invoices that arrive by e-mail“, hinweisen und ein Rezept nur bauen, wenn trotzdem eines gewünscht ist. Eine Mail
+   nur mit Link zum Portal zählt nicht.
    Sonst: Gibt es eine API für Rechnungen (Doku, Entwickler-Einstellungen, Token)? → API-Rezept.
    Liefert sie die Rechnung als PDF, nicht nur Buchungsdaten? Die OpenAPI-Beschreibung kann irren: einen
    Endpunkt erst mit einem echten Abruf glauben; antwortet er nicht, im Dashboard mitschneiden, welchen
