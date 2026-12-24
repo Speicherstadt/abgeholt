@@ -69,8 +69,8 @@ data folder, so set them up on the new computer:
 ### File permissions { #berechtigungen }
 
 On Linux and macOS, the copy must belong to the user who runs Abgeholt. Abgeholt limits `secret.key` to that user
-(`600`) at every start. It gives the data folder mode `700` only when it creates it, so set that yourself after
-restoring:
+(`600`) at every start. Set the data folder to mode `700` yourself after restoring, so that other users of the
+computer can't read your invoices:
 
 ```sh
 chmod 700 ~/.local/share/abgeholt    # your data folder
