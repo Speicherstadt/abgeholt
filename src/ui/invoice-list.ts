@@ -36,7 +36,9 @@ export const byMonth = <T extends Amount>(list: T[], limit: number, incomplete?:
  * von Hand gewählten Daten oder leer für alle
  */
 export const periodRange = (period: string, from: string, to: string) => {
-  if (period === "custom") return { ...(from && { from }), ...(to && { to }) };
+  // Das Datumsfeld lässt auch sechsstellige Jahre zu; die lehnt die API ab
+  const isDate = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value);
+  if (period === "custom") return { ...(isDate(from) && { from }), ...(isDate(to) && { to }) };
   if (!period) return {};
   const [year = 0, month] = period.split("-").map(Number);
   if (!month) return { from: `${period}-01-01`, to: `${period}-12-31` };

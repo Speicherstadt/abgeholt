@@ -45,5 +45,6 @@ describe("Zeitraum des Filters", () => {
     expect(periodRange("custom", "2026-03-15", "")).toEqual({ from: "2026-03-15" });
     // Von Hand eingegebene Daten gelten nur bei „Eigener Zeitraum“
     expect(periodRange("", "2026-03-15", "2026-04-01")).toEqual({});
+    expect(periodRange("custom", "20244-03-15", "2024-03-15")).toEqual({ to: "2024-03-15" });
   });
 });
