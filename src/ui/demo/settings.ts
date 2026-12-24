@@ -194,6 +194,7 @@ export const settingsRoutes: Route[] = [
         hasPassword: own || !mail?.microsoft,
         serverFromMailbox: Boolean(preset),
         microsoft: undefined,
+        ...(b.from ? { from: String(b.from) } : {}),
       };
       return smtp;
     },

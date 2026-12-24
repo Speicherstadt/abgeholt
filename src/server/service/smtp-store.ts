@@ -18,6 +18,8 @@ export interface StoredSmtp {
   user: string;
   /** Leer beim Zugang des Postfachs und bei einem Microsoft-Konto */
   password: string;
+  /** Standard-Absender aller E-Mail-Ziele; leer heißt die Adresse des Zugangs */
+  from: string;
   /** IMAP-Server des Postfachs beim Speichern; fehlt bei Zugängen aus der Zeit vor #93 und zählt dann wie ein Umzug */
   mailboxHost: string;
   /** Nur beim eigenen Konto; Server und Port folgen dann der Adresse (microsoftSmtpServer) */
@@ -35,14 +37,15 @@ export async function loadSmtpSettings(c: Ctx): Promise<StoredSmtp | null> {
     port: Number(v.port),
     user: v.user ?? "",
     password: v.password ?? "",
+    from: v.from ?? "",
     mailboxHost: v.mailboxHost ?? "",
     ...(microsoft ? { microsoft } : {}),
   };
 }
 
 function toRecord(smtp: StoredSmtp): Record<string, string> {
-  const { source, host, port, user, password, mailboxHost, microsoft } = smtp;
-  const base = { source, host, port: port ? String(port) : "" };
+  const { source, host, port, user, password, from, mailboxHost, microsoft } = smtp;
+  const base = { source, host, port: port ? String(port) : "", from };
   if (source === "mailbox") return { ...base, mailboxHost };
   return microsoft ? { ...base, user, ...microsoftRecord(microsoft) } : { ...base, user, password };
 }

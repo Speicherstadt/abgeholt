@@ -171,6 +171,8 @@ const SmtpSettings = z
     serverFromMailbox: z.boolean(),
     /** Nur bei einem eigenen, mit Microsoft verbundenen Konto; Tokens kommen nie heraus */
     microsoft: MicrosoftConnection.optional(),
+    /** Standard-Absender aller E-Mail-Ziele; fehlt, wenn keiner eingetragen ist */
+    from: z.string().optional(),
   })
   .openapi("SmtpSettings");
 
@@ -197,6 +199,7 @@ const putSettingsSmtp = createRoute({
             source: z.literal("mailbox"),
             host: server.host.optional(),
             port: server.port.optional(),
+            from: z.string().max(320).optional(),
           })
           .strict(),
         z
@@ -205,6 +208,7 @@ const putSettingsSmtp = createRoute({
             ...server,
             user: z.string().min(1).max(320),
             password: z.string().max(1000).optional(),
+            from: z.string().max(320).optional(),
           })
           .strict(),
       ])

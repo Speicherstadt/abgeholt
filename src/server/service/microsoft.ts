@@ -235,6 +235,7 @@ async function saveSender(
           ...microsoftSmtpServer(user),
           user,
           password: "",
+          from: "",
           mailboxHost: "",
           microsoft: loginFrom(c, input, app, tokens),
         },

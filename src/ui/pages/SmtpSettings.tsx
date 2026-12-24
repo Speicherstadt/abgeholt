@@ -202,15 +202,17 @@ function smtpBody(
   server: { host: string; port: number },
   presetFromMailbox: boolean,
 ) {
+  const from = String(form.get("from") ?? "").trim();
   if (source === "own") {
     return {
       source,
       ...server,
       user: String(form.get("user") ?? "").trim(),
       password: String(form.get("password") ?? ""),
+      from,
     };
   }
-  return presetFromMailbox ? { source } : { source, ...server };
+  return presetFromMailbox ? { source, from } : { source, ...server, from };
 }
 
 /**
@@ -348,7 +350,15 @@ export const SmtpForm = (props: {
         onHost={(host) => setServer({ host })}
         onPort={(port) => setServer({ port })}
       />
-      <p class="text-meta text-muted-foreground">{m.smtp_sender_hint()}</p>
+      <Input
+        label={m.smtp_from()}
+        name="from"
+        type="email"
+        spellcheck="false"
+        autocapitalize="off"
+        value={props.saved?.from ?? ""}
+        hint={m.smtp_sender_hint()}
+      />
       <SmtpFooter
         saved={props.saved}
         microsoft={microsoft()}
