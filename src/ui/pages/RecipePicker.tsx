@@ -14,6 +14,15 @@ import { m } from "../paraglide/messages.js";
 const isPortal = (r: Recipe, query: string) =>
   matches({ id: r.id, name: r.name, readme: r.hosts.join(" ") }, query);
 
+/**
+ * Die offene Liste: am Handy 44 px je Portal; das gewählte bleibt auch ohne Fokus sichtbar (styles.css gibt jeder
+ * Option die Flächenfarbe und verdeckt damit die Markierung des Browsers).
+ */
+const LIST = [
+  "[&>select]:h-auto [&>select]:py-1 max-md:[&>select]:h-auto max-md:[&_option]:py-3.5",
+  "[&_option:checked]:bg-foreground [&_option:checked]:text-background",
+].join(" ");
+
 export const RecipePicker = (props: {
   /** Nach Namen sortiert */
   recipes: Recipe[];
@@ -56,9 +65,7 @@ export const RecipePicker = (props: {
         size={props.locked ? undefined : 6}
         // Als offene Liste ohne den Pfeil, den styles.css jedem Auswahlfeld gibt
         data-custom-select={props.locked ? undefined : true}
-        class={
-          props.locked ? undefined : "[&>select]:h-auto [&>select]:py-1 max-md:[&>select]:h-auto"
-        }
+        class={props.locked ? undefined : LIST}
         disabled={props.locked}
         onChange={(e) => props.onChange(e.currentTarget.value)}
       >

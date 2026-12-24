@@ -33,7 +33,7 @@
   "first_step_account": "Use “Add account” to choose your portal and give the account a name.",
   "first_step_sign_in": "Sign in to the account; for a portal with an API you enter a token when adding it. Then “Fetch”.",
   "first_step_target_title": "Set up a destination",
-  "first_step_target": "If invoices should go on, for example to Haben or by e-mail, set up a destination. Otherwise download them here.",
+  "first_step_target": "If invoices should go on, for example to Haben or by e-mail, set up a destination. Otherwise download them under “Invoices”.",
   "first_step_target_link": "Go to Forwarding",
   "portal_search": "Search portals",
   "portal_none": "No portal matches “{query}”. Under “Recipes” your agent can build one.",

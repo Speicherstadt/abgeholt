@@ -33,7 +33,7 @@
   "first_step_account": "Wähl über „Konto anlegen“ dein Portal und gib dem Konto einen Namen.",
   "first_step_sign_in": "Melde dich am Konto an; bei einem Portal mit API trägst du schon beim Anlegen ein Token ein. Dann „Abrufen“.",
   "first_step_target_title": "Ziel einrichten",
-  "first_step_target": "Sollen Rechnungen weitergehen, etwa an Haben oder per E-Mail, richtest du ein Ziel ein. Sonst lädst du sie hier herunter.",
+  "first_step_target": "Sollen Rechnungen weitergehen, etwa an Haben oder per E-Mail, richtest du ein Ziel ein. Sonst lädst du sie unter „Rechnungen“ herunter.",
   "first_step_target_link": "Zur Weitergabe",
   "portal_search": "Portal suchen",
   "portal_none": "Kein Portal passt zu „{query}“. Unter „Rezepte“ kann dein Agent eins bauen.",

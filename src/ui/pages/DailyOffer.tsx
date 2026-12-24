@@ -1,7 +1,8 @@
 /**
  * Angebot nach dem ersten erfolgreichen Abruf des ersten Kontos (#204): täglich alle Konten abrufen. Erst jetzt, weil
  * das Einschalten sofort nachholt (service/schedule.ts) und vor der Anmeldung nur „Anmeldung nötig“ brächte. Nichts
- * ist vorab eingeschaltet; „Nicht jetzt“ merkt sich der Browser.
+ * ist vorab eingeschaltet; „Nicht jetzt“ merkt sich der Browser. Wer ihn schon einmal laufen ließ und ausgeschaltet hat,
+ * wird nicht wieder gefragt.
  */
 import { createMemo, createSignal, Errored, Loading, Show } from "solid-js";
 import { type Account, api } from "../api.ts";
@@ -49,7 +50,7 @@ const Offer = (props: Omit<Props, "accounts"> & { accountId: string }) => {
     // Ein Angebot, keine Aufgabe: Lässt sich der Zeitplan nicht laden, fehlt es einfach
     <Errored fallback={null}>
       <Loading fallback={null}>
-        <Show when={!plan().enabled && !done()}>
+        <Show when={!plan().enabled && !plan().lastRun && !done()}>
           <Panel class="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
             <p class="min-w-0 max-w-2xl">{m.daily_offer_text()}</p>
             <div class="flex flex-wrap gap-2">

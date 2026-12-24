@@ -103,6 +103,8 @@ export const AccountForm = (props: {
   const recipe = () => props.recipes.find((r) => r.id === recipeId());
   const [confirmDelete, setConfirmDelete] = createSignal(false);
   const save = createAction();
+  // Ein selbst gegebener Name bleibt, wenn sich die Wahl des Rezepts ändert; ein geleerter folgt wieder dem Rezept
+  const [ownName, setOwnName] = createSignal<string>();
 
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
@@ -169,7 +171,8 @@ export const AccountForm = (props: {
           name="name"
           required
           {...RAW_INPUT}
-          value={props.account?.name ?? recipe()?.name ?? ""}
+          value={ownName() ?? props.account?.name ?? recipe()?.name ?? ""}
+          onChange={(e) => setOwnName(e.currentTarget.value || undefined)}
         />
         <AccessFields account={props.account} recipe={recipe()} />
         <Show when={!props.account}>
