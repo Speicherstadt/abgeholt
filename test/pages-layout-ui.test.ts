@@ -150,6 +150,12 @@ describe("Aufbau der Seiten Konten, Rechnungen und Weitergabe", () => {
       ).toBeLessThanOrEqual(0);
     });
 
+  it("die Rezeptkarte nennt das Datum „Zuletzt geprüft“ aus der README im Format der Oberfläche", async () => {
+    const page = await open("recipes");
+    const card = page.getByRole("button", { name: /Amazon Seller Central/ });
+    expect(await card.textContent()).toContain("Zuletzt geprüft: 19.12.2026");
+  });
+
   it("eine alte gescheiterte Zustellung steht auch nach mehr als 200 angekommenen da, sonst bliebe sie unbemerkt", async () => {
     await seed(["failed", ...Array.from({ length: 205 }, () => "sent" as const)]);
     const page = await open("forwarding");

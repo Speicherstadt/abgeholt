@@ -1,8 +1,8 @@
 import { Code, Globe, MapPin, Plug, Plus, Search, Sparkles, Trash2, Wrench } from "lucide";
 import { createMemo, createSignal, Errored, For, Loading, Show } from "solid-js";
 import { recipePathFromId } from "../../recipe/recipe-path.ts";
-import { api, type Recipe } from "../api.ts";
-import { countryName, hue, matches, shortDescription } from "../catalog.ts";
+import { api, formatDate, type Recipe } from "../api.ts";
+import { countryName, hue, lastChecked, matches, shortDescription } from "../catalog.ts";
 import { Badge } from "../components/badge.tsx";
 import { Button } from "../components/button.tsx";
 import { cn } from "../components/cn.ts";
@@ -252,6 +252,13 @@ const Card = (props: { recipe: Recipe; accountCount: number; onOpen: () => void 
       </span>
     </span>
     <span class="line-clamp-2 text-muted-foreground">{shortDescription(props.recipe.readme)}</span>
+    <Show when={lastChecked(props.recipe.readme)}>
+      {(date) => (
+        <span class="mt-auto text-meta text-muted-foreground tabular-nums">
+          {m.recipe_last_checked({ date: formatDate(date()) })}
+        </span>
+      )}
+    </Show>
   </button>
 );
 
