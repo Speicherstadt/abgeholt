@@ -182,15 +182,13 @@ export const Settings = () => {
         <Show when={activeTab() === "about"}>
           <AboutPanel />
         </Show>
-        {/* Am Handy fehlt die Seitenleiste mit Farben und Sprache: dort stehen sie hier, unter jedem Tab */}
-        <div class="md:hidden">
-          <SettingsSection title={m.appearance_title()} text={m.appearance_intro()}>
-            <div class="flex max-w-xs flex-col gap-3">
-              <ThemePicker />
-              <LanguagePicker />
-            </div>
-          </SettingsSection>
-        </div>
+        {/* Farben und Sprache gehören zu keinem Tab: unter jedem */}
+        <SettingsSection title={m.appearance_title()} text={m.appearance_intro()}>
+          <div class="flex max-w-xs flex-col gap-3">
+            <ThemePicker />
+            <LanguagePicker />
+          </div>
+        </SettingsSection>
       </div>
     </>
   );
