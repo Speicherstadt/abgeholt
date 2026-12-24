@@ -2,7 +2,8 @@
  * Angebot nach dem ersten erfolgreichen Abruf des ersten Kontos (#204): täglich alle Konten abrufen. Erst jetzt, weil
  * das Einschalten sofort nachholt (service/schedule.ts) und vor der Anmeldung nur „Anmeldung nötig“ brächte. Nichts
  * ist vorab eingeschaltet; „Nicht jetzt“ merkt sich der Browser. Wer ihn schon einmal laufen ließ und ausgeschaltet hat,
- * wird nicht wieder gefragt.
+ * wird nicht wieder gefragt. Ebenso kein Angebot, solange etwas nicht lesbar ist (secret.key): Der Abruf scheiterte
+ * sofort, und das Einschalten überschriebe den gespeicherten Zeitplan.
  */
 import { createMemo, createSignal, Errored, Loading, Show } from "solid-js";
 import { type Account, api } from "../api.ts";
@@ -20,11 +21,12 @@ type Props = {
 };
 
 export const DailyOffer = (props: Props) => {
-  /** Das einzige Konto, sobald sein letzter Abruf geklappt hat */
-  const first = () =>
-    props.accounts.length === 1 && props.accounts[0]?.lastRun?.status === "ok"
-      ? props.accounts[0]
-      : null;
+  /** Das einzige Konto, sobald sein letzter Abruf geklappt hat und es weiter abrufen kann */
+  const first = () => {
+    const [a, second] = props.accounts;
+    const ready = a?.lastRun?.status === "ok" && !a.secretsUnreadable && !a.sessionUnreadable;
+    return ready && !second ? a : null;
+  };
   return (
     <Show when={first()}>
       {(a) => <Offer accountId={a().id} action={props.action} onNotice={props.onNotice} />}
@@ -50,7 +52,7 @@ const Offer = (props: Omit<Props, "accounts"> & { accountId: string }) => {
     // Ein Angebot, keine Aufgabe: Lässt sich der Zeitplan nicht laden, fehlt es einfach
     <Errored fallback={null}>
       <Loading fallback={null}>
-        <Show when={!plan().enabled && !plan().lastRun && !done()}>
+        <Show when={!plan().enabled && !plan().lastRun && !plan().unreadable && !done()}>
           <Panel class="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
             <p class="min-w-0 max-w-2xl">{m.daily_offer_text()}</p>
             <div class="flex flex-wrap gap-2">
