@@ -6,6 +6,7 @@ import { createSignal, For, onSettled, Show } from "solid-js";
 import { api, type SmtpSettings } from "../api.ts";
 import { m } from "../paraglide/messages.js";
 import { createStatusAsker } from "./microsoft-status.ts";
+import { createAction } from "./Shared.tsx";
 
 export type Auth = "password" | "microsoft";
 
@@ -99,4 +100,26 @@ export function createSenderAuth(
     setConfirming,
     askStatus,
   };
+}
+
+/** „Testmail senden“ mit dem Code des letzten Fehlers; `onFailed` nach einem Fehler */
+export function createSenderTest(setNotice: (text: string | null) => void, onFailed: () => void) {
+  const action = createAction();
+  // „microsoft_smtp_reconnect“ sagt der Alarm schon; jeder andere Grund bleibt stehen
+  const [code, setCode] = createSignal<string | undefined>();
+  const start = async () => {
+    setNotice(null);
+    setCode(undefined);
+    const ok = await action.run(async () => {
+      try {
+        const { to } = await api.testSmtp();
+        setNotice(m.smtp_test_sent({ to }));
+      } catch (caught) {
+        setCode((caught as { messageCode?: string }).messageCode);
+        throw caught;
+      }
+    });
+    if (!ok) onFailed();
+  };
+  return { ...action, code, start };
 }

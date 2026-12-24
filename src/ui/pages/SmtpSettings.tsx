@@ -14,7 +14,7 @@ import { presetOf, serverStart } from "../smtp-form.ts";
 import { MicrosoftConnect, ReconnectHint } from "./MicrosoftConnect.tsx";
 import { PROVIDER_NAMES, ServerFields } from "./ServerFields.tsx";
 import { createAction, ErrorMessage, SettingsActions, StatusMessage } from "./Shared.tsx";
-import { AuthChoice, createSenderAuth, MicrosoftServer } from "./smtp-auth.tsx";
+import { AuthChoice, createSenderAuth, createSenderTest, MicrosoftServer } from "./smtp-auth.tsx";
 
 type Source = SmtpSettings["source"];
 
@@ -214,7 +214,7 @@ function smtpBody(
 }
 
 /**
- * Meldungen und Knöpfe. Sagt der Alarm oben schon „Verbindung gilt nicht mehr“, kommt kein zweiter roter Kasten,
+ * Meldungen und Knöpfe. Sagt der Alarm oben schon „Verbindung gilt nicht mehr“, kommt dafür kein zweiter roter Kasten,
  * sondern der Hinweis bei den Knöpfen. Bei Microsoft gibt es erst nach dem Verbinden etwas zu testen, nie zu speichern.
  */
 const SmtpFooter = (props: {
@@ -226,14 +226,16 @@ const SmtpFooter = (props: {
   testing: boolean;
   saveError: string | null;
   testError: string | null;
+  testCode: string | undefined;
   notice: string | null;
   onTest: () => void;
   onRemoved: () => void;
 }) => {
   const needsReconnect = () => props.connected && Boolean(props.saved?.microsoft?.needsReconnect);
+  const saidAbove = () => needsReconnect() && props.testCode === "microsoft_smtp_reconnect";
   return (
     <>
-      <ErrorMessage text={props.saveError ?? (needsReconnect() ? null : props.testError)} />
+      <ErrorMessage text={props.saveError ?? (saidAbove() ? null : props.testError)} />
       <StatusMessage text={props.notice} />
       <Show when={needsReconnect() && !props.confirming}>
         <ReconnectHint />
@@ -259,20 +261,6 @@ const SmtpFooter = (props: {
   );
 };
 
-/** „Testmail senden“; `onFailed` nach einem Fehler */
-function runTest(
-  action: ReturnType<typeof createAction>,
-  setNotice: (text: string) => void,
-  onFailed: () => void,
-) {
-  void action
-    .run(async () => {
-      const { to } = await api.testSmtp();
-      setNotice(m.smtp_test_sent({ to }));
-    })
-    .then((ok) => ok || onFailed());
-}
-
 export const SmtpForm = (props: {
   saved: SmtpSettings | null;
   mailbox: MailSettings | null;
@@ -287,7 +275,8 @@ export const SmtpForm = (props: {
   const [server, setServer] = createServerState(source, () => props.saved);
   const [notice, setNotice] = createSignal<string | null>(null);
   const save = createAction();
-  const test = createAction();
+  // Bei Microsoft zeigt das Neuladen nach einem Fehler, ob die Verbindung nicht mehr gilt („erneut verbinden“)
+  const test = createSenderTest(setNotice, () => props.saved?.microsoft && props.onChanged());
   const forget = () => {
     setNotice(null);
     save.setError(null);
@@ -309,12 +298,6 @@ export const SmtpForm = (props: {
       setNotice(m.mailbox_saved());
       props.onChanged();
     }
-  };
-
-  const sendTest = () => {
-    setNotice(null);
-    // Bei Microsoft zeigt das Neuladen nach einem Fehler, ob die Verbindung nicht mehr gilt („erneut verbinden“)
-    runTest(test, setNotice, () => props.saved?.microsoft && props.onChanged());
   };
 
   return (
@@ -375,8 +358,9 @@ export const SmtpForm = (props: {
         testing={test.running()}
         saveError={save.error()}
         testError={test.error()}
+        testCode={test.code()}
         notice={notice()}
-        onTest={sendTest}
+        onTest={test.start}
         onRemoved={() => {
           setNotice(null);
           props.onChanged();
