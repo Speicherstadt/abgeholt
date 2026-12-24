@@ -97,6 +97,15 @@ describe("Versandkonto mit Microsoft: Standard-Absender", () => {
     expect(await sender()).toBe(FROM);
   });
 
+  it("abgelehntes Ändern (noch kein Zugang) lässt das laufende Verbinden unberührt", async () => {
+    await s.call("POST", PATH, { user: USER, clientId: CLIENT_ID, from: FROM });
+    const rejected = await s.call("PATCH", "/settings/smtp", { from: "" });
+    expect(rejected.json.error.messageCode).toBe("smtp_not_configured");
+    s.ms.tokenReplies.push(granted("at-1-Geheim", "rt-1-Geheim"));
+    expect((await s.finished()).status).toBe("connected");
+    expect(await sender()).toBe(FROM);
+  });
+
   it("verschwindet mit dem Entfernen und kommt beim neuen Verbinden nicht zurück", async () => {
     await connectWith(FROM);
     await s.call("DELETE", "/settings/smtp");
