@@ -8,7 +8,9 @@ export const contentTypes: Record<FileKind, string> = {
 };
 
 /**
- * CSV ist nicht sicher am Inhalt zu erkennen: Dafür muss der Dateiname auf `.csv` enden und der Inhalt Text sein.
+ * CSV ist nicht sicher am Inhalt zu erkennen: Dafür muss der Dateiname auf `.csv` enden und der Inhalt Text sein, der
+ * nicht leer ist und nicht mit „<“ beginnt. Sonst gälte eine Anmelde- oder Fehlerseite des Portals als Dokument und
+ * würde nie erneut geholt.
  */
 export function detectFileKind(bytes: Uint8Array, filename?: string): FileKind | null {
   // PDF: "%PDF-" in den ersten 1024 Bytes (manche Erzeuger setzen Müll davor)
@@ -17,16 +19,16 @@ export function detectFileKind(bytes: Uint8Array, filename?: string): FileKind |
   // XML: nach BOM und Leerraum beginnt es mit "<"
   const text = new TextDecoder("utf-8").decode(bytes.subarray(0, 512)).replace(/^﻿/, "");
   if (/^\s*<(\?xml|[A-Za-z_][\w.:-]*)/.test(text)) return "xml";
-  if (filename && /\.csv$/i.test(filename) && isText(bytes)) return "csv";
+  if (filename && /\.csv$/i.test(filename) && isCsvText(bytes)) return "csv";
   return null;
 }
 
-/** Keine Binärdaten: kein Null-Byte und gültiges UTF-8 */
-function isText(bytes: Uint8Array): boolean {
+/** Gültiges UTF-8 ohne Null-Byte, mit Inhalt und kein Markup (etwa `<!DOCTYPE html>`) */
+function isCsvText(bytes: Uint8Array): boolean {
   if (bytes.includes(0)) return false;
   try {
-    new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-    return true;
+    const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes).trim();
+    return text !== "" && !text.startsWith("<");
   } catch {
     return false;
   }

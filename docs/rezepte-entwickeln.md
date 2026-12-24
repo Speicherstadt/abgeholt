@@ -189,8 +189,9 @@ export default defineApiRecipe({
 - One document is one file (an `InvoiceRef` becomes one download). PDF and CSV of the same payout are separate
   documents with their own IDs, so each is fetched once.
 - Invoices accept PDF and XML (including e-invoices). Other kinds accept PDF and CSV; XML fails the file check.
-  CSV is recognized by a `filename` ending in `.csv` and must be valid UTF-8 text without NUL bytes; set the
-  filename in `download`. Invoices with CSV fail the file check.
+  CSV is recognized by a `filename` ending in `.csv` and must be valid UTF-8 text without NUL bytes, not empty and
+  not starting with `<` (an HTML page instead of the file fails the check); set the filename in `download`.
+  Invoices with CSV fail the file check.
 - Destinations receive only invoices by default. In Abgeholt you tick which kinds a destination gets; the
   [forwarding docs](weitergabe.md#arten-je-ziel) describe the rules.
 
