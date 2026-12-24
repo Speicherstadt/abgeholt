@@ -7,8 +7,8 @@ const CHECKED_LINE = /^(?:Zuletzt geprüft|Last checked): (\d{4}-\d{2}-\d{2})\r?
 export function shortDescription(readme: string | null | undefined): string {
   const paragraph = (readme ?? "")
     .split(/\n\s*\n/)
-    .map((b) => b.trim())
-    .find((b) => b && !b.startsWith("#") && !b.startsWith("- ") && !CHECKED_LINE.test(b));
+    .map((b) => b.replace(CHECKED_LINE, "").trim())
+    .find((b) => b && !b.startsWith("#") && !b.startsWith("- "));
   return (paragraph ?? "")
     .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
     .replace(/[*`<>]/g, "")
