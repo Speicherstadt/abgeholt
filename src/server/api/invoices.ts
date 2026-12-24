@@ -96,6 +96,12 @@ export function registerInvoices(api: OpenAPIHono, service: Service) {
   api.openapi(getInvoices, (c) => c.json(service.listInvoices(c.req.valid("query")), 200));
   // Vor /invoices/{id}, sonst gälte „export“ als Kennung
   api.openapi(getInvoicesExport, (c) => {
+    // Ein Link oder eine Weiterleitung einer fremden Seite schickt keinen Origin, den localGuard prüfen könnte, und
+    // legte so alle Rechnungen in den Download-Ordner. Browser nennen die Herkunft in Sec-Fetch-Site
+    // (https://www.w3.org/TR/fetch-metadata/); Programme ohne Browser schicken den Header nicht.
+    const site = c.req.header("sec-fetch-site");
+    if (site && site !== "same-origin" && site !== "none")
+      return c.json({ error: { code: "forbidden", message: "Origin nicht erlaubt" } }, 403);
     const { stream, filename } = service.exportInvoices(c.req.valid("query"));
     return c.body(stream as ReadableStream<Uint8Array<ArrayBuffer>>, 200, {
       "Content-Type": "application/zip",

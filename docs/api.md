@@ -115,6 +115,7 @@ curl -s 'localhost:4317/api/v1/invoices?from=2025-01-01&to=2025-12-31'
 `GET /invoices/export` takes the same filters and returns every match as a ZIP with the files and a CSV list;
 `language=en` writes the CSV with English headings, commas and ISO dates instead of the German format. A token needs
 the right **Read**, as for the list.
+A browser may call it only from Abgeholt's own pages, so that a link on another website cannot start a download.
 
 ```sh
 curl -sOJ 'localhost:4317/api/v1/invoices/export?from=2025-01-01&to=2025-12-31'

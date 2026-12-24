@@ -141,4 +141,16 @@ describe("Export als ZIP", () => {
     expect(await status(await bearer("fetch"))).toBe(403);
     expect(await status({ host: "fremd.example" })).toBe(403);
   });
+
+  it("lässt sich nicht von fremden Seiten auslösen: Ein Link dorthin schickt keinen Origin", async () => {
+    const status = async (site: string) =>
+      (await get("/invoices/export?from=2025-01-01", { host: "localhost", "sec-fetch-site": site }))
+        .status;
+    // Ein anderer lokaler Dienst (anderer Port) gilt dem Browser als „same-site“
+    expect(await status("cross-site")).toBe(403);
+    expect(await status("same-site")).toBe(403);
+    // Die eigene Oberfläche und die von Hand eingegebene Adresse
+    expect(await status("same-origin")).toBe(200);
+    expect(await status("none")).toBe(200);
+  });
 });
