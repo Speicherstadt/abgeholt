@@ -125,6 +125,45 @@ describe("Einstieg auf der Seite „Konten“ (Oberfläche)", () => {
     await dialog.getByText("Kein Portal passt zu „gibtesnicht“").waitFor();
   });
 
+  it("ein selbst getippter Name bleibt, auch wenn die Suche die Wahl ausblendet", async () => {
+    const page = await open();
+    await page.getByRole("button", { name: "Konto anlegen" }).click();
+    const dialog = page.getByRole("dialog", { name: "Konto anlegen" });
+    const list = dialog.getByLabel("Rezept", { exact: true });
+    const name = dialog.getByLabel("Name", { exact: true });
+    await list.selectOption("cloudflare");
+    await name.fill("Firma");
+    await dialog.getByRole("searchbox", { name: "Portal suchen" }).fill("github");
+    await uiPoll(() => list.inputValue()).toBe("");
+    expect(await name.inputValue()).toBe("Firma");
+    await list.selectOption("github");
+    expect(await name.inputValue()).toBe("Firma");
+  });
+
+  it("wer den täglichen Abruf schon hatte und ausgeschaltet hat, bekommt ihn nicht angeboten", async () => {
+    await seed("A", "ok");
+    await app.service.saveSchedule({ enabled: true, time: "07:00" });
+    await app.service.runScheduleIfDue();
+    await app.service.saveSchedule({ enabled: false, time: "07:00" });
+    // Der Abruf von eben darf den Stand „erfolgreich“ nicht ersetzen
+    const db = new Database(join(dataDir, "abgeholt.db"));
+    db.run("DELETE FROM runs WHERE id NOT LIKE 'lauf-%'");
+    db.close();
+    const page = await open();
+    await fetchAll(page).waitFor();
+    await page.waitForLoadState("networkidle");
+    expect(await offer(page).count()).toBe(0);
+  });
+
+  it("am Handy ist jedes Portal der Liste 44 px hoch", async () => {
+    const page = await open();
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.getByRole("button", { name: "Konto anlegen" }).click();
+    const option = page.getByRole("dialog").getByRole("option", { name: "Cloudflare (API)" });
+    await option.waitFor();
+    expect(await option.evaluate((o) => o.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+  });
+
   it("nach dem ersten erfolgreichen Abruf wird der tägliche Abruf angeboten, aber erst der Klick schaltet ihn ein", async () => {
     await seed("A", "ok");
     const page = await open();
