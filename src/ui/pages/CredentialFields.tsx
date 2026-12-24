@@ -182,9 +182,7 @@ export const CredentialFields = (props: {
           onChange={setMode}
         />
         <Show when={templates().length === 0}>
-          <Empty>
-            {usesSource() ? m.credential_source_missing() : m.credential_source_none()}
-          </Empty>
+          <Empty>{usesSource() ? m.credential_source_missing() : m.credential_source_none()}</Empty>
         </Show>
       </LoadingArea>
       <Show when={mode() === "source"} fallback={<StoredFields savedHint={savedHint} />}>
