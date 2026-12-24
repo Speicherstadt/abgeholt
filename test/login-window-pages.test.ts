@@ -15,12 +15,14 @@ let browser: Browser;
 let cdpEndpoint: string;
 let server: Server;
 let port: number;
+const requests: string[] = [];
 
 beforeAll(async () => {
   const cdpPort = 20000 + Math.floor(Math.random() * 20000);
   browser = await chromium.launch({ args: [`--remote-debugging-port=${cdpPort}`] });
   cdpEndpoint = `http://127.0.0.1:${cdpPort}`;
-  server = createServer((_req, res) => {
+  server = createServer((req, res) => {
+    requests.push(req.url ?? "");
     res.writeHead(200, { "content-type": "text/html" });
     res.end("<html><body>ok</body></html>");
   });
@@ -78,7 +80,31 @@ describe("Login-Fenster: Anmeldeseiten", () => {
     // account.proton.me und account.setapp.com sind angemeldete Bereiche
     ["Kontobereich unter account.…", "account.localhost", "/konto"],
     ["Anmeldewort nur als Teil eines Namens", "oauthority.localhost", "/konto"],
+    ["Name endet nur auf ein Anmeldewort", "myauth.localhost", "/konto"],
   ])("%s: hier wird geprüft", async (_name, host, path) => {
     expect(await checksOn(`http://${host}:${port}${path}`)).toEqual({ checks: 1, status: "ok" });
+  });
+
+  it("führt die Prüfung auf den Anmeldeserver, lädt das Fenster nicht neu", async () => {
+    const recipe = defineBrowserRecipe({
+      id: "umleitung-de",
+      name: "Umleitung",
+      version: "1.0.0",
+      loginUrl: `http://127.0.0.1:${port}/bestellungen`,
+      // Wie eBay ohne Sitzung: Die Bestellseite leitet auf den Anmeldeserver um
+      async isLoggedIn({ page }) {
+        await page.goto(`http://signin.localhost:${port}/ws/eBayISAPI.dll`);
+        return false;
+      },
+      async listInvoices() {
+        return [];
+      },
+      async download() {
+        throw new Error("nicht gebraucht");
+      },
+    });
+    requests.length = 0;
+    await interactiveLogin({ recipe, session: null, browser: { cdpEndpoint }, timeoutMs: 3500 });
+    expect(requests.filter((url) => url === "/bestellungen")).toHaveLength(1);
   });
 });
