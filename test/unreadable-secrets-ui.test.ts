@@ -11,7 +11,7 @@ import { testDir, uiContext, uiPoll } from "./helpers.ts";
 import { buildUi } from "./ui-build.ts";
 
 describe("Unlesbare Geheimnisse (Oberfläche)", () => {
-  it("Konten sagen es und öffnen mit „Neu hinterlegen“ das Formular", async () => {
+  it("Konten und Ziele sagen es, „Neu hinterlegen“ öffnet das Formular", async () => {
     const t = await testDir("unreadable-secrets-ui");
     const uiDir = `${t.dir}/dist`;
     await buildUi(uiDir);
@@ -22,6 +22,11 @@ describe("Unlesbare Geheimnisse (Oberfläche)", () => {
       recipeId: "cloudflare",
       name: "CF",
       secrets: { token: "geheim" },
+    });
+    await first.service.createWebhook({
+      name: "Haben",
+      url: "https://example.com/upload",
+      headers: { Authorization: "geheim" },
     });
     await first.service.saveSchedule({ enabled: true, time: "06:00" });
     await first.close();
@@ -37,6 +42,14 @@ describe("Unlesbare Geheimnisse (Oberfläche)", () => {
       );
       await page.getByRole("button", { name: /Neu hinterlegen.*CF/ }).click();
       await page.getByRole("dialog").getByText("nicht lesbar").waitFor();
+      // Die Liste der Ziele nennt das betroffene Ziel, nicht erst der Dialog
+      await page.goto(`http://127.0.0.1:${server.port}/#forwarding`);
+      await page.reload();
+      await page
+        .getByRole("listitem")
+        .filter({ hasText: "Haben" })
+        .getByText("Die gespeicherten Header sind nicht lesbar")
+        .waitFor();
       await page.goto(`http://127.0.0.1:${server.port}/#settings/fetching`);
       await page.reload();
       await uiPoll(() => page.getByRole("alert").allTextContents()).toContainEqual(
