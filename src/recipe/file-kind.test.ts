@@ -20,6 +20,7 @@ describe("detectFileKind", () => {
     '<rsm:CrossIndustryInvoice xmlns:rsm="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100">',
     '<rsm:CrossIndustryDocument xmlns:rsm="urn:ferd:CrossIndustryDocument:invoice:1p0">',
     '<p:FatturaElettronica versione="FPR12">',
+    '<p:FatturaElettronicaSemplificata versione="FSM10">',
     '<fe:Facturae xmlns:fe="http://www.facturae.es/Facturae/2014/v3.2.1/Facturae">',
     '\ufeff<?xml version="1.0"?>\r\n<?xml-stylesheet type="text/xsl" href="a.xsl"?>\n<!-- <html> -->\n<Invoice\n>',
     '<!DOCTYPE Invoice [ <!ENTITY a "b"> ]><Invoice/>',
@@ -32,6 +33,12 @@ describe("detectFileKind", () => {
     const le = Buffer.from("\ufeff<?xml version='1.0' encoding='UTF-16'?><Invoice/>", "utf16le");
     expect(detectFileKind(le)).toBe("xml");
     expect(detectFileKind(Buffer.from(le).swap16())).toBe("xml");
+  });
+
+  it("braucht für ein feindliches DOCTYPE ohne Ende nicht Sekunden", () => {
+    const started = performance.now();
+    expect(detectFileKind(bytes(`<!DOCTYPE ${"[]".repeat(30)}${"a".repeat(100_000)}`))).toBeNull();
+    expect(performance.now() - started).toBeLessThan(250);
   });
 
   it.each([
