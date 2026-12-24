@@ -118,6 +118,20 @@ describe("Dialog einer Vorlage", () => {
     await context.close();
   });
 
+  it("die Arten aus dem Dialog einer E-Mail-Vorlage gelten für das Ziel, sonst bekäme es trotz abgewähltem Haken Rechnungen", async () => {
+    await removeTargets();
+    const { context, page, dialog } = await open();
+    await dialog.getByRole("button", { name: /^sevDesk/ }).click();
+    await dialog
+      .getByLabel("Bei sevDesk registrierte E-Mail-Adresse")
+      .fill("buchhaltung@example.org");
+    await dialog.getByRole("checkbox", { name: "Rechnung", exact: true }).uncheck();
+    await dialog.getByRole("button", { name: "Anbinden" }).click();
+    await uiPoll(() => page.getByRole("dialog").count()).toBe(0);
+    expect((await targets())[0]).toMatchObject({ kind: "email", documentKinds: [] });
+    await context.close();
+  });
+
   it("eine E-Mail-Vorlage trägt in der Liste das Mail-Symbol wie „E-Mail“, sonst sähe sevDesk wie ein Webhook aus", async () => {
     const { context, dialog } = await open();
     const icon = (name: RegExp) => dialog.getByRole("button", { name }).locator("svg").innerHTML();
