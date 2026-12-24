@@ -171,6 +171,19 @@ describe("Zugangsdaten-Quelle im Kontodialog", () => {
     await expect(group.textContent()).resolves.not.toContain("Repo");
   });
 
+  it("verbindet den Hinweis unter „Rechnungen abholen“ mit der Auswahl", async () => {
+    const dialog = await offnen();
+    const description = await dialog
+      .getByLabel("Rechnungen abholen", { exact: true })
+      .evaluate((select: HTMLSelectElement) =>
+        (select.getAttribute("aria-describedby") ?? "")
+          .split(" ")
+          .map((id) => document.getElementById(id)?.textContent ?? "")
+          .join(" "),
+      );
+    expect(description).toContain("Der erste Abruf beginnt hier");
+  });
+
   /** Derselbe Datenordner, aber ohne eine einzige Vorlage */
   const ohneVorlagen = async () => {
     server.stop(true);
