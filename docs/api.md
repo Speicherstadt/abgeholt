@@ -80,9 +80,12 @@ the complete description as OpenAPI 3.1 under `/api/v1/openapi.json`.
 | `POST /settings/mail/microsoft` | Connect with Microsoft (device code): `user`, optionally `folder`, `clientId`, `tenant`; returns `userCode`, `verificationUri` and `expiresIn` (seconds) |
 | `GET /settings/mail/microsoft` | State of connecting: `idle`, `pending`, `connected`, `declined`, `expired` or `failed` (with `reason` `consent`, `client` or `null`, and like an error `messageCode` and `detail`) |
 | `DELETE /settings/mail/microsoft` | Cancel connecting |
-| `GET /settings/smtp` | Account for sending e-mail destinations (without password) |
+| `GET /settings/smtp` | Account for sending e-mail destinations (without password); for an own account connected with Microsoft also `data.microsoft` (`clientId`, `tenant`, `needsReconnect`) |
 | `PUT /settings/smtp` | Save it: `source` `mailbox` (user and password of the mailbox; `host` and `port` only if the mailbox uses no provider template) or `own` (an empty password keeps the stored one) |
 | `DELETE /settings/smtp` | Remove the account for sending |
+| `POST /settings/smtp/microsoft` | Connect an own account for sending with Microsoft (device code, only `SMTP.Send`): `user`, optionally `clientId`, `tenant`; answers like the mailbox |
+| `GET /settings/smtp/microsoft` | State of connecting, like `GET /settings/mail/microsoft` |
+| `DELETE /settings/smtp/microsoft` | Cancel connecting |
 | `POST /settings/smtp/test` | Send a test e-mail to the account's own address |
 | `GET /settings/schedule` | Fetch automatically: on or off (`enabled`), `time`, last run (`lastRun`) |
 | `PUT /settings/schedule` | Set up automatic fetching |
