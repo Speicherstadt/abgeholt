@@ -92,4 +92,19 @@ describe("Rezept amazon-de: Bestellkarten", () => {
     expect(error).toBeInstanceOf(RecipeStepError);
     expect((error as RecipeStepError).step).toMatch(/^Bestellungen \d{4} lesen$/);
   });
+
+  it("scheitert im Schritt, wenn eine Karte mit Rechnung eine unbekannte Nummer trägt", async () => {
+    // So fehlten die Abo-Karten lange still: eine Nummer in neuer Form darf nicht zu weniger Rechnungen führen
+    const error = await list("Meine Bestellungen", [
+      card([
+        "BESTELLUNG AUFGEGEBEN",
+        "3. März 2026",
+        "SUMME",
+        "29,99 €",
+        "BESTELLNR. ABC-1234567-7654321",
+      ]),
+    ]).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(RecipeStepError);
+    expect((error as RecipeStepError).step).toMatch(/^Bestellungen \d{4} lesen$/);
+  });
 });
