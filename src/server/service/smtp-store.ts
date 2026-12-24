@@ -5,7 +5,8 @@
  */
 import { eq } from "drizzle-orm";
 import { settings } from "../db/schema.ts";
-import type { Ctx } from "./context.ts";
+import { isAddress } from "../smtp.ts";
+import { type Ctx, ServiceError } from "./context.ts";
 import { type MicrosoftLogin, microsoftRecord, readMicrosoftLogin } from "./microsoft-login.ts";
 import { deleteSetting, updateSetting } from "./settings-store.ts";
 
@@ -24,6 +25,15 @@ export interface StoredSmtp {
   mailboxHost: string;
   /** Nur beim eigenen Konto; Server und Port folgen dann der Adresse (microsoftSmtpServer) */
   microsoft?: MicrosoftLogin;
+}
+
+/** Der eingegebene Standard-Absender, getrimmt; wirft, wenn er weder leer noch eine Adresse ist */
+export function checkedSender(input: string): string {
+  const from = input.trim();
+  if (from && !isAddress(from)) {
+    throw new ServiceError(400, "email_from_invalid", "Absender ist keine E-Mail-Adresse");
+  }
+  return from;
 }
 
 export async function loadSmtpSettings(c: Ctx): Promise<StoredSmtp | null> {

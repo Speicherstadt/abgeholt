@@ -16,6 +16,7 @@ import { loadMailSettings } from "./mail-store.ts";
 import { cancelMicrosoft, microsoftAccessToken } from "./microsoft.ts";
 import { publicMicrosoftLogin } from "./microsoft-login.ts";
 import {
+  checkedSender,
   deleteStoredSmtp,
   loadSmtpSettings,
   type StoredSmtp,
@@ -146,10 +147,7 @@ export async function getSmtpSettings(c: Ctx) {
 
 /** Der neue Eintrag zur Eingabe; wirft, wenn etwas fehlt */
 async function fromInput(c: Ctx, input: SmtpInput): Promise<StoredSmtp> {
-  const from = input.from?.trim() ?? "";
-  if (from && !isAddress(from)) {
-    throw new ServiceError(400, "email_from_invalid", "Absender ist keine E-Mail-Adresse");
-  }
+  const from = checkedSender(input.from ?? "");
   const base = {
     source: input.source,
     from,
@@ -189,6 +187,22 @@ export async function saveSmtpSettings(c: Ctx, input: SmtpInput) {
   cancelMicrosoft(c, "smtp");
   await updateSmtpSettings(c, () => next);
   return getSmtpSettings(c);
+}
+
+/**
+ * Ändert nur den Standard-Absender; der Zugang bleibt, wie er ist. So lässt er sich auch bei einem Microsoft-Konto
+ * eintragen, das es nur durch „Verbinden“ gibt und nicht als Ganzes gespeichert wird.
+ */
+export async function saveSmtpSender(c: Ctx, input: { from: string }) {
+  const from = checkedSender(input.from);
+  // Ein gerade laufendes „Erneut verbinden“ bringt danach nicht den älteren Absender zurück
+  const { flow } = c.state.microsoft.smtp;
+  if (flow) flow.from = from;
+  await updateSmtpSettings(c, (latest) => (latest ? { ...latest, from } : null));
+  const saved = await getSmtpSettings(c);
+  if (!saved)
+    throw new ServiceError(400, "smtp_not_configured", "Versand per E-Mail ist nicht eingerichtet");
+  return saved;
 }
 
 /** Entfernt den Zugang; ein laufendes „Mit Microsoft verbinden“ endet mit, damit er nicht wiederkommt */
