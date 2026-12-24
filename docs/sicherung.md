@@ -26,9 +26,9 @@ Sessions, tokens, stored credentials, webhook headers and several settings are e
 key in `secret.key`. Database and key only work together.
 
 If the key is missing, Abgeholt creates a new one at the start. It can't decrypt what is already in the database.
-Restore `secret.key` from your backup. Without it, set Abgeholt up again with an empty data folder and keep the old
-`invoices/` folder: the documents in it are not encrypted. A new account asks before it sends the documents of its
-[first fetch](weitergabe.md#erster-abruf), so you don't have to send them to your destinations twice.
+Restore `secret.key` from your backup; then everything is readable again. Without it, Abgeholt marks what it cannot
+read, and you enter credentials, tokens and settings again and sign in to the portals. The documents in `invoices/` are
+not encrypted.
 
 The backup holds the key next to the data it protects. Whoever has the copy can read your logins, so store it as
 carefully as a password list.
@@ -71,8 +71,8 @@ data folder, so set them up on the new computer:
 ### File permissions { #berechtigungen }
 
 On Linux and macOS, the copy must belong to the user who runs Abgeholt. Abgeholt limits `secret.key` to that user
-(`600`) at every start. Set the data folder to mode `700` yourself after restoring, so that other users of the
-computer can't read your invoices:
+(`600`) at every start, and its own data folder to `700`. A folder you set with `ABGEHOLT_DATA` or reach through a
+link stays as it is; set its mode yourself, so that other users of the computer can't read your invoices:
 
 ```sh
 chmod 700 ~/.local/share/abgeholt    # your data folder
