@@ -197,6 +197,7 @@ export const deliveries = sqliteTable(
   (t) => [
     uniqueIndex("deliveries_webhook_invoice_uq").on(t.webhookId, t.invoiceId),
     index("deliveries_due_idx").on(t.status, t.nextAttemptAt),
+    index("deliveries_invoice_idx").on(t.invoiceId),
   ],
 );
 

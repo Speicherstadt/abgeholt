@@ -85,6 +85,13 @@
       "when": 1797972910443,
       "tag": "0011_document_kinds",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1798210123287,
+      "tag": "0012_delivery_invoice_index",
+      "breakpoints": true
     }
   ]
 }

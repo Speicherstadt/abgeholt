@@ -1,0 +1,1 @@
+CREATE INDEX `deliveries_invoice_idx` ON `deliveries` (`invoice_id`);
