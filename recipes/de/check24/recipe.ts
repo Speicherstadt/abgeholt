@@ -8,7 +8,7 @@
  */
 import type { Page } from "playwright";
 import type { InvoiceRef } from "../../../src/recipe/contract.ts";
-import { defineBrowserRecipe } from "../../../src/recipe/contract.ts";
+import { defineBrowserRecipe, LoginRequiredError } from "../../../src/recipe/contract.ts";
 
 const ACTIVITIES = "https://kundenbereich.check24.de/user/account/activities.html";
 const INSURANCES = "https://kundenbereich.check24.de/insurance-center.html";
@@ -22,6 +22,17 @@ const iso = (text: string) => {
   return m ? `${m[3]}-${m[2]}-${m[1]}` : null;
 };
 
+/** Wartezeit auf die Nachrichten eines Energievertrags; Tests setzen sie herunter */
+export const WAITS = { messagesMs: 30_000 };
+
+/** Öffnet eine Seite; eine Fehlerseite oder die Anmeldung sähe sonst aus wie „keine Belege“ */
+async function open(page: Page, url: string) {
+  const response = await page.goto(url);
+  if (response && !response.ok()) throw new Error(`Seite: HTTP ${response.status()}`);
+  if (new URL(page.url()).host === "accounts.check24.de")
+    throw new LoginRequiredError("Sitzung abgelaufen, bitte erneut anmelden");
+}
+
 interface Message {
   id: string;
   headline: string;
@@ -34,7 +45,7 @@ interface Message {
 async function findContracts(page: Page): Promise<string[]> {
   const links = new Set<string>();
   for (const overview of [ACTIVITIES, INSURANCES]) {
-    await page.goto(overview);
+    await open(page, overview);
     await page.waitForLoadState("networkidle").catch(() => {});
     const hrefs = await page
       .locator("a[href]")
@@ -58,7 +69,7 @@ async function findContracts(page: Page): Promise<string[]> {
 }
 
 async function carDocuments(page: Page, contract: string): Promise<InvoiceRef[]> {
-  await page.goto(contract);
+  await open(page, contract);
   await page
     .locator('a[href*="/vertragsStand/dokumente/"]')
     .first()
@@ -79,23 +90,36 @@ async function carDocuments(page: Page, contract: string): Promise<InvoiceRef[]>
   const contractId = new URL(contract).searchParams.get("vertragsId") ?? "";
   return docs
     .filter((d) => RECEIPT.test(d.name))
-    .map((d) => ({
-      id: `kfz-${contractId.slice(0, 8)}-${d.url.split("/dokumente/")[1]?.slice(0, 36)}`,
-      date: iso(d.surrounding) ?? new Date().toISOString().slice(0, 10),
-      title: `CHECK24 Kfz: ${d.name}`,
-      data: { url: d.url },
-    }));
+    .map((d) => {
+      const date = iso(d.surrounding);
+      if (!date) throw new Error(`Beleg „${d.name}“ ohne lesbares Datum`);
+      return {
+        id: `kfz-${contractId.slice(0, 8)}-${d.url.split("/dokumente/")[1]?.slice(0, 36)}`,
+        date,
+        title: `CHECK24 Kfz: ${d.name}`,
+        data: { url: d.url },
+      };
+    });
+}
+
+/** Die Nachrichten, die die Vertragsseite lädt; ohne lesbare Antwort fehlten die Belege unbemerkt */
+async function readMessages(page: Page, contract: string): Promise<Message[]> {
+  const loaded = page
+    .waitForResponse((r) => /\/pb\/mailbox\/providers\/\d+\/messages/.test(r.url()), {
+      timeout: WAITS.messagesMs,
+    })
+    .catch(() => null);
+  await open(page, contract);
+  const response = await loaded;
+  if (!response) throw new Error("Nachrichten des Anbieters nicht geladen");
+  if (!response.ok()) throw new Error(`Nachrichten: HTTP ${response.status()}`);
+  const messages: unknown = await response.json().catch(() => null);
+  if (!Array.isArray(messages)) throw new Error("Nachrichten des Anbieters nicht lesbar");
+  return messages as Message[];
 }
 
 async function energyDocuments(page: Page, contract: string): Promise<InvoiceRef[]> {
-  const loaded = page
-    .waitForResponse((r) => /\/pb\/mailbox\/providers\/\d+\/messages/.test(r.url()), {
-      timeout: 30_000,
-    })
-    .catch(() => null);
-  await page.goto(contract);
-  const response = await loaded;
-  const messages = ((await response?.json().catch(() => null)) ?? []) as Message[];
+  const messages = await readMessages(page, contract);
   const refs: InvoiceRef[] = [];
   for (const n of messages) {
     if (n.direction !== "incoming" || !RECEIPT.test(n.headline)) continue;
@@ -115,7 +139,7 @@ async function energyDocuments(page: Page, contract: string): Promise<InvoiceRef
 export default defineBrowserRecipe({
   id: "check24-de",
   name: "CHECK24",
-  version: "1.0.1",
+  version: "1.0.2",
   loginUrl: "https://kundenbereich.check24.de/user/account.html",
 
   async isLoggedIn({ page }) {

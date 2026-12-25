@@ -96,7 +96,7 @@ async function readRows(page: Page): Promise<Row[]> {
 export default defineBrowserRecipe({
   id: "aliexpress-de",
   name: "AliExpress",
-  version: "1.0.2",
+  version: "1.0.3",
   loginUrl: "https://login.aliexpress.com/",
 
   async isLoggedIn({ page }) {
@@ -112,7 +112,7 @@ export default defineBrowserRecipe({
       await page.locator(".order-item").first().waitFor({ timeout: 30_000 });
     });
     // Neueste zuerst: weiter nachladen, bis die älteste Bestellung vor `since` liegt
-    for (let round = 0; round < 50; round++) {
+    for (let round = 0; ; round++) {
       const rows = await readRows(page);
       const oldest = rows
         .map((row) => parseDate(row.text))
@@ -122,6 +122,10 @@ export default defineBrowserRecipe({
         name: /Weitere Bestellungen anzeigen|View orders|More orders/i,
       });
       if ((oldest && oldest < since) || !(await more.isVisible().catch(() => false))) break;
+      if (round === 50)
+        await step("Weitere Bestellungen laden", () => {
+          throw new Error("Nach 50 Seiten noch nicht beim Stichtag");
+        });
       await step("Weitere Bestellungen laden", async () => {
         await more.click();
         for (let i = 0; i < 20 && (await readRows(page)).length <= rows.length; i++)
@@ -130,9 +134,17 @@ export default defineBrowserRecipe({
     }
     const invoices: InvoiceRef[] = [];
     let withoutReceipt = 0;
-    for (const row of await readRows(page)) {
-      const date = parseDate(row.text);
-      if (!row.orderId || !date || date < since) continue;
+    const orders = await step("Bestellungen lesen", async () =>
+      (await readRows(page)).flatMap((row) => {
+        const date = parseDate(row.text);
+        if (date && date < since) return [];
+        if (!date) throw new Error("Bestellung ohne lesbares Datum");
+        if (!row.orderId && !NO_RECEIPT.test(row.status))
+          throw new Error("Bestellung ohne Bestell-ID");
+        return [{ row, date }];
+      }),
+    );
+    for (const { row, date } of orders) {
       if (NO_RECEIPT.test(row.status)) {
         withoutReceipt++;
         continue;

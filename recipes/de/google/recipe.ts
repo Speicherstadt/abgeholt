@@ -40,6 +40,10 @@ const MONTHS = [
   "dez",
 ];
 
+/** Der Tag in Deutschland, wie ihn die Liste zählt (nicht in UTC) */
+const germanDay = (date: Date) =>
+  new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }).format(date);
+
 /** „12. Nov.“ oder „3. Dez. 2024“ als JJJJ-MM-TT; ohne Jahr das laufende, außer das Datum läge in der Zukunft */
 export function parseDate(text: string, today = new Date()): string | null {
   const m = text.match(/^(\d{1,2})\.\s*([A-Za-zä]+)\.?\s*(\d{4})?/);
@@ -47,9 +51,9 @@ export function parseDate(text: string, today = new Date()): string | null {
     ? MONTHS.findIndex((name) => m[2]!.toLowerCase().startsWith(name.slice(0, 3)))
     : -1;
   if (!m || month < 0) return null;
-  let year = m[3] ? Number(m[3]) : today.getFullYear();
+  let year = m[3] ? Number(m[3]) : Number(germanDay(today).slice(0, 4));
   const isoDate = () => `${year}-${String(month + 1).padStart(2, "0")}-${m[1]!.padStart(2, "0")}`;
-  if (!m[3] && isoDate() > today.toISOString().slice(0, 10)) year--;
+  if (!m[3] && isoDate() > germanDay(today)) year--;
   return isoDate();
 }
 
@@ -97,7 +101,7 @@ async function readRows(frame: Frame): Promise<Row[]> {
 
 /** „Weitere Transaktionen anzeigen“, bis die älteste Zeile vor `since` liegt oder nichts mehr kommt */
 async function loadMore(frame: Frame, since: string) {
-  for (let round = 0; round < 30; round++) {
+  for (let round = 0; ; round++) {
     const rows = await readRows(frame);
     const oldest = rows
       .map((row) => parseDate(row.text))
@@ -105,10 +109,23 @@ async function loadMore(frame: Frame, since: string) {
       .pop();
     const more = frame.getByText("Weitere Transaktionen anzeigen");
     if ((oldest && oldest < since) || !(await more.isVisible().catch(() => false))) return;
+    if (round === 30) throw new Error("Nach 30 Seiten noch nicht beim Stichtag");
     await more.click();
     for (let i = 0; i < 20 && (await readRows(frame)).length <= rows.length; i++)
       await frame.page().waitForTimeout(500);
   }
+}
+
+/** Datum und Betrag einer Zeile; null für Zeilen ohne Betrag und für Transaktionen vor `since` */
+function readRow(row: Row, since: string) {
+  // Zeilen ohne Zahl im Betrag sind keine Transaktionen
+  if (!/\d/.test(row.amount)) return null;
+  const date = parseDate(row.text);
+  if (!date) throw new Error("Transaktion ohne lesbares Datum");
+  if (date < since) return null;
+  const amount = parseAmount(row.amount);
+  if (!amount) throw new Error("Transaktion mit unlesbarem Betrag");
+  return { date, amount };
 }
 
 /** Öffnet das Detail der Zeile `index` und liest die Transaktions-ID */
@@ -134,7 +151,7 @@ async function openDetail(frame: Frame, index: number): Promise<string | null> {
 export default defineBrowserRecipe({
   id: "google-de",
   name: "Google",
-  version: "1.0.1",
+  version: "1.0.2",
   loginUrl:
     "https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fpay.google.com%2Fgp%2Fw%2Fhome%2Factivity",
 
@@ -149,12 +166,13 @@ export default defineBrowserRecipe({
     const frame = await step("Aktivitäten öffnen", () => openActivities(page));
     await step("Ältere Transaktionen nachladen", () => loadMore(frame, since));
     const rows = await step("Transaktionen lesen", () => readRows(frame));
+    const read = await step("Transaktionen prüfen", () => rows.map((row) => readRow(row, since)));
     const invoices = [];
     let withoutInvoice = 0;
     for (const [index, row] of rows.entries()) {
-      const date = parseDate(row.text);
-      const amount = parseAmount(row.amount);
-      if (!date || date < since || !amount) continue;
+      const entry = read[index];
+      if (!entry) continue;
+      const { date, amount } = entry;
       const id = await step("Transaktion öffnen", () => openDetail(frame, index));
       const hasInvoice = await frame
         .getByText(INVOICE_LINK)
