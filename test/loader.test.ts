@@ -109,6 +109,70 @@ describe("Rezepte aus den Länderordnern laden", () => {
     }
   });
 
+  it("lädt kein eingebautes Rezept, das Code über require als Wert, CommonJS oder Namen in Anführungszeichen nachlädt", async () => {
+    const { dir, cleanup } = await testDir("loader-require");
+    const spellings = {
+      aufruf: 'require.call(null, "node:path")',
+      uebergeben: 'const laden = (r) => r("node:path"); laden(require)',
+      liste: 'const [r] = [require]; r("node:path")',
+      oder: 'const r = require || 0; r("node:path")',
+      name: 'const a = 1; import { "a b" as b } from "../../helfer.ts"; b',
+    };
+    // Ohne ESM-Export ist die Datei CommonJS: „module“ ist dann ein zweiter Weg zu require
+    const commonJs = {
+      modul: 'const { require: r } = module; r("node:path")',
+      teil: 'const [, r] = arguments; r("node:path")',
+    };
+    try {
+      await writeFile(join(dir, "helfer.ts"), 'const x = 1; export { x as "a b" };');
+      for (const [folder, code] of Object.entries(spellings)) {
+        await mkdir(join(dir, "de", folder), { recursive: true });
+        await writeFile(
+          join(dir, "de", folder, "recipe.ts"),
+          `${code};\n${recipe(`${folder}-de`)}`,
+        );
+      }
+      for (const [folder, code] of Object.entries(commonJs)) {
+        await mkdir(join(dir, "de", folder), { recursive: true });
+        await writeFile(
+          join(dir, "de", folder, "recipe.ts"),
+          `${code};\n${recipe(`${folder}-de`).replace("export default", "module.exports =")}`,
+        );
+      }
+      const { recipes, errors } = await loadRecipes(dir);
+      expect([...recipes.keys()]).toEqual([]);
+      expect(errors).toHaveLength(
+        Object.keys(spellings).length + Object.keys(commonJs).length,
+      );
+      for (const e of errors) expect(e.message).toContain("importiert");
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it("lädt gewöhnlichen Rezeptcode mit diesen Wörtern in Text, Regex und Kommentar", async () => {
+    const { dir, cleanup } = await testDir("loader-ordinary");
+    const code = {
+      regex: "const muster = /(?:require|need)s? login/",
+      text: 'const hinweis = "Portal meldet: require 2FA"',
+      kommentar: "// Kein import.meta nötig, mode=require steht in der URL",
+      zeilen: 'const hilfe = "So geht es:\\nexport \'Alle Rechnungen\' wählen"',
+      using: "async function f(x) { await using y = x; }",
+      eigen: "const o = { require: true, module: 1 }; o.require",
+    };
+    try {
+      for (const [folder, line] of Object.entries(code)) {
+        await mkdir(join(dir, "de", folder), { recursive: true });
+        await writeFile(join(dir, "de", folder, "recipe.ts"), `${line}\n${recipe(`${folder}-de`)}`);
+      }
+      const { recipes, errors } = await loadRecipes(dir);
+      expect(errors).toEqual([]);
+      expect(recipes.size).toBe(Object.keys(code).length);
+    } finally {
+      await cleanup();
+    }
+  });
+
   it("prüft deklarierte Dokumentenarten: gültig geladen, invoice verboten, Dopplung und ungültige Kennung abgelehnt", async () => {
     const { dir, cleanup } = await testDir("loader-kinds");
     try {
