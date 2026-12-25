@@ -9,7 +9,13 @@ import { browserCandidates } from "../src/recipe/find-browser.ts";
 import { recipesFromModules } from "../src/recipe/loader.ts";
 import { createApp } from "../src/server/app.ts";
 import { openDb } from "../src/server/db/index.ts";
-import { installTarget, launchAgent, replaceFile, systemdUnit } from "../src/server/install.ts";
+import {
+  installTarget,
+  launchAgent,
+  replaceFile,
+  stopArgs,
+  systemdUnit,
+} from "../src/server/install.ts";
 import { notificationCommand } from "../src/server/notify.ts";
 import { appDataDir } from "../src/server/paths.ts";
 import { loadCipher } from "../src/server/secrets.ts";
@@ -112,6 +118,11 @@ describe("Installieren und Datenordner", () => {
     expect(launchAgent("/x/abgeholt")).toContain("<string>--background</string>");
   });
 
+  // `abgeholt uninstall` läuft selbst als abgeholt.exe und darf sich nicht mit beenden
+  it("beendet unter Windows andere laufende Versionen, nicht den eigenen Prozess", () => {
+    expect(stopArgs(4711)).toEqual(["/f", "/im", "abgeholt.exe", "/fi", "PID ne 4711"]);
+  });
+
   it.skipIf(process.platform !== "linux")(
     "ersetzt beim Update auch eine laufende Datei; dieselbe Datei über einen Symlink bleibt",
     async () => {
@@ -187,6 +198,37 @@ describe("Eingebettete Rezepte und Oberfläche", () => {
     expect(await (await fetchPath("/irgendwo")).text()).toContain("Abgeholt");
     const js = await fetchPath("/assets/a.js");
     expect(js.headers.get("cache-control")).toContain("immutable");
+    // Eine Datei einer alten Version ist weg und darf nicht als index.html für immer im Cache landen
+    const gone = await fetchPath("/assets/alt-123.js");
+    expect(gone.status).toBe(404);
+    expect(gone.headers.get("cache-control") ?? "").not.toContain("immutable");
+    // Keine fremde Seite darf Abgeholt einbetten; die eigene Vorschau der Belege bleibt möglich
+    for (const path of ["/", "/irgendwo", "/assets/a.js", "/api/v1/recipes", "/api/nichts"]) {
+      const headers = (await fetchPath(path)).headers;
+      expect(headers.get("content-security-policy")).toBe("frame-ancestors 'self'");
+      expect(headers.get("x-frame-options")).toBe("SAMEORIGIN");
+    }
     expect((await fetchPath("/api/v1/nichts")).status).toBe(404);
+  });
+
+  it("liefert aus dem Ordner für eine fehlende Datei unter /assets/ 404", async () => {
+    const t = await testDir("ordner");
+    await mkdir(join(t.dir, "ui"));
+    await writeFile(join(t.dir, "ui", "index.html"), "<title>Abgeholt</title>");
+    const app = await createApp({
+      dataDir: join(t.dir, "daten"),
+      recipesDir: "",
+      recipes: { recipes: new Map(), errors: [] },
+      uiDir: join(t.dir, "ui"),
+      deliveryIntervalMs: 0,
+    });
+    cleanups.push(async () => {
+      await app.close();
+      await t.cleanup();
+    });
+    const fetchPath = (path: string) =>
+      app.app.request(`http://localhost${path}`, { headers: { host: "localhost" } });
+    expect(await (await fetchPath("/irgendwo")).text()).toContain("Abgeholt");
+    expect((await fetchPath("/assets/alt-123.js")).status).toBe(404);
   });
 });
