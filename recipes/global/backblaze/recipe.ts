@@ -11,6 +11,7 @@ import {
 } from "../../../src/recipe/contract.ts";
 
 const BILLING = "https://secure.backblaze.com/billing_card.htm";
+const LOGIN = "https://secure.backblaze.com/user_signin.htm";
 const PRODUCTS = ["backup", "b2"];
 
 interface BackblazeInvoiceData {
@@ -44,14 +45,15 @@ async function readProducts(page: Page): Promise<string[]> {
   return products.length > 0 ? products : ["backup"];
 }
 
-function readYears(page: Page): Promise<number[]> {
-  return page
+async function readYears(page: Page): Promise<number[]> {
+  const values = await page
     .locator("#receiptDateId option")
-    .evaluateAll((options) => options.map((o) => Number((o as HTMLOptionElement).value)));
+    .evaluateAll((options) => options.map((o) => (o as HTMLOptionElement).value));
+  return values.filter((value) => /^\d{4}$/.test(value)).map(Number);
 }
 
-function readRows(page: Page): Promise<Row[]> {
-  return page.locator(".transaction").evaluateAll((rows) =>
+async function readRows(page: Page): Promise<Row[]> {
+  const found = await page.locator(".transaction").evaluateAll((rows) =>
     rows.map((row) => {
       const id = row
         .querySelector("a[data-reference-object-id]")
@@ -67,6 +69,11 @@ function readRows(page: Page): Promise<Row[]> {
       };
     }),
   );
+  // Sonst hieße ein umgebautes Seitenlayout „keine Rechnungen“
+  if (found.length === 0 && (await page.locator('[id^="billing-invoice-num-"]').count()) > 0) {
+    throw new Error("The invoices on the billing page could not be read");
+  }
+  return found;
 }
 
 /** Payments are positive, refunds negative; the page puts amounts in parentheses inconsistently */
@@ -74,7 +81,8 @@ function toCents(row: Row): number {
   const amount = row.total.match(/\$([\d,]+)\.(\d{2})/);
   if (!amount) throw new Error("Invoice without a readable total");
   const cents = Number((amount[1] ?? "").replace(/,/g, "")) * 100 + Number(amount[2]);
-  if (row.status === "Paid") return cents;
+  // A minus sign marks a credit whatever the status says
+  if (row.status === "Paid") return /-\s*\$/.test(row.total) ? -cents : cents;
   if (/refund|credit/i.test(row.status)) return -cents;
   throw new Error(`Unknown payment status "${row.status}"`);
 }
@@ -112,18 +120,30 @@ async function openInvoice(page: Page, invoiceNumber: string): Promise<Page> {
     page.waitForEvent("popup"),
     page.locator(`a[data-reference-object-id="${rowId}"]`).click(),
   ]);
-  await invoicePage.waitForLoadState("load");
-  if (!(await invoicePage.locator("body").innerText()).includes(invoiceNumber)) {
-    throw new Error("The page opened does not show this invoice");
+  try {
+    await checkInvoicePage(invoicePage, invoiceNumber);
+  } catch (error) {
+    await invoicePage.close();
+    throw error;
   }
   return invoicePage;
+}
+
+async function checkInvoicePage(invoicePage: Page, invoiceNumber: string) {
+  await invoicePage.waitForLoadState("load");
+  if (new URL(invoicePage.url()).pathname === new URL(LOGIN).pathname) {
+    throw new LoginRequiredError("Backblaze asks for a new login");
+  }
+  if (!(await invoicePage.locator("body").textContent())?.includes(invoiceNumber)) {
+    throw new Error("The page opened does not show this invoice");
+  }
 }
 
 export default defineBrowserRecipe({
   id: "backblaze",
   name: "Backblaze",
   version: "1.0.0",
-  loginUrl: "https://secure.backblaze.com/user_signin.htm",
+  loginUrl: LOGIN,
   hosts: ["secure.backblaze.com"],
   secrets: [
     { name: "billing_name", label: "Name or company on the invoice" },
