@@ -97,3 +97,50 @@ describe("Header des Webhooks", () => {
     expect(await app.service.getWebhook(id)).toMatchObject({ headerNames: [] });
   });
 });
+
+describe("Zugang des Postfachs mit frei eingetragenem Server zum Senden", () => {
+  const via = (host: string, password?: string) =>
+    app.service.saveSmtpSettings({ source: "mailbox", host, port: 465, password });
+  const rejected = { messageCode: "smtp_mailbox_password_required" };
+
+  it("schickt das Passwort des Postfachs nur nach erneuter Eingabe an einen neuen Server", async () => {
+    await app.service.deleteSmtpSettings();
+    await app.service.saveMailSettings({
+      host: "imap.eigen.example",
+      port: 993,
+      user: "u@eigen.example",
+      password: "postfach",
+    });
+    await expect(via("smtp.fremd.example")).rejects.toMatchObject(rejected);
+    await expect(via("smtp.fremd.example", "geraten")).rejects.toMatchObject(rejected);
+    expect(await app.service.getSmtpSettings()).toBeNull();
+
+    await via("smtp.eigen.example", "postfach");
+    // Derselbe Server: nichts neu einzugeben
+    await via(" SMTP.eigen.example ");
+    await expect(via("smtp.fremd.example")).rejects.toMatchObject(rejected);
+    expect((await app.service.getSmtpSettings())?.host).toBe("SMTP.eigen.example");
+  });
+
+  it("zählt den Server eines eigenen Zugangs nicht als bestätigt", async () => {
+    await app.service.saveSmtpSettings({
+      source: "own",
+      host: "smtp.anderswo.example",
+      port: 465,
+      user: "a@anderswo.example",
+      password: "anderes",
+    });
+    await expect(via("smtp.anderswo.example")).rejects.toMatchObject(rejected);
+  });
+
+  it("braucht mit Anbieter-Vorlage kein Passwort", async () => {
+    await app.service.saveMailSettings({
+      host: "imap.gmail.com",
+      port: 993,
+      user: "u@gmail.com",
+      password: "postfach",
+    });
+    await app.service.saveSmtpSettings({ source: "mailbox" });
+    expect((await app.service.getSmtpSettings())?.host).toBe("smtp.gmail.com");
+  });
+});
