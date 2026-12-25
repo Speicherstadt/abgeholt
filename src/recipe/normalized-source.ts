@@ -7,7 +7,7 @@ const COMMONJS = /\b(?:module|exports|arguments|this)\b/;
  * Bun übersetzt eine Datei mit dieser ersten Zeile nicht und kann sie als CommonJS aufrufen, mit require unter
  * beliebigem Namen
  */
-const TRANSPILED = /^\uFEFF?(?:#!.*\n)?\/\/ @bun/;
+const TRANSPILED = /^\uFEFF?(?:#![^\n]*\n)?\/\/ @bun/;
 
 /**
  * Buns Übersetzer für Rezepte, ohne Makros: Ein Import mit { type: "macro" } liefe sonst schon beim Prüfen. `false`
