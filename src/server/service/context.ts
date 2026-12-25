@@ -146,6 +146,8 @@ export function createContext(options: ServiceOptions) {
       microsoft: { mailbox: microsoftSlot(), smtp: microsoftSlot() },
       /** Änderungen an Postfach und Versand laufen je Eintrag nacheinander; `generation` zählt „entfernt“ */
       stored: { mail: storedSlot(), smtp: storedSlot() },
+      /** Änderungen am Zugang (Schalter, Tokens, Protokoll) laufen nacheinander */
+      accessWrites: Promise.resolve() as Promise<void>,
       /** Zählt „Speichern“ des Postfachs durch die Person; erneutes Verbinden erkennt so einen gespeicherten Ordner */
       mailSaves: 0,
       /** Eigene Rezepte im Datenordner (Kennungen) und ihre Ladefehler */
