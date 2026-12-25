@@ -19,8 +19,9 @@ function windowStart(startDate: string | null, covered: string | null, at: strin
 }
 
 /**
- * Nur erfolgreiche Abrufe zählen, deren `since` die Lücke zum vorigen schließt, also nicht später liegt als das
- * Standardfenster an ihrer Stelle. Ein engeres, selbst gesetztes `since` (API, MCP) verschiebt das Fenster nicht.
+ * Nur erfolgreiche Abrufe zählen, die keine Lücke lassen: `since` nicht später als das Standardfenster an ihrer Stelle
+ * oder als der Tag des vorigen gezählten Abrufs. Sonst verschiebt ein selbst gesetztes `since` (API, MCP) nichts. Der
+ * zweite Fall zählt auch die Läufe älterer Versionen, die nach einem engen 31 Tage vor diesem begannen.
  */
 export function defaultSince(c: Ctx, account: ReturnType<typeof accountRow>): string {
   const covered = c.db
@@ -31,7 +32,10 @@ export function defaultSince(c: Ctx, account: ReturnType<typeof accountRow>): st
     .all()
     .reduce<string | null>(
       (last, run) =>
-        run.since <= windowStart(account.startDate, last, run.startedAt) ? run.startedAt : last,
+        run.since <= windowStart(account.startDate, last, run.startedAt) ||
+        (last !== null && run.since <= last.slice(0, 10))
+          ? run.startedAt
+          : last,
       null,
     );
   return windowStart(account.startDate, covered, c.iso());

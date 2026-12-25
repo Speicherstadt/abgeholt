@@ -132,7 +132,7 @@ you pass it with `POST /accounts` and read it on the account. It can't be change
 - A fetch without `since` (button, “Fetch all”, schedule, MCP) starts at the start date the first time, also after a
   failed first attempt; later ones go back 31 days before the last successful fetch, but never before the start date.
 - An explicit `since` applies as given, even before the start date: that's how you fetch older invoices. A later
-  one than a fetch without `since` would have used doesn't move that window: the next fetch still covers the gap.
+  one that leaves a gap after the last successful fetch doesn't move that window: the next fetch still covers it.
 - Accounts without a start date (`null`, all from before this field) fetch as before: one year back the first time.
 - The start date is compared with the date the recipe reports for an invoice, not with when it was fetched; Amazon
   reports the order date, so the invoice for an older order doesn't come along. An invoice that appears late with a
