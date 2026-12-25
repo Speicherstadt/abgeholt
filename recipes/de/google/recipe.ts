@@ -44,8 +44,15 @@ const MONTHS = [
 const germanDay = (date: Date) =>
   new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }).format(date);
 
-/** „12. Nov.“ oder „3. Dez. 2024“ als JJJJ-MM-TT; ohne Jahr das laufende, außer das Datum läge in der Zukunft */
+/** „Heute“, „Gestern“, „12. Nov.“ oder „3. Dez. 2024“ als JJJJ-MM-TT; ohne Jahr das laufende, außer das Datum läge in der Zukunft */
 export function parseDate(text: string, today = new Date()): string | null {
+  // Frische Transaktionen nennt die Liste beim Tag
+  const relative = text.match(/^(Heute|Gestern)\b/)?.[1];
+  if (relative) {
+    const noon = Date.parse(`${germanDay(today)}T12:00:00Z`);
+    const back = relative === "Gestern" ? 86_400_000 : 0;
+    return new Date(noon - back).toISOString().slice(0, 10);
+  }
   const m = text.match(/^(\d{1,2})\.\s*([A-Za-zä]+)\.?\s*(\d{4})?/);
   const month = m
     ? MONTHS.findIndex((name) => m[2]!.toLowerCase().startsWith(name.slice(0, 3)))
@@ -59,10 +66,11 @@ export function parseDate(text: string, today = new Date()): string | null {
 
 /** „−21,99 €“ als Cent (positiv für eine Zahlung) und Währung */
 export function parseAmount(text: string): { total: number; currency: string } | null {
-  const m = text.replace(/\s/g, "").match(/([−-]?)([\d.]+),(\d{2})(€|\$|£)/);
+  // Fremdwährungen schreibt de-DE mit Kürzel („CHF“, „PLN“), den US-Dollar auch als „US$“
+  const m = text.replace(/\s/g, "").match(/([−-]?)([\d.]+),(\d{2})(€|US\$|\$|£|[A-Z]{3})/);
   if (!m) return null;
   const cents = Number(m[2]!.replace(/\./g, "")) * 100 + Number(m[3]);
-  const currency = { "€": "EUR", $: "USD", "£": "GBP" }[m[4] as "€"];
+  const currency = { "€": "EUR", $: "USD", US$: "USD", "£": "GBP" }[m[4] as "€"] ?? m[4]!;
   return { total: m[1] ? cents : -cents, currency };
 }
 
