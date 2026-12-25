@@ -48,3 +48,38 @@ describe("Start der App", () => {
     await t.cleanup();
   });
 });
+
+describe("Zweiter Start, während der Dienst läuft", () => {
+  it("scheitert am belegten Port, ohne die laufenden Abrufe des ersten anzufassen", async () => {
+    // Autostart (--background) neben einem von Hand gestarteten Dienst, oder `open`, wenn der Dienst gerade trödelt
+    const running = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response() });
+    const t = await testDir("second-instance");
+    const db = openDb(join(t.dir, "abgeholt.db"));
+    db.insert(accounts).values({ id: "a", recipeId: "beispiel", name: "Privat" }).run();
+    db.insert(runs)
+      .values({
+        id: "live",
+        accountId: "a",
+        recipeId: "beispiel",
+        recipeVersion: "1.0.0",
+        status: "running",
+        since: "2026-01-01",
+      })
+      .run();
+    try {
+      const proc = Bun.spawn(["bun", "src/server/main.ts", "--background"], {
+        env: { ...process.env, ABGEHOLT_PORT: String(running.port), ABGEHOLT_DATA: t.dir },
+        stdout: "pipe",
+        stderr: "pipe",
+      });
+      const exit = await Promise.race([proc.exited, Bun.sleep(15_000).then(() => "hängt")]);
+      if (exit === "hängt") proc.kill();
+      expect(await new Response(proc.stderr).text()).toContain("EADDRINUSE");
+      expect(db.select({ status: runs.status }).from(runs).get()).toEqual({ status: "running" });
+    } finally {
+      running.stop(true);
+      db.$client.close();
+      await t.cleanup();
+    }
+  }, 20_000);
+});

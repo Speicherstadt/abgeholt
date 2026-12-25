@@ -1,5 +1,6 @@
 /** Beginn eines Abrufs ohne `since`: nur erfolgreiche Läufe zählen, die lückenlos an den vorigen anschließen */
 import { afterEach, describe, expect, it } from "vitest";
+import { runs } from "../src/server/db/schema.ts";
 import { runService } from "./run-helpers.ts";
 
 let cleanup: () => Promise<void>;
@@ -20,7 +21,21 @@ async function setup(startDate?: string) {
     await s.service.idle();
     return s.service.getRun(started.id).since;
   };
-  return { run };
+  /** Ein erfolgreicher Lauf aus einer älteren Version, mit dem Fenster von damals */
+  const past = (day: string, since: string) =>
+    s.db
+      .insert(runs)
+      .values({
+        id: day,
+        accountId: account.id,
+        recipeId: "beispiel",
+        recipeVersion: "1.0.0",
+        status: "ok",
+        since,
+        startedAt: `${day}T10:00:00.000Z`,
+      })
+      .run();
+  return { run, past };
 }
 
 describe("Standardfenster", () => {
@@ -55,5 +70,17 @@ describe("Standardfenster", () => {
     expect(await run("2026-06-01")).toBe("2026-01-01");
     expect(await run("2026-07-01")).toBe("2026-05-01");
     expect(await run("2026-08-01")).toBe("2026-05-31");
+  });
+
+  it("rechnet nach einem engen Lauf in der Vorgeschichte die lückenlos anschließenden Läufe mit", async () => {
+    const { run, past } = await setup();
+    past("2026-01-10", "2025-01-10");
+    // einmal mit since=heute über MCP; danach rechnete die alte Version wie gewohnt 31 Tage vor dem letzten Lauf
+    past("2026-01-20", "2026-01-20");
+    past("2026-01-21", "2025-12-20");
+    past("2026-06-01", "2025-12-21");
+    past("2026-11-01", "2026-05-01");
+    // Ohne Lücke geholt bis 01.11.: 31 Tage davor, nicht zurück bis Dezember 2025
+    expect(await run("2026-12-01")).toBe("2026-10-01");
   });
 });
