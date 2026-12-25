@@ -21,7 +21,8 @@ const DEFAULT_PATTERN = /(?<![\d-])\d{4,8}(?![\d-])/;
 /** Sieht aus wie eine Jahreszahl („© 2026“, „Rechnung 2026“) */
 const YEAR = /^(19|20)\d{2}$/;
 /** Davor oder danach steht, dass die Zahl der Code ist */
-const CODE_BEFORE = /(?:code|pin|tan|kennwort|passwort|password)(?:\s+(?:ist|is|lautet))?\s*:?\s*$/i;
+const CODE_BEFORE =
+  /(?:code|pin|tan|kennwort|passwort|password)(?:\s+(?:ist|is|lautet))?\s*:?\s*$/i;
 const CODE_AFTER = /^\s*(?:is|ist)\s+(?:your|the|dein|ihr|der)\b.{0,30}?code/i;
 
 /** Allein in ihrer Zeile, wie Mails einen Code hervorheben */
@@ -51,7 +52,9 @@ export function extractCode(
 ): string | null {
   for (const text of [message.subject, message.text]) {
     const match = pattern && text.match(pattern);
-    const code = pattern ? match && (match[1] ?? match[0]) : findDefaultCode(text, text === message.text);
+    const code = pattern
+      ? match && (match[1] ?? match[0])
+      : findDefaultCode(text, text === message.text);
     if (code) return code;
   }
   return null;
