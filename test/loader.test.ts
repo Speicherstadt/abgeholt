@@ -207,6 +207,7 @@ describe("Rezepte aus den Länderordnern laden", () => {
         "// @bun @bun-cjs\n",
         "\uFEFF// @bun @bun-cjs\n",
         "#!/usr/bin/env bun\n// @bun @bun-cjs\n",
+        "#!/usr/bin/env bun\r\n// @bun @bun-cjs\n",
       ];
       for (const [n, start] of starts.entries()) {
         const source = `${start}${wrapper}\n`;
