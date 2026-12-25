@@ -57,6 +57,7 @@ export async function startRun(c: Ctx, accountId: string, input: { since?: strin
       status: "running",
       since,
       startedAt: iso(),
+      gapRule: true,
     })
     .run();
   const abort = new AbortController();

@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "e3bb043b-366f-4fb5-ba61-02393ce405da",
+  "id": "72d83544-7e08-46ed-a7be-fc1ea8e91e25",
   "prevId": "08f85250-3b19-4c1d-83e4-c67cc665d8a4",
   "tables": {
     "accounts": {
@@ -517,6 +517,14 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
+        },
+        "gap_rule": {
+          "name": "gap_rule",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
         }
       },
       "indexes": {

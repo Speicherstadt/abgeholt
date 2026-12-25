@@ -167,8 +167,10 @@ export type Ctx = ReturnType<typeof createContext>;
 
 export function runView(c: Ctx, row: typeof runs.$inferSelect) {
   const prompt = c.state.prompts.get(row.id);
+  // gapRule braucht nur das Standardfenster, kein Teil der API
+  const { gapRule, ...run } = row;
   return {
-    ...row,
+    ...run,
     errors: JSON.parse(row.errors) as RunError[],
     log: JSON.parse(row.log) as string[],
     /** Offene Frage an den Nutzer (Status „waiting“) */

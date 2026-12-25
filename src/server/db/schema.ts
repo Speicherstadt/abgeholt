@@ -65,6 +65,11 @@ export const runs = sqliteTable(
     log: text("log").notNull().default("[]"),
     startedAt: text("started_at").notNull().default(now),
     finishedAt: text("finished_at"),
+    /**
+     * Für das Standardfenster gilt die Lückenregel (service/run-window.ts). false bei Läufen von vor ihr: Die zählen
+     * wie damals jeder, damit nach dem Update nicht ungefragt Älteres geholt und zugestellt wird.
+     */
+    gapRule: integer("gap_rule", { mode: "boolean" }).notNull().default(false),
   },
   (t) => [index("runs_account_idx").on(t.accountId, t.startedAt)],
 );

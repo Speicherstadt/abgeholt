@@ -20,18 +20,19 @@ function windowStart(startDate: string | null, covered: string | null, at: strin
 
 /**
  * Nur erfolgreiche Abrufe zählen, die keine Lücke lassen: `since` nicht später als das Standardfenster an ihrer Stelle
- * oder als der Tag des vorigen gezählten Abrufs. Sonst verschiebt ein selbst gesetztes `since` (API, MCP) nichts. Der
- * zweite Fall zählt auch die Läufe älterer Versionen, die nach einem engen 31 Tage vor diesem begannen.
+ * oder als der Tag des vorigen gezählten Abrufs. Sonst verschiebt ein selbst gesetztes `since` (API, MCP) nichts.
+ * Läufe von vor dieser Regel (`gapRule` false) zählen alle, wie damals.
  */
 export function defaultSince(c: Ctx, account: ReturnType<typeof accountRow>): string {
   const covered = c.db
-    .select({ startedAt: runs.startedAt, since: runs.since })
+    .select({ startedAt: runs.startedAt, since: runs.since, gapRule: runs.gapRule })
     .from(runs)
     .where(and(eq(runs.accountId, account.id), eq(runs.status, "ok")))
     .orderBy(asc(runs.startedAt))
     .all()
     .reduce<string | null>(
       (last, run) =>
+        !run.gapRule ||
         run.since <= windowStart(account.startDate, last, run.startedAt) ||
         (last !== null && run.since <= last.slice(0, 10))
           ? run.startedAt
