@@ -20,8 +20,13 @@ interface Listed {
   data?: unknown;
 }
 
-export function fakeContext(recipe: AnyRecipe, { page, context }: Tab) {
-  const ctx = browserContext(baseContext(recipe as never, { secrets: {} }), page, context);
+export function fakeContext(
+  recipe: AnyRecipe,
+  { page, context }: Tab,
+  log?: (line: string) => void,
+) {
+  const base = baseContext(recipe as never, { secrets: {}, log });
+  const ctx = browserContext(base, page, context);
   return {
     listInvoices: (options: { since: string }) =>
       recipe.listInvoices(ctx as never, options) as Promise<Listed[]>,

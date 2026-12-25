@@ -107,7 +107,10 @@ async function readRows(frame: Frame): Promise<Row[]> {
   );
 }
 
-/** „Weitere Transaktionen anzeigen“, bis die älteste Zeile vor `since` liegt oder nichts mehr kommt */
+/**
+ * „Weitere Transaktionen anzeigen“, bis die älteste Zeile vor `since` liegt oder nichts mehr kommt; `false`, wenn
+ * die Obergrenze vorher erreicht ist
+ */
 async function loadMore(frame: Frame, since: string) {
   for (let round = 0; ; round++) {
     const rows = await readRows(frame);
@@ -116,8 +119,8 @@ async function loadMore(frame: Frame, since: string) {
       .filter(Boolean)
       .pop();
     const more = frame.getByText("Weitere Transaktionen anzeigen");
-    if ((oldest && oldest < since) || !(await more.isVisible().catch(() => false))) return;
-    if (round === 30) throw new Error("Nach 30 Seiten noch nicht beim Stichtag");
+    if ((oldest && oldest < since) || !(await more.isVisible().catch(() => false))) return true;
+    if (round === 30) return false;
     await more.click();
     for (let i = 0; i < 20 && (await readRows(frame)).length <= rows.length; i++)
       await frame.page().waitForTimeout(500);
@@ -172,7 +175,10 @@ export default defineBrowserRecipe({
 
   async listInvoices({ page, step, log }, { since }) {
     const frame = await step("Aktivitäten öffnen", () => openActivities(page));
-    await step("Ältere Transaktionen nachladen", () => loadMore(frame, since));
+    const complete = await step("Ältere Transaktionen nachladen", () => loadMore(frame, since));
+    // Vielkäufer nicht dauerhaft aussperren: das Geladene nehmen und es sagen
+    if (!complete)
+      log("Achtung, Liste unvollständig: nach 30-mal Nachladen fehlen ältere Transaktionen");
     const rows = await step("Transaktionen lesen", () => readRows(frame));
     const read = await step("Transaktionen prüfen", () => rows.map((row) => readRow(row, since)));
     const invoices = [];

@@ -19,9 +19,9 @@ afterAll(async () => {
   await browser?.close();
 });
 
-const list = (recipe: AnyRecipe, portal: Portal) =>
+const list = (recipe: AnyRecipe, portal: Portal, lines: string[] = []) =>
   startBrowser(browser, portal, (ctx) =>
-    fakeContext(recipe, ctx).listInvoices({ since: "2026-01-01" }),
+    fakeContext(recipe, ctx, (line) => lines.push(line)).listInvoices({ since: "2026-01-01" }),
   );
 
 const card = (order: string, date: string) =>
@@ -134,6 +134,17 @@ const c24 =
 const carDoc = (date: string) =>
   `<div><div><div><div><a href="/vertragsStand/dokumente/d1">Versicherungsschein</a></div>${date}</div></div></div>`;
 
+/** Mit kurzer Wartezeit auf die Nachrichten */
+async function quickly<T>(run: () => Promise<T>) {
+  const before = { ...WAITS };
+  Object.assign(WAITS, { messagesMs: 1_000 });
+  try {
+    return await run();
+  } finally {
+    Object.assign(WAITS, before);
+  }
+}
+
 describe("Rezept check24-de", () => {
   it("scheitert an unlesbarem JSON der Nachrichten", async () => {
     const portal = c24(ENERGY, { messages: [200, "<p>Wartung</p>"] });
@@ -145,22 +156,48 @@ describe("Rezept check24-de", () => {
     await expect(list(check24, portal)).rejects.toThrow(/Nachrichten: HTTP 500/);
   });
 
-  it("scheitert, wenn die Nachrichten nicht kommen", async () => {
-    const before = { ...WAITS };
-    Object.assign(WAITS, { messagesMs: 1_000 });
-    try {
-      await expect(list(check24, c24(ENERGY))).rejects.toThrow(/Nachrichten/);
-    } finally {
-      Object.assign(WAITS, before);
-    }
+  it("überspringt einen Vertrag, dessen Seite keine Nachrichten lädt, und sagt es", async () => {
+    const lines: string[] = [];
+    const found = await quickly(() => list(check24, c24(ENERGY), lines));
+    expect(found).toEqual([]);
+    expect(lines.join("\n")).toMatch(/Energievertrag übersprungen/);
+  });
+
+  it("überspringt Nachrichten mit 404, und sagt es", async () => {
+    const lines: string[] = [];
+    const found = await list(check24, c24(ENERGY, { messages: [404, "{}"] }), lines);
+    expect(found).toEqual([]);
+    expect(lines.join("\n")).toMatch(/Energievertrag übersprungen/);
+  });
+
+  it("überspringt eine Vertragsseite mit 404, und sagt es", async () => {
+    const lines: string[] = [];
+    const portal: Portal = (url) =>
+      url.host === "kundenbereich.energie.check24.de"
+        ? { status: 404, body: "weg" }
+        : `<a href="${ENERGY}">Vertrag</a>`;
+    expect(await list(check24, portal, lines)).toEqual([]);
+    expect(lines.join("\n")).toMatch(/Energievertrag übersprungen/);
+  });
+
+  it("meldet eine abgelaufene Anmeldung, auch wenn keine Nachrichten kommen", async () => {
+    const portal: Portal = (url) => {
+      if (url.host === "accounts.check24.de") return "<p>Anmelden</p>";
+      if (url.host === "kundenbereich.check24.de") return `<a href="${ENERGY}">Vertrag</a>`;
+      return `<script>location.replace("https://accounts.check24.de/login")</script>`;
+    };
+    await expect(quickly(() => list(check24, portal))).rejects.toThrow(/erneut anmelden/);
   });
 
   it("eine leere Liste der Nachrichten bleibt ok", async () => {
     expect(await list(check24, c24(ENERGY, { messages: [200, "[]"] }))).toEqual([]);
   });
 
-  it("scheitert an einem Beleg ohne Datum, statt den Tag des Abrufs zu nehmen", async () => {
-    await expect(list(check24, c24(CAR, { car: carDoc("") }))).rejects.toThrow(/Datum/);
+  it("nimmt für einen Beleg ohne Datum den Tag des Abrufs, und sagt es", async () => {
+    const lines: string[] = [];
+    const found = await list(check24, c24(CAR, { car: carDoc("") }), lines);
+    expect(found.map((i) => i.date)).toEqual([new Date().toISOString().slice(0, 10)]);
+    expect(lines.join("\n")).toMatch(/ohne lesbares Datum/);
   });
 
   it("liest das Datum eines Belegs", async () => {

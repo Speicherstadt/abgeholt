@@ -25,12 +25,22 @@ const iso = (text: string) => {
 /** Wartezeit auf die Nachrichten eines Energievertrags; Tests setzen sie herunter */
 export const WAITS = { messagesMs: 30_000 };
 
-/** Öffnet eine Seite; eine Fehlerseite oder die Anmeldung sähe sonst aus wie „keine Belege“ */
-async function open(page: Page, url: string) {
-  const response = await page.goto(url);
-  if (response && !response.ok()) throw new Error(`Seite: HTTP ${response.status()}`);
+/** Ohne Sitzung leitet CHECK24 zur Anmeldung auf accounts.check24.de, auch erst nach dem Laden */
+function expectSignedIn(page: Page) {
   if (new URL(page.url()).host === "accounts.check24.de")
     throw new LoginRequiredError("Sitzung abgelaufen, bitte erneut anmelden");
+}
+
+/**
+ * Öffnet eine Seite; eine Fehlerseite oder die Anmeldung sähe sonst aus wie „keine Belege“. Mit `mayBeMissing`
+ * ist 404 kein Fehler, sondern `false`.
+ */
+async function open(page: Page, url: string, mayBeMissing = false) {
+  const response = await page.goto(url);
+  expectSignedIn(page);
+  if (mayBeMissing && response?.status() === 404) return false;
+  if (response && !response.ok()) throw new Error(`Seite: HTTP ${response.status()}`);
+  return true;
 }
 
 interface Message {
@@ -68,7 +78,11 @@ async function findContracts(page: Page): Promise<string[]> {
   return [...links];
 }
 
-async function carDocuments(page: Page, contract: string): Promise<InvoiceRef[]> {
+async function carDocuments(
+  page: Page,
+  contract: string,
+  log: (line: string) => void,
+): Promise<InvoiceRef[]> {
   await open(page, contract);
   await page
     .locator('a[href*="/vertragsStand/dokumente/"]')
@@ -92,34 +106,46 @@ async function carDocuments(page: Page, contract: string): Promise<InvoiceRef[]>
     .filter((d) => RECEIPT.test(d.name))
     .map((d) => {
       const date = iso(d.surrounding);
-      if (!date) throw new Error(`Beleg „${d.name}“ ohne lesbares Datum`);
+      if (!date) log("Kfz-Beleg ohne lesbares Datum: Tag des Abrufs eingetragen");
       return {
         id: `kfz-${contractId.slice(0, 8)}-${d.url.split("/dokumente/")[1]?.slice(0, 36)}`,
-        date,
+        date: date ?? new Date().toISOString().slice(0, 10),
         title: `CHECK24 Kfz: ${d.name}`,
         data: { url: d.url },
       };
     });
 }
 
-/** Die Nachrichten, die die Vertragsseite lädt; ohne lesbare Antwort fehlten die Belege unbemerkt */
-async function readMessages(page: Page, contract: string): Promise<Message[]> {
+/**
+ * Die Nachrichten, die die Vertragsseite lädt; null, wenn es keine gibt (Seite oder Nachrichten mit 404, oder die
+ * Seite lädt keine). Ein Fehler des Portals oder eine unlesbare Antwort bricht ab.
+ */
+async function readMessages(page: Page, contract: string): Promise<Message[] | null> {
   const loaded = page
     .waitForResponse((r) => /\/pb\/mailbox\/providers\/\d+\/messages/.test(r.url()), {
       timeout: WAITS.messagesMs,
     })
     .catch(() => null);
-  await open(page, contract);
+  if (!(await open(page, contract, true))) return null;
   const response = await loaded;
-  if (!response) throw new Error("Nachrichten des Anbieters nicht geladen");
+  expectSignedIn(page);
+  if (!response || response.status() === 404) return null;
   if (!response.ok()) throw new Error(`Nachrichten: HTTP ${response.status()}`);
   const messages: unknown = await response.json().catch(() => null);
   if (!Array.isArray(messages)) throw new Error("Nachrichten des Anbieters nicht lesbar");
   return messages as Message[];
 }
 
-async function energyDocuments(page: Page, contract: string): Promise<InvoiceRef[]> {
+async function energyDocuments(
+  page: Page,
+  contract: string,
+  log: (line: string) => void,
+): Promise<InvoiceRef[]> {
   const messages = await readMessages(page, contract);
+  if (!messages) {
+    log("Energievertrag übersprungen: keine Nachrichten des Anbieters geladen");
+    return [];
+  }
   const refs: InvoiceRef[] = [];
   for (const n of messages) {
     if (n.direction !== "incoming" || !RECEIPT.test(n.headline)) continue;
@@ -161,8 +187,8 @@ export default defineBrowserRecipe({
         contract.includes("kfz.") ? "Kfz-Vertrag lesen" : "Energievertrag lesen",
         () =>
           contract.includes("kfz.")
-            ? carDocuments(page, contract)
-            : energyDocuments(page, contract),
+            ? carDocuments(page, contract, log)
+            : energyDocuments(page, contract, log),
       );
       invoices.push(...refs.filter((r) => r.date >= since));
     }

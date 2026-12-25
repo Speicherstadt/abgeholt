@@ -122,10 +122,11 @@ export default defineBrowserRecipe({
         name: /Weitere Bestellungen anzeigen|View orders|More orders/i,
       });
       if ((oldest && oldest < since) || !(await more.isVisible().catch(() => false))) break;
-      if (round === 50)
-        await step("Weitere Bestellungen laden", () => {
-          throw new Error("Nach 50 Seiten noch nicht beim Stichtag");
-        });
+      // Vielkäufer nicht dauerhaft aussperren: das Geladene nehmen und es sagen
+      if (round === 50) {
+        log("Achtung, Liste unvollständig: nach 50-mal Nachladen fehlen ältere Bestellungen");
+        break;
+      }
       await step("Weitere Bestellungen laden", async () => {
         await more.click();
         for (let i = 0; i < 20 && (await readRows(page)).length <= rows.length; i++)

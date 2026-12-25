@@ -1,6 +1,6 @@
 /**
- * Rezepte mit Obergrenze beim Blättern scheitern, statt unvollständig als Erfolg zu enden; dazu Zeilen ohne
- * lesbares Datum bei Google und AliExpress. Im echten Chromium gegen erfundene Seiten.
+ * Rezepte an der Obergrenze beim Blättern: Sie scheitern, AliExpress und Google (Vielkäufer) liefern das Geladene
+ * mit Protokollzeile. Dazu Zeilen ohne lesbares Datum bei Google und AliExpress. Im echten Chromium gegen erfundene Seiten.
  */
 import { type Browser, chromium } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -18,8 +18,10 @@ afterAll(async () => {
   await browser?.close();
 });
 
-const list = (recipe: AnyRecipe, portal: Portal, since = "2026-01-01") =>
-  startBrowser(browser, portal, (tab) => fakeContext(recipe, tab).listInvoices({ since }));
+const list = (recipe: AnyRecipe, portal: Portal, since = "2026-01-01", lines: string[] = []) =>
+  startBrowser(browser, portal, (tab) =>
+    fakeContext(recipe, tab, (line) => lines.push(line)).listInvoices({ since }),
+  );
 
 const order = (date: string) =>
   `<div class="order-item"><a href="/p/order/detail.html?orderId=81">Details</a>
@@ -40,8 +42,12 @@ describe("Rezept aliexpress-de", () => {
     await expect(list(aliexpress, portal)).rejects.toThrow(/Datum/);
   });
 
-  it("scheitert an der Obergrenze beim Nachladen", async () => {
-    await expect(list(aliexpress, orders(order("9. Nov 2026"), true))).rejects.toThrow(/Seiten/);
+  it("liefert an der Obergrenze beim Nachladen das Geladene und sagt, dass Älteres fehlt", async () => {
+    const lines: string[] = [];
+    const portal = orders(order("9. Nov 2026"), true);
+    const found = await list(aliexpress, portal, "2026-01-01", lines);
+    expect(found.length).toBeGreaterThan(0);
+    expect(lines.join("\n")).toMatch(/unvollständig/);
   }, 60_000);
 });
 
@@ -79,10 +85,22 @@ describe("Rezept google-de", () => {
     expect(await list(google, activities(row("Überschrift", "")))).toEqual([]);
   });
 
-  it("scheitert an der Obergrenze beim Nachladen", async () => {
-    const portal = activities(row("9. Nov. 2026 · Speicher"), true);
-    await expect(list(google, portal)).rejects.toThrow(/Seiten/);
-  }, 60_000);
+  it("liefert an der Obergrenze beim Nachladen das Geladene und sagt, dass Älteres fehlt", async () => {
+    const lines: string[] = [];
+    // Jede Zeile zeigt beim Klick ihr Detail mit Transaktions-ID und Rechnung
+    const detail = `<div id="detail"></div><script>list.addEventListener("click", (event) => {
+      const row = event.target.closest("[role=row]");
+      detail.innerHTML = "<p>TRANSAKTIONS-ID T-" + [...list.children].indexOf(row) +
+        "</p><a>Rechnung mit ausgewiesener Umsatzsteuer herunterladen</a>";
+    })</script>`;
+    const text = row("9. Nov. 2026 · Speicher").replace("</div>", "Zeile</div>");
+    const rows = activities(text, true);
+    const portal: Portal = (url) =>
+      url.host === "pay.google.com" ? rows(url) : `${rows(url)}${detail}`;
+    const found = await list(google, portal, "2026-01-01", lines);
+    expect(found).toHaveLength(31);
+    expect(lines.join("\n")).toMatch(/unvollständig/);
+  }, 120_000);
 });
 
 /** Zahlungshistorie, die immer eine nächste Seite hat; Datum aller Zahlungen `date` */
