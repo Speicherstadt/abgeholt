@@ -6,21 +6,20 @@
  */
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { type Browser, chromium } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { defineBrowserRecipe } from "../src/recipe/contract.ts";
 import { interactiveLogin } from "../src/recipe/login-window.ts";
+import { launchCdpBrowser } from "./cdp-browser.ts";
 
-let browser: Browser;
+let cdp: Awaited<ReturnType<typeof launchCdpBrowser>>;
 let cdpEndpoint: string;
 let server: Server;
 let port: number;
 const requests: string[] = [];
 
 beforeAll(async () => {
-  const cdpPort = 20000 + Math.floor(Math.random() * 20000);
-  browser = await chromium.launch({ args: [`--remote-debugging-port=${cdpPort}`] });
-  cdpEndpoint = `http://127.0.0.1:${cdpPort}`;
+  cdp = await launchCdpBrowser("login-window-pages");
+  cdpEndpoint = cdp.endpoint;
   server = createServer((req, res) => {
     requests.push(req.url ?? "");
     res.writeHead(200, { "content-type": "text/html" });
@@ -32,7 +31,7 @@ beforeAll(async () => {
 afterAll(async () => {
   server.closeAllConnections();
   server.close();
-  await browser.close();
+  await cdp.close();
 });
 
 /** Wie oft das Fenster auf der Seite `loginUrl` prüft; die Prüfung gelingt dabei immer */
