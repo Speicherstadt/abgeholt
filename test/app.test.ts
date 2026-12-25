@@ -22,6 +22,7 @@ import { loadCipher } from "../src/server/secrets.ts";
 import { dueSince } from "../src/server/service/schedule.ts";
 import { createService } from "../src/server/service.ts";
 import { testDir } from "./helpers.ts";
+import { insertInvoices } from "./invoice-rows.ts";
 
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => {
@@ -230,5 +231,31 @@ describe("Eingebettete Rezepte und Oberfläche", () => {
       app.app.request(`http://localhost${path}`, { headers: { host: "localhost" } });
     expect(await (await fetchPath("/irgendwo")).text()).toContain("Abgeholt");
     expect((await fetchPath("/assets/alt-123.js")).status).toBe(404);
+  });
+});
+
+// Neben dem Einbett-Verbot muss die Sandbox der XML-Belege bleiben, sonst liefe XHTML-Skript aus einem Beleg
+describe("Antworten mit eigener Richtlinie", () => {
+  it("behält beim XML-Beleg die Sandbox zusätzlich zum Einbett-Verbot", async () => {
+    const t = await testDir("xml-richtlinie");
+    const app = await createApp({
+      dataDir: t.dir,
+      recipesDir: "",
+      recipes: { recipes: new Map(), errors: [] },
+      deliveryIntervalMs: 0,
+    });
+    cleanups.push(async () => {
+      await app.close();
+      await t.cleanup();
+    });
+    await writeFile(join(t.dir, "beleg.xml"), "<Invoice/>");
+    insertInvoices(t.dir, [{ id: "x", date: "2026-01-01", kind: "xml", path: "beleg.xml" }]);
+    const response = await app.app.request("http://localhost/api/v1/invoices/x/file", {
+      headers: { host: "localhost" },
+    });
+    expect(response.status).toBe(200);
+    const policy = response.headers.get("content-security-policy");
+    expect(policy).toContain("sandbox; default-src 'none'");
+    expect(policy).toContain("frame-ancestors 'self'");
   });
 });
