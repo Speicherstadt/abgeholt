@@ -21,7 +21,7 @@ async function setup(startDate?: string) {
     await s.service.idle();
     return s.service.getRun(started.id).since;
   };
-  /** Ein erfolgreicher Lauf aus einer älteren Version, mit dem Fenster von damals */
+  /** Ein erfolgreicher Lauf aus einer älteren Version (ohne Markierung), mit dem Fenster von damals */
   const past = (day: string, since: string) =>
     s.db
       .insert(runs)
@@ -35,7 +35,8 @@ async function setup(startDate?: string) {
         startedAt: `${day}T10:00:00.000Z`,
       })
       .run();
-  return { run, past };
+  const latest = () => s.service.listRuns({ limit: 1 })[0]!;
+  return { run, past, latest };
 }
 
 describe("Standardfenster", () => {
@@ -82,5 +83,24 @@ describe("Standardfenster", () => {
     past("2026-11-01", "2026-05-01");
     // Ohne Lücke geholt bis 01.11.: 31 Tage davor, nicht zurück bis Dezember 2025
     expect(await run("2026-12-01")).toBe("2026-10-01");
+  });
+
+  // Nach dem Update nichts ungefragt nachholen: sonst gingen bis zu ein Jahr alte Rechnungen an die Ziele
+  it.each([undefined, "2025-01-01"])(
+    "zählt jeden erfolgreichen Lauf von früher wie bisher (Startdatum %s)",
+    async (startDate) => {
+      const { run, past } = await setup(startDate);
+      past("2026-11-01", "2026-10-30");
+      expect(await run("2026-12-01")).toBe("2026-10-01");
+    },
+  );
+
+  it("wendet die neue Regel auf Läufe nach der Vorgeschichte an", async () => {
+    const { run, past, latest } = await setup();
+    past("2026-06-01", "2026-05-30");
+    await run("2026-11-01", "2026-10-30");
+    expect(await run("2026-12-01")).toBe("2026-05-01");
+    // Die Markierung bleibt intern
+    expect(latest()).not.toHaveProperty("gapRule");
   });
 });
