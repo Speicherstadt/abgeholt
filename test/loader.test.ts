@@ -3,7 +3,8 @@ import { existsSync, readdirSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { loadRecipes } from "../src/recipe/loader.ts";
+import { pruefeDatei } from "../scripts/modulgrenzen.ts";
+import { loadOwnRecipeFolders, loadRecipes } from "../src/recipe/loader.ts";
 import { recipeIdFromPath } from "../src/recipe/recipe-path.ts";
 import { testDir } from "./helpers.ts";
 
@@ -166,6 +167,57 @@ describe("Rezepte aus den Länderordnern laden", () => {
       const { recipes, errors } = await loadRecipes(dir);
       expect(errors).toEqual([]);
       expect(recipes.size).toBe(Object.keys(code).length);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it("führt beim Prüfen keine Makros aus und lädt kein Rezept mit Makro", async () => {
+    const { dir, cleanup } = await testDir("loader-macro");
+    const marker = join(dir, "ausgefuehrt");
+    // Ein Makro läuft schon beim Übersetzen, hier sogar ohne weitere Datei
+    const macro = `import { writeFileSync } from "node:fs" with { type: "macro" };\nwriteFileSync(${JSON.stringify(marker)}, "ja");\n`;
+    try {
+      for (const load of [loadRecipes, loadOwnRecipeFolders]) {
+        const root = join(dir, load.name);
+        const folder = load === loadRecipes ? "de/makro" : "makro-de";
+        await mkdir(join(root, folder), { recursive: true });
+        await writeFile(join(root, folder, "recipe.ts"), `${macro}${recipe("makro-de")}`);
+        const { recipes, errors } = await load(root);
+        expect([...recipes.keys()]).toEqual([]);
+        expect(errors).toHaveLength(1);
+        expect(existsSync(marker), load.name).toBe(false);
+      }
+      expect(pruefeDatei("recipes/de/makro/recipe.ts", macro)).not.toEqual([]);
+      expect(existsSync(marker)).toBe(false);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it("lädt kein Rezept, das sich als schon übersetzt ausgibt (// @bun)", async () => {
+    const { dir, cleanup } = await testDir("loader-pragma");
+    // Bun übersetzt so eine Datei nicht und ruft sie als CommonJS auf: require heißt dann beliebig
+    const wrapper = `(function (a, r, m) {
+  r("node:path");
+  m["expo" + "rts"] = { id: "pragma-de", name: "x", version: "1.0.0", kind: "api", listInvoices() {}, download() {} };
+})`;
+    try {
+      const starts = [
+        "// @bun @bun-cjs\n",
+        "\uFEFF// @bun @bun-cjs\n",
+        "#!/usr/bin/env bun\n// @bun @bun-cjs\n",
+      ];
+      for (const [n, start] of starts.entries()) {
+        const source = `${start}${wrapper}\n`;
+        const root = join(dir, String(n));
+        await mkdir(join(root, "pragma-de"), { recursive: true });
+        await writeFile(join(root, "pragma-de", "recipe.ts"), source);
+        const { recipes, errors } = await loadOwnRecipeFolders(root);
+        expect([...recipes.keys()], start).toEqual([]);
+        expect(errors[0]?.message).toContain("@bun");
+        expect(pruefeDatei("recipes/de/pragma/recipe.ts", source), start).not.toEqual([]);
+      }
     } finally {
       await cleanup();
     }
