@@ -16,6 +16,7 @@
  */
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, normalize, relative } from "node:path";
+import { normalizedSource } from "../src/recipe/normalized-source.ts";
 
 export type Fund = { datei: string; zeile: number; ziel: string; regel: string };
 
@@ -25,7 +26,7 @@ type Import = { ziel: string; zeile: number; nurTyp: boolean };
 export function importe(text: string): Import[] {
   const funde: Import[] = [];
   const muster =
-    /(?:^|\n)\s*(import|export)\s+(type\s+)?(?:[^"';]*?\s+from\s+)?["']([^"']+)["']|import\(\s*["']([^"']+)["']\s*\)/g;
+    /(?:^|\n)\s*(import|export)(?:\s+|(?=["']))(type\s+)?(?:[^"';]*?\s+from\s+)?["']([^"']+)["']|import\(\s*["']([^"']+)["']\s*\)/g;
   for (const m of text.matchAll(muster)) {
     const ziel = m[3] ?? m[4] ?? "";
     const zeile = text.slice(0, m.index + (m[0].startsWith("\n") ? 1 : 0)).split("\n").length;
@@ -42,7 +43,7 @@ function aufloesen(datei: string, ziel: string): string {
 /** Reine Funktionen ohne Imports, die auch die Oberfläche als Code nutzen darf */
 const RECIPE_PATH = "src/recipe/recipe-path.ts";
 
-export function pruefeDatei(datei: string, text: string): Fund[] {
+function pruefeText(datei: string, text: string): Fund[] {
   const funde: Fund[] = [];
   for (const imp of importe(text)) {
     const ziel = aufloesen(datei, imp.ziel);
@@ -71,7 +72,9 @@ export function pruefeDatei(datei: string, text: string): Fund[] {
   }
   if (datei.startsWith("recipes/")) {
     // Ein Import ohne festen Pfad (import(`./${x}.js`)) oder require lädt Code, den diese Prüfung nicht sieht
-    for (const m of text.matchAll(/\bimport\(\s*(?!["'][^"'`$]*["']\s*\))|\brequire\(/g)) {
+    for (const m of text.matchAll(
+      /\bimport\(\s*(?!["'][^"'`$]*["']\s*\))|\brequire\(|\bimport\.meta\b|[=:]\s*require\b/g,
+    )) {
       funde.push({
         datei,
         zeile: text.slice(0, m.index).split("\n").length,
@@ -81,6 +84,20 @@ export function pruefeDatei(datei: string, text: string): Fund[] {
     }
   }
   return funde;
+}
+
+/**
+ * Rezepte zusätzlich so, wie sie ausgeführt werden (normalized-source.ts): Dort stehen Imports in einer Schreibweise,
+ * die die Muster sehen. Was nur dort auffällt, trägt die Zeile 1.
+ */
+export function pruefeDatei(datei: string, text: string): Fund[] {
+  const funde = pruefeText(datei, text);
+  if (!datei.startsWith("recipes/")) return funde;
+  const bekannt = new Set(funde.map((f) => f.regel));
+  const ausgefuehrt = pruefeText(datei, normalizedSource(text)).filter(
+    (f) => !bekannt.has(f.regel),
+  );
+  return [...funde, ...ausgefuehrt.map((f) => ({ ...f, zeile: 1 }))];
 }
 
 /**

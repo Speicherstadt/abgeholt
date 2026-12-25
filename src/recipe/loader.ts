@@ -7,6 +7,7 @@ import { join, resolve } from "node:path";
 import { z } from "zod";
 import type { Recipe } from "./contract.ts";
 import { DEFAULT_DOCUMENT_KIND, DOCUMENT_KIND_ID } from "./document-kind.ts";
+import { normalizedSource } from "./normalized-source.ts";
 import { OWN_CONTRACT, REPO_CONTRACT, recipeIdFromPath } from "./recipe-path.ts";
 
 const fn = z.custom<(...args: never[]) => unknown>((v) => typeof v === "function", {
@@ -131,7 +132,10 @@ async function extraFiles(folder: string): Promise<string[]> {
 }
 
 function checkImports(source: string, contract: string) {
-  const forbidden = forbiddenImports(source, contract);
+  // Der Text wie geschrieben (Typ-Imports) und wie ausgeführt (normalized-source.ts)
+  const forbidden = [
+    ...new Set([source, normalizedSource(source)].flatMap((t) => forbiddenImports(t, contract))),
+  ];
   if (forbidden.length > 0)
     throw new Error(
       `recipe.ts importiert ${forbidden.map((v) => `„${v}“`).join(", ")}; erlaubt sind nur der Vertrag (${contract}) und Typen aus playwright`,
@@ -181,9 +185,13 @@ function checkSyntax(source: string) {
 /** Imports, die ein Rezept nicht haben darf (wie scripts/modulgrenzen.ts für recipes/) */
 function forbiddenImports(source: string, contract: string): string[] {
   const pattern =
-    /(?:^|\n)\s*(?:import|export)\s+(type\s+)?(?:[^"';]*?\s+from\s+)?["']([^"']+)["']|import\(\s*([^)]*)\)|\brequire\(\s*([^)]*)\)/g;
+    /(?:^|\n)\s*(?:import|export)(?:\s+|(?=["']))(type\s+)?(?:[^"';]*?\s+from\s+)?["']([^"']+)["']|import\(\s*([^)]*)\)|\brequire\(\s*([^)]*)\)|(\bimport\.meta\b|[=:]\s*require\b)/g;
   const found: string[] = [];
   for (const m of source.matchAll(pattern)) {
+    if (m[5] !== undefined) {
+      found.push(m[5].replace(/^[=:]\s*/, ""));
+      continue;
+    }
     if (m[3] !== undefined || m[4] !== undefined) {
       found.push((m[3] ?? m[4] ?? "").trim() || "import()");
       continue;

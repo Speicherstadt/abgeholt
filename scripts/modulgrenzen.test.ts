@@ -88,6 +88,22 @@ describe("Rezepte ohne versteckten Code (GHSA-grff-jm39-4mvf)", () => {
     expect(regeln("src/server/x.ts", "await import(name);")).toEqual([]);
   });
 
+  it("sieht import() und require() auch mit Leerzeichen, Kommentar oder Umbruch davor, auch unter anderem Namen", () => {
+    const datei = "recipes/de/x/recipe.ts";
+    for (const code of [
+      "await import (name);",
+      "await import/**/(name);",
+      "await import\n(name);",
+      "require ('./helper.js');",
+      "const r = import.meta.require; r('./helper.js');",
+      "const q = require; q('./helper.js');",
+      'await import ("../../../src/server/secrets.ts");',
+      'import/**/"node:fs";',
+    ]) {
+      expect(regeln(datei, code), code).not.toEqual([]);
+    }
+  });
+
   it("Rezeptordner enthalten nur recipe.ts und README.md, auch bei anderer Schreibung von recipes/", () => {
     expect(
       pruefeRezeptdateien([

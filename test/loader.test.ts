@@ -82,6 +82,33 @@ describe("Rezepte aus den Länderordnern laden", () => {
     }
   });
 
+  it("lädt kein eingebautes Rezept, das import() mit Abstand oder Kommentar davor schreibt (GHSA-grff-jm39-4mvf)", async () => {
+    const { dir, cleanup } = await testDir("loader-spacing");
+    const spellings = {
+      leer: "await import (name)",
+      kommentar: "await import/**/(name)",
+      umbruch: "await import\n(name)",
+      fremd: 'await import (/* x */ "node:fs")',
+      alias: "const q = require; q(name)",
+    };
+    try {
+      for (const [folder, code] of Object.entries(spellings)) {
+        await mkdir(join(dir, "de", folder), { recursive: true });
+        await writeFile(
+          join(dir, "de", folder, "recipe.ts"),
+          `const name = "node:path";\n${code};\n${recipe(`${folder}-de`)}`,
+        );
+      }
+      const { recipes, errors } = await loadRecipes(dir);
+      expect([...recipes.keys()]).toEqual([]);
+      expect(errors.map((e) => e.message)).toEqual(
+        Object.keys(spellings).map(() => expect.stringContaining("importiert")),
+      );
+    } finally {
+      await cleanup();
+    }
+  });
+
   it("prüft deklarierte Dokumentenarten: gültig geladen, invoice verboten, Dopplung und ungültige Kennung abgelehnt", async () => {
     const { dir, cleanup } = await testDir("loader-kinds");
     try {
