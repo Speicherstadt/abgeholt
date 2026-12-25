@@ -16,7 +16,7 @@
  */
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, normalize, relative } from "node:path";
-import { normalizedSource } from "../src/recipe/normalized-source.ts";
+import { runnableSource } from "../src/recipe/normalized-source.ts";
 
 export type Fund = { datei: string; zeile: number; ziel: string; regel: string };
 
@@ -26,7 +26,7 @@ type Import = { ziel: string; zeile: number; nurTyp: boolean };
 export function importe(text: string): Import[] {
   const funde: Import[] = [];
   const muster =
-    /(?:^|\n)\s*(import|export)(?:\s+|(?=["']))(type\s+)?(?:[^"';]*?\s+from\s+)?["']([^"']+)["']|import\(\s*["']([^"']+)["']\s*\)/g;
+    /(?:^|\n)\s*(import|export)\s+(type\s+)?(?:[^"';]*?\s+from\s+)?["']([^"']+)["']|import\(\s*["']([^"']+)["']\s*\)/g;
   for (const m of text.matchAll(muster)) {
     const ziel = m[3] ?? m[4] ?? "";
     const zeile = text.slice(0, m.index + (m[0].startsWith("\n") ? 1 : 0)).split("\n").length;
@@ -43,9 +43,11 @@ function aufloesen(datei: string, ziel: string): string {
 /** Reine Funktionen ohne Imports, die auch die Oberfläche als Code nutzen darf */
 const RECIPE_PATH = "src/recipe/recipe-path.ts";
 
-function pruefeText(datei: string, text: string): Fund[] {
+const LOADS_CODE = "Rezepte laden keinen Code über import() ohne festen Pfad oder require()";
+
+function pruefeText(datei: string, text: string, imports = importe(text)): Fund[] {
   const funde: Fund[] = [];
-  for (const imp of importe(text)) {
+  for (const imp of imports) {
     const ziel = aufloesen(datei, imp.ziel);
     const fund = (regel: string) => funde.push({ datei, zeile: imp.zeile, ziel: imp.ziel, regel });
     const projekt =
@@ -72,14 +74,12 @@ function pruefeText(datei: string, text: string): Fund[] {
   }
   if (datei.startsWith("recipes/")) {
     // Ein Import ohne festen Pfad (import(`./${x}.js`)) oder require lädt Code, den diese Prüfung nicht sieht
-    for (const m of text.matchAll(
-      /\bimport\(\s*(?!["'][^"'`$]*["']\s*\))|\brequire\(|\bimport\.meta\b|[=:]\s*require\b/g,
-    )) {
+    for (const m of text.matchAll(/\bimport\(\s*(?!["'][^"'`$]*["']\s*\))|\brequire\(/g)) {
       funde.push({
         datei,
         zeile: text.slice(0, m.index).split("\n").length,
         ziel: m[0],
-        regel: "Rezepte laden keinen Code über import() ohne festen Pfad oder require()",
+        regel: LOADS_CODE,
       });
     }
   }
@@ -87,17 +87,25 @@ function pruefeText(datei: string, text: string): Fund[] {
 }
 
 /**
- * Rezepte zusätzlich so, wie sie ausgeführt werden (normalized-source.ts): Dort stehen Imports in einer Schreibweise,
- * die die Muster sehen. Was nur dort auffällt, trägt die Zeile 1.
+ * Rezepte zusätzlich so, wie sie ausgeführt werden (normalized-source.ts). Was nur dort auffällt, trägt die Zeile 1.
  */
 export function pruefeDatei(datei: string, text: string): Fund[] {
   const funde = pruefeText(datei, text);
   if (!datei.startsWith("recipes/")) return funde;
+  const run = runnableSource(text);
+  const ausgefuehrt = [
+    ...pruefeText(
+      datei,
+      run.code,
+      run.imports.map((ziel) => ({ ziel, zeile: 1, nurTyp: false })),
+    ),
+    ...run.loaders.map((ziel) => ({ datei, zeile: 1, ziel, regel: LOADS_CODE })),
+  ];
   const bekannt = new Set(funde.map((f) => f.regel));
-  const ausgefuehrt = pruefeText(datei, normalizedSource(text)).filter(
-    (f) => !bekannt.has(f.regel),
-  );
-  return [...funde, ...ausgefuehrt.map((f) => ({ ...f, zeile: 1 }))];
+  return [
+    ...funde,
+    ...ausgefuehrt.filter((f) => !bekannt.has(f.regel)).map((f) => ({ ...f, zeile: 1 })),
+  ];
 }
 
 /**

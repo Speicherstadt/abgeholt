@@ -108,7 +108,7 @@ describe("Rezepte ohne versteckten Code (GHSA-grff-jm39-4mvf)", () => {
     const datei = "recipes/de/x/recipe.ts";
     for (const code of [
       'require.call(null, "./helper.js");',
-      'laden(require);',
+      "laden(require);",
       'const [r] = [require]; r("./helper.js");',
       'const { require: r } = module; r("./helper.js"); module.exports = {};',
       'x(); import { "a b" as b } from "../../../src/server/secrets.ts"; b;',
@@ -123,7 +123,7 @@ describe("Rezepte ohne versteckten Code (GHSA-grff-jm39-4mvf)", () => {
       "export const muster = /(?:require|need)s? login/;",
       'export const hinweis = "Portal meldet: require 2FA";',
       "// Kein import.meta nötig\nexport const x = 1;",
-      'export const hilfe = "So geht es:\\nexport \'Alle Rechnungen\' wählen";',
+      "export const hilfe = \"So geht es:\\nexport 'Alle Rechnungen' wählen\";",
       "export async function f(x) { await using y = x; }",
     ]) {
       expect(regeln(datei, code), code).toEqual([]);

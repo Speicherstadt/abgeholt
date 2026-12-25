@@ -141,9 +141,7 @@ describe("Rezepte aus den Länderordnern laden", () => {
       }
       const { recipes, errors } = await loadRecipes(dir);
       expect([...recipes.keys()]).toEqual([]);
-      expect(errors).toHaveLength(
-        Object.keys(spellings).length + Object.keys(commonJs).length,
-      );
+      expect(errors).toHaveLength(Object.keys(spellings).length + Object.keys(commonJs).length);
       for (const e of errors) expect(e.message).toContain("importiert");
     } finally {
       await cleanup();
@@ -156,7 +154,7 @@ describe("Rezepte aus den Länderordnern laden", () => {
       regex: "const muster = /(?:require|need)s? login/",
       text: 'const hinweis = "Portal meldet: require 2FA"',
       kommentar: "// Kein import.meta nötig, mode=require steht in der URL",
-      zeilen: 'const hilfe = "So geht es:\\nexport \'Alle Rechnungen\' wählen"',
+      zeilen: "const hilfe = \"So geht es:\\nexport 'Alle Rechnungen' wählen\"",
       using: "async function f(x) { await using y = x; }",
       eigen: "const o = { require: true, module: 1 }; o.require",
     };
