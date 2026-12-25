@@ -7,7 +7,7 @@ import { join, resolve } from "node:path";
 import { z } from "zod";
 import type { Recipe } from "./contract.ts";
 import { DEFAULT_DOCUMENT_KIND, DOCUMENT_KIND_ID } from "./document-kind.ts";
-import { runnableSource } from "./normalized-source.ts";
+import { recipeTranspiler, runnableSource } from "./normalized-source.ts";
 import { OWN_CONTRACT, REPO_CONTRACT, recipeIdFromPath } from "./recipe-path.ts";
 
 const fn = z.custom<(...args: never[]) => unknown>((v) => typeof v === "function", {
@@ -151,6 +151,7 @@ function checkImports(source: string, contract: string) {
 async function loadRecipe(folder: string, id: string, fresh: boolean): Promise<Recipe> {
   const file = join(folder, "recipe.ts");
   const source = await readFile(file, "utf8");
+  checkSyntax(source);
   if (!fresh) {
     // Auch eingebaute Rezepte nur mit dem Vertrag und ohne weiteren Code im Ordner, falls die CI etwas nicht sah,
     // etwa auf einem Dateisystem ohne Unterschied von Groß- und Kleinschreibung (GHSA-grff-jm39-4mvf)
@@ -162,7 +163,6 @@ async function loadRecipe(folder: string, id: string, fresh: boolean): Promise<R
     checkImports(source, REPO_CONTRACT);
     return checkRecipe((await import(file)) as { default?: unknown }, id);
   }
-  checkSyntax(source);
   checkImports(source, OWN_CONTRACT);
   // Jede Fassung unter eigener Adresse, auch zwei Speichern in derselben Millisekunde
   loadCount++;
@@ -175,7 +175,7 @@ async function loadRecipe(folder: string, id: string, fresh: boolean): Promise<R
 /** Syntaxfehler mit Zeile und Spalte, damit ein Agent die Stelle findet (der Import nennt nur die Meldung) */
 function checkSyntax(source: string) {
   try {
-    new Bun.Transpiler({ loader: "ts" }).transformSync(source);
+    recipeTranspiler().transformSync(source);
   } catch (error) {
     const failure = error as {
       message?: string;
