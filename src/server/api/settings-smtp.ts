@@ -50,7 +50,7 @@ const putSettingsSmtp = createRoute({
   path: "/settings/smtp",
   tags: ["Settings"],
   summary:
-    "Zugang zum Senden speichern: Zugang des Postfachs für Einmalcodes oder ein eigener (leeres Passwort behält das gespeicherte)",
+    "Zugang zum Senden speichern: Zugang des Postfachs für Einmalcodes oder ein eigener (leeres Passwort behält das gespeicherte, außer bei einem anderen Server)",
   request: body(
     z
       .discriminatedUnion("source", [

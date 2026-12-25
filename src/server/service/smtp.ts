@@ -11,7 +11,7 @@
 import { microsoftSmtpServer, smtpPresetFor } from "../mail.ts";
 import { unreadableAsNull } from "../secrets.ts";
 import { isAddress, type SmtpSettings, sendMail } from "../smtp.ts";
-import { type Ctx, ServiceError } from "./context.ts";
+import { type Ctx, ServiceError, sameHost } from "./context.ts";
 import { mailboxForUse } from "./mail.ts";
 import { loadMailSettings } from "./mail-store.ts";
 import { cancelMicrosoft, microsoftAccessToken } from "./microsoft.ts";
@@ -177,7 +177,15 @@ async function fromInput(c: Ctx, input: SmtpInput): Promise<StoredSmtp> {
   if (!base.host) throw new ServiceError(400, "smtp_host_missing", "Server fehlt");
   if (!user) throw new ServiceError(400, "smtp_user_missing", "Benutzer fehlt");
   const current = await unreadableAsNull(loadSmtpSettings(c));
-  const password = input.password || (current?.source === "own" ? current.password : "");
+  const stored = current?.source === "own" ? current.password : "";
+  // Das gespeicherte Passwort geht an keinen anderen Server als den, für den es eingegeben wurde
+  const password = input.password || (sameHost(current?.host ?? "", base.host) ? stored : "");
+  if (!password && stored)
+    throw new ServiceError(
+      400,
+      "smtp_password_new_server",
+      "Anderer Server: Gib das Passwort neu ein",
+    );
   if (!password) throw new ServiceError(400, "smtp_password_missing", "Passwort fehlt");
   return { ...base, user, password, mailboxHost: "" };
 }

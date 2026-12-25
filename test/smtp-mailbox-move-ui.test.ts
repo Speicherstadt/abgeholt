@@ -78,6 +78,8 @@ describe("Einstellungen nach dem Umzug des Postfachs (Oberfläche)", () => {
     await uiPoll(() => imap.inputValue()).toBe("imap.beispiel-a.test");
     await imap.fill("imap.beispiel-b.test");
     const mailboxForm = page.locator("form").filter({ has: imap });
+    // Ein anderer Server verlangt das Passwort neu
+    await mailboxForm.getByLabel("Passwort").fill("neues-passwort");
     await mailboxForm.getByRole("button", { name: "Speichern" }).click();
     await mailboxForm.getByRole("status").getByText("Gespeichert.").waitFor();
     expect((await app.service.getMailSettings())?.host).toBe("imap.beispiel-b.test");

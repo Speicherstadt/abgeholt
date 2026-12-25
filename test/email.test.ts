@@ -510,6 +510,8 @@ describe("Zugang wie das Postfach: Server aus der Vorlage des Postfachs", () => 
         host: "imap.eigener-server.example",
         port: 993,
         user: "ich@eigener-server.example",
+        // Ein anderer Server verlangt das Passwort neu
+        password: PASSWORD,
       });
       // Der gespeicherte Server galt für das Postfach bei Gmail, nicht für dieses (#93)
       expect(await service.getSmtpSettings()).toMatchObject({
@@ -546,6 +548,7 @@ describe("Zugang wie das Postfach: Server aus der Vorlage des Postfachs", () => 
         host: "imap.eigener-server.example",
         port: 993,
         user: "ich@eigener-server.example",
+        password: PASSWORD,
       });
       await expect(service.testSmtp()).rejects.toThrow("Server zum Senden fehlt");
 

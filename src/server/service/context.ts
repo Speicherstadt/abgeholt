@@ -93,6 +93,9 @@ export interface LoginState {
   done: Promise<void>;
 }
 
+/** Derselbe Server wie gespeichert? Nur dann gilt ein gespeichertes Passwort weiter. */
+export const sameHost = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
 /** Zugangsdaten liegen mit diesen Schlüsseln bei den Geheimnissen des Kontos. */
 export const LOGIN_KEYS = {
   username: "login.username",
