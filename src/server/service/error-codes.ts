@@ -77,6 +77,7 @@ export const serviceErrorCodes = [
   "smtp_auth_refused",
   "smtp_host_missing",
   "smtp_mailbox_missing",
+  "smtp_mailbox_password_required",
   "smtp_mailbox_required",
   "smtp_not_configured",
   "smtp_password_missing",

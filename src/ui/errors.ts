@@ -90,6 +90,7 @@ const texts: Record<ServiceErrorCode, Translate> = {
   smtp_auth_refused: m.error_smtp_auth_refused,
   smtp_host_missing: m.error_smtp_host_missing,
   smtp_mailbox_missing: m.error_smtp_mailbox_missing,
+  smtp_mailbox_password_required: m.error_smtp_mailbox_password_required,
   smtp_mailbox_required: m.error_smtp_mailbox_required,
   smtp_not_configured: m.error_smtp_not_configured,
   smtp_password_missing: m.error_smtp_password_missing,

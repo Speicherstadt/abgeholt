@@ -22,6 +22,7 @@ import {
   DefaultSender,
   MicrosoftServer,
 } from "./smtp-auth.tsx";
+import { ConfirmPassword, MailboxLogin } from "./smtp-mailbox.tsx";
 
 type Source = SmtpSettings["source"];
 
@@ -66,31 +67,6 @@ const Group = (props: { title: string; children: JSX.Element }) => (
     <legend class="mb-1 font-medium">{props.title}</legend>
     {props.children}
   </fieldset>
-);
-
-/**
- * Die aus dem Postfach übernommene Anmeldung, nicht bearbeitbar; das Passwort nur als „übernommen“, ein mit Microsoft
- * verbundenes Konto als „mit Microsoft verbunden“
- */
-const MailboxLogin = (props: { user: string; microsoft: boolean }) => (
-  <div class="flex flex-col gap-2 rounded-lg border border-border bg-muted px-4 py-3">
-    <dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1">
-      <dt class="text-muted-foreground">{m.mailbox_user()}</dt>
-      <dd class="truncate font-mono text-meta leading-5" translate="no">
-        {props.user}
-      </dd>
-      <dt class="text-muted-foreground">
-        {props.microsoft ? m.smtp_mailbox_login() : m.mailbox_password()}
-      </dt>
-      <dd>{props.microsoft ? m.smtp_mailbox_microsoft() : m.smtp_mailbox_password()}</dd>
-    </dl>
-    <p class="text-meta text-muted-foreground">
-      {props.microsoft ? m.smtp_mailbox_microsoft_hint() : m.smtp_mailbox_user()}{" "}
-      <a href="#settings/fetching" class="text-foreground underline underline-offset-4">
-        {m.smtp_mailbox_change()}
-      </a>
-    </p>
-  </div>
 );
 
 /** Eigener Zugang: Benutzer und Passwort */
@@ -219,7 +195,9 @@ function smtpBody(
       from,
     };
   }
-  return presetFromMailbox ? { source, from } : { source, ...server, from };
+  if (presetFromMailbox) return { source, from };
+  const password = String(form.get("password") ?? "");
+  return { source, ...server, from, ...(password ? { password } : {}) };
 }
 
 /**
@@ -299,6 +277,11 @@ export const SmtpForm = (props: {
   };
   const sender = createSenderAuth(() => props.saved, source, setSource, forget);
   const { microsoft, connected } = sender;
+  // Wie der Server (service/smtp.ts): ohne Vorlage und mit anderem als dem gespeicherten Server
+  const newMailboxServer = () =>
+    source() === "mailbox" &&
+    !fromMailbox() &&
+    server().host.trim().toLowerCase() !== serverStart("mailbox", props.saved).host.toLowerCase();
 
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
@@ -366,6 +349,9 @@ export const SmtpForm = (props: {
         onHost={(host) => setServer({ host })}
         onPort={(port) => setServer({ port })}
       />
+      <Show when={newMailboxServer()}>
+        <ConfirmPassword />
+      </Show>
       <DefaultSender sender={from} />
       <SmtpFooter
         saved={props.saved}

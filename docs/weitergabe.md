@@ -188,7 +188,8 @@ to one address, the file attached:
 The account for sending is set once under **Settings › Forwarding › Sending by e-mail** and applies to all e-mail
 destinations: either the same account as the [mailbox for one-time codes](anmelden.md#codes-wahrend-eines-abrufs) (user and password are read
 from there, so a new password is entered only once; the SMTP server follows the provider template of the mailbox,
-and only a mailbox without a template needs its own server for sending) or an own
+and only a mailbox without a template needs its own server for sending: for a new server, enter the mailbox password
+once more, since it is sent there) or an own
 account: user name and password for any SMTP server, or [**Connect with Microsoft**](anmelden.md#microsoft-send) for
 Outlook.com and Microsoft 365, which needs no mailbox. **Default sender** (optional) applies to every e-mail destination
 without its own sender. While no account for sending is set up, the destination dialog links to these settings in a new

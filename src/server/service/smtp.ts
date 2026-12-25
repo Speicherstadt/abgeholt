@@ -25,7 +25,7 @@ import {
 } from "./smtp-store.ts";
 
 export type SmtpInput =
-  | { source: "mailbox"; host?: string; port?: number; from?: string }
+  | { source: "mailbox"; host?: string; port?: number; password?: string; from?: string }
   | {
       source: "own";
       host: string;
@@ -146,6 +146,26 @@ export async function getSmtpSettings(c: Ctx) {
   };
 }
 
+/**
+ * Ein frei eingetragener Server bekäme das Passwort des Postfachs. Ist er nicht der für dieses Postfach gespeicherte,
+ * gibt die Person das Passwort noch einmal ein.
+ */
+async function confirmNewServer(
+  c: Ctx,
+  mailbox: { host: string; password: string },
+  host: string,
+  password: string | undefined,
+) {
+  const current = await unreadableAsNull(loadSmtpSettings(c));
+  const known = current?.source === "mailbox" ? storedServer(current, mailbox.host).host : "";
+  if (!sameHost(known, host) && password !== mailbox.password)
+    throw new ServiceError(
+      400,
+      "smtp_mailbox_password_required",
+      "Neuer Server zum Senden: Gib zur Bestätigung das Passwort des Postfachs ein",
+    );
+}
+
 /** Der neue Eintrag zur Eingabe; wirft, wenn etwas fehlt */
 async function fromInput(c: Ctx, input: SmtpInput): Promise<StoredSmtp> {
   const from = checkedSender(input.from ?? "");
@@ -164,12 +184,14 @@ async function fromInput(c: Ctx, input: SmtpInput): Promise<StoredSmtp> {
         "Erst das Postfach für Einmalcodes einrichten",
       );
     // Mit Vorlage folgt der Server dem Postfach; ohne Vorlage braucht es einen eigenen
-    if (!smtpPresetFor(mailbox.host, mailbox.user) && (!base.host || !base.port)) {
-      throw new ServiceError(
-        400,
-        "smtp_server_port_missing",
-        "Server zum Senden fehlt: Trag Server und Port deines Anbieters ein",
-      );
+    if (!smtpPresetFor(mailbox.host, mailbox.user)) {
+      if (!base.host || !base.port)
+        throw new ServiceError(
+          400,
+          "smtp_server_port_missing",
+          "Server zum Senden fehlt: Trag Server und Port deines Anbieters ein",
+        );
+      await confirmNewServer(c, mailbox, base.host, input.password);
     }
     return { ...base, user: "", password: "", mailboxHost: mailbox.host };
   }
