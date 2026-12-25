@@ -10,7 +10,7 @@ import { createSignal, For, Show } from "solid-js";
 import { api, type MailPreset, type MailSettings, type SmtpSettings } from "../api.ts";
 import { Input } from "../components/input.tsx";
 import { m } from "../paraglide/messages.js";
-import { presetOf, serverStart } from "../smtp-form.ts";
+import { isNewServer, presetOf, serverStart } from "../smtp-form.ts";
 import { MicrosoftConnect, ReconnectHint } from "./MicrosoftConnect.tsx";
 import { PROVIDER_NAMES, ServerFields } from "./ServerFields.tsx";
 import { createAction, ErrorMessage, SettingsActions, StatusMessage } from "./Shared.tsx";
@@ -115,6 +115,7 @@ const ServerGroup = (props: {
   port: string;
   onHost: (host: string) => void;
   onPort: (port: string) => void;
+  saved: SmtpSettings | null;
 }) => {
   // Microsoft meldet sich nie mit Passwort an („Mit Microsoft verbinden“): keine Vorlage für diese Felder
   const smtpPresets = () =>
@@ -141,6 +142,9 @@ const ServerGroup = (props: {
               onHost={props.onHost}
               onPort={props.onPort}
             />
+            <Show when={props.mailboxMode && isNewServer(props.host, props.saved)}>
+              <ConfirmPassword />
+            </Show>
           </>
         }
       >
@@ -277,11 +281,6 @@ export const SmtpForm = (props: {
   };
   const sender = createSenderAuth(() => props.saved, source, setSource, forget);
   const { microsoft, connected } = sender;
-  // Wie der Server (service/smtp.ts): ohne Vorlage und mit anderem als dem gespeicherten Server
-  const newMailboxServer = () =>
-    source() === "mailbox" &&
-    !fromMailbox() &&
-    server().host.trim().toLowerCase() !== serverStart("mailbox", props.saved).host.toLowerCase();
 
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
@@ -348,10 +347,8 @@ export const SmtpForm = (props: {
         port={server().port}
         onHost={(host) => setServer({ host })}
         onPort={(port) => setServer({ port })}
+        saved={props.saved}
       />
-      <Show when={newMailboxServer()}>
-        <ConfirmPassword />
-      </Show>
       <DefaultSender sender={from} />
       <SmtpFooter
         saved={props.saved}
