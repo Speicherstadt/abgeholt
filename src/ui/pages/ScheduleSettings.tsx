@@ -4,7 +4,14 @@ import { api, formatDateTime, type Schedule } from "../api.ts";
 import { Button } from "../components/button.tsx";
 import { Input } from "../components/input.tsx";
 import { m } from "../paraglide/messages.js";
-import { createAction, ErrorMessage, LoadingArea, LoadingText, StatusMessage } from "./Shared.tsx";
+import {
+  createAction,
+  ErrorMessage,
+  LoadingArea,
+  LoadingText,
+  StatusMessage,
+  Unreadable,
+} from "./Shared.tsx";
 
 export const ScheduleSettings = () => {
   const plan = createMemo(() => api.schedule());
@@ -16,8 +23,10 @@ export const ScheduleSettings = () => {
 };
 
 const ScheduleForm = (props: { plan: Schedule; onSaved: () => void }) => {
-  const [enabled, setEnabled] = createSignal(props.plan.enabled);
-  const [time, setTime] = createSignal(props.plan.time);
+  // Nur einmal befüllt: Das Nachladen nach dem Speichern überschreibt nicht, was inzwischen getippt ist. Gelesen wird
+  // erst im Signal, der Zeitplan kann noch laden (sonst wirft Solid im Entwicklungsmodus)
+  const [enabled, setEnabled] = createSignal((prev?: boolean) => prev ?? props.plan.enabled);
+  const [time, setTime] = createSignal((prev?: string) => prev ?? props.plan.time);
   const [notice, setNotice] = createSignal<string | null>(null);
   const save = createAction();
   const submit = async (event: SubmitEvent) => {
@@ -30,6 +39,7 @@ const ScheduleForm = (props: { plan: Schedule; onSaved: () => void }) => {
   };
   return (
     <form class="flex flex-col gap-4" onSubmit={submit}>
+      <Unreadable when={props.plan.unreadable} />
       <label class="flex min-h-9 items-center gap-3">
         <input
           type="checkbox"

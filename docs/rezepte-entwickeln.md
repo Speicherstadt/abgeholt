@@ -7,6 +7,14 @@ description: Developing recipes for Abgeholt – from the app with your agent (M
 **An AI agent writes recipes, a program runs them.** The agent explores the portal once, writes down the path as
 code and tests it in the app. After that the recipe runs without AI, the same every month.
 
+## Check e-mail first { #mailweg }
+
+Before you build a recipe, look in the portal's help and billing settings: does the invoice arrive by e-mail as an
+attachment, perhaps after switching on a setting? Then no recipe is needed;
+[a mailbox rule forwards it](weitergabe.md#rechnungen-per-mail). An e-mail that only links to the portal doesn't
+count. The order is: e-mail, then API, then browser. If you build a recipe anyway, its README says that the invoice
+also comes by e-mail and where to switch it on.
+
 ## Two types { #zwei-arten }
 
 | Type | When | How | Example |
@@ -93,7 +101,8 @@ The repo has two skills under `.agents/skills/` (for Claude Code also under `.cl
 
 1. `bun run browser` starts the developer profile. Sign in to netcup there.
 2. Tell your agent: “Write a recipe for netcup.”
-3. The agent checks whether there is an API with invoices. If not, it explores the way to the invoices in the
+3. The agent first checks whether the invoice [comes by e-mail](#mailweg), then whether there is an API with
+   invoices. If neither, it explores the way to the invoices in the
    profile and looks at the login page in an empty browser. It never sees your credentials.
 4. It writes `recipes/global/netcup/recipe.ts` and a README, adds an account in Abgeholt, takes over your session from
    the profile (`bun scripts/session-from-profile.ts <Konto-ID> netcup.de`), fetches and checks the PDFs.
@@ -188,7 +197,10 @@ export default defineApiRecipe({
   Documents naming an undeclared kind fail the fetch with an error.
 - One document is one file (an `InvoiceRef` becomes one download). PDF and CSV of the same payout are separate
   documents with their own IDs, so each is fetched once.
-- Invoices accept PDF and XML (including e-invoices). Other kinds accept PDF and CSV; XML fails the file check.
+- Invoices accept PDF and e-invoice XML: root element `Invoice` or `CreditNote` (UBL), `CrossIndustryInvoice` (CII),
+  `CrossIndustryDocument` (ZUGFeRD 1), `FatturaElettronica`, `FatturaElettronicaSemplificata` or `Facturae`. Any other
+  XML or HTML, such as an error page, fails the file check, and the next run fetches the document again. Other kinds
+  accept PDF and CSV; XML fails the file check.
   CSV is recognized by a `filename` ending in `.csv` and must be valid UTF-8 text without NUL bytes, not empty and
   not starting with `<` (an HTML page instead of the file fails the check); set the filename in `download`.
   Invoices with CSV fail the file check.
@@ -202,7 +214,8 @@ export default defineApiRecipe({
   lines, a function at most 80.
 - Selectors by role and text (`getByRole`, `getByLabel`) or internal JSON endpoints of the portal, no generated CSS
   classes. Better still without language: roles without a name, links and their `href`, `data-` attributes, the JSON
-  calls behind the page; text only in the language of the country folder.
+  calls behind the page; text only in the language of the country folder. Exception: if the portal takes its
+  language from the user's account and not from the browser (Amazon.de), the recipe reads that language too.
 - The browser speaks the language of the recipe's country, with its time zone: `recipes/de/` German with Berlin time
   (`de-DE`), `recipes/uk/` British English (`en-GB`), `recipes/global/` English (`en-US`) with your computer's time
   zone. A country Abgeholt doesn't know yet gets the defaults of the browser; add it to the table in

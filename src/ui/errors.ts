@@ -35,6 +35,7 @@ const texts: Record<ServiceErrorCode, Translate> = {
   email_from_invalid: m.error_email_from_invalid,
   email_subject_missing: m.error_email_subject_missing,
   email_to_invalid: m.error_email_to_invalid,
+  export_too_large: m.error_export_too_large,
   fetch_all_running: m.error_fetch_all_running,
   invoice_not_found: m.error_invoice_not_found,
   login_browser_missing: m.error_login_browser_missing,
@@ -58,6 +59,8 @@ const texts: Record<ServiceErrorCode, Translate> = {
   microsoft_not_connected: m.error_microsoft_not_connected,
   microsoft_password_not_allowed: m.error_microsoft_password_not_allowed,
   microsoft_reconnect: m.error_microsoft_reconnect,
+  microsoft_smtp_own_refused: m.error_microsoft_smtp_own_refused,
+  microsoft_smtp_reconnect: m.error_microsoft_smtp_reconnect,
   microsoft_smtp_refused: m.error_microsoft_smtp_refused,
   microsoft_refused: m.error_microsoft_refused,
   microsoft_unreachable: m.error_microsoft_unreachable,
@@ -78,6 +81,7 @@ const texts: Record<ServiceErrorCode, Translate> = {
   run_already_running: m.error_run_already_running,
   run_in_progress: m.error_run_in_progress,
   run_not_found: m.error_run_not_found,
+  secret_unreadable: m.error_secret_unreadable,
   session_browser_only: m.error_session_browser_only,
   smtp_app_password_required: m.error_smtp_app_password_required,
   smtp_auth_refused: m.error_smtp_auth_refused,
@@ -120,6 +124,8 @@ const texts: Record<ServiceErrorCode, Translate> = {
 
 /** Der Aufruf der API kam nicht beim Server an (Programm beendet, Netz weg); die rohe Browsermeldung steht in `cause` */
 export class ServerUnreachableError extends Error {
+  /** Zeitpunkt des Fehlschlags: Ein „Erneut versuchen“ danach lädt auch diesen Aufruf neu */
+  readonly at = performance.now();
   constructor(cause: unknown) {
     super("Server unreachable", { cause });
   }

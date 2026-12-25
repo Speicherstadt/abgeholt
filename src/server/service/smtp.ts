@@ -4,46 +4,42 @@
  * trägt man nur dort ein). Der Server zum Senden folgt dann der Anbieter-Vorlage des Postfachs (mailPresets); nur bei
  * einem Postfach ohne Vorlage gilt der hier gespeicherte Server, und nur, solange das Postfach auf dem IMAP-Server
  * liegt, für den er eingetragen wurde (`mailboxHost`, #93). Ist das Postfach mit Microsoft verbunden (#85), sendet
- * Abgeholt mit dessen Access-Token, ohne neues Verbinden. Teil von createService (../service.ts).
+ * Abgeholt mit dessen Access-Token, ohne neues Verbinden. Ein eigenes Konto kann auch selbst mit Microsoft verbunden
+ * sein, ohne Postfach (#170, service/microsoft.ts). Gespeichert wird in smtp-store.ts. Teil von createService
+ * (../service.ts).
  */
-import { eq } from "drizzle-orm";
-import { settings } from "../db/schema.ts";
-import { smtpPresetFor } from "../mail.ts";
+import { microsoftSmtpServer, smtpPresetFor } from "../mail.ts";
+import { unreadableAsNull } from "../secrets.ts";
 import { isAddress, type SmtpSettings, sendMail } from "../smtp.ts";
 import { type Ctx, ServiceError } from "./context.ts";
 import { mailboxForUse } from "./mail.ts";
 import { loadMailSettings } from "./mail-store.ts";
-
-const KEY = "smtp";
-
-type Source = "mailbox" | "own";
+import { cancelMicrosoft, microsoftAccessToken } from "./microsoft.ts";
+import { publicMicrosoftLogin } from "./microsoft-login.ts";
+import {
+  checkedSender,
+  deleteStoredSmtp,
+  loadSmtpSettings,
+  type StoredSmtp,
+  updateSmtpSettings,
+} from "./smtp-store.ts";
 
 export type SmtpInput =
-  | { source: "mailbox"; host?: string; port?: number }
-  | { source: "own"; host: string; port: number; user: string; password?: string };
-
-async function loadStored(c: Ctx) {
-  const row = c.db.select().from(settings).where(eq(settings.key, KEY)).get();
-  if (!row) return null;
-  const v = await c.cipher.decrypt(row.valueCiphertext);
-  return {
-    source: (v.source === "mailbox" ? "mailbox" : "own") as Source,
-    host: v.host ?? "",
-    port: Number(v.port),
-    user: v.user ?? "",
-    password: v.password ?? "",
-    // IMAP-Server des Postfachs beim Speichern; fehlt bei Zugängen aus der Zeit vor #93 und zählt dann wie ein Umzug
-    mailboxHost: v.mailboxHost ?? "",
-  };
-}
-
-type Stored = NonNullable<Awaited<ReturnType<typeof loadStored>>>;
+  | { source: "mailbox"; host?: string; port?: number; from?: string }
+  | {
+      source: "own";
+      host: string;
+      port: number;
+      user: string;
+      password?: string;
+      from?: string;
+    };
 
 /**
  * Der gespeicherte Server zum Senden, solange das Postfach noch auf dem IMAP-Server liegt, für den er eingetragen wurde
  * (#93); sonst keiner. Ohne gemerkten IMAP-Server (Zugänge aus der Zeit vor #93) zählt es wie ein Umzug.
  */
-function storedServer(stored: Stored, mailboxHost: string | undefined) {
+function storedServer(stored: StoredSmtp, mailboxHost: string | undefined) {
   const same =
     mailboxHost !== undefined &&
     stored.mailboxHost !== "" &&
@@ -56,21 +52,28 @@ function storedServer(stored: Stored, mailboxHost: string | undefined) {
  * gespeicherte. resolveSmtp (Versand) und getSmtpSettings (Anzeige) nutzen beide diesen Helfer, damit sie nie
  * auseinanderlaufen.
  */
-function serverFor(stored: Stored, mailbox: { host: string; user: string } | null | undefined) {
+function serverFor(stored: StoredSmtp, mailbox: { host: string; user: string } | null | undefined) {
   const preset = mailbox ? smtpPresetFor(mailbox.host, mailbox.user) : undefined;
   return preset
     ? { ...preset, fromPreset: true }
     : { ...storedServer(stored, mailbox?.host), fromPreset: false };
 }
 
-/** Der Zugang zum Senden mit Benutzer und Passwort; wirft, wenn er fehlt. */
-export async function resolveSmtp(c: Ctx): Promise<SmtpSettings> {
-  const stored = await loadStored(c);
+/** Nur ein eingetragener Standard-Absender erscheint */
+const withFrom = (stored: StoredSmtp) => (stored.from ? { from: stored.from } : {});
+
+/** Der Zugang zum Senden, mit Passwort oder Access-Token; wirft, wenn er fehlt. */
+export async function resolveSmtp(c: Ctx): Promise<SmtpSettings & { from?: string }> {
+  const stored = await loadSmtpSettings(c);
   if (!stored)
     throw new ServiceError(400, "smtp_not_configured", "Versand per E-Mail ist nicht eingerichtet");
   if (stored.source === "own") {
-    const { host, port, user, password } = stored;
-    return { host, port, user, password };
+    const { host, port, user, password, microsoft } = stored;
+    if (!microsoft) return { host, port, user, password, ...withFrom(stored) };
+    const accessToken = await microsoftAccessToken(c, "smtp", microsoft);
+    const server = microsoftSmtpServer(user);
+    const login = { user, password: "", accessToken, ownConnection: true };
+    return { ...server, ...login, ...withFrom(stored) };
   }
   const mailbox = await mailboxForUse(c);
   if (!mailbox) {
@@ -89,17 +92,21 @@ export async function resolveSmtp(c: Ctx): Promise<SmtpSettings> {
     );
   }
   const { user, password, accessToken } = mailbox;
-  return { host, port, user, password, ...(accessToken ? { accessToken } : {}) };
+  const token = accessToken ? { accessToken } : {};
+  return { host, port, user, password, ...token, ...withFrom(stored) };
 }
 
-/** Absender einer Mail: der abweichende des Ziels, sonst die Adresse des Zugangs. */
-export function senderFor(smtp: SmtpSettings, from: string | null | undefined): string {
-  const sender = from?.trim() || smtp.user;
+/** Absender einer Mail: der abweichende des Ziels, sonst der Standard-Absender, sonst die Adresse des Zugangs. */
+export function senderFor(
+  smtp: SmtpSettings & { from?: string },
+  from: string | null | undefined,
+): string {
+  const sender = from?.trim() || smtp.from || smtp.user;
   if (!isAddress(sender)) {
     throw new ServiceError(
       400,
       "smtp_sender_missing",
-      "Kein Absender: Der Benutzer des Zugangs ist keine E-Mail-Adresse; trag am Ziel einen Absender ein",
+      "Kein Absender: Der Benutzer des Zugangs ist keine E-Mail-Adresse; trag einen Standard-Absender oder am Ziel einen Absender ein",
     );
   }
   return sender;
@@ -110,17 +117,18 @@ export function senderFor(smtp: SmtpSettings, from: string | null | undefined): 
  * Server, mit dem tatsächlich gesendet wird (`serverFromMailbox`: aus der Vorlage des Postfachs).
  */
 export async function getSmtpSettings(c: Ctx) {
-  const stored = await loadStored(c);
+  const stored = await loadSmtpSettings(c);
   if (!stored) return null;
   if (stored.source === "own") {
-    const { host, port, user, password } = stored;
+    const { host, port, user, password, microsoft } = stored;
     return {
       source: stored.source,
-      host,
-      port,
+      ...(microsoft ? microsoftSmtpServer(user) : { host, port }),
       user,
       hasPassword: password !== "",
       serverFromMailbox: false,
+      ...(microsoft ? { microsoft: publicMicrosoftLogin(microsoft) } : {}),
+      ...withFrom(stored),
     };
   }
   const mailbox = await loadMailSettings(c);
@@ -132,17 +140,21 @@ export async function getSmtpSettings(c: Ctx) {
     user: mailbox?.user ?? "",
     hasPassword: Boolean(mailbox?.password),
     serverFromMailbox: fromPreset,
+    // Verbunden wird beim Postfach, nicht hier
+    microsoft: undefined,
+    ...withFrom(stored),
   };
 }
 
-export async function saveSmtpSettings(c: Ctx, input: SmtpInput) {
-  const { db, cipher, iso } = c;
+/** Der neue Eintrag zur Eingabe; wirft, wenn etwas fehlt */
+async function fromInput(c: Ctx, input: SmtpInput): Promise<StoredSmtp> {
+  const from = checkedSender(input.from ?? "");
   const base = {
     source: input.source,
+    from,
     host: input.host?.trim() ?? "",
-    port: input.port ? String(input.port) : "",
+    port: input.port ?? 0,
   };
-  let value: Record<string, string>;
   if (input.source === "mailbox") {
     const mailbox = await loadMailSettings(c);
     if (!mailbox)
@@ -159,34 +171,58 @@ export async function saveSmtpSettings(c: Ctx, input: SmtpInput) {
         "Server zum Senden fehlt: Trag Server und Port deines Anbieters ein",
       );
     }
-    value = { ...base, mailboxHost: mailbox.host };
-  } else {
-    const user = input.user.trim();
-    if (!base.host) throw new ServiceError(400, "smtp_host_missing", "Server fehlt");
-    if (!user) throw new ServiceError(400, "smtp_user_missing", "Benutzer fehlt");
-    const current = await loadStored(c);
-    const password = input.password || (current?.source === "own" ? current.password : "");
-    if (!password) throw new ServiceError(400, "smtp_password_missing", "Passwort fehlt");
-    value = { ...base, user, password };
+    return { ...base, user: "", password: "", mailboxHost: mailbox.host };
   }
-  const valueCiphertext = await cipher.encrypt(value);
-  db.insert(settings)
-    .values({ key: KEY, valueCiphertext, updatedAt: iso() })
-    .onConflictDoUpdate({ target: settings.key, set: { valueCiphertext, updatedAt: iso() } })
-    .run();
+  const user = input.user.trim();
+  if (!base.host) throw new ServiceError(400, "smtp_host_missing", "Server fehlt");
+  if (!user) throw new ServiceError(400, "smtp_user_missing", "Benutzer fehlt");
+  const current = await unreadableAsNull(loadSmtpSettings(c));
+  const password = input.password || (current?.source === "own" ? current.password : "");
+  if (!password) throw new ServiceError(400, "smtp_password_missing", "Passwort fehlt");
+  return { ...base, user, password, mailboxHost: "" };
+}
+
+export async function saveSmtpSettings(c: Ctx, input: SmtpInput) {
+  const next = await fromInput(c, input);
+  // Ein anderer Zugang ersetzt ein laufendes „Mit Microsoft verbinden“: eine späte Bestätigung schreibt nichts mehr
+  cancelMicrosoft(c, "smtp");
+  await updateSmtpSettings(c, () => next);
   return getSmtpSettings(c);
 }
 
-export function deleteSmtpSettings(c: Ctx) {
-  c.db.delete(settings).where(eq(settings.key, KEY)).run();
+/**
+ * Ändert nur den Standard-Absender; der Zugang bleibt, wie er ist. So lässt er sich auch bei einem Microsoft-Konto
+ * eintragen, das es nur durch „Verbinden“ gibt und nicht als Ganzes gespeichert wird.
+ */
+export async function saveSmtpSender(c: Ctx, input: { from: string }) {
+  const from = checkedSender(input.from);
+  const { flow } = c.state.microsoft.smtp;
+  await updateSmtpSettings(c, (latest) => {
+    if (!latest) return null;
+    // Ein gerade laufendes „Erneut verbinden“ bringt danach nicht den älteren Absender zurück
+    if (flow) flow.from = from;
+    return { ...latest, from };
+  });
+  const saved = await getSmtpSettings(c);
+  if (!saved)
+    throw new ServiceError(400, "smtp_not_configured", "Versand per E-Mail ist nicht eingerichtet");
+  return saved;
 }
 
-/** Testmail an die eigene Adresse des Zugangs */
+/** Entfernt den Zugang; ein laufendes „Mit Microsoft verbinden“ endet mit, damit er nicht wiederkommt */
+export function deleteSmtpSettings(c: Ctx) {
+  cancelMicrosoft(c, "smtp");
+  deleteStoredSmtp(c);
+}
+
+/** Testmail vom Standard-Absender an die eigene Adresse des Zugangs */
 export async function testSmtp(c: Ctx) {
   const smtp = await resolveSmtp(c);
-  const to = senderFor(smtp, null);
+  const from = senderFor(smtp, null);
+  // An die eigene Adresse; ist der Benutzer keine, an den Absender
+  const to = isAddress(smtp.user) ? smtp.user : from;
   const result = await (c.options.sendMail ?? sendMail)(smtp, {
-    from: to,
+    from,
     to,
     // Die Testmail geht an die Person selbst; der Server kennt die Sprache der Oberfläche nicht
     subject: "Abgeholt: Testmail / test email",
@@ -198,6 +234,7 @@ export async function testSmtp(c: Ctx) {
   // Meldung (Issue #80)
   const explained = [
     "microsoft_smtp_refused",
+    "microsoft_smtp_own_refused",
     "smtp_app_password_required",
     "smtp_auth_refused",
     "smtp_starttls_missing",

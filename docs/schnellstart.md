@@ -30,8 +30,14 @@ Abgeholt. AppImageLauncher or Gear Lever add it to the start menu and update it 
 runs while you use it, not from login. For that, run `./abgeholt-x86_64.AppImage install` instead: it sets
 Abgeholt up like the plain file above, you no longer need the AppImage, and updates work as described below.
 
-**Update:** download the new file and run `install` again. It replaces the running version and restarts it;
+**Update:** when a newer release is out, Abgeholt shows “New version” with a link to it in the sidebar and under
+**Settings › About**; it never installs anything itself. Download the new file and run `install` again. It replaces the running version and restarts it;
 accounts, invoices and settings stay.
+
+For that hint, the app asks GitHub for the latest release at most once a day, starting right after its first start:
+one anonymous `GET https://api.github.com/repos/Speicherstadt/abgeholt/releases/latest`, without account, identifier
+or your version number (GitHub sees your IP address, as with any request). Switch it off under **Settings › About ›
+Tell me about new versions**. Run from source, Abgeholt doesn't ask.
 
 For the portals, Abgeholt needs an installed **Google Chrome, Microsoft Edge, Brave or Chromium** (not as a Flatpak
 or Snap). The file isn't signed yet for Windows and macOS: the system warns you on the first start.
@@ -52,8 +58,10 @@ bun run start                      # http://localhost:4317
 
 ## The first account { #das-erste-konto }
 
-1. **Accounts › Add account**, choose a [recipe](rezepte.md) and give it a name. If your portal is missing, your
-   agent builds the recipe with you: **Recipes › Create recipe** ([Developing recipes](rezepte-entwickeln.md#aus-der-app)).
+The empty **Accounts** page shows the way in three steps: account, sign in, destination.
+
+1. **Accounts › Add account**, search for your portal, choose its [recipe](rezepte.md) and give the account a name.
+   If your portal is missing, your agent builds the recipe with you: **Recipes › Create recipe** ([Developing recipes](rezepte-entwickeln.md#aus-der-app)).
 2. For an **API recipe**, enter the token; how to create it is described in the recipe under “Requirements”.
    For a **browser recipe**, save and then click **Sign in**: the portal's login page opens
    ([Signing in](anmelden.md)).
@@ -72,8 +80,15 @@ bun run start                      # http://localhost:4317
    accounts a destination gets, you choose at the account under **Goes to** or at the destination ([Forwarding](weitergabe.md#konten-je-ziel)). The
    first fetch of a new account sends nothing yet: the account asks whether to send the documents fetched to its
    destinations, with **Send** and **Don't send, only future ones** ([first fetch](weitergabe.md#erster-abruf)).
+   For your tax advisor, choose a **Period** there (a year, a month or your own dates) and click **Export as ZIP**:
+   the ZIP holds every document matching the filters, also those not in the list yet, and a list as CSV (date,
+   account, portal, kind, number, title, amount, currency, file). In the German interface the CSV uses semicolons,
+   decimal commas and German dates, as German spreadsheet programs expect. A file missing from the data folder is
+   marked in the list.
 6. Under **Settings › Fetching › Fetch automatically**, Abgeholt fetches all accounts daily at the time you choose,
-   as long as it is running, and catches up on a missed fetch at the next start. If an account needs you
+   as long as it is running, and catches up on a missed fetch at the next start. After the first successful fetch of
+   your first account, the Accounts page offers to turn this on; nothing is on until you do, and turning it on
+   fetches once right away. If an account needs you
    (sign-in, code, error, the question after the first fetch), it notifies you on the desktop.
 
 ![Accounts in Abgeholt: Amazon, Cloudflare, GitHub, mobile contract and eBay with sign-in, destinations, last fetch and the next step](assets/screenshots/konten-hell.png#only-light)
@@ -94,7 +109,15 @@ host or origin). All data is in the data folder: from source `data/`, as an app
 | `recipes/<id>/` | Your own recipes, by you or your agent ([Developing recipes](rezepte-entwickeln.md#aus-der-app)); next to them `src/recipe/contract.ts`, the contract they import |
 | `window/` | Browser profile of the app window (size, position) |
 
-Back up the data folder as a whole; without `secret.key` the stored logins are lost, the invoices are not.
+Back up the data folder as a whole; without `secret.key` the stored logins are lost, the invoices are not. If the
+key is missing or does not match, Abgeholt still starts and marks what it cannot read: enter credentials, tokens and
+settings again and sign in to the portals again. The unreadable data stays in the database until you replace it, so
+restoring the matching `secret.key` brings it back. How to back up, restore and move it: [Backup and moving](sicherung.md).
+
+On Linux and macOS, Abgeholt creates the data folder with `700`, so only your account can read it, and at start
+tightens its own folder if it is more open. A folder you set with `ABGEHOLT_DATA`, or one reached through a link at the
+usual place, may be shared, so Abgeholt leaves an existing one as it is; if other accounts have access, it prints the
+`chmod 700` command instead.
 
 ## Settings { #einstellungen }
 

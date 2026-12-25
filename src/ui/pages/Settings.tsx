@@ -6,9 +6,11 @@ import { LanguagePicker } from "../language-picker.tsx";
 import { goTo, part } from "../navigation.ts";
 import { m } from "../paraglide/messages.js";
 import { ThemePicker } from "../theme-picker.tsx";
+import { UpdateSettings } from "../update.tsx";
 import { Access } from "./Access.tsx";
-import { type AskStatus, MicrosoftConnect, ReconnectHint } from "./MicrosoftConnect.tsx";
+import { MicrosoftConnect, ReconnectHint } from "./MicrosoftConnect.tsx";
 import { createMailboxHost, createMailboxTest } from "./mailbox-state.ts";
+import type { AskStatus } from "./microsoft-status.ts";
 import { ScheduleSettings } from "./ScheduleSettings.tsx";
 import { ServerFields } from "./ServerFields.tsx";
 import {
@@ -19,6 +21,7 @@ import {
   PageHeader,
   SettingsActions,
   StatusMessage,
+  Unreadable,
 } from "./Shared.tsx";
 import { SmtpForm } from "./SmtpSettings.tsx";
 import { WindowPicker } from "./WindowPicker.tsx";
@@ -100,6 +103,7 @@ const AboutPanel = () => (
       <p class="tabular-nums" translate="no">
         {m.version({ version: __APP_VERSION__ })}
       </p>
+      <UpdateSettings />
       <ul class="flex flex-col gap-1.5">
         <For each={LINKS}>
           {(l) => (
@@ -123,7 +127,7 @@ const AboutPanel = () => (
 /** Einstellungen in Tabs; der Tab steht im Anker (#settings/ai), damit Links und Zurück dorthin führen */
 export const Settings = () => {
   const mail = createMemo(() => api.mailSettings());
-  const smtp = createMemo(() => api.smtpSettings());
+  const smtp = createMemo(() => api.smtpState());
   const activeTab = (): Tab => TABS.find((t) => t.id === part())?.id ?? "fetching";
   return (
     <>
@@ -142,8 +146,10 @@ export const Settings = () => {
           <SettingsSection title={m.mailbox_title()} text={m.mailbox_intro()}>
             {/* Der Zeitplan darüber sagt „nicht erreichbar“ schon */}
             <LoadingArea repeat fallback={<LoadingText />}>
+              <Unreadable when={mail().unreadable} />
               <MailboxForm
                 saved={mail().data}
+                unreadable={mail().unreadable}
                 presets={mail().presets}
                 builtInClientId={mail().microsoft.builtInClientId}
                 onChanged={() => {
@@ -158,10 +164,13 @@ export const Settings = () => {
         <Show when={activeTab() === "forwarding"}>
           <SettingsSection title={m.smtp_title()} text={m.smtp_intro()}>
             <LoadingArea fallback={<LoadingText />}>
+              <Unreadable when={smtp().unreadable} />
               <SmtpForm
-                saved={smtp()}
+                saved={smtp().data}
+                unreadable={smtp().unreadable}
                 mailbox={mail().data}
                 presets={mail().presets}
+                builtInClientId={mail().microsoft.builtInClientId}
                 onChanged={() => refresh(smtp)}
               />
             </LoadingArea>
@@ -175,15 +184,13 @@ export const Settings = () => {
         <Show when={activeTab() === "about"}>
           <AboutPanel />
         </Show>
-        {/* Am Handy fehlt die Seitenleiste mit Farben und Sprache: dort stehen sie hier, unter jedem Tab */}
-        <div class="md:hidden">
-          <SettingsSection title={m.appearance_title()} text={m.appearance_intro()}>
-            <div class="flex max-w-xs flex-col gap-3">
-              <ThemePicker />
-              <LanguagePicker />
-            </div>
-          </SettingsSection>
-        </div>
+        {/* Farben und Sprache gehören zu keinem Tab: unter jedem */}
+        <SettingsSection title={m.appearance_title()} text={m.appearance_intro()}>
+          <div class="flex max-w-xs flex-col gap-3">
+            <ThemePicker />
+            <LanguagePicker />
+          </div>
+        </SettingsSection>
       </div>
     </>
   );
@@ -272,12 +279,14 @@ const MailboxActions = (props: {
 
 const MailboxForm = (props: {
   saved: MailSettings | null;
+  /** Hinterlegt, aber nicht lesbar: dann nicht „kein Postfach“ sagen */
+  unreadable: boolean | undefined;
   presets: Record<string, MailPreset>;
   builtInClientId: boolean;
   onChanged: () => void;
 }) => {
   const { host, changeHost, microsoft, askStatus } = createMailboxHost(
-    props.saved?.host ?? "",
+    () => props.saved?.host ?? "",
     () => props.presets.microsoft?.host.toLowerCase(),
     // Das Ergebnis des letzten Tests und der Fehler beim Speichern gelten für die andere Art der Anmeldung
     () => {
@@ -285,7 +294,8 @@ const MailboxForm = (props: {
       save.setError(null);
     },
   );
-  const [port, setPort] = createSignal(String(props.saved?.port ?? 993));
+  const savedPort = createMemo(() => String(props.saved?.port ?? 993));
+  const [port, setPort] = createSignal(() => savedPort());
   const [notice, setNotice] = createSignal<string | null>(null);
   const save = createAction();
   // Solange „Erneut verbinden“ auf Microsoft wartet, ist der Knopf weg
@@ -306,7 +316,7 @@ const MailboxForm = (props: {
 
   return (
     <form class="flex flex-col gap-4" onSubmit={submit}>
-      <Show when={!props.saved}>
+      <Show when={!props.saved && !props.unreadable}>
         <p class="text-muted-foreground">{m.mailbox_none()}</p>
       </Show>
       <ServerFields

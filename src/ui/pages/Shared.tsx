@@ -1,7 +1,7 @@
 /** Kleine Bausteine, die mehrere Seiten teilen. */
 import type { JSX } from "@solidjs/web";
 import { Copy } from "lucide";
-import { createSignal, Errored, Loading, Show } from "solid-js";
+import { createEffect, createSignal, Errored, Loading, onSettled, Show } from "solid-js";
 import { Badge } from "../components/badge.tsx";
 import { Button } from "../components/button.tsx";
 import { Dialog } from "../components/dialog.tsx";
@@ -16,6 +16,11 @@ export const ErrorMessage = (props: { text: string | null }) => (
       {props.text}
     </p>
   </Show>
+);
+
+/** Gespeichert, aber nicht lesbar (secret.key fehlt oder passt nicht) */
+export const Unreadable = (props: { when: boolean | undefined }) => (
+  <ErrorMessage text={props.when ? m.settings_unreadable() : null} />
 );
 
 /**
@@ -87,6 +92,50 @@ export const Panel = (props: {
 
 export const LoadingText = () => <p class="text-muted-foreground">{m.loading()}</p>;
 
+/** Die Bereiche, die gerade „nicht erreichbar“ zeigen: Ein „Erneut versuchen“ lädt alle neu */
+const unreachableAreas = new Set<() => void>();
+
+/** Wann zuletzt „Erneut versuchen“ gedrückt wurde */
+const [retriedAt, setRetriedAt] = createSignal(0);
+
+const retryAll = () => {
+  setRetriedAt(performance.now());
+  for (const retry of [...unreachableAreas]) retry();
+};
+
+/** Fehler eines Ladebereichs; bei „nicht erreichbar“ mit „Erneut versuchen“ (#131) */
+const LoadError = (props: { error: unknown; repeat?: boolean; reset: () => void }) => {
+  const mark = () => {
+    if (!(props.error instanceof ServerUnreachableError)) return undefined;
+    return props.repeat ? "repeat" : "first";
+  };
+  onSettled(() => {
+    const retry = props.reset;
+    unreachableAreas.add(retry);
+    return () => void unreachableAreas.delete(retry);
+  });
+  // `reset` lädt nur den Aufruf neu, an dem der Bereich gescheitert ist. Zeigt sich danach ein weiterer, der schon vor
+  // dem Klick fehlschlug (etwa die Konten neben den Rezepten), wird auch er neu geladen
+  createEffect(
+    () => props.error,
+    (error) => {
+      if (error instanceof ServerUnreachableError && error.at < retriedAt()) {
+        queueMicrotask(props.reset);
+      }
+    },
+  );
+  return (
+    <div data-unreachable={mark()} class="flex flex-col items-start gap-2">
+      <ErrorMessage text={errorText(props.error)} />
+      <Show when={mark()}>
+        <Button size="sm" variant="outline" onClick={retryAll}>
+          {m.retry()}
+        </Button>
+      </Show>
+    </div>
+  );
+};
+
 /**
  * Ladebereich mit Fehlergrenze (#131): Scheitert das Laden, steht statt „Lädt …“ die Meldung des Fehlers, etwa
  * „nicht erreichbar“, und die übrige App läuft weiter. „Nicht erreichbar“ steht je Dialog und Tab nur einmal: ein
@@ -98,17 +147,7 @@ export const LoadingArea = (props: {
   children: JSX.Element;
 }) => (
   <Errored
-    fallback={(error) => {
-      const mark = () => {
-        if (!(error() instanceof ServerUnreachableError)) return undefined;
-        return props.repeat ? "repeat" : "first";
-      };
-      return (
-        <div data-unreachable={mark()}>
-          <ErrorMessage text={errorText(error())} />
-        </div>
-      );
-    }}
+    fallback={(error, reset) => <LoadError error={error()} repeat={props.repeat} reset={reset} />}
   >
     <Loading fallback={props.fallback}>{props.children}</Loading>
   </Errored>
@@ -230,10 +269,11 @@ const RemoveWithConfirm = (props: {
 };
 
 /**
- * Knopfleiste einer Einstellung mit Zugang (Postfach, Versand per E-Mail): Speichern, und wenn etwas gespeichert ist,
- * Testen und Entfernen mit Rückfrage.
+ * Knopfleiste einer Einstellung mit Zugang (Postfach, Versand per E-Mail): Speichern (außer es gibt nichts zu
+ * speichern, `noSave`), und wenn etwas gespeichert ist, Testen und Entfernen mit Rückfrage.
  */
 export const SettingsActions = (props: {
+  noSave?: boolean;
   saved: boolean;
   saving: boolean;
   testing: boolean;
@@ -246,9 +286,11 @@ export const SettingsActions = (props: {
   onRemoved: () => void;
 }) => (
   <div class="flex flex-wrap gap-2 pt-1">
-    <Button type="submit" disabled={props.saving}>
-      {m.save()}
-    </Button>
+    <Show when={!props.noSave}>
+      <Button type="submit" disabled={props.saving}>
+        {m.save()}
+      </Button>
+    </Show>
     <Show when={props.saved}>
       <Button variant="outline" disabled={props.testing} onClick={props.onTest}>
         {props.testing ? props.testingLabel : props.testLabel}

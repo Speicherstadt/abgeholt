@@ -9,6 +9,11 @@ export type Account = Awaited<ReturnType<Service["listAccounts"]>>[number];
 export type CredentialSource = ReturnType<Service["listCredentialSources"]>[number];
 export type Run = ReturnType<Service["getRun"]>;
 export type Invoice = ReturnType<Service["getInvoice"]>;
+export type InvoiceList = ReturnType<Service["listInvoices"]>;
+/** Filter der Rechnungsliste; leere Werte lässt man weg */
+export type InvoiceFilter = Partial<
+  Record<"accountId" | "documentKind" | "from" | "to" | "q", string>
+>;
 export type Webhook = Awaited<ReturnType<Service["listWebhooks"]>>[number];
 export type WebhookTarget = Extract<Webhook, { kind: "webhook" }>;
 export type EmailTarget = Extract<Webhook, { kind: "email" }>;
@@ -21,6 +26,7 @@ export type TokenScope = AccessToken["scopes"][number];
 export type Schedule = Awaited<ReturnType<Service["getSchedule"]>>;
 export type RecipeTest = Awaited<ReturnType<Service["testRecipe"]>>;
 export type RecipeSubmission = Awaited<ReturnType<Service["getSubmission"]>>;
+export type UpdateStatus = Awaited<ReturnType<Service["getUpdateStatus"]>>;
 export type WindowSettings = Awaited<ReturnType<Service["getWindowSettings"]>>;
 
 export type MailSettings = NonNullable<Awaited<ReturnType<Service["getMailSettings"]>>>;
@@ -53,29 +59,36 @@ async function call<T>(
   signal?: AbortSignal,
 ): Promise<T> {
   if (demo) return demo.demoResponse<T>(method, path, body);
-  const response = await fetch(`/api/v1${path}`, {
+  const response = await request(`/api/v1${path}`, {
     method,
     signal,
     headers: body === undefined ? {} : { "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
-  }).catch((caught: unknown) => {
-    // Alle Browser werfen bei einem Netzwerkfehler einen TypeError (nur der Text unterscheidet sich)
-    throw caught instanceof TypeError ? new ServerUnreachableError(caught) : caught;
   });
   if (response.status === 204) return undefined as T;
+  if (!response.ok) throw await apiError(response);
+  return (await response.json().catch(() => null)) as T;
+}
+
+async function apiError(response: Response) {
   const data = (await response.json().catch(() => null)) as {
     error?: { message: string } & ErrorText;
   } | null;
-  if (!response.ok)
-    throw new ApiError({
-      ...data?.error,
-      message: data?.error?.message ?? `HTTP ${response.status}`,
-    });
-  return data as T;
+  return new ApiError({
+    ...data?.error,
+    message: data?.error?.message ?? `HTTP ${response.status}`,
+  });
 }
 
-/** So viele Rechnungen lädt die Oberfläche auf einmal; Suche und Filter laufen über diese */
-export const INVOICE_LIMIT = 500;
+/** fetch, das einen nicht erreichbaren Server als solchen meldet */
+const request = (url: string, init?: RequestInit) =>
+  fetch(url, init).catch((caught: unknown) => {
+    // Alle Browser werfen bei einem Netzwerkfehler einen TypeError (nur der Text unterscheidet sich)
+    throw caught instanceof TypeError ? new ServerUnreachableError(caught) : caught;
+  });
+
+/** So viele Rechnungen lädt die Oberfläche auf einmal, die neuesten, die zum Filter passen */
+const INVOICE_LIMIT = 500;
 
 /** So viele Zustellungen je Stand lädt die Seite Weitergabe */
 export const DELIVERY_LIMIT = 200;
@@ -122,8 +135,11 @@ export const api = {
     call<{ data: Run[] }>("GET", `/runs?accountId=${encodeURIComponent(accountId)}&limit=20`).then(
       (r) => r.data,
     ),
-  invoices: () =>
-    call<{ data: Invoice[]; total: number }>("GET", `/invoices?limit=${INVOICE_LIMIT}`),
+  invoices: (filter: InvoiceFilter) =>
+    call<InvoiceList>(
+      "GET",
+      `/invoices?${new URLSearchParams({ limit: String(INVOICE_LIMIT), ...filter })}`,
+    ),
   webhooks: () =>
     call<{ data: Webhook[]; placeholders: Record<string, string> }>("GET", "/webhooks"),
   targetTemplates: () => call<{ data: TargetTemplate[] }>("GET", "/target-templates"),
@@ -140,6 +156,7 @@ export const api = {
   mailSettings: () =>
     call<{
       data: MailSettings | null;
+      unreadable?: boolean;
       presets: Record<string, MailPreset>;
       microsoft: { builtInClientId: boolean };
     }>("GET", "/settings/mail"),
@@ -155,14 +172,28 @@ export const api = {
   microsoftStatus: (signal?: AbortSignal) =>
     call<MicrosoftStatus>("GET", "/settings/mail/microsoft", undefined, signal),
   cancelMicrosoft: () => call<void>("DELETE", "/settings/mail/microsoft"),
-  smtpSettings: () =>
-    call<{ data: SmtpSettings | null }>("GET", "/settings/smtp").then((r) => r.data),
+  startSenderMicrosoft: (body: unknown) =>
+    call<{ userCode: string; verificationUri: string; expiresIn: number }>(
+      "POST",
+      "/settings/smtp/microsoft",
+      body,
+    ),
+  senderMicrosoftStatus: (signal?: AbortSignal) =>
+    call<MicrosoftStatus>("GET", "/settings/smtp/microsoft", undefined, signal),
+  cancelSenderMicrosoft: () => call<void>("DELETE", "/settings/smtp/microsoft"),
+  smtpState: () =>
+    call<{ data: SmtpSettings | null; unreadable?: boolean }>("GET", "/settings/smtp"),
+  smtpSettings: () => api.smtpState().then((r) => r.data),
   saveSmtpSettings: (body: unknown) => call<SmtpSettings>("PUT", "/settings/smtp", body),
+  saveSmtpSender: (from: string) => call<SmtpSettings>("PATCH", "/settings/smtp", { from }),
   deleteSmtpSettings: () => call<void>("DELETE", "/settings/smtp"),
   testSmtp: () => call<{ to: string }>("POST", "/settings/smtp/test"),
   windowSettings: () => call<WindowSettings>("GET", "/settings/window"),
   saveWindowSettings: (open: WindowSettings["open"]) =>
     call<WindowSettings>("PUT", "/settings/window", { open }),
+  updateStatus: () => call<UpdateStatus>("GET", "/settings/update"),
+  saveUpdateSettings: (enabled: boolean) =>
+    call<UpdateStatus>("PUT", "/settings/update", { enabled }),
   schedule: () => call<Schedule>("GET", "/settings/schedule"),
   saveSchedule: (enabled: boolean, time: string) =>
     call<Schedule>("PUT", "/settings/schedule", { enabled, time }),
@@ -200,6 +231,18 @@ export function downloadInvoice(invoiceId: string) {
   const a = document.createElement("a");
   a.href = fileUrl(invoiceId, true);
   if (demo) a.download = `${invoiceId}.pdf`;
+  a.click();
+}
+
+/** Die zum Filter passenden Rechnungen als ZIP mit CSV in der Sprache der Oberfläche; in der Demo gibt es das nicht */
+export async function downloadExport(filter: InvoiceFilter) {
+  const url = `/api/v1/invoices/export?${new URLSearchParams({ ...filter, language: getLocale() })}`;
+  // Erst anfragen: Eine Absage soll als Text erscheinen, nicht als JSON an Stelle der App
+  const response = await request(url);
+  if (!response.ok) throw await apiError(response);
+  await response.body?.cancel();
+  const a = document.createElement("a");
+  a.href = url;
   a.click();
 }
 

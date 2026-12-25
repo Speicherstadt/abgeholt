@@ -13,7 +13,7 @@ the complete description as OpenAPI 3.1 under `/api/v1/openapi.json`.
   another computer; what a token may do is described under [AI assistants and API tokens](ki-assistenten.md).
 - **The API never hands out secrets:** tokens, credentials and webhook headers only as names
   (`secretNames`, `headerNames`), passwords of mailbox and SMTP account only as `hasPassword`; the tokens of a
-  mailbox connected with Microsoft never.
+  mailbox or sending account connected with Microsoft never.
 - **With a token**, only the token's permissions apply ([REST with a token](ki-assistenten.md#rest-mit-token));
   `/settings/*` and everything that changes accounts, destinations or recipes only without a token from the interface.
 - **Errors** always have the form `{ "error": { "code": "…", "message": "…" } }`, with a German message. An error from
@@ -80,12 +80,18 @@ the complete description as OpenAPI 3.1 under `/api/v1/openapi.json`.
 | `POST /settings/mail/microsoft` | Connect with Microsoft (device code): `user`, optionally `folder`, `clientId`, `tenant`; returns `userCode`, `verificationUri` and `expiresIn` (seconds) |
 | `GET /settings/mail/microsoft` | State of connecting: `idle`, `pending`, `connected`, `declined`, `expired` or `failed` (with `reason` `consent`, `client` or `null`, and like an error `messageCode` and `detail`) |
 | `DELETE /settings/mail/microsoft` | Cancel connecting |
-| `GET /settings/smtp` | Account for sending e-mail destinations (without password) |
-| `PUT /settings/smtp` | Save it: `source` `mailbox` (user and password of the mailbox; `host` and `port` only if the mailbox uses no provider template) or `own` (an empty password keeps the stored one) |
+| `GET /settings/smtp` | Account for sending e-mail destinations (without password); for an own account connected with Microsoft also `data.microsoft` (`clientId`, `tenant`, `needsReconnect`) |
+| `PUT /settings/smtp` | Save it: `source` `mailbox` (user and password of the mailbox; `host` and `port` only if the mailbox uses no provider template) or `own` (an empty password keeps the stored one); optional `from`: default sender for e-mail destinations without their own (omitted or empty removes it) |
+| `PATCH /settings/smtp` | Change only the default sender (`from`, empty removes it); the account stays, also one connected with Microsoft |
 | `DELETE /settings/smtp` | Remove the account for sending |
+| `POST /settings/smtp/microsoft` | Connect an own account for sending with Microsoft (device code, only `SMTP.Send`): `user`, optionally `clientId`, `tenant` and `from` (without it the stored default sender stays, empty removes it); answers like the mailbox |
+| `GET /settings/smtp/microsoft` | State of connecting, like `GET /settings/mail/microsoft` |
+| `DELETE /settings/smtp/microsoft` | Cancel connecting |
 | `POST /settings/smtp/test` | Send a test e-mail to the account's own address |
 | `GET /settings/schedule` | Fetch automatically: on or off (`enabled`), `time`, last run (`lastRun`) |
 | `PUT /settings/schedule` | Set up automatic fetching |
+| `GET /settings/update` | Newer version, if released (`newer`), and whether Abgeholt asks for it (`enabled`) |
+| `PUT /settings/update` | Switch the hint about new versions on or off |
 | `GET /settings/window` | Open as window or tab (`open`), browser found, whether Abgeholt runs as an app (`local`) |
 | `PUT /settings/window` | Set open as window (`app`) or tab (`browser`) |
 
@@ -95,6 +101,26 @@ Example: fetch all invoices of an account since the start of 2024 and query the 
 curl -s -X POST localhost:4317/api/v1/accounts/<id>/runs \
   -H 'Content-Type: application/json' -d '{"since":"2024-01-01"}'
 curl -s localhost:4317/api/v1/runs/<run-id>
+```
+
+## Invoices { #rechnungen }
+
+`GET /invoices` lists the documents, newest first, `limit` (at most 500) and `offset` for paging. Filters, all
+optional and combined: `accountId`, `recipeId`, `documentKind`, `from` and `to` (invoice date as `YYYY-MM-DD`, both
+included) and `q` (part of the number, title or account name). `total` and `sums` (cents per currency) count every
+match, not only the page returned; `months` and `kinds` are those of all invoices, for building a filter.
+
+```sh
+curl -s 'localhost:4317/api/v1/invoices?from=2025-01-01&to=2025-12-31'
+```
+
+`GET /invoices/export` takes the same filters and returns every match as a ZIP with the files and a CSV list;
+`language=en` writes the CSV with English headings, commas and ISO dates instead of the German format. A token needs
+the right **Read**, as for the list.
+A browser is refused if another website starts the request, so that a link there cannot start a download.
+
+```sh
+curl -sOJ 'localhost:4317/api/v1/invoices/export?from=2025-01-01&to=2025-12-31'
 ```
 
 ## Start date { #startdatum }
