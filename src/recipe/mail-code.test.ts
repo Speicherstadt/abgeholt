@@ -91,3 +91,18 @@ describe("extractCode: Jahreszahlen", () => {
     expect(code("2025 is your verification code", "")).toBe("2025");
   });
 });
+
+describe("extractCode: Code, der wie ein Jahr aussieht, in seiner eigenen Zeile", () => {
+  const code = (subject: string, text: string) => extractCode({ subject, text });
+
+  it("nimmt ihn, auch wenn das Wort davor nicht „Code“ ist", () => {
+    const de = "Bitte gib folgenden Code ein:\n\n    2047\n\nBeispiel GmbH, 20095 Hamburg";
+    expect(code("Deine Anmeldung", de)).toBe("2047");
+    const en = "Enter the following code to sign in:\r\n\r\n1987\r\n\r\n© 2026 Example Inc.";
+    expect(code("Sign-in request", en)).toBe("1987");
+  });
+
+  it("nimmt ihn nach „Einmalkennwort“", () => {
+    expect(code("Anmeldung", "Ihr Einmalkennwort lautet 2031.")).toBe("2031");
+  });
+});

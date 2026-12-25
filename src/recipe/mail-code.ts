@@ -21,16 +21,26 @@ const DEFAULT_PATTERN = /(?<![\d-])\d{4,8}(?![\d-])/;
 /** Sieht aus wie eine Jahreszahl („© 2026“, „Rechnung 2026“) */
 const YEAR = /^(19|20)\d{2}$/;
 /** Davor oder danach steht, dass die Zahl der Code ist */
-const CODE_BEFORE = /(?:code|pin|tan)(?:\s+(?:ist|is|lautet))?\s*:?\s*$/i;
+const CODE_BEFORE = /(?:code|pin|tan|kennwort|passwort|password)(?:\s+(?:ist|is|lautet))?\s*:?\s*$/i;
 const CODE_AFTER = /^\s*(?:is|ist)\s+(?:your|the|dein|ihr|der)\b.{0,30}?code/i;
 
-/** Die erste Zahl nach dem Standardmuster; eine wie ein Jahr nur, wenn sie ausdrücklich der Code ist */
-function findDefaultCode(text: string): string | undefined {
+/** Allein in ihrer Zeile, wie Mails einen Code hervorheben */
+const ALONE_BEFORE = /(?:^|\n)[ \t*]*$/;
+const ALONE_AFTER = /^[ \t*\r]*(?:\n|$)/;
+
+/**
+ * Die erste Zahl nach dem Standardmuster; eine wie ein Jahr nur, wenn sie ausdrücklich der Code ist oder im Text
+ * allein in ihrer Zeile steht
+ */
+function findDefaultCode(text: string, inBody: boolean): string | undefined {
   return [...text.matchAll(new RegExp(DEFAULT_PATTERN, "g"))].find(
     (m) =>
       !YEAR.test(m[0]) ||
       CODE_BEFORE.test(text.slice(0, m.index)) ||
-      CODE_AFTER.test(text.slice(m.index + m[0].length)),
+      CODE_AFTER.test(text.slice(m.index + m[0].length)) ||
+      (inBody &&
+        ALONE_BEFORE.test(text.slice(0, m.index)) &&
+        ALONE_AFTER.test(text.slice(m.index + m[0].length))),
   )?.[0];
 }
 
@@ -41,7 +51,7 @@ export function extractCode(
 ): string | null {
   for (const text of [message.subject, message.text]) {
     const match = pattern && text.match(pattern);
-    const code = pattern ? match && (match[1] ?? match[0]) : findDefaultCode(text);
+    const code = pattern ? match && (match[1] ?? match[0]) : findDefaultCode(text, text === message.text);
     if (code) return code;
   }
   return null;
