@@ -11,7 +11,7 @@ import { loadTargetTemplates, parseTargetTemplate } from "../src/server/targets.
 import { testDir, uiContext, uiPoll } from "./helpers.ts";
 import { buildUi } from "./ui-build.ts";
 
-/** E-Mail-Vorlage ohne Absender: die Mail kommt von der Adresse des Zugangs */
+/** E-Mail-Vorlage ohne Absender: die Mail kommt vom Standard-Absender, sonst von der Adresse des Zugangs */
 const withoutFrom = {
   name: "Kanzlei Beispiel",
   kind: "email",
@@ -163,7 +163,22 @@ describe("Dialog einer Vorlage", () => {
     await dialog.getByRole("button", { name: /^Kanzlei Beispiel/ }).click();
     await dialog.getByLabel("Kanzlei").fill("kanzlei");
     await dialog.getByText("kanzlei@example.org", { exact: true }).waitFor();
-    await dialog.getByText("Die Adresse des Zugangs", { exact: true }).waitFor();
+    await dialog
+      .getByText("Der Standard-Absender, sonst die Adresse des Zugangs", { exact: true })
+      .waitFor();
+    await context.close();
+  });
+
+  it("ein leeres Feld steht in der Vorschau als Satz, sonst läse man „{{sender}}“ als Absender", async () => {
+    const { context, dialog } = await open();
+    await dialog.getByRole("button", { name: /^sevDesk/ }).click();
+    await dialog.getByText("noch nicht eingetragen", { exact: true }).waitFor();
+    expect(await dialog.getByText("{{").count()).toBe(0);
+    await dialog
+      .getByLabel("Bei sevDesk registrierte E-Mail-Adresse")
+      .fill("buchhaltung@example.org");
+    await dialog.getByText("buchhaltung@example.org", { exact: true }).waitFor();
+    expect(await dialog.getByText("noch nicht eingetragen").count()).toBe(0);
     await context.close();
   });
 

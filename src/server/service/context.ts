@@ -1,5 +1,6 @@
 /** Gemeinsamer Zustand der Teile von createService (../service.ts). */
 import type { BrowserSettings } from "../../recipe/browser.ts";
+import type { RunError } from "../../recipe/execute-result.ts";
 import type { LoadedRecipe, RecipeLoadError } from "../../recipe/loader.ts";
 import type { interactiveLogin } from "../../recipe/login-window.ts";
 import type { MailSource } from "../../recipe/mail-code.ts";
@@ -61,11 +62,15 @@ export interface ServiceOptions {
   cipher: Cipher;
   browser?: BrowserSettings;
   fetch?: typeof fetch;
+  /** Eigene Version, für den Hinweis auf eine neuere (update.ts); ohne sie wird nicht gefragt */
+  version?: string;
   now?: () => Date;
   /** Login-Fenster; in Tests ersetzbar */
   interactiveLogin?: typeof interactiveLogin;
   /** Wie lange ein Abruf auf eine Eingabe wartet */
   askTimeoutMs?: number;
+  /** Obergrenze für einen ganzen Abruf; in Tests kleiner */
+  runTimeoutMs?: number;
   /** Postfach für Einmalcodes; in Tests ersetzbar */
   mailSource?: (settings: MailSettings) => MailSource;
   testMailbox?: (settings: MailSettings) => Promise<{ messages: number }>;
@@ -88,12 +93,23 @@ export interface LoginState {
   done: Promise<void>;
 }
 
+/** Derselbe Server wie gespeichert? Nur dann gilt ein gespeichertes Passwort weiter. */
+export const sameHost = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
 /** Zugangsdaten liegen mit diesen Schlüsseln bei den Geheimnissen des Kontos. */
 export const LOGIN_KEYS = {
   username: "login.username",
   password: "login.password",
   totp: "login.totp",
 };
+
+const microsoftSlot = () => ({
+  flow: null as MicrosoftFlow | null,
+  generation: 0,
+  refreshing: null as { refreshToken: string; done: Promise<string> } | null,
+});
+
+const storedSlot = () => ({ writes: Promise.resolve() as Promise<void>, generation: 0 });
 
 export function createContext(options: ServiceOptions) {
   const { db, dataDir, recipes, cipher } = options;
@@ -110,6 +126,10 @@ export function createContext(options: ServiceOptions) {
     iso: () => now().toISOString(),
     state: {
       running: new Map<string, Promise<void>>(),
+      /** Abbruch je laufendem Abruf (Schlüssel wie `running`) */
+      aborts: new Map<string, AbortController>(),
+      /** Die App beendet sich: keine weiteren Abrufe aus „Alle abrufen“ */
+      shuttingDown: false,
       /** Offene Fragen laufender Abrufe an den Nutzer, je Abruf höchstens eine */
       prompts: new Map<
         string,
@@ -120,18 +140,19 @@ export function createContext(options: ServiceOptions) {
       delivering: null as Promise<void> | null,
       /** „Alle abrufen“: die Konten nacheinander */
       batch: null as Promise<void> | null,
-      /** „Mit Microsoft verbinden“: das laufende oder zuletzt beendete Verbinden (Gerätecode bleibt im Ablauf) */
-      microsoft: null as MicrosoftFlow | null,
-      /** Zählt die Abbrüche des Verbindens; ein Start, der noch auf den Gerätecode wartet, merkt so einen Abbruch */
-      microsoftGeneration: 0,
-      /** Änderungen am Postfach laufen nacheinander (service/mail-store.ts) */
-      mailWrites: Promise.resolve() as Promise<void>,
-      /** Zählt „Postfach entfernt“, damit eine laufende Änderung danach nichts mehr schreibt */
-      mailGeneration: 0,
+      /**
+       * „Mit Microsoft verbinden“ je Ziel (Postfach, Versandkonto): das laufende oder zuletzt beendete Verbinden
+       * (Gerätecode bleibt im Ablauf); `generation` zählt die Abbrüche, so merkt ihn auch ein Start, der noch auf den
+       * Gerätecode wartet; `refreshing` ist die laufende Erneuerung des Access-Tokens, geteilt von allen, die es für
+       * dieselbe Verbindung brauchen
+       */
+      microsoft: { mailbox: microsoftSlot(), smtp: microsoftSlot() },
+      /** Änderungen an Postfach und Versand laufen je Eintrag nacheinander; `generation` zählt „entfernt“ */
+      stored: { mail: storedSlot(), smtp: storedSlot() },
+      /** Änderungen am Zugang (Schalter, Tokens, Protokoll) laufen nacheinander */
+      accessWrites: Promise.resolve() as Promise<void>,
       /** Zählt „Speichern“ des Postfachs durch die Person; erneutes Verbinden erkennt so einen gespeicherten Ordner */
       mailSaves: 0,
-      /** Laufende Erneuerung des Access-Tokens von Microsoft, geteilt von allen, die es für dieselbe Verbindung brauchen */
-      refreshing: null as { refreshToken: string; done: Promise<string> } | null,
       /** Eigene Rezepte im Datenordner (Kennungen) und ihre Ladefehler */
       own: new Set<string>(),
       ownErrors: [] as RecipeLoadError[],
@@ -151,9 +172,11 @@ export type Ctx = ReturnType<typeof createContext>;
 
 export function runView(c: Ctx, row: typeof runs.$inferSelect) {
   const prompt = c.state.prompts.get(row.id);
+  // gapRule braucht nur das Standardfenster, kein Teil der API
+  const { gapRule, ...run } = row;
   return {
-    ...row,
-    errors: JSON.parse(row.errors) as { step: string; message: string; invoiceId?: string }[],
+    ...run,
+    errors: JSON.parse(row.errors) as RunError[],
     log: JSON.parse(row.log) as string[],
     /** Offene Frage an den Nutzer (Status „waiting“) */
     prompt: prompt ? { id: prompt.id, kind: prompt.kind, label: prompt.label } : null,

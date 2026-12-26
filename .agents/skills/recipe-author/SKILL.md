@@ -10,8 +10,9 @@ den Weg einmal, das Rezept spielt ihn danach immer gleich ab. Vertrag: `src/reci
 
 ## Regeln
 
-- **API vor Browser.** Hat das Portal eine API mit Rechnungen, wird es ein API-Rezept (`defineApiRecipe`,
-  Token in `secrets`). Sonst ein Browser-Rezept (`defineBrowserRecipe`).
+- **Mail vor API vor Browser.** Kommt die Rechnung als Anhang per Mail, braucht es kein Rezept (Schritt 1). Sonst:
+  Hat das Portal eine API mit Rechnungen, wird es ein API-Rezept (`defineApiRecipe`, Token in `secrets`), sonst ein
+  Browser-Rezept (`defineBrowserRecipe`).
 - **Keine persönlichen Daten im Repo:** keine Kundennummern, Namen, Adressen, Rechnungsnummern, Screenshots
   oder HTML-Mitschnitte des echten Kontos – auch nicht in Kommentaren, Tests oder der README.
 - **Der Agent sieht keine Zugangsdaten.** Zum Erkunden meldet sich der Nutzer im Entwickler-Profil selbst
@@ -31,8 +32,8 @@ den Weg einmal, das Rezept spielt ihn danach immer gleich ab. Vertrag: `src/reci
   des Portals (im Netzwerk-Tab sichtbar, mit der Sitzung über `ctx.context.request` abrufbar). Keine
   generierten Klassen oder tiefen CSS-Pfade.
 - **Möglichst ohne Sprache:** Rollen ohne Namen, Links und ihr `href`, `data-`-Attribute, die JSON-Aufrufe hinter
-  der Seite. Text in Selektoren nur in der Sprache des Landesordners. Sprache und Zeitzone des Browsers je Land:
-  `docs/rezepte-entwickeln.md`, „Rules“.
+  der Seite. Text in Selektoren nur in der Sprache des Landesordners (Ausnahme sowie Sprache und Zeitzone des Browsers je Land:
+  `docs/rezepte-entwickeln.md`, „Rules“).
 - **Jeder Schritt hat einen Namen:** `await ctx.step("Open invoice list", () => …)`, in einem Rezept unter
   `recipes/<land>/` in der Sprache des Landes (unter `de/`: `"Rechnungsliste öffnen"`). Bricht er, steht der Name im
   Fehlerbericht. Kleine Schritte, sprechende Namen, ebenso Fehlermeldungen in der Sprache des Rezepts
@@ -49,7 +50,11 @@ den Weg einmal, das Rezept spielt ihn danach immer gleich ab. Vertrag: `src/reci
 
 ## Neues Rezept
 
-1. **Portal prüfen:** Gibt es eine API für Rechnungen (Doku, Entwickler-Einstellungen, Token)? → API-Rezept.
+1. **Portal prüfen, zuerst den Mailweg:** In der Hilfe und den Rechnungseinstellungen des Portals suchen, ob die
+   Rechnung als Anhang per Mail kommt, ggf. erst nach einer Einstellung. Dann den Nutzer auf `docs/weitergabe.md`,
+   „Invoices that arrive by e-mail“, hinweisen und ein Rezept nur bauen, wenn trotzdem eines gewünscht ist. Eine Mail
+   nur mit Link zum Portal zählt nicht.
+   Sonst: Gibt es eine API für Rechnungen (Doku, Entwickler-Einstellungen, Token)? → API-Rezept.
    Liefert sie die Rechnung als PDF, nicht nur Buchungsdaten? Die OpenAPI-Beschreibung kann irren: einen
    Endpunkt erst mit einem echten Abruf glauben; antwortet er nicht, im Dashboard mitschneiden, welchen
    Aufruf das Portal selbst zum Herunterladen nutzt (Cloudflare: `/billing/receipts/…/pdf` statt
@@ -99,8 +104,9 @@ den Weg einmal, das Rezept spielt ihn danach immer gleich ab. Vertrag: `src/reci
 
    PDF hinter einer URL ohne Download-Dialog: `ctx.fetchFile(url)` lädt sie mit der Sitzung des Kontos
    (`{ status, contentType, bytes }`). Vorbilder: `recipes/global/github/` (Browser), `recipes/global/cloudflare/` (API).
-5. **README.md** daneben: Voraussetzungen (Konto-Art, 2FA, wo die Rechnungen im Portal liegen), was das Rezept
-   liest, am Ende „Last checked: YYYY-MM-DD“ (deutsch „Zuletzt geprüft: JJJJ-MM-TT“). Ein deutsches Rezept nach
+5. **README.md** daneben: Als erster Absatz ein kurzer Satz, was man bekommt (steht auf der Rezeptkarte; höchstens 80
+   Zeichen, ohne Menüpfad, `test/recipe-readmes.test.ts`). Dann Voraussetzungen (Konto-Art, 2FA, wo die Rechnungen im Portal liegen), was das Rezept
+   liest, ob die Rechnung auch per Mail mit Anhang kommt und wo man das einschaltet, am Ende „Last checked: YYYY-MM-DD“ (deutsch „Zuletzt geprüft: JJJJ-MM-TT“). Ein deutsches Rezept nach
    docs/mitwirken.md („Language“) liegt unter `recipes/de/` (Kennung auf `-de`), heißt wie das Portal ohne Land
    (das zeigt der Katalog als Abzeichen) und bekommt eine deutsche README; unter `recipes/global/` ist sie englisch.
    Beschriftungen des Portals so, wie sie dort stehen. Keine persönlichen Daten.

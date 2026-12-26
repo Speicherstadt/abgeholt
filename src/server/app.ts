@@ -1,7 +1,7 @@
 /** Baut die App zusammen: Datenbank, Rezepte, Dienst, REST und – falls gebaut – die UI. */
 import { mkdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { Hono } from "hono";
+import { Hono, type MiddlewareHandler } from "hono";
 import { serveStatic } from "hono/bun";
 import type { BrowserSettings } from "../recipe/browser.ts";
 import { type LoadedRecipe, loadRecipes, type RecipeLoadError } from "../recipe/loader.ts";
@@ -13,6 +13,7 @@ import {
   loadCredentialSources,
 } from "./credential-sources.ts";
 import { openDb } from "./db/index.ts";
+import { getEmbedded } from "./embedded.ts";
 import { loadCipher } from "./secrets.ts";
 import { createService } from "./service.ts";
 import { loadTargetTemplates, type TargetTemplate, type TargetTemplateError } from "./targets.ts";
@@ -45,6 +46,10 @@ export interface AppConfig {
   allowedHosts?: string[];
   browser?: BrowserSettings;
   fetch?: typeof fetch;
+  /** Vorgabe: die Version der App als eine Datei; aus dem Repo keine, dann gibt es keinen Hinweis auf neue */
+  version?: string;
+  /** Uhr, in Tests ersetzbar */
+  now?: () => Date;
   /** Takt, in dem fällige Zustellungen abgearbeitet werden; 0 schaltet ihn aus (Tests). */
   deliveryIntervalMs?: number;
 }
@@ -83,13 +88,19 @@ export async function createApp(config: AppConfig) {
     browser: config.browser,
     fetch: config.fetch,
     notify: config.notify,
+    version: config.version ?? getEmbedded()?.version,
+    now: config.now,
   });
 
   // Eigene Rezepte aus dem Datenordner (von dir oder deinem Agenten), über den eingebauten
   const own = await service.loadOwnRecipes();
   for (const e of own.errors) console.warn(`Eigenes Rezept ${e.id} nicht geladen: ${e.message}`);
 
+  // Was ein Absturz oder Neustart mitten im Abruf offen ließ, ist gescheitert
+  service.failInterruptedRuns();
+
   const app = new Hono();
+  app.use("*", forbidForeignFrames);
   // Mit Token (MCP unter /api/mcp, REST mit Bearer) prüft accessGuard, sonst Host und Origin (localGuard)
   app.use(
     "*",
@@ -103,6 +114,7 @@ export async function createApp(config: AppConfig) {
   else if (config.uiDir) {
     const root = config.uiDir;
     app.use("/*", serveStatic({ root }));
+    app.get("/assets/*", (c) => c.notFound());
     app.get("*", serveStatic({ root, path: "index.html" }));
   }
 
@@ -121,12 +133,20 @@ export async function createApp(config: AppConfig) {
       : null;
   if (scheduleTimer) void service.runScheduleIfDue().catch(console.error);
 
+  // Hinweis auf eine neue Version: gefragt wird höchstens einmal am Tag (update.ts)
+  const checkForUpdate = () => void service.checkForUpdateIfDue().catch(console.error);
+  const updateTimer = interval > 0 ? setInterval(checkForUpdate, 3600_000) : null;
+  if (updateTimer) checkForUpdate();
+
   return {
     app,
     service,
     async close() {
       if (timer) clearInterval(timer);
       if (scheduleTimer) clearInterval(scheduleTimer);
+      if (updateTimer) clearInterval(updateTimer);
+      // Laufende Abrufe abbrechen statt etwa auf eine Code-Frage zu warten
+      await service.shutdownRuns();
       await service.idle();
       await service.closeAllPortals();
       db.$client.close();
@@ -134,11 +154,25 @@ export async function createApp(config: AppConfig) {
   };
 }
 
-/** Die eingebettete UI: bekannte Pfade als Datei, alles andere (Anker-Navigation) bekommt index.html */
+/**
+ * Keine fremde Seite darf Antworten einbetten und Klicks darauf lenken (Clickjacking). „self“ statt „none“, weil die
+ * Oberfläche Belege in einem iframe zeigt. Angehängt, damit die eigene Richtlinie der XML-Belege bleibt.
+ */
+const forbidForeignFrames: MiddlewareHandler = async (c, next) => {
+  await next();
+  c.res.headers.append("Content-Security-Policy", "frame-ancestors 'self'");
+  c.res.headers.set("X-Frame-Options", "SAMEORIGIN");
+};
+
+/**
+ * Die eingebettete UI: bekannte Pfade als Datei, alles andere (Anker-Navigation) bekommt index.html. Außer unter
+ * /assets/: Eine fehlende Datei dort käme sonst als index.html mit immutable in den Cache.
+ */
 function serveEmbedded(app: Hono, files: Map<string, string>) {
   app.get("*", (c) => {
     const path = new URL(c.req.url).pathname;
-    const filePath = files.get(path === "/" ? "/index.html" : path) ?? files.get("/index.html");
+    const fallback = path.startsWith("/assets/") ? undefined : files.get("/index.html");
+    const filePath = files.get(path === "/" ? "/index.html" : path) ?? fallback;
     if (!filePath) return c.notFound();
     const file = Bun.file(filePath);
     // Dateien mit Hash im Namen ändern sich nie; index.html immer frisch

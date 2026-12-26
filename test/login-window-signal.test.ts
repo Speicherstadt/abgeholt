@@ -3,24 +3,24 @@
  * `signal` von `interactiveLogin`), beim Schließen des Fensters und am Ende der Frist abbricht. Das Login-Fenster startet
  * sonst einen Browser mit Fenster; hier hängt es an einem headless Chromium über CDP, ohne Portal.
  */
-import { type Browser, chromium, type Page } from "playwright";
+import type { Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { defineBrowserRecipe } from "../src/recipe/contract.ts";
 import { interactiveLogin } from "../src/recipe/login-window.ts";
+import { launchCdpBrowser } from "./cdp-browser.ts";
 
 /** So lange wartet die Prüfung höchstens, wenn niemand sie abbricht: dann schließt der Browser trotzdem */
 const FALLBACK_MS = 10_000;
 
-let browser: Browser;
+let cdp: Awaited<ReturnType<typeof launchCdpBrowser>>;
 let cdpEndpoint: string;
 let checking: ((page: Page) => void) | null = null;
 
 beforeAll(async () => {
-  const cdpPort = 20000 + Math.floor(Math.random() * 20000);
-  browser = await chromium.launch({ args: [`--remote-debugging-port=${cdpPort}`] });
-  cdpEndpoint = `http://127.0.0.1:${cdpPort}`;
+  cdp = await launchCdpBrowser("login-window-signal");
+  cdpEndpoint = cdp.endpoint;
 });
-afterAll(() => browser.close());
+afterAll(() => cdp.close());
 
 /** Ein Rezept, dessen Prüfung erst zurückkehrt, wenn ctx.signal abbricht */
 const recipe = defineBrowserRecipe({

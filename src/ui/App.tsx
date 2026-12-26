@@ -6,7 +6,6 @@ import { PackageCheck } from "lucide";
 import { createEffect, For, Match, onSettled, Show, Switch } from "solid-js";
 import { isDemo } from "./api.ts";
 import { Icon, type IconNode } from "./components/icon.tsx";
-import { LanguagePicker } from "./language-picker.tsx";
 import { goTo, type SectionId, section, sections } from "./navigation.ts";
 import { overview, watchOverview } from "./overview.ts";
 import { Accounts } from "./pages/Accounts.tsx";
@@ -15,7 +14,7 @@ import { Invoices } from "./pages/Invoices.tsx";
 import { Recipes } from "./pages/Recipes.tsx";
 import { Settings } from "./pages/Settings.tsx";
 import { m } from "./paraglide/messages.js";
-import { ThemePicker } from "./theme-picker.tsx";
+import { UpdateLink, watchUpdate } from "./update.tsx";
 
 // i18n-ignore: Produktname
 const PRODUCT = "Abgeholt";
@@ -78,11 +77,10 @@ const Sidebar = () => (
     </For>
     <div class="mt-auto flex flex-col gap-3 border-t border-border pt-3">
       <NavItem id="settings" name={m.tab_settings()} icon={sections[4].icon} />
-      <ThemePicker />
-      <LanguagePicker />
       <p class="px-1 text-mini text-muted-foreground tabular-nums" translate="no">
         {PRODUCT} {__APP_VERSION__}
       </p>
+      <UpdateLink class="px-1 text-mini" />
     </div>
   </nav>
 );
@@ -113,6 +111,7 @@ const TabBar = () => (
 
 export const App = () => {
   onSettled(watchOverview);
+  onSettled(watchUpdate);
   createEffect(
     () => sections.find((b) => b.id === section())?.name(),
     (name) => {

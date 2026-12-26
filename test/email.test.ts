@@ -234,7 +234,12 @@ describe("Ziel E-Mail", () => {
       password: "alt",
     });
     expect(
-      await service.saveSmtpSettings({ source: "mailbox", host: "127.0.0.1", port: smtp.port }),
+      await service.saveSmtpSettings({
+        source: "mailbox",
+        host: "127.0.0.1",
+        port: smtp.port,
+        password: "alt",
+      }),
     ).toMatchObject({ source: "mailbox", user: "ich@example.org", hasPassword: true });
 
     expect(await service.testSmtp()).toEqual({ to: "ich@example.org" });
@@ -270,6 +275,62 @@ describe("Ziel E-Mail", () => {
       "rechnungen@example.org",
       "rechnungen@example.org",
     ]);
+  });
+
+  it("Standard-Absender des Zugangs gilt für alle E-Mail-Ziele; der des Ziels geht vor (#131)", async () => {
+    await service.saveSmtpSettings({
+      source: "own",
+      host: "127.0.0.1",
+      port: smtp.port,
+      user: "abgeholt@example.org",
+      password: PASSWORD,
+      from: "belege@example.org",
+    });
+    expect((await service.getSmtpSettings())?.from).toBe("belege@example.org");
+    await service.createWebhook({
+      kind: "email",
+      name: "Ohne",
+      to: "a@kanzlei.example",
+      subject: "A",
+    });
+    await service.createWebhook({
+      kind: "email",
+      name: "Mit",
+      to: "b@kanzlei.example",
+      subject: "B",
+      from: "eigen@example.org",
+    });
+    await fetchInvoices();
+    const senders = Object.fromEntries(smtp.mails.map((m) => [m.to[0], m.from]));
+    expect(senders).toEqual({
+      "a@kanzlei.example": "belege@example.org",
+      "b@kanzlei.example": "eigen@example.org",
+    });
+    // Die Testmail geht vom Standard-Absender an die Adresse des Zugangs
+    smtp.mails.length = 0;
+    expect(await service.testSmtp()).toEqual({ to: "abgeholt@example.org" });
+    expect(smtp.mails.map((m) => m.from)).toEqual(["belege@example.org"]);
+  });
+
+  it("der Standard-Absender gilt auch beim Zugang des Postfachs und lässt sich leeren; eine Nicht-Adresse wird abgelehnt (#131)", async () => {
+    await service.saveMailSettings({
+      host: "imap.example",
+      port: 993,
+      user: "ich@example.org",
+      password: "alt",
+    });
+    const server = { host: "127.0.0.1", port: smtp.port, password: "alt" };
+    const input = { source: "mailbox" as const, ...server };
+    await service.saveSmtpSettings({ ...input, from: " belege@example.org " });
+    await service.testSmtp();
+    expect(smtp.mails.map((m) => m.from)).toEqual(["belege@example.org"]);
+    // Die Oberfläche füllt das Feld daraus; ohne ihn würde das nächste Speichern ihn löschen
+    expect((await service.getSmtpSettings())?.from).toBe("belege@example.org");
+    await expect(service.saveSmtpSettings({ ...input, from: "keine Adresse" })).rejects.toThrow(
+      "Absender",
+    );
+    await service.saveSmtpSettings(input);
+    expect((await service.getSmtpSettings())?.from).toBeUndefined();
   });
 
   it("prüft je Art, welche Felder Pflicht sind und welche nicht passen", async () => {
@@ -490,6 +551,8 @@ describe("Zugang wie das Postfach: Server aus der Vorlage des Postfachs", () => 
         host: "imap.eigener-server.example",
         port: 993,
         user: "ich@eigener-server.example",
+        // Ein anderer Server verlangt das Passwort neu
+        password: PASSWORD,
       });
       // Der gespeicherte Server galt für das Postfach bei Gmail, nicht für dieses (#93)
       expect(await service.getSmtpSettings()).toMatchObject({
@@ -503,6 +566,7 @@ describe("Zugang wie das Postfach: Server aus der Vorlage des Postfachs", () => 
         source: "mailbox",
         host: "smtp.eigener-server.example",
         port: 587,
+        password: PASSWORD,
       });
       await service.testSmtp();
       expect(sent.at(-1)).toEqual({
@@ -526,6 +590,7 @@ describe("Zugang wie das Postfach: Server aus der Vorlage des Postfachs", () => 
         host: "imap.eigener-server.example",
         port: 993,
         user: "ich@eigener-server.example",
+        password: PASSWORD,
       });
       await expect(service.testSmtp()).rejects.toThrow("Server zum Senden fehlt");
 

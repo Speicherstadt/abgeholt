@@ -1,9 +1,11 @@
 /**
- * Konten, Rechnungen und Weitergabe: nichts Wichtiges liegt außerhalb des Bilds (Handy, Tablet, Computer), der
+ * Konten, Rechnungen und Weitergabe (dazu die Rezeptkarten): nichts Wichtiges liegt außerhalb des Bilds (Handy, Tablet, Computer), der
  * Tastaturfokus bleibt nach „Abbrechen“ und „Jetzt senden“ erhalten, und offene Zustellungen gehen nicht zwischen
  * vielen angekommenen verloren. Echte Oberfläche (im Test gebaut), echter Server, Chromium. Ziele erfunden (.example).
  */
+
 import { Database } from "bun:sqlite";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { type Browser, chromium, type Page } from "playwright";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -137,6 +139,28 @@ describe("Aufbau der Seiten Konten, Rechnungen und Weitergabe", () => {
       await page.getByRole("button", { name: /^Jetzt senden/ }).waitFor();
       expect(await sideways(page)).toEqual([]);
     });
+
+  for (const width of [320, 390])
+    it(`bei ${width} px ragt die Rezeptseite nicht seitlich über, auch mit dem langen Namen „Amazon Seller Central – Verkaufsgebühren“`, async () => {
+      const page = await open("recipes", width);
+      await page.getByRole("button", { name: /Amazon Seller Central/ }).waitFor();
+      expect(await sideways(page)).toEqual([]);
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        ),
+      ).toBeLessThanOrEqual(0);
+    });
+
+  it("die Rezeptkarte nennt das Datum „Zuletzt geprüft“ aus der README im Format der Oberfläche", async () => {
+    const page = await open("recipes");
+    const card = page.getByRole("button", { name: /Amazon Seller Central/ });
+    const readme = readFileSync("recipes/de/amazon-seller-central/README.md", "utf8");
+    const tested = readme.match(/^Zuletzt geprüft: (\d{4})-(\d{2})-(\d{2})/m);
+    if (!tested) throw new Error("README ohne Datum „Zuletzt geprüft“");
+    const [, year, month, day] = tested;
+    expect(await card.textContent()).toContain(`Zuletzt geprüft: ${day}.${month}.${year}`);
+  });
 
   it("eine alte gescheiterte Zustellung steht auch nach mehr als 200 angekommenen da, sonst bliebe sie unbemerkt", async () => {
     await seed(["failed", ...Array.from({ length: 205 }, () => "sent" as const)]);

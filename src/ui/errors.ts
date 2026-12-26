@@ -35,6 +35,7 @@ const texts: Record<ServiceErrorCode, Translate> = {
   email_from_invalid: m.error_email_from_invalid,
   email_subject_missing: m.error_email_subject_missing,
   email_to_invalid: m.error_email_to_invalid,
+  export_too_large: m.error_export_too_large,
   fetch_all_running: m.error_fetch_all_running,
   invoice_not_found: m.error_invoice_not_found,
   login_browser_missing: m.error_login_browser_missing,
@@ -48,6 +49,7 @@ const texts: Record<ServiceErrorCode, Translate> = {
   mailbox_auth_refused: m.error_mailbox_auth_refused,
   mailbox_missing: m.error_mailbox_missing,
   mailbox_password_missing: m.error_mailbox_password_missing,
+  mailbox_password_new_server: m.error_mailbox_password_new_server,
   mailbox_test_failed: m.error_mailbox_test_failed,
   microsoft_app_unknown: m.error_microsoft_app_unknown,
   microsoft_client_id_missing: m.error_microsoft_client_id_missing,
@@ -58,6 +60,8 @@ const texts: Record<ServiceErrorCode, Translate> = {
   microsoft_not_connected: m.error_microsoft_not_connected,
   microsoft_password_not_allowed: m.error_microsoft_password_not_allowed,
   microsoft_reconnect: m.error_microsoft_reconnect,
+  microsoft_smtp_own_refused: m.error_microsoft_smtp_own_refused,
+  microsoft_smtp_reconnect: m.error_microsoft_smtp_reconnect,
   microsoft_smtp_refused: m.error_microsoft_smtp_refused,
   microsoft_refused: m.error_microsoft_refused,
   microsoft_unreachable: m.error_microsoft_unreachable,
@@ -78,14 +82,19 @@ const texts: Record<ServiceErrorCode, Translate> = {
   run_already_running: m.error_run_already_running,
   run_in_progress: m.error_run_in_progress,
   run_not_found: m.error_run_not_found,
+  run_interrupted: m.error_run_interrupted,
+  run_timeout: m.error_run_timeout,
+  secret_unreadable: m.error_secret_unreadable,
   session_browser_only: m.error_session_browser_only,
   smtp_app_password_required: m.error_smtp_app_password_required,
   smtp_auth_refused: m.error_smtp_auth_refused,
   smtp_host_missing: m.error_smtp_host_missing,
   smtp_mailbox_missing: m.error_smtp_mailbox_missing,
+  smtp_mailbox_password_required: m.error_smtp_mailbox_password_required,
   smtp_mailbox_required: m.error_smtp_mailbox_required,
   smtp_not_configured: m.error_smtp_not_configured,
   smtp_password_missing: m.error_smtp_password_missing,
+  smtp_password_new_server: m.error_smtp_password_new_server,
   smtp_rejected: m.error_smtp_rejected,
   smtp_sender_missing: m.error_smtp_sender_missing,
   smtp_server_missing: m.error_smtp_server_missing,
@@ -111,6 +120,7 @@ const texts: Record<ServiceErrorCode, Translate> = {
   token_not_found: m.error_token_not_found,
   token_scope_missing: m.error_token_scope_missing,
   totp_secret_invalid: m.error_totp_secret_invalid,
+  webhook_headers_new_server: m.error_webhook_headers_new_server,
   webhook_unknown_placeholders: m.error_webhook_unknown_placeholders,
   webhook_url_invalid: m.error_webhook_url_invalid,
   webhook_url_placeholder_host: m.error_webhook_url_placeholder_host,
@@ -120,6 +130,8 @@ const texts: Record<ServiceErrorCode, Translate> = {
 
 /** Der Aufruf der API kam nicht beim Server an (Programm beendet, Netz weg); die rohe Browsermeldung steht in `cause` */
 export class ServerUnreachableError extends Error {
+  /** Zeitpunkt des Fehlschlags: Ein „Erneut versuchen“ danach lädt auch diesen Aufruf neu */
+  readonly at = performance.now();
   constructor(cause: unknown) {
     super("Server unreachable", { cause });
   }

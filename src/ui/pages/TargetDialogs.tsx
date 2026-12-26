@@ -232,17 +232,27 @@ const Value = (props: { text: string }) => (
   </span>
 );
 
+/** Eine E-Mail-Adresse der Vorschau; solange ein Feld darin leer ist, ein Satz statt {{feld}} */
+const MailAddress = (props: { text: string }) => (
+  <Show
+    when={!props.text.includes("{{")}
+    fallback={<span class="text-meta">{m.email_address_open()}</span>}
+  >
+    <Value text={props.text} />
+  </Show>
+);
+
 /** Empfänger und Absender einer E-Mail-Vorlage */
 const Addresses = (props: { to: string; from: string | null }) => (
   <dl class="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3">
     <dt class="text-meta text-muted-foreground">{m.email_to()}</dt>
     <dd>
-      <Value text={props.to} />
+      <MailAddress text={props.to} />
     </dd>
     <dt class="text-meta text-muted-foreground">{m.email_sender()}</dt>
     <dd>
       <Show when={props.from} fallback={<span class="text-meta">{m.email_sender_account()}</span>}>
-        {(from) => <Value text={from()} />}
+        {(from) => <MailAddress text={from()} />}
       </Show>
     </dd>
   </dl>
