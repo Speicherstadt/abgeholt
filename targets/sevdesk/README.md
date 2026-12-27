@@ -11,4 +11,4 @@ attachment as a draft receipt ([Belege erfassen, “Per E-Mail”](https://hilfe
   Whether the Autobox accepts e-invoices as XML is not documented.
 - **Delivered** means the mail server accepted the e-mail; whether sevDesk created the draft only shows in sevDesk.
 
-Last checked: 2026-12-13 (help article; not yet tested with a sevDesk account)
+Last checked: 2026-12-14 (tested with a sevDesk account: a PDF invoice arrived as a draft receipt)
