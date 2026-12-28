@@ -27,7 +27,7 @@ interface History {
 /** Opens ChatGPT and waits until Cloudflare's check, which runs by itself, is through. */
 async function openHome(page: Page) {
   await page.goto(HOME);
-  for (let i = 0; i < 45; i++) {
+  for (const _ of Array.from({ length: 45 })) {
     const title = await page.title().catch(() => "");
     if (title && !/just a moment|einen moment/i.test(title)) return;
     await page.waitForTimeout(1000);
@@ -129,28 +129,23 @@ export default defineBrowserRecipe({
       return account_ordering;
     });
     const invoices = new Map<string, ReturnType<typeof toInvoice>>();
-    for (const account of accounts) {
-      let cursor: string | null = null;
-      for (let pageNo = 1; ; pageNo++) {
-        const history: History = await step("Read transaction history", () => {
-          if (pageNo > 50) throw new Error("More than 50 pages of invoices");
-          const query = new URLSearchParams({ account_id: account, limit: String(PAGE_SIZE) });
-          if (cursor) query.set("cursor", cursor);
-          return readJson<History>(
-            page,
-            token,
-            `/backend-api/payments/transaction-history?${query}`,
-          );
-        });
-        const list = history.transactions;
-        if (!Array.isArray(list)) throw new Error("Transaction history is missing");
-        await step("Check transaction history", () =>
-          collect(invoices, list, since, cursor !== null),
-        );
-        cursor = history.next_cursor;
-        if (!cursor || !list.length || list.every((t) => t.created_at.slice(0, 10) < since)) break;
-      }
-    }
+    const readFrom = async (account: string, cursor: string | null, pageNo: number) => {
+      const history = await step("Read transaction history", () => {
+        if (pageNo > 50) throw new Error("More than 50 pages of invoices");
+        const query = new URLSearchParams({ account_id: account, limit: String(PAGE_SIZE) });
+        if (cursor) query.set("cursor", cursor);
+        return readJson<History>(page, token, `/backend-api/payments/transaction-history?${query}`);
+      });
+      const list = history.transactions;
+      if (!Array.isArray(list)) throw new Error("Transaction history is missing");
+      await step("Check transaction history", () =>
+        collect(invoices, list, since, cursor !== null),
+      );
+      const next = history.next_cursor;
+      const reachesSince = list.some((t) => t.created_at.slice(0, 10) >= since);
+      if (next && reachesSince) await readFrom(account, next, pageNo + 1);
+    };
+    for (const account of accounts) await readFrom(account, null, 1);
     log(`${invoices.size} invoices in ${accounts.length} accounts`);
     return [...invoices.values()];
   },
