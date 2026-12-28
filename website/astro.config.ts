@@ -4,8 +4,10 @@ import { docsConfig } from "@speicherstadt/docs";
 import { defineConfig } from "astro/config";
 import { version } from "../package.json";
 import { footer } from "./src/footer.ts";
+import { movedAnchors } from "./src/moved-anchors.ts";
 import { nav } from "./src/nav.ts";
 import { DESCRIPTION, LANGUAGES, REPO, SITE, structuredData } from "./src/site.ts";
+import { symbols } from "./src/symbols.ts";
 
 export default defineConfig(
   docsConfig({
@@ -18,8 +20,10 @@ export default defineConfig(
     version,
     repo: REPO,
     nav,
+    movedAnchors,
+    symbols,
     footer,
-    files: ["assets/screenshots/*.png"],
+    files: ["assets/screenshots/*.png", "assets/*.json"],
     pictures: "assets/screenshots/*.png",
     previewImage: "assets/screenshots/rechnungen-hell.png",
     structuredData,

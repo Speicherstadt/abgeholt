@@ -1,5 +1,8 @@
 ---
-description: Control Abgeholt with Claude Code, Claude Desktop and other AI assistants via MCP – “fetch all new invoices” – and with API tokens from your own programs via the REST API.
+title: Fetch invoices with AI assistants over MCP
+description: >-
+  Connect Claude Code, Claude Desktop or another assistant to Abgeholt via MCP and give each token only the
+  permissions it needs.
 ---
 
 # AI assistants and API tokens
@@ -10,18 +13,22 @@ your invoices or starts fetches: “Fetch all new invoices”, “What did Googl
 
 ## Setting up { #einrichten }
 
+!!! warning "Develop recipes: only for your own agent"
+
+    A recipe is code that runs with Abgeholt's permissions. That's why this permission is never preselected.
+
 1. In Abgeholt, switch on access under **Settings › AI and API**.
 2. **Create token**, give it a name (for example “Claude Code”) and choose the permissions:
     - **Read:** view accounts, invoices and deliveries, download invoices.
     - **Fetch:** start fetches, enter a code you were given, resend deliveries.
-    - **Develop recipes:** write and test your own recipes, open portals in a window (see
-      [Developing recipes](rezepte-entwickeln.md#aus-der-app)). Never preselected: a recipe is code that runs with
-      Abgeholt's permissions. Only give this permission to your own agent.
+    - **Develop recipes:** write and test your own recipes, open portals in a window ([how](rezepte-entwickeln.md#aus-der-app)).
 3. The token appears **only once**. The dialog also shows the command for Claude Code:
 
 ```sh
 claude mcp add --transport http abgeholt http://localhost:4317/api/mcp --header "Authorization: Bearer abg_…"
 ```
+
+Then restart Claude Code; `/mcp` shows the Abgeholt tools.
 
 Other clients connect via Streamable HTTP to `http://localhost:4317/api/mcp` and send the header
 `Authorization: Bearer <Token>`.
@@ -34,9 +41,9 @@ still German. Step names and error messages from a recipe stay in the recipe's l
 
 | Tool | Permission | What it does |
 |---|---|---|
-| `overview` | Read | Accounts with last fetch and what needs action (also an open [question after the first fetch](weitergabe.md#erster-abruf), which only you can answer, under **Accounts**; named only when nothing else is due, since code, sign-in and errors come first), total and newest documents, failed deliveries |
-| `accounts` | Read | All accounts with sign-in and last fetch, errors with the recipe's step; `heldInvoices` is the open [question after the first fetch](weitergabe.md#erster-abruf) with the number of held documents and the enabled destinations that get them |
-| `invoices` | Read | Documents filtered by account, kind (`documentKind`), period and search text, sum in euros, link to the file; each result carries `documentKind` |
+| `overview` | Read | Accounts, last fetch and what needs action, total and newest documents, failed deliveries |
+| `accounts` | Read | All accounts with sign-in, last fetch, errors with the recipe's step and `heldInvoices` |
+| `invoices` | Read | Documents by account, kind, period and text, each with `documentKind`; sum in euros, file link |
 | `deliveries` | Read | Forwarding to the destinations, failed and waiting ones first |
 | `fetch` | Fetch | Fetch all accounts or one account, in the background |
 | `enter_code` | Fetch | Enter a code for a waiting fetch, only one you have just given |
@@ -49,14 +56,24 @@ still German. Step names and error messages from a recipe stay in the recipe's l
 | `portal_page`, `portal_network`, `portal_response` | Develop | Read the page, requests and responses in the window |
 | `portal_close` | Develop | Save the session, close the window |
 
+**First-fetch question:** `heldInvoices` is the open [question after the first fetch](weitergabe.md#erster-abruf) with
+the number of held documents and the enabled destinations. Only you can answer it, under **Accounts**. `overview` names it only
+when no code, sign-in or error is due.
+
 Signing in to the portal, captchas and passkeys stay with you: for those, the assistant refers you to Abgeholt.
 
 ## REST with a token { #rest-mit-token }
 
 The same tokens work for the [REST API](api.md), also from another computer if Abgeholt is reachable there
-(`ABGEHOLT_HOST`): `Authorization: Bearer <Token>`. With **Read**, every `GET` request except the settings; with
-**Fetch**, `POST /accounts/{id}/runs`, `POST /runs/all`, `POST /runs/{id}/answer` and
-`POST /deliveries/{id}/retry`. In the API, the permissions are called `read`, `fetch` and `develop`. A token never changes accounts, destinations or the access itself; developing recipes is only available via MCP.
+(`ABGEHOLT_HOST`). Send `Authorization: Bearer <Token>`.
+
+| Permission | In the API | Allows |
+| --- | --- | --- |
+| Read | `read` | Every `GET` request except the settings |
+| Fetch | `fetch` | `POST /accounts/{id}/runs`, `/runs/all`, `/runs/{id}/answer`, `/deliveries/{id}/retry` |
+| Develop recipes | `develop` | Only via MCP |
+
+A token never changes accounts, destinations or the access itself.
 
 ## Security { #sicherheit }
 
@@ -66,6 +83,5 @@ The same tokens work for the [REST API](api.md), also from another computer if A
 - **Log:** The last 50 calls are listed under Settings, with token, tool or path, and result.
 - **Limit:** at most 120 MCP messages per token per minute.
 - **No browser access:** Requests to `/api/mcp` with an `Origin` header are rejected (403, protection against DNS rebinding).
-- **Developing recipes means running code:** your own recipe runs with Abgeholt's permissions, there is no sandbox.
-  That's why the permission is never preselected, and every own recipe is listed in the catalog under “Own” with
-  source and delete. Deleting and submitting as a pull request only work in the interface, never with a token.
+- **Developing recipes means running code:** your own recipe runs without a sandbox with Abgeholt's permissions.
+- **Visible and removable:** every own recipe is listed under “Own” with source and delete. Deleting and submitting never work with a token.

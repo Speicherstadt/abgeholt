@@ -1,5 +1,8 @@
 ---
-description: Frequently asked questions about Abgeholt – cost, passwords, redesigned portals, running on a server, terms of use, security, AI in development and whether you need Haben.
+title: "FAQ: cost, passwords, security, servers"
+description: >-
+  Answers about Abgeholt: what it costs, whether you must give it a password, running on a server, security, terms
+  of use and whether you need Haben.
 ---
 
 # FAQ
@@ -11,11 +14,10 @@ fetching.
 
 ## Do I have to give Abgeholt my password? { #muss-ich-abgeholt-mein-passwort-geben }
 
-No. The default is the [login window](anmelden.md): you sign in on the portal's real page, and Abgeholt only
-stores the session. Only if you want it to sign in again by itself after the session expires do you store
-credentials and the TOTP secret – encrypted, and the API never hands them out again – or fetch them from a
-[credential source](zugangsdaten-quellen.md) such as the Bitwarden CLI, so Abgeholt stores only the template and the
-reference.
+No. The default is the [login window](anmelden.md): Abgeholt only stores the session. Storing credentials, or
+fetching them from a [credential source](zugangsdaten-quellen.md), is optional and only needed to sign in again by itself
+([how](anmelden.md#zugangsdaten-hinterlegen-optional)). Credentials you enter are stored
+encrypted, and the API never hands them out; with a source, Abgeholt stores only the template and the reference.
 
 ## What happens when a portal redesigns its page? { #was-passiert-wenn-ein-portal-seine-seite-umbaut }
 
@@ -25,9 +27,8 @@ less often; that's why they are the first choice.
 
 ## Does it also run on a server without a screen? { #lauft-das-auch-auf-einem-server-ohne-bildschirm }
 
-The fetches do, they run headless. Only the login window needs a screen: sign in on your own computer and transfer
-the session (`PUT /api/v1/accounts/{id}/session`), or store credentials or use a
-[credential source](zugangsdaten-quellen.md) for automatic login.
+The fetches do, they run headless. Only the login window needs a screen
+([signing in on a server](anmelden.md#auf-einem-server)).
 
 ## Is this allowed? { #ist-das-erlaubt }
 
@@ -38,12 +39,10 @@ apply; some exclude automated access. Read them for the portals you use.
 
 The code is open; there has been no independent audit so far.
 
-- **Protected:** sessions, tokens, credentials and webhook headers are stored only encrypted (AES-256-GCM) in your
-  data folder, and the API never hands them out. Abgeholt only listens on 127.0.0.1 and rejects requests from other
-  websites (different host or origin).
-- **Your own recipes are code:** they run without a sandbox with Abgeholt's permissions. That's why the “Develop
-  recipes” permission is never preselected for tokens, and deleting only works in the interface
-  ([AI assistants](ki-assistenten.md#sicherheit)).
+- **Encrypted:** sessions, tokens, credentials and webhook headers (AES-256-GCM, in your data folder), never handed out by the API.
+- **Local:** Abgeholt only listens on 127.0.0.1 and rejects other websites ([details](daten-und-sicherheit.md)).
+- **Your own recipes are code:** they run without a sandbox with Abgeholt's permissions.
+- **Tokens:** “Develop recipes” is never preselected, and deleting recipes only works in the interface ([why](ki-assistenten.md#sicherheit)).
 - **Vulnerabilities:** please report them confidentially, as described in
   [SECURITY.md](https://github.com/Speicherstadt/abgeholt/blob/main/SECURITY.md).
 
@@ -58,10 +57,16 @@ Every recipe is tested on the real portal. There is no AI at runtime.
 No. The invoices are in your data folder and in the app, and the [file webhook](weitergabe.md) delivers to any
 destination with an upload interface. With [Haben](https://haben.app/) it's just especially easy.
 
+<span id="bewusst-nicht-in-abgeholt"></span>Abgeholt deliberately imports no e-mail and reads no invoice data, and it is
+no document archive: it only avoids fetching the same invoice twice. [Haben](https://haben.app/) does the rest,
+including fetching receipts via IMAP.
+
+Without Haben, a mailbox rule [forwards invoices that arrive by e-mail](per-e-mail.md#rechnungen-per-mail).
+
 ## And GetMyInvoices? { #und-getmyinvoices }
 
-GetMyInvoices is a cloud service with a subscription that also fetches on your computer with a desktop app – portals
-often block fetching from a data center –; the invoices then end up in its cloud. Abgeholt fetches on your
-computer as well, but it is open source and free, needs no account with us, keeps the invoices in your data folder and hands
-them on via file webhook to where you want them. The recipes are open – you see exactly what one does – and a missing
-portal is built by your own AI agent.
+GetMyInvoices is a cloud service with a subscription. Its desktop app fetches on your computer too, since portals
+often block data centers, and the invoices then end up in its cloud.
+
+Abgeholt is open source and free and needs no account with us. It keeps the invoices in your data folder and sends them
+where you want by file webhook. Recipes are open, and your own AI agent builds a missing one.

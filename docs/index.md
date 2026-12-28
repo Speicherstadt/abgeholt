@@ -1,8 +1,8 @@
 ---
 title: Fetch invoices from online portals, self-hosted
 description: >-
-  Abgeholt fetches your invoices from online portals like Amazon, eBay, Google or Tesla and forwards them to the
-  document archive Belegt, the bookkeeping app Haben or other apps. Open source, on your own computer, no subscription.
+  Abgeholt fetches your invoices from Amazon, eBay, Google and other portals and sends them to your archive or
+  books. Open source, runs locally, no subscription.
 hide:
   - navigation
   - toc
@@ -17,11 +17,10 @@ hide:
 
 # Your invoices? <span class="showcase-akzent">Abgeholt.</span>
 
-<p class="showcase-claim">No more portal marathon at the end of the month. Abgeholt (German for “picked up”) fetches your invoices from online portals,
-from Amazon to your mobile provider, and passes them on, for example to the Belegt archive or the Haben bookkeeping. Your logins stay
-with you.</p>
+<p class="showcase-claim">No more portal marathon at the end of the month. Abgeholt (German for “picked up”) fetches your invoices from online
+portals, from Amazon to your mobile provider, and passes them on. Your logins stay with you.</p>
 
-[Try the demo](https://speicherstadt.org/abgeholt/demo/){ .md-button .md-button--primary } [Install](schnellstart.md){ .md-button } [Tour](#rundgang){ .md-button }
+[Try the demo](https://speicherstadt.org/abgeholt/demo/){ .md-button .md-button--primary } [Documentation](ueberblick.md){ .md-button } [Install](schnellstart.md){ .md-button }
 
 <p class="showcase-hinweis">Abgeholt is in beta: check the first fetches of a new recipe by hand.</p>
 
@@ -100,10 +99,11 @@ agent, the same every month.
 
 ## Straight to the archive and the books { #direkt-ins-archiv-und-in-die-buchhaltung }
 
-Every new invoice goes as a file to the destinations you chose for its account: audit-proof into the document archive [Belegt](https://belegt.store/)
-and as a receipt into the bookkeeping app [Haben](https://haben.app/), Lexware Office or sevDesk, each with a
-ready-made template, by e-mail, or to any other service that accepts files. A new account asks before the invoices of its first
-fetch go to the destinations ([first fetch](weitergabe.md#erster-abruf)). If a delivery fails, Abgeholt tries again later, unless another attempt cannot help.
+Every new invoice goes to the destinations you chose for its account: the archive [Belegt](https://belegt.store/),
+the bookkeeping app [Haben](https://haben.app/), Lexware Office or sevDesk, with ready-made templates, or any e-mail
+address or upload.
+
+A new account [asks before it sends anything](weitergabe.md#erster-abruf). Failed deliveries are retried, unless that cannot help.
 
 [Forwarding](weitergabe.md)
 </div>
@@ -151,24 +151,9 @@ on your behalf.
 Open source under AGPL-3.0. Fetching services like GetMyInvoices cost money every month; Abgeholt is free and needs no account with us.
 </div>
 <div markdown>
-**🎯 Every invoice exactly once**
-
-It never downloads what it already fetched, not even on the hundredth fetch.
-</div>
-<div markdown>
-**⚙️ No AI at runtime**
-
-A recipe replays a fixed path. If it breaks, the fetch tells you in which step.
-</div>
-<div markdown>
-**🪟 One file, its own window**
-
-For Linux, Windows and macOS: install once, starts when you log in, opens like an app.
-</div>
-<div markdown>
 **🧩 Open on all sides**
 
-[REST API](api.md) with OpenAPI, [file webhooks and e-mail](weitergabe.md) with templates for Belegt, Haben, Lexware Office and sevDesk, and [MCP](ki-assistenten.md) for assistants.
+[REST API](api.md) with OpenAPI, [webhooks and e-mail](weitergabe.md) with templates, and [MCP](ki-assistenten.md) for assistants.
 </div>
 </div>
 
@@ -182,7 +167,7 @@ For Linux, Windows and macOS: install once, starts when you log in, opens like a
 <div markdown>
 **💻 Your computer**
 
-Linux, Windows or macOS. Download the file from the release and run `install` once.
+Linux, Windows or macOS. Run one file with `install`; it starts when you log in and opens like an app.
 [Quick start](schnellstart.md)
 </div>
 <div markdown>
@@ -200,6 +185,6 @@ Without a destination, the invoices stay in Abgeholt.
 
 <div class="showcase-center" markdown>
 
-[Try the demo](https://speicherstadt.org/abgeholt/demo/){ .md-button .md-button--primary } [On GitHub](https://github.com/Speicherstadt/abgeholt){ .md-button }
+[Try the demo](https://speicherstadt.org/abgeholt/demo/){ .md-button .md-button--primary } [Documentation](ueberblick.md){ .md-button } [On GitHub](https://github.com/Speicherstadt/abgeholt){ .md-button }
 
 </div>

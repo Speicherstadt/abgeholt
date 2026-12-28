@@ -7,7 +7,7 @@ Abgeholt holt Rechnungen aus Online-Portalen (Rezepte unter `recipes/`, per API 
 sie per Datei-Webhook weiter, etwa an Haben. Bun, Hono, SQLite mit Drizzle, Playwright, Oberfläche in Solid 2.
 
 Die Regeln stehen einmal, in [`docs/mitwirken.md`](docs/mitwirken.md) (Beitragen, englisch) und in dieser Datei (Bauen,
-unten), für Menschen und Agenten. Der Plan steht in [`docs/plan.md`](docs/plan.md). Vor dem Start die
+unten), für Menschen und Agenten. Entscheidungen stehen in [`docs/adr/`](docs/adr/). Vor dem Start die
 Abschnitte lesen, die die Änderung berühren.
 
 | Bereich | Wo |
@@ -65,7 +65,7 @@ Aus diesem Projekt: `checks` (alle Prüfungen), `recipe-author` (Rezept schreibe
 
 ## Arbeitsweise
 
-- Sprache: nach dem Punkt „Language“ in [`docs/mitwirken.md`](docs/mitwirken.md) (Doku und README englisch, deutsche Rezepte unter
+- Sprache: nach dem Abschnitt „Language“ in [`docs/mitwirken.md`](docs/mitwirken.md) (Doku und README englisch, deutsche Rezepte unter
   `recipes/de/` mit Kennung auf `-de` und deutscher README, Zusammenarbeit deutsch).
 - Bezeichner englisch, Kommentare deutsch; was dazugehört und wann umbenannt wird, steht unter „Language“ in
   docs/mitwirken.md.
