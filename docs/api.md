@@ -46,7 +46,7 @@ codes are in `src/server/service/error-codes.ts`.
     - **Input check:** `validation_failed` from the schema.
     - **Unknown path:** `not_found`.
     - **Broken body:** `invalid_json` (`400`: broken JSON, or an empty body sent as JSON).
-    - **Wrong type:** `unsupported_media_type` (`415`): on an endpoint that takes a body, a `Content-Type` other than JSON, or none.
+    - **Wrong type:** `unsupported_media_type` (`415`): on an endpoint that takes a body, a `Content-Type` other than JSON, or none while a body is sent.
     - **Others:** `internal_error`, `unauthorized` and `forbidden`.
 
 ??? note "Errors stored on deliveries and accounts"

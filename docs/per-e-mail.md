@@ -57,8 +57,9 @@ in your mailbox sends the e-mail straight to your bookkeeping or receipt app.
 
 !!! warning "Upload addresses often accept only known senders"
 
-    In Outlook, use **redirect**, not forward: a forwarded message appears to come from you, a redirected one from the
-    original sender ([Microsoft](https://support.microsoft.com/en-us/outlook/mail/use-rules-to-automatically-forward-messages)).
+    In Outlook, a **forwarded** message appears to come from you, a **redirected** one from the original sender
+    ([Microsoft](https://support.microsoft.com/en-us/outlook/mail/use-rules-to-automatically-forward-messages)).
+    Pick the one whose sender your app accepts.
 
 1. In the portal, switch on invoices by e-mail and check that the next one really has the file attached.
 2. Look up the upload address of your app and which senders it accepts.

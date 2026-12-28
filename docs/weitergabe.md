@@ -120,7 +120,7 @@ checkbox per kind; the card lists the chosen ones.
 - **No tick** means the destination gets nothing of that kind.
 - **Ticking** never asks and never sends old documents by itself.
 - **Send existing** respects the kinds too, and so does the number it names beforehand.
-- The [first-fetch question](#erster-abruf) counts only documents whose kind an enabled destination gets.
+- The [first-fetch question](#erster-abruf) counts only held documents that would go to an enabled destination.
 - **CSV documents** download as CSV without a preview; invoices remain PDF or XML.
 
 ## Did it arrive? Deliveries and retries { #wiederholung }
