@@ -16,7 +16,7 @@ without your credentials sitting with a third-party service.
 ![Status: Beta](https://img.shields.io/badge/Status-Beta-orange)
 [![CI](https://github.com/Speicherstadt/abgeholt/actions/workflows/ci.yml/badge.svg)](https://github.com/Speicherstadt/abgeholt/actions/workflows/ci.yml)
 [![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0-blue)](LICENSE)
-[![Docs](https://img.shields.io/badge/Docs-speicherstadt.org%2Fabgeholt-4f46e5?logo=zensical&logoColor=white)](https://speicherstadt.org/abgeholt/)
+[![Docs](https://img.shields.io/badge/Docs-speicherstadt.org%2Fabgeholt-4f46e5?logo=astro&logoColor=white)](https://speicherstadt.org/abgeholt/)
 [![Demo](https://img.shields.io/badge/Demo-speicherstadt.org%2Fabgeholt%2Fdemo-16a34a)](https://speicherstadt.org/abgeholt/demo/)
 
 [Why?](#why-abgeholt) •

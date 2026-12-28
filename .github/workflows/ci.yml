@@ -5,13 +5,14 @@ name: CI
 # - „Tests“: im offiziellen Playwright-Image der Version aus bun.lock (wie firsttris/workflows, playwright-image).
 #   Chromium, seine Bibliotheken und Schriften sind darin; kein `playwright install`, kein apt, das sonst hängen kann.
 on:
-  # Reine Doku löst nichts aus; die README eines Rezepts schon: Sie steht im Katalog und in den Tests
+  # Reine Doku und ihre Website (website/, gelintet in docs.yml) lösen nichts aus; die README eines Rezepts schon:
+  # Sie steht im Katalog und in den Tests
   push:
     branches: [main]
-    paths: ["**", "!**.md", "!docs/**", "!LICENSE", "recipes/**/README.md"]
+    paths: ["**", "!**.md", "!docs/**", "!website/**", "!LICENSE", "recipes/**/README.md"]
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
-    paths: ["**", "!**.md", "!docs/**", "!LICENSE", "recipes/**/README.md"]
+    paths: ["**", "!**.md", "!docs/**", "!website/**", "!LICENSE", "recipes/**/README.md"]
   workflow_dispatch:
 
 concurrency:
