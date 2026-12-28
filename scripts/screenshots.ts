@@ -79,6 +79,7 @@ const beispiel = [
 const ziele = await Promise.all(
   service
     .listTargetTemplates()
+    .filter((t) => t.kind === "webhook")
     .filter((t) => t.fields.some((f) => f.type === "url"))
     .map((t) => service.createWebhook(targetFromTemplate(t, exampleValues(t)))),
 );

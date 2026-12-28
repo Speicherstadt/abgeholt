@@ -66,7 +66,7 @@ the complete description as OpenAPI 3.1 under `/api/v1/openapi.json`.
 | `DELETE /webhooks/{id}` | Delete a destination |
 | `GET /webhooks/{id}/send-existing` | How many documents of its accounts and kinds fetched so far `send-existing` would send (`count`) |
 | `POST /webhooks/{id}/send-existing` | Send all documents of its accounts and kinds fetched so far to this destination |
-| `GET /target-templates` | [Destination templates](weitergabe.md#vorlagen): fields to enter and the webhook with `{{field}}`, never credentials |
+| `GET /target-templates` | [Destination templates](weitergabe.md#vorlagen): `kind` (`webhook` or `email`), fields to enter and the `webhook` or `email` block with `{{field}}`, never credentials |
 | `GET /deliveries` | List deliveries, with the last error (`lastError`, `lastErrorCode`, `lastErrorParams`, `lastErrorDetail`) |
 | `POST /deliveries/{id}/retry` | Retry a delivery right away |
 | `GET /settings/access` | Access for MCP and REST: switch, tokens (without plain text), recent calls |

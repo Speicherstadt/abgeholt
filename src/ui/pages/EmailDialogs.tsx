@@ -20,7 +20,7 @@ import { EnabledField, PlaceholderList } from "./WebhookDialogs.tsx";
  * Hinweis, solange kein Zugang zum Senden eingerichtet ist. Der Link öffnet die Einstellungen daneben, damit die
  * Eingaben im offenen Dialog bleiben (#131); zurück im Fenster wird neu nachgesehen.
  */
-const SmtpMissing = () => {
+export const SmtpMissing = () => {
   const smtp = createMemo(() => api.smtpSettings());
   onSettled(() => {
     const check = () => void refresh(smtp);
@@ -46,6 +46,17 @@ const SmtpMissing = () => {
   );
 };
 
+/** Vorschläge für Betreff und Text eines neuen Ziels, in der Sprache der Oberfläche */
+export const emailDefaults = () => ({
+  subject: m.email_subject_default({ invoice: "{{invoice_id}}", portal: "{{recipe_name}}" }),
+  text: m.email_text_default({
+    invoice: "{{invoice_id}}",
+    portal: "{{recipe_name}}",
+    account: "{{account}}",
+    date: "{{date}}",
+  }),
+});
+
 /** Die Felder des Ziels; ohne Ziel mit Vorschlägen für Betreff und Text */
 const EmailFields = (props: { target: EmailTarget | null }) => (
   <>
@@ -63,25 +74,14 @@ const EmailFields = (props: { target: EmailTarget | null }) => (
       label={m.email_subject()}
       name="subject"
       required
-      value={
-        props.target?.subject ??
-        m.email_subject_default({ invoice: "{{invoice_id}}", portal: "{{recipe_name}}" })
-      }
+      value={props.target?.subject ?? emailDefaults().subject}
     />
     <Textarea
       label={m.email_text()}
       name="text"
       rows={4}
       spellcheck="true"
-      value={
-        props.target?.text ??
-        m.email_text_default({
-          invoice: "{{invoice_id}}",
-          portal: "{{recipe_name}}",
-          account: "{{account}}",
-          date: "{{date}}",
-        })
-      }
+      value={props.target?.text ?? emailDefaults().text}
     />
     <Input
       label={m.email_from()}

@@ -109,7 +109,10 @@ describe("Dokumentenarten in der Oberfläche (#123)", () => {
     await uiPoll(() =>
       page.getByRole("button", { name: /Auszahlung P1 herunterladen/ }).count(),
     ).toBe(1);
-    expect(await page.getByRole("button", { name: /Rechnung R1 herunterladen/ }).count()).toBe(0);
+    // P1 stand schon vor dem Filtern da: warten, bis die gefilterte Liste geladen ist
+    await uiPoll(() =>
+      page.getByRole("button", { name: /Rechnung R1 herunterladen/ }).count(),
+    ).toBe(0);
     await page.getByRole("button", { name: "P1", exact: true }).click();
     const dialog = page.getByRole("dialog");
     await dialog.waitFor();
