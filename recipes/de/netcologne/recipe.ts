@@ -23,7 +23,7 @@ interface Month {
 /** Öffnet die Rechnungsseite; true, sobald dort ein gültiges Token liegt, false auf der Anmeldeseite. */
 async function openInvoices(page: Page): Promise<boolean> {
   await page.goto(PAGE_URL);
-  for (let i = 0; i < 30; i++) {
+  for (const _ of Array.from({ length: 30 })) {
     const url = new URL(page.url());
     // Mit gültiger Sitzung leitet die Anmeldung von selbst zurück; ohne bleibt das Formular stehen
     if (url.pathname === "/cas/login" && (await page.locator("input[type=password]").count())) {
@@ -55,11 +55,10 @@ async function call(page: Page, path: string, binary: boolean) {
       if (!response.ok) return { status: response.status, body: "" };
       if (!asFile) return { status: response.status, body: await response.text() };
       const bytes = new Uint8Array(await response.arrayBuffer());
-      let text = "";
-      for (let i = 0; i < bytes.length; i += 8192) {
-        text += String.fromCharCode(...bytes.subarray(i, i + 8192));
-      }
-      return { status: response.status, body: btoa(text) };
+      const text = Array.from({ length: Math.ceil(bytes.length / 8192) }, (_, i) =>
+        String.fromCharCode(...bytes.subarray(i * 8192, (i + 1) * 8192)),
+      );
+      return { status: response.status, body: btoa(text.join("")) };
     },
     [`${API}${path}`, binary] as const,
   );
@@ -85,6 +84,8 @@ function toInvoices(months: Month[], since: string) {
     return month.invoices.map((entry) => {
       const pdf = entry.invoice?.pdf;
       if (!pdf) throw new Error(`Rechnung vom ${month.date} ohne PDF`);
+      if (!entry.invoiceCategory) throw new Error(`Rechnung vom ${month.date} ohne Kategorie`);
+      if (!entry.amount) throw new Error(`Rechnung vom ${month.date} ohne Betrag`);
       const key = `${month.date}-${entry.invoiceCategory}`;
       const count = (counts.get(key) ?? 0) + 1;
       counts.set(key, count);
@@ -124,11 +125,9 @@ export default defineBrowserRecipe({
       throw new Error("Zeitraum der Rechnungen fehlt");
     }
     const months: Month[] = [];
-    for (
-      let year = Math.max(range.fromYear, Number(since.slice(0, 4)));
-      year <= range.toYear;
-      year++
-    ) {
+    const firstYear = Math.max(range.fromYear, Number(since.slice(0, 4)));
+    const years = Array.from({ length: Math.max(0, range.toYear - firstYear + 1) });
+    for (const year of years.map((_, i) => firstYear + i)) {
       const list = await step(
         `Rechnungen ${year} lesen`,
         async () => JSON.parse(await call(page, `/meta/list?year=${year}`, false)) as Month[],
@@ -136,7 +135,7 @@ export default defineBrowserRecipe({
       if (!Array.isArray(list)) throw new Error("Rechnungsliste fehlt");
       months.push(...list);
     }
-    const invoices = toInvoices(months, since);
+    const invoices = await step("Rechnungen prüfen", () => toInvoices(months, since));
     log(`${invoices.length} Rechnungen ab ${since}`);
     return invoices;
   },
