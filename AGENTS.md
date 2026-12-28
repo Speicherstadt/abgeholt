@@ -7,7 +7,7 @@ Abgeholt holt Rechnungen aus Online-Portalen (Rezepte unter `recipes/`, per API 
 sie per Datei-Webhook weiter, etwa an Haben. Bun, Hono, SQLite mit Drizzle, Playwright, Oberfläche in Solid 2.
 
 Die Regeln stehen einmal, in [`docs/mitwirken.md`](docs/mitwirken.md) (Beitragen, englisch) und in dieser Datei (Bauen,
-unten), für Menschen und Agenten. Vor dem Start die
+unten), für Menschen und Agenten. Entscheidungen stehen in [`docs/adr/`](docs/adr/). Vor dem Start die
 Abschnitte lesen, die die Änderung berühren.
 
 | Bereich | Wo |

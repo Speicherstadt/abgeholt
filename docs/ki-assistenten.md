@@ -28,6 +28,8 @@ your invoices or starts fetches: “Fetch all new invoices”, “What did Googl
 claude mcp add --transport http abgeholt http://localhost:4317/api/mcp --header "Authorization: Bearer abg_…"
 ```
 
+Then restart Claude Code; `/mcp` shows the Abgeholt tools.
+
 Other clients connect via Streamable HTTP to `http://localhost:4317/api/mcp` and send the header
 `Authorization: Bearer <Token>`.
 
@@ -41,7 +43,7 @@ still German. Step names and error messages from a recipe stay in the recipe's l
 |---|---|---|
 | `overview` | Read | Accounts, last fetch and what needs action, total and newest documents, failed deliveries |
 | `accounts` | Read | All accounts with sign-in, last fetch, errors with the recipe's step and `heldInvoices` |
-| `invoices` | Read | Documents by account, kind (`documentKind`), period and text, with sum in euros and file link |
+| `invoices` | Read | Documents by account, kind, period and text, each with `documentKind`; sum in euros, file link |
 | `deliveries` | Read | Forwarding to the destinations, failed and waiting ones first |
 | `fetch` | Fetch | Fetch all accounts or one account, in the background |
 | `enter_code` | Fetch | Enter a code for a waiting fetch, only one you have just given |
@@ -55,7 +57,7 @@ still German. Step names and error messages from a recipe stay in the recipe's l
 | `portal_close` | Develop | Save the session, close the window |
 
 **First-fetch question:** `heldInvoices` is the open [question after the first fetch](weitergabe.md#erster-abruf) with
-the number of held documents and the destinations. Only you can answer it, under **Accounts**. `overview` names it only
+the number of held documents and the enabled destinations. Only you can answer it, under **Accounts**. `overview` names it only
 when no code, sign-in or error is due.
 
 Signing in to the portal, captchas and passkeys stay with you: for those, the assistant refers you to Abgeholt.

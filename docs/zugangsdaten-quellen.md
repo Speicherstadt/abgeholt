@@ -30,7 +30,7 @@ The program comes from the template only; the interface, REST API and MCP can't 
 
 - `name`: display name in the interface.
 - `description` (optional): text for the interface in German and English (`de`, `en`).
-- `command`: the fixed program and its arguments:
+- `command`: the fixed program first, then its arguments:
     - The program is one of `aac`, `bw`, `op`, `keepassxc-cli` or `kennwort`.
     - `{{ref}}` appears exactly once as its own argument; there are no other placeholders.
 - `fields`: JSON paths in the program's output for `username`, `password` and optionally `totp`.

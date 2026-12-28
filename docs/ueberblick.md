@@ -7,11 +7,13 @@ description: >-
 
 # Documentation
 
+New here? Start with the [Quick start](schnellstart.md). The [start page](index.md) shows Abgeholt in pictures.
+
 ## Set up
 
 <div class="grid cards" markdown>
 
-- **🚀 [Quick start](schnellstart.md)**
+- :material-rocket-launch-outline:{ .lg .middle } **[Quick start](schnellstart.md)**
 
     ---
 
@@ -19,13 +21,13 @@ description: >-
 
     [From source](schnellstart.md#aus-dem-quellcode) · [Settings](schnellstart.md#einstellungen)
 
-- **🔒 [Data and security](daten-und-sicherheit.md)**
+- :material-lock-outline:{ .lg .middle } **[Data and security](daten-und-sicherheit.md)**
 
     ---
 
     Where your data lives, who can reach the interface and how to use it from another computer.
 
-- **💾 [Backup and moving](sicherung.md)**
+- :material-content-save-outline:{ .lg .middle } **[Backup and moving](sicherung.md)**
 
     ---
 
@@ -37,7 +39,7 @@ description: >-
 
 <div class="grid cards" markdown>
 
-- **🔑 [Sign in to portals](anmelden.md)**
+- :material-key-outline:{ .lg .middle } **[Sign in to portals](anmelden.md)**
 
     ---
 
@@ -45,7 +47,7 @@ description: >-
 
     [Microsoft mailbox](microsoft-postfach.md) · [Credential sources](zugangsdaten-quellen.md)
 
-- **📜 [Recipes](rezepte.md)**
+- :material-script-text-outline:{ .lg .middle } **[Recipes](rezepte.md)**
 
     ---
 
@@ -59,19 +61,19 @@ description: >-
 
 <div class="grid cards" markdown>
 
-- **📤 [Forwarding](weitergabe.md)**
+- :material-send-outline:{ .lg .middle } **[Forwarding](weitergabe.md)**
 
     ---
 
     The first fetch, which accounts and kinds go where, and failed deliveries.
 
-- **🎯 [Set up destinations](ziele-einrichten.md)**
+- :material-target:{ .lg .middle } **[Set up destinations](ziele-einrichten.md)**
 
     ---
 
     Belegt, Haben, Lexware Office, sevDesk or any app with an upload.
 
-- **✉️ [Forward by e-mail](per-e-mail.md)**
+- :material-email-outline:{ .lg .middle } **[Forward by e-mail](per-e-mail.md)**
 
     ---
 
@@ -83,13 +85,13 @@ description: >-
 
 <div class="grid cards" markdown>
 
-- **🤖 [AI assistants](ki-assistenten.md)**
+- :material-robot-outline:{ .lg .middle } **[AI assistants](ki-assistenten.md)**
 
     ---
 
     Fetch and ask via MCP, with tokens and permissions.
 
-- **❓ [FAQ](faq.md)**
+- :material-help-circle-outline:{ .lg .middle } **[FAQ](faq.md)**
 
     ---
 
@@ -101,13 +103,13 @@ description: >-
 
 <div class="grid cards" markdown>
 
-- **🧑‍💻 [Developing recipes](rezepte-entwickeln.md)**
+- :material-code-tags:{ .lg .middle } **[Developing recipes](rezepte-entwickeln.md)**
 
     ---
 
     With your agent from the app, in the repository or by hand.
 
-- **🧩 [REST API](api.md)**
+- :material-api:{ .lg .middle } **[REST API](api.md)**
 
     ---
 
@@ -115,12 +117,10 @@ description: >-
 
     [Destination templates](vorlagen-schreiben.md)
 
-- **🤝 [Contributing](mitwirken.md)**
+- :material-source-pull:{ .lg .middle } **[Contributing](mitwirken.md)**
 
     ---
 
     Branches, checks, issues and review.
 
 </div>
-
-New here? Start with the [Quick start](schnellstart.md). The [start page](index.md) shows Abgeholt in pictures.

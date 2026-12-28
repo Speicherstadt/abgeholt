@@ -103,7 +103,7 @@ Every new invoice goes to the destinations you chose for its account: the archiv
 the bookkeeping app [Haben](https://haben.app/), Lexware Office or sevDesk, with ready-made templates, or any e-mail
 address or upload.
 
-A new account [asks first](weitergabe.md#erster-abruf). Failed deliveries are retried, unless that cannot help.
+A new account [asks before it sends anything](weitergabe.md#erster-abruf). Failed deliveries are retried, unless that cannot help.
 
 [Forwarding](weitergabe.md)
 </div>

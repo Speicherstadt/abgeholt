@@ -46,7 +46,7 @@ codes are in `src/server/service/error-codes.ts`.
     - **Input check:** `validation_failed` from the schema.
     - **Unknown path:** `not_found`.
     - **Broken body:** `invalid_json` (`400`: broken JSON, or an empty body sent as JSON).
-    - **Wrong type:** `unsupported_media_type` (`415`): a `Content-Type` other than JSON, or none while a body is sent.
+    - **Wrong type:** `unsupported_media_type` (`415`): on an endpoint that takes a body, a `Content-Type` other than JSON, or none.
     - **Others:** `internal_error`, `unauthorized` and `forbidden`.
 
 ??? note "Errors stored on deliveries and accounts"
@@ -83,7 +83,7 @@ with `outcome` (`passed`, `login_required`, `no_invoice`, `failed`) and `errors`
 | `POST /accounts` | Add an account, optionally with [`startDate`](#startdatum) |
 | `GET /accounts/{id}` | Read an account, with `startDate` and the state of the login window (`login`) |
 | `PATCH /accounts/{id}` | Change an account (empty secrets stay unchanged; not the start date) |
-| `DELETE /accounts/{id}` | Delete an account; invoices stay, some open deliveries are [discarded](#konten-je-ziel) |
+| `DELETE /accounts/{id}` | Delete an account; invoices stay, open deliveries to destinations without `"all"` are [discarded](weitergabe.md#konten-je-ziel) |
 | `POST /accounts/{id}/release` | Answer the [question after the first fetch](#erster-abruf): `{ "send": true }` or `false` |
 | `POST /accounts/{id}/login` | Open the login window; the user signs in there themselves |
 | `PUT /accounts/{id}/session` | Take over a session (Playwright `storageState`: `cookies`, `origins`) |
@@ -168,7 +168,7 @@ with `outcome` (`passed`, `login_required`, `no_invoice`, `failed`) and `errors`
     <span id="microsoft-felder"></span>
 
     - **Mailbox:** `user`, optionally `folder`, `clientId`, `tenant`; returns `userCode`, `verificationUri`, `expiresIn` (seconds).
-    - **Sending account:** only `SMTP.Send`; `user`, optionally `clientId`, `tenant`, `from`. Without `from` the stored sender stays, empty removes it.
+    - **Sending account:** only `SMTP.Send`; `user`, optionally `clientId`, `tenant`, `from`. Without `from` the stored sender stays, empty removes it. Returns the same fields as for the mailbox.
     - **State:** `idle`, `pending`, `connected`, `declined`, `expired` or `failed` (`reason` `consent`, `client` or `null`, plus `messageCode` and `detail`).
     - **Connected account:** `data.microsoft` with `clientId`, `tenant`, `needsReconnect`; `microsoft.builtInClientId` says whether Abgeholt ships its own ID.
     - **Saving a Microsoft mailbox** (`outlook.office365.com`): no password, only after connecting; then only address and folder change.
@@ -256,7 +256,7 @@ ones**). The response is `{ "queued": n, "targets": [{ "id": "…", "name": "…
 | --- | --- |
 | Unknown account | `404` `not_found`, `account_not_found`; nothing sent |
 | Already released | `409` `conflict`, `account_already_released`; nothing sent |
-| `send: true`, no destination gets account and kind | `409` `release_no_target`; nothing sent, not released |
+| `send: true`, no destination gets account and kind | `409` `release_no_target`; nothing sent, not released, so the question appears again |
 | With a token | `403` |
 
 With `send: false`, the account is released even without a destination.
@@ -279,12 +279,13 @@ curl -s -X POST localhost:4317/api/v1/accounts/<id>/release \
 !!! warning "`discardOpen` discards deliveries"
 
     A choice that drops waiting or failed deliveries answers `409` `conflict`, `target_discards_open_deliveries`, with
-    `params.count` and `params.withoutAccount`. Repeating with `"discardOpen": true` discards them; delivered ones stay.
-    Deliveries added in between are discarded too.
+    `params.count` and `params.withoutAccount`; **nothing changes**. Repeat the request with `"discardOpen": true` to
+    discard them; delivered ones stay. Between the `409` and the repeat, a fetch may add deliveries, which are then
+    discarded too.
 
 ??? note "Errors for accounts"
 
-    - **Invalid ID** (unknown, duplicate or another type): `400` `validation_failed`, `target_account_unknown` or `target_account_duplicate`, ID in `params.id`.
+    - **Invalid value:** `400` `validation_failed`. An unknown or duplicate ID also has `target_account_unknown` or `target_account_duplicate`, ID in `params.id`.
     - **Nothing is saved,** not even the other fields. An account deleted at the same moment counts as unknown.
     - **`PUT`:** unknown account `400`, unknown destination `404` (`not_found`).
 
@@ -309,8 +310,9 @@ curl -s -X PATCH localhost:4317/api/v1/webhooks/<id> \
 
 !!! warning "Removing a kind can discard deliveries"
 
-    With open deliveries of that kind the answer is `409` `target_discards_open_deliveries`; `"discardOpen": true`
-    discards them, delivered ones stay.
+    Removing a kind works like unticking an account. With open deliveries of that kind the answer is `409`
+    `target_discards_open_deliveries` and **nothing changes**. Repeat with `"discardOpen": true` to discard them;
+    delivered ones stay.
 
 ??? note "Errors for kinds"
 

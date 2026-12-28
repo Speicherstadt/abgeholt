@@ -17,14 +17,22 @@ Microsoft Edge, Brave or Chromium** (not as a Flatpak or Snap) for the portals i
 The file isn't signed yet for Windows and macOS: the system warns you on the first start.
 
 1. Download the file for your system under [Releases](https://github.com/Speicherstadt/abgeholt/releases/latest): `abgeholt-linux-x64`, `abgeholt-windows-x64.exe`, `abgeholt-darwin-arm64` …
-2. Install it once:
+2. Open a terminal in your download folder (Windows: PowerShell) and install it once.
+
+On Linux and macOS, with the name of your file:
 
 ```sh
-chmod +x abgeholt-linux-x64          # on Linux and macOS
-./abgeholt-linux-x64 install         # Windows: abgeholt-windows-x64.exe install
+chmod +x abgeholt-linux-x64
+./abgeholt-linux-x64 install
 ```
 
-Abgeholt now starts when you log in and opens in its own window. The interface is also at <http://localhost:4317>.
+On Windows:
+
+```powershell
+.\abgeholt-windows-x64.exe install
+```
+
+Abgeholt now starts when you log in and opens in its own window. The interface is always also at <http://localhost:4317>.
 - `abgeholt open` opens the window again and starts Abgeholt if needed.
 - `abgeholt uninstall` removes it; your data stays.
 
@@ -51,8 +59,11 @@ The empty **Accounts** page shows the way in three steps: account, sign in, dest
 
 !!! warning "The start date can't be changed later"
 
-    In step 3 you choose how far back Abgeholt goes. Invoices dated before the start date are never fetched on their
-    own; you can only get them through the [API](api.md#startdatum).
+    In step 3 you choose how far back Abgeholt goes. Older invoices can still be fetched, but only through the
+    [API](api.md#startdatum).
+
+    The date the portal reports counts. Amazon reports the order date, so the invoice for an older order doesn't come
+    along. An invoice that appears late with an earlier date is never fetched on its own.
 
 1. **Accounts › Add account**, search your portal, choose its [recipe](rezepte.md) and name the account.
 2. **API recipe:** enter the token, as the recipe describes under “Requirements”. **Browser recipe:** save, then click **Sign in** ([Signing in](anmelden.md)).
@@ -69,15 +80,15 @@ Your portal is missing? **Recipes › Create recipe** lets your agent build it w
 
     - **First fetch** starts at the start date, even if it runs later or a first attempt failed.
     - **Later fetches** start from the last successful one, with 31 days of overlap for late invoices, never before the start date.
-    - **Report date:** the date the recipe reports counts, not when it was fetched. Amazon reports the order date.
+    - **Report date:** the start date is compared with the date the recipe reports, not with when it was fetched.
     - **Abort:** a fetch stops after two hours or when you quit; what was downloaded is kept.
     - **Log:** menu **⋯** of the account › **Log** shows every step.
 
 ## Send and export { #weiter }
 
-- **Forward:** under **Forwarding** you send invoices [to Haben or another app](weitergabe.md). The first fetch [asks first](weitergabe.md#erster-abruf).
+- **Forward:** under **Forwarding** you send invoices [to Haben or another app](weitergabe.md). The first fetch of a new account sends nothing yet: the account [asks first](weitergabe.md#erster-abruf).
 - **Which accounts:** a new account goes to every destination with all accounts ([choose](weitergabe.md#konten-je-ziel)).
-- **For your tax advisor:** under **Invoices**, choose a **Period** and click **Export as ZIP**.
+- **For your tax advisor:** under **Invoices**, choose a **Period** (a year, a month or your own dates) and click **Export as ZIP**.
 
 The ZIP holds every document matching the filters, also those not in the list yet, plus a CSV list. The German
 interface writes the CSV with semicolons, decimal commas and German dates.
@@ -92,13 +103,15 @@ interface writes the CSV with semicolons, decimal commas and German dates.
 Turn on **Settings › Fetching › Fetch automatically** and Abgeholt fetches all accounts daily at your time. It runs
 only while Abgeholt runs and catches up a missed fetch at the next start.
 
-The Accounts page offers this after your first successful fetch; turning it on fetches once right away. If an account
+After the first successful fetch of your first account, the Accounts page offers this. Nothing is on until you turn
+it on, and turning it on fetches once right away. If an account
 needs you (sign-in, code, error, the question after the first fetch), a desktop notification tells you.
 
 ## Update Abgeholt { #update }
 
 Abgeholt shows “New version” with a link in the sidebar and under **Settings › About**; it never installs anything
-itself. Download the new file and run `install` again. Accounts, invoices and settings stay.
+itself. Download the new file and run `install` again. It replaces the running version and restarts it; accounts, invoices
+and settings stay.
 
 ### What the update check sends
 
@@ -123,7 +136,7 @@ bun run start                      # http://localhost:4317
 
 ## Data and security { #daten-und-sicherheit }
 
-Your data stays in one folder on your computer, and Abgeholt only listens on 127.0.0.1. Where the files are, who can
+Abgeholt keeps its data in one folder on your computer and by default only listens on 127.0.0.1. Where the files are, who can
 reach the interface and how to protect them: [Data and security](daten-und-sicherheit.md).
 
 ## Settings { #einstellungen }

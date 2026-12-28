@@ -8,16 +8,16 @@ description: >-
 # Forward by e-mail
 
 Abgeholt can send every document of the chosen accounts and kinds as its own e-mail, the file attached. That is how
-you reach apps that take receipts by e-mail, such as the [sevDesk Autobox](ziele-einrichten.md#an-sevdesk).
+you reach apps that take receipts by e-mail, such as the [sevDesk Autobox](ziele-einrichten.md#an-sevdesk). Some
+only accept messages from a sender you registered there.
 
 !!! warning "Many providers replace a foreign sender"
 
     Many providers, Gmail for example, reject or rewrite a sender other than the account's address. Use a different
     sender only if your provider allows it for your account.
 
-1. Set up the [account for sending](#versandkonto), once for all e-mail destinations.
+1. Set up the [account for sending](#versandkonto), once for all e-mail destinations, then check it there with **Send test e-mail** (it goes to your own address).
 2. Under **Forwarding › Add destination › E-mail**, enter the recipient.
-3. Check it with **Send test e-mail** in the settings.
 
 | Field | Meaning |
 |---|---|
@@ -55,6 +55,11 @@ up, the destination dialog links to these settings in a new tab, so your entries
 Many portals send the invoice as an attachment, some only after you switch that on. Then you need no recipe: a rule
 in your mailbox sends the e-mail straight to your bookkeeping or receipt app.
 
+!!! warning "Upload addresses often accept only known senders"
+
+    In Outlook, use **redirect**, not forward: a forwarded message appears to come from you, a redirected one from the
+    original sender ([Microsoft](https://support.microsoft.com/en-us/outlook/mail/use-rules-to-automatically-forward-messages)).
+
 1. In the portal, switch on invoices by e-mail and check that the next one really has the file attached.
 2. Look up the upload address of your app and which senders it accepts.
 3. In your mailbox, create a rule for the portal's sender address that sends these e-mails there.
@@ -73,8 +78,7 @@ that only links to the portal doesn't count; there you need a [recipe](rezepte.m
 
 ??? note "Which sender arrives, and Gmail forwarding"
 
-    - **Sender:** it depends on the mail program and the kind of rule, and upload addresses often accept only known senders.
-    - **Outlook:** a **forwarded** message appears to come from you, a **redirected** one from the original sender ([Microsoft](https://support.microsoft.com/en-us/outlook/mail/use-rules-to-automatically-forward-messages)).
+    - **Sender:** which one arrives depends on the mail program and the kind of rule.
     - **Other programs:** a rule called “forward” may keep the portal as sender, so check which address your app receives.
     - **Gmail** forwards only after you confirm with the message Google sends *to that address* ([Gmail help](https://support.google.com/mail/answer/10957)).
     - **No confirmation possible:** if you can't get that message out of your app, forward those invoices by hand.

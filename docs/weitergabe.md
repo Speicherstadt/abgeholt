@@ -22,8 +22,8 @@ e-mail with the file attached.
 
 ## Where documents can go { #vorlagen }
 
-A document goes to every enabled destination that gets its account and its kind. **Send existing** also sends all
-documents fetched so far that match; for an e-mail destination it first asks with the number of e-mails.
+A document goes to every enabled destination that gets its account and its kind. The button **Send existing** on a
+destination sends it all documents fetched so far that match; for e-mail it first asks with the number of e-mails.
 
 | Destination | How |
 | --- | --- |
@@ -49,7 +49,7 @@ Under **Accounts**, the account then shows:
 
 - **Send** sends every held document once to each destination named that gets its kind.
 - **Don't send, only future ones** sends nothing. The documents stay, and **Send existing** on a destination still sends them.
-- **One answer is enough.** It releases the account for good; everything after it goes out as usual.
+- **One answer is enough.** It releases the account for good; everything after it goes out as usual, without a second question.
 
 ??? note "Which destinations the question names, and when it appears"
 
@@ -57,7 +57,7 @@ Under **Accounts**, the account then shows:
     - **No such destination:** the question doesn't show. It appears as soon as one is added, enabled, ticked for the account or given the kind.
     - **Held** are all documents up to and including the first successful fetch, also those from failed fetches before it.
     - **Later documents** go out as usual even while the question is open.
-    - **Notification:** a desktop notification appears once per account, at the end of the first fetch after which the question shows.
+    - **Notification:** a desktop notification appears once per account, at the end of the first fetch (also a scheduled one) after which the question shows.
     - **Added later:** if it only shows because you changed a destination, the notification comes at the end of the next fetch.
     - **Dot:** while the question shows, the dot next to **Accounts** in the navigation is on.
 
@@ -119,7 +119,8 @@ checkbox per kind; the card lists the chosen ones.
 - **More kinds** such as **Payout** appear once a recipe declares them.
 - **No tick** means the destination gets nothing of that kind.
 - **Ticking** never asks and never sends old documents by itself.
-- **Send existing** and the [first-fetch question](#erster-abruf) respect the kinds too.
+- **Send existing** respects the kinds too, and so does the number it names beforehand.
+- The [first-fetch question](#erster-abruf) counts only documents whose kind an enabled destination gets.
 - **CSV documents** download as CSV without a preview; invoices remain PDF or XML.
 
 ## Did it arrive? Deliveries and retries { #wiederholung }
@@ -132,11 +133,11 @@ checkbox per kind; the card lists the chosen ones.
 | other 4xx, for example 401 (token expired) | failed, no further attempt |
 
 Under **Deliveries** you see failed and waiting ones with the last response and the next attempt. **Send now** sends
-one right away. Delivered ones are folded up under **History**; each of the three states shows its newest 200.
+one right away and says whether it arrived. Delivered ones are folded up under **History**; each of the three states shows its newest 200.
 
 ??? note "E-mail destinations and deliveries that can't be prepared"
 
-    - **SMTP decides** (RFC 5321): `250` is delivered; a temporary error (`4xx`, no connection, no sending account yet) is retried.
+    - **SMTP decides** (RFC 5321): `250` is delivered; a temporary error (`4xx`, no connection, no sending account yet) is retried on the same schedule.
     - **Permanent errors** (`5xx`, for example `550` unknown recipient or `535` wrong password) fail right away.
     - **Response:** it shows only the code and the server's text.
     - **Can't be prepared** (invoice file missing, headers not decryptable, request can't be built): fails right away, the other deliveries go on.

@@ -69,7 +69,7 @@ with docs and `## Für das Release`.
 - **Name** is the portal's name without the country; the catalog shows the country as a badge.
 - **Run texts** are what the user sees from the recipe: step names in `ctx.step` and error messages.
 - **Abgeholt's own lines** (login check, invoices found, errors) exist only in German and English.
-- **German** for a recipe whose browser speaks German (`-de`, `-at`, `-ch`), else English (`src/recipe/run-texts.ts`).
+- **German** for a recipe whose browser speaks German (`-de`, `-at`, `-ch`), else English, also for another country's language (`src/recipe/run-texts.ts`).
 
 ## Taking something on { #etwas-uebernehmen }
 
@@ -114,8 +114,6 @@ matches the current state until the merge and describes the result, not the path
 - **Never `Closes` or `Fixes`:** GitHub would close the issue at merge, but users only get it with the release.
 
 ### From issue to release { #vom-issue-zum-release }
-
-Merged with `Umgesetzt`, an issue is fully built; it is closed with the release that contains it.
 
 Merged with `Umgesetzt`, an issue is fully built; it closes with the release that contains it. The board only moves
 the card forward:

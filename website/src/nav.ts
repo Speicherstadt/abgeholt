@@ -4,6 +4,8 @@ import type { Nav } from "@speicherstadt/docs";
 export const nav: Nav = [
   ["index", "Abgeholt"],
   ["ueberblick", "Documentation"],
+  ["ki-assistenten", "AI assistants"],
+  ["faq", "FAQ"],
   {
     label: "Set up",
     items: [
@@ -29,8 +31,6 @@ export const nav: Nav = [
       ["per-e-mail", "By e-mail"],
     ],
   },
-  ["ki-assistenten", "AI assistants"],
-  ["faq", "FAQ"],
   {
     label: "Development",
     items: [

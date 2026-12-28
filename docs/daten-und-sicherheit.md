@@ -34,13 +34,13 @@ Where the folder lies depends on how you run Abgeholt: see [Backup and moving](s
     Don't put a proxy on the same computer in front of the interface: everyone who reaches the proxy would count as
     local.
 
-The simplest way is to forward the port:
+To use the interface from another computer, forward the port:
 
 ```sh
 ssh -L 4317:localhost:4317 you@server
 ```
 
-Then open <http://localhost:4317>. If you set `ABGEHOLT_HOST`, other computers only get in with an
+Then open <http://localhost:4317>. `ABGEHOLT_HOST` only opens the REST API and MCP to other computers, with an
 [API token](ki-assistenten.md#rest-mit-token); without one, Abgeholt answers the same computer only.
 
 **In a container** with a published port, requests don't come from the container's loopback. The interface then only

@@ -35,7 +35,7 @@ In Belegt, create an API token with the “schreiben” (write) permission under
 | File field | `datei` |
 
 Invoices arrive in Belegt's inbox as unchangeable originals; workflows sort them by tags, document type and
-correspondent. Belegt stores the same file only once and responds `409`, which counts as delivered
+correspondent. Belegt stores the same file only once and responds `409`, which counts as delivered, so sending again is safe
 ([Belegt's REST API](https://belegt.store/api.html)).
 
 ## To Haben { #an-haben }
@@ -80,7 +80,7 @@ The invoices appear under **Belege** as “Zu prüfen” (to review).
 
     - **Files:** at most 5 MB, only pdf, jpg, png and xml.
     - **Rate:** at most 2 requests per second; a `429` is retried later like every [temporary error](weitergabe.md#wiederholung).
-    - **Sent once:** **Send existing** skips invoices that already have a delivery there; an arrived invoice can't be sent again.
+    - **Sent once:** Abgeholt sends every invoice to a destination once. **Send existing** skips invoices that already have a delivery there; an arrived invoice can't be sent again.
     - **Same file twice,** for example from a second installation: Lexware recognizes its checksum, returns the existing file and voucher and discards the upload.
     - **Different content** becomes a new voucher ([upload a file](https://developers.lexware.io/docs/#files-endpoint-upload-a-file)).
 

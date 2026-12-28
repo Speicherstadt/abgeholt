@@ -38,12 +38,15 @@ Chromium (not as a Flatpak or Snap), just like the fetches.
 
 1. **Connect the agent:** in **Settings › AI and API**, switch on **Allow access with API tokens** and create one with **Develop recipes** ([setup](ki-assistenten.md#einrichten)).
 2. **Give it the task:** copy it from the dialog. The agent reads the contract and the rules with `recipe_guide`.
-3. **Sign in yourself:** the agent opens the portal with `portal_open`. You handle captchas and confirmations; it waits.
+3. **Sign in yourself:** the agent opens the portal in a window (`portal_open`). You handle captchas and confirmations; it waits, then reads page and network.
 4. **Test:** it saves with `recipe_save` and runs `recipe_test` until an invoice arrives as a PDF.
-5. **Use it:** the recipe appears in the catalog under **Own**. Add an account and sign in with **Sign in** (API recipes: enter the token).
+5. **Use it:** the recipe appears in the catalog under **Own**. Add an account and sign in with **Sign in** (API recipes: enter the token); then it fetches like any other.
 
-For an API recipe, the agent tests with an account where you entered the token. If a recipe doesn't load,
-`recipe_save` names the error and keeps the previous version.
+For an API recipe, the agent tests with an account where you entered the token.
+
+- **Load errors:** `recipe_save` names the error, for syntax errors with line and column, and keeps the previous version (none for a new recipe).
+- **Lint:** an agent with a shell checks and formats the recipe with Biome before saving, otherwise the pull request fails:
+  `npx @biomejs/biome@2 check --write --error-on-warnings --indent-style=space --line-width=100 recipe.ts`.
 
 ### Share your recipe { #einreichen }
 
@@ -90,14 +93,14 @@ The repo has two skills under `.agents/skills/` (for Claude Code also under `.cl
 
 | Skill | Purpose |
 |---|---|
-| [`browser-profile`](https://github.com/Speicherstadt/abgeholt/blob/main/.agents/skills/browser-profile/SKILL.md) | Starts a **developer browser profile** (debug port 9223) for the Playwright MCP from `.mcp.json`; you sign in there |
+| [`browser-profile`](https://github.com/Speicherstadt/abgeholt/blob/main/.agents/skills/browser-profile/SKILL.md) | Starts a **developer browser profile** (Brave, Chrome, Chromium, Edge, Vivaldi; native, Flatpak or macOS; port 9223) for the Playwright MCP from `.mcp.json`; you sign in there |
 | [`recipe-author`](https://github.com/Speicherstadt/abgeholt/blob/main/.agents/skills/recipe-author/SKILL.md) | Writes a new recipe or repairs a broken one |
 
 **A new recipe**, using netcup as an example:
 
 1. `bun run browser` starts the developer profile. Sign in to netcup there.
 2. Tell your agent: “Write a recipe for netcup.”
-3. It checks [e-mail](#mailweg), then an API, and otherwise explores the portal in the profile. It never sees your credentials.
+3. It checks [e-mail](#mailweg), then an API, and otherwise explores the portal in the profile. It looks at the login page in an empty browser and never sees your credentials.
 4. It writes `recipes/global/netcup/recipe.ts` and a README, adds an account and takes over your session
    (`bun scripts/session-from-profile.ts <Konto-ID> netcup.de`). Then it fetches and checks the PDFs.
 5. Pull request “Rezept: netcup”.
@@ -194,7 +197,7 @@ Destinations receive only invoices by default; you tick kinds [per destination](
 
 - **Kind ID:** lowercase letter first, then lowercase letters, digits and `-`, at most 32 characters.
 - **Declaring:** `invoice` always exists and isn't declared. Every kind needs a German and an English label. An undeclared kind fails the fetch.
-- **One document, one file:** PDF and CSV of the same payout are separate documents with their own IDs, each fetched once.
+- **One document, one file:** an `InvoiceRef` becomes one download. PDF and CSV of the same payout are separate documents with their own IDs, each fetched once.
 
 | Document | Accepted files |
 | --- | --- |
@@ -214,8 +217,9 @@ Destinations receive only invoices by default; you tick kinds [per destination](
 - **One file:** `recipe.ts` imports only the contract and types from `playwright`; at most 800 lines, a function at most 80.
 - **Read only:** never order, cancel or confirm anything.
 - **No captchas:** that's what the login window is for.
+- **Headless blocked?** Set `headless: false`; the recipe's fetches then run in a window and need a screen.
 - **No personal data** in the repo: no customer or invoice numbers, names or recordings.
-- **Credit notes** are always negative (`-Math.abs(total)`). The pull request says whether this was checked on a real account.
+- **Credit notes** are always negative (`-Math.abs(total)`). The pull request says whether this was checked on a real account or only on made-up data.
 - **Trust endpoints** from API docs only once a real fetch confirms them. Cloudflare's documented PDF endpoint returns 404; the dashboard's works.
 
 ### Selectors and language

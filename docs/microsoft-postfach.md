@@ -37,18 +37,24 @@ In Abgeholt, choose **Microsoft** as provider under **Settings › Mailbox for o
 and, under **Your own app at Microsoft**, the client ID. Leave the tenant empty (`common`, personal and company
 accounts) or enter your company's tenant ID or domain.
 
+!!! warning "Outlook.com: turn on IMAP first"
+
+    On outlook.com under **Settings › Mail › Forwarding and IMAP**, switch on “Let devices and apps use IMAP”
+    ([Microsoft's guide](https://support.microsoft.com/en-us/office/pop-imap-and-smtp-settings-for-outlook-com-d088b986-291d-42b8-9564-9c414e2aa040)).
+
 1. Click **Connect with Microsoft**: Abgeholt shows a code and `microsoft.com/devicelogin`.
 2. Open the page, enter the code and sign in. Microsoft asks whether Abgeholt may read and send mail; confirm.
 3. Back in Abgeholt the mailbox shows **Connected**. **Test connection** checks it.
 
-The connection also works for [sending by e-mail](per-e-mail.md), you connect only once. Abgeholt never sees your
-password. It keeps only Microsoft's tokens, encrypted, and never shows them in the interface, API, MCP server or log.
+The connection also works for [sending by e-mail](per-e-mail.md), you connect only once. To send with another Microsoft account, see
+[sending only](#microsoft-send).
+
+Abgeholt never sees your password. It keeps only Microsoft's tokens, encrypted, and never shows them in the interface, API, MCP server or log.
 
 ## If it doesn't work
 
-- **Outlook.com:** turn on IMAP first, under **Settings › Mail › Forwarding and IMAP** on outlook.com ([Microsoft's guide](https://support.microsoft.com/en-us/office/pop-imap-and-smtp-settings-for-outlook-com-d088b986-291d-42b8-9564-9c414e2aa040)).
 - **Address rejected:** it must be exactly the account you sign in with, even though **Connected** is shown.
-- **Connection no longer valid:** test and fetch say so, and the mailbox offers **Reconnect** with a note next to its buttons.
+- **Connection no longer valid,** because it expired or you removed Abgeholt's access in your Microsoft account: test and fetch say so, and the mailbox offers **Reconnect** with a note next to its buttons.
 - **Company account needs approval:** if users may not approve apps, an administrator has to approve Abgeholt. Ask your IT, then connect again.
 
 ??? note "IMAP or SMTP blocked for a company account"
