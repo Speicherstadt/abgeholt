@@ -36,7 +36,7 @@ Chromium (not as a Flatpak or Snap), just like the fetches.
     Your own recipe runs with Abgeholt's permissions; there is no sandbox. Only use recipes that you or your own
     agent wrote. Other people's recipes only reach you as a built-in recipe after review and a release.
 
-1. **Connect the agent:** in **Settings › AI and API**, allow access with API tokens and create one with **Develop recipes** ([setup](ki-assistenten.md#einrichten)).
+1. **Connect the agent:** in **Settings › AI and API**, switch on **Allow access with API tokens** and create one with **Develop recipes** ([setup](ki-assistenten.md#einrichten)).
 2. **Give it the task:** copy it from the dialog. The agent reads the contract and the rules with `recipe_guide`.
 3. **Sign in yourself:** the agent opens the portal with `portal_open`. You handle captchas and confirmations; it waits.
 4. **Test:** it saves with `recipe_save` and runs `recipe_test` until an invoice arrives as a PDF.
@@ -90,7 +90,7 @@ The repo has two skills under `.agents/skills/` (for Claude Code also under `.cl
 
 | Skill | Purpose |
 |---|---|
-| [`browser-profile`](https://github.com/Speicherstadt/abgeholt/blob/main/.agents/skills/browser-profile/SKILL.md) | Starts a **developer browser profile** (debug port 9223) that the Playwright MCP attaches to; you sign in there |
+| [`browser-profile`](https://github.com/Speicherstadt/abgeholt/blob/main/.agents/skills/browser-profile/SKILL.md) | Starts a **developer browser profile** (debug port 9223) for the Playwright MCP from `.mcp.json`; you sign in there |
 | [`recipe-author`](https://github.com/Speicherstadt/abgeholt/blob/main/.agents/skills/recipe-author/SKILL.md) | Writes a new recipe or repairs a broken one |
 
 **A new recipe**, using netcup as an example:

@@ -113,11 +113,7 @@ description: >-
 
     Endpoints, errors, filters and examples.
 
-- **📝 [Destination templates](vorlagen-schreiben.md)**
-
-    ---
-
-    Add a new destination with `target.json`.
+    [Destination templates](vorlagen-schreiben.md)
 
 - **🤝 [Contributing](mitwirken.md)**
 

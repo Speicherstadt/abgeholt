@@ -65,7 +65,7 @@ with docs and `## Für das Release`.
 | `recipes/global/<name>/` | Works for every country | English | English |
 
 - **Needs a country page** means text in selectors, dates or amounts, or a page address for that country.
-- **ID** comes from the folder: `recipes/de/amazon/` is `amazon-de`, `recipes/uk/amazon/` would be `amazon-uk`.
+- **ID** ends in `-<country>` and comes from the folder: `recipes/de/amazon/` is `amazon-de`, `recipes/uk/amazon/` would be `amazon-uk`.
 - **Name** is the portal's name without the country; the catalog shows the country as a badge.
 - **Run texts** are what the user sees from the recipe: step names in `ctx.step` and error messages.
 - **Abgeholt's own lines** (login check, invoices found, errors) exist only in German and English.

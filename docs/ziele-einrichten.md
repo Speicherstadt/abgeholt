@@ -10,7 +10,7 @@ description: >-
 Pick a ready-made template or describe your own upload under **Forwarding › Add destination**. Which documents go
 there is set under [Forwarding](weitergabe.md#konten-je-ziel).
 
-## From a template
+## From a template { #vorlagen }
 
 1. **Choose** the template under **Add destination**.
 2. **Enter** its few fields, usually the address and a token.
@@ -162,7 +162,7 @@ For any app with an upload interface, such as Paperless-ngx:
 | `{{filename}}` | File name with extension |
 
 Abgeholt rejects unknown or misspelled placeholders when saving, such as `{{Recipe}}` or `{{invoice-id}}`. Spaces
-are allowed: `{{ recipe }}` is replaced.
+are allowed: `{{ recipe }}` is replaced, `{{ Recipe }}` is rejected.
 
 ??? note "What counts as a placeholder, and special characters in headers"
 

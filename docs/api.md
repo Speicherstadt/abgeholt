@@ -88,7 +88,7 @@ with `outcome` (`passed`, `login_required`, `no_invoice`, `failed`) and `errors`
 | `POST /accounts/{id}/login` | Open the login window; the user signs in there themselves |
 | `PUT /accounts/{id}/session` | Take over a session (Playwright `storageState`: `cookies`, `origins`) |
 | `DELETE /accounts/{id}/session` | Forget the stored session |
-| `GET /credential-sources` | [Credential source](zugangsdaten-quellen.md) templates with name, description and README; never command or credentials |
+| `GET /credential-sources` | [Credential source](zugangsdaten-quellen.md) templates (`credential-sources/<id>/`) with name, description and README; never command or credentials |
 | `POST /accounts/{id}/runs` | Start a fetch, optionally `{ "since": "YYYY-MM-DD" }`; runs in the background |
 | `POST /runs/all` | Fetch all accounts one after another |
 | `GET /overview` | What needs action: sign-in, code, [answer](#erster-abruf), errors, failed deliveries |
