@@ -1,4 +1,0 @@
-User-agent: *
-Allow: /
-
-Sitemap: https://speicherstadt.org/abgeholt/sitemap.xml

@@ -2,7 +2,7 @@
 title: Fetch invoices from online portals, self-hosted
 description: >-
   Abgeholt fetches your invoices from Amazon, eBay, Google and other portals and sends them to your archive or
-  books. Open source, on your computer, no subscription.
+  books. Open source, runs locally, no subscription.
 hide:
   - navigation
   - toc

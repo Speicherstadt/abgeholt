@@ -27,14 +27,14 @@ destination sends it all documents fetched so far that match; for e-mail it firs
 
 | Destination | How |
 | --- | --- |
-| <span id="an-belegt"></span>[Belegt](ziele-einrichten.md#an-belegt) | Template: document archive |
-| <span id="an-haben"></span>[Haben](ziele-einrichten.md#an-haben) | Template: bookkeeping |
-| <span id="an-lexware-office"></span>[Lexware Office](ziele-einrichten.md#an-lexware-office) | Template: bookkeeping |
-| <span id="an-sevdesk"></span>[sevDesk](ziele-einrichten.md#an-sevdesk) | Template: e-mail to the Autobox |
-| <span id="ein-ziel-anlegen"></span>[Other app with an upload](ziele-einrichten.md#ein-ziel-anlegen) | Webhook, for example Paperless-ngx |
-| <span id="per-e-mail"></span>[Any e-mail address](per-e-mail.md) | One e-mail per document |
+| [Belegt](ziele-einrichten.md#an-belegt) | Template: document archive |
+| [Haben](ziele-einrichten.md#an-haben) | Template: bookkeeping |
+| [Lexware Office](ziele-einrichten.md#an-lexware-office) | Template: bookkeeping |
+| [sevDesk](ziele-einrichten.md#an-sevdesk) | Template: e-mail to the Autobox |
+| [Other app with an upload](ziele-einrichten.md#ein-ziel-anlegen) | Webhook, for example Paperless-ngx |
+| [Any e-mail address](per-e-mail.md) | One e-mail per document |
 
-<span id="platzhalter"></span><span id="rechnungen-per-mail"></span>URL, subject and parameters can carry
+URL, subject and parameters can carry
 [placeholders](ziele-einrichten.md#platzhalter). Invoices that already arrive by e-mail need
 [only a mailbox rule](per-e-mail.md#rechnungen-per-mail).
 
