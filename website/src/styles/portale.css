@@ -1,0 +1,29 @@
+/* Die Portale, die schon gehen: kleine Marken unter dem großen Bild der Startseite. Das kann @speicherstadt/docs
+   nicht; alles andere dort kommt aus dem Paket. */
+.sl-markdown-content ul.showcase-portale {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  max-width: 44rem;
+  margin: 0.5rem auto 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.sl-markdown-content ul.showcase-portale li {
+  margin: 0;
+  padding: 0.25rem 0.7rem;
+  border: 1px solid var(--sl-color-hairline);
+  border-radius: 999px;
+  font-size: var(--sl-text-xs);
+  color: var(--sl-color-gray-2);
+}
+
+.sl-markdown-content ul.showcase-portale li.showcase-portale--neu {
+  border-style: dashed;
+}
+
+.sl-markdown-content ul.showcase-portale li a {
+  color: inherit;
+}
