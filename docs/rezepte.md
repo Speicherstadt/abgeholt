@@ -1,5 +1,8 @@
 ---
-description: The recipes of Abgeholt – Bitwarden and Cloudflare via API, Airbnb, AliExpress, Amazon.de, Amazon Seller Central – Verkaufsgebühren, Backblaze, Bambu Lab, Booking.com, ChatGPT, CHECK24, Claude, ddownload, dm, eBay.de, freenet, GitHub, Globus, Google, handyvertrag.de, NetCologne, o2, Proton, Setapp, sim.de, Skool, smartmobil.de, Temu, Tesla and Xentra in the browser – with requirements.
+title: Recipes for invoice portals like Amazon and eBay
+description: >-
+  All portals Abgeholt can fetch invoices from, such as Amazon, eBay, Google, Tesla or Cloudflare, with what is
+  fetched and how you sign in.
 ---
 
 # Recipes
@@ -16,9 +19,11 @@ flowchart LR
   Du(["👤 you"]) -.->|"sign in once"| Portal
 ```
 
-In the app, **Recipes** shows a catalog: search, a filter by country (from the recipe's folder, “Global” for
-`recipes/global/`), filters (All, In use, Own, Browser, API), one card per portal with its country, and in the
-details the README and “Add account”. On top come your own recipes from your data folder ([Developing recipes › From the app](rezepte-entwickeln.md#aus-der-app)); the same ID overrides a built-in one.
+In the app, **Recipes** shows a catalog with one card per portal:
+
+- **Find:** search, a filter by country (“Global” for `recipes/global/`) and the filters All, In use, Own, Browser and API.
+- **Details:** the recipe's README and “Add account”.
+- **Your own recipes** from the data folder come on top ([From the app](rezepte-entwickeln.md#aus-der-app)); the same ID overrides a built-in one.
 
 ![Recipes in Abgeholt as a catalog: search, filters and one card per portal](assets/screenshots/rezepte-hell.png#only-light)
 ![Recipes in Abgeholt as a catalog: search, filters and one card per portal](assets/screenshots/rezepte-dunkel.png#only-dark)

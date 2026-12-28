@@ -1,6 +1,8 @@
 ---
+title: Sign in with Bitwarden or another source
 description: >-
-  Credential sources such as Bitwarden CLI or Agent Access: pick a template, enter a reference, and Abgeholt fetches user name, password and TOTP only for signing in.
+  Let Abgeholt fetch user name, password and TOTP from Bitwarden CLI or Agent Access only when it signs in, without
+  storing your credentials.
 ---
 
 # Credentials from a source
@@ -15,11 +17,12 @@ Under **Accounts › Edit** (or when adding an account), for a recipe with autom
 
 1. **Credentials:** “From a source”.
 2. **Template:** for example *Bitwarden CLI* or *Agent Access*.
-3. **Reference:** domain or entry ID from which the source fetches the entry. If the recipe specifies a domain, it
-   is only a suggestion; the reference you confirm is what gets stored and used.
+3. **Reference:** domain or entry ID of the entry. A domain from the recipe is only a suggestion; what you confirm is stored.
 
-Abgeholt stores only the template and the reference, never the credentials themselves. They appear neither in the
-database nor in logs, API responses or error messages. Abgeholt builds the program from the template only; the interface, REST API and MCP cannot enter or change a command.
+Abgeholt stores only the template and the reference. The credentials appear neither in the database nor in logs, API
+responses or error messages.
+
+The program comes from the template only; the interface, REST API and MCP can't enter or change a command.
 
 ## What a template contains
 
@@ -27,33 +30,32 @@ database nor in logs, API responses or error messages. Abgeholt builds the progr
 
 - `name`: display name in the interface.
 - `description` (optional): text for the interface in German and English (`de`, `en`).
-- `command`: the fixed program as the first entry and its arguments. The program must be one of `aac`, `bw`, `op`,
-  `keepassxc-cli` or `kennwort`; `{{ref}}` must appear exactly once as its own argument, and there are no other
-  placeholders.
+- `command`: the fixed program and its arguments:
+    - The program is one of `aac`, `bw`, `op`, `keepassxc-cli` or `kennwort`.
+    - `{{ref}}` appears exactly once as its own argument; there are no other placeholders.
 - `fields`: JSON paths in the program's output for `username`, `password` and optionally `totp`.
 - `success` (optional): JSON path of a field; Abgeholt uses the output only if its value is `true`.
-- `timeoutMs` (optional): time limit for the program in milliseconds, from 1000 to 300000. Without it Abgeholt
-  stops the program after 10 s. *Agent Access* sets 135 s, because `aac connect` waits up to 120 s for your approval.
+- `timeoutMs` (optional): time limit in milliseconds, from 1000 to 300000, else 10 s.
+    - *Agent Access* sets 135 s, because `aac connect` waits up to 120 s for your approval.
 - `env` (optional): names of environment variables from Abgeholt's environment that the program receives in
   addition to its minimal environment.
 
 ## How a fetch works
 
-For an account that uses a source, Abgeholt first checks the saved session. Only if it no longer works does it start
-the template's program, in the step “Log in”, with its fixed argument list and the reference, without a shell, with a time limit, an output limit and a narrow environment. It reads the JSON output,
-checks the optional `success` field and reads user name, password and optionally TOTP from the configured paths.
-Abgeholt passes them only to the automatic sign-in and never stores them.
+1. Abgeholt first checks the saved session. Only if it no longer works does it start the program, in the step “Log in”.
+2. It runs the fixed argument list with the reference: no shell, time and output limit, narrow environment.
+3. It reads the JSON output, checks `success` and reads user name, password and TOTP from the configured paths.
+4. It passes them only to the automatic sign-in.
 
 ## Limits
 
 - Credential sources are available only for browser recipes with automatic sign-in (`login`).
 - The program must finish on its own and print JSON to standard output; interactive prompts do not work.
-- An invalid reference (only letters, digits and `. _ : -`, not starting with `-`, at most 200 characters), a
-  failed or timed-out program, or invalid output makes the step “Log in” fail; the account then needs signing in,
-  and the login window remains the way out. Error messages contain neither output nor credentials.
-- Allowed programs and the reference format are fixed in code; extending them is a code change, not a setting.
-  A template in `credential-sources/<name>/` is ready once it has a valid `source.json` and a README; invalid
-  templates are skipped with a message at startup.
+- **Valid reference:** letters, digits and `. _ : -`, not starting with `-`, at most 200 characters.
+- **Failure:** an invalid reference, a failed or slow program or invalid output fails the step “Log in”.
+- **Then:** the account needs signing in; the login window remains. Error messages contain neither output nor credentials.
+- **Fixed in code:** allowed programs and the reference format; extending them is a code change, not a setting.
+- **Templates:** each needs a valid `source.json` and a README; invalid ones are skipped with a message at startup.
 
 ## Included templates
 
