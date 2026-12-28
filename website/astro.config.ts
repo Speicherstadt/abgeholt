@@ -19,7 +19,7 @@ export default defineConfig(
     repo: REPO,
     nav,
     footer,
-    files: ["assets/screenshots/*.png"],
+    files: ["assets/screenshots/*.png", "assets/*.json"],
     pictures: "assets/screenshots/*.png",
     previewImage: "assets/screenshots/rechnungen-hell.png",
     structuredData,

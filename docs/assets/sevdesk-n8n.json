@@ -1,0 +1,58 @@
+{
+  "name": "Abgeholt to sevDesk",
+  "nodes": [
+    {
+      "name": "Invoice from Abgeholt",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [0, 0],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "abgeholt-sevdesk",
+        "authentication": "headerAuth",
+        "responseMode": "lastNode",
+        "options": {}
+      }
+    },
+    {
+      "name": "Upload file",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [220, 0],
+      "parameters": {
+        "method": "POST",
+        "url": "https://my.sevdesk.de/api/v1/Voucher/Factory/uploadTempFile",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            { "parameterType": "formBinaryData", "name": "file", "inputDataFieldName": "file" }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "Create draft receipt",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [440, 0],
+      "parameters": {
+        "method": "POST",
+        "url": "https://my.sevdesk.de/api/v1/Voucher/Factory/saveVoucher",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ voucher: { objectName: 'Voucher', mapAll: true, voucherDate: $('Invoice from Abgeholt').item.json.body.date, status: 50, creditDebit: 'C', voucherType: 'VOU', taxRule: { id: 9, objectName: 'TaxRule' } }, filename: $json.objects.filename }) }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Invoice from Abgeholt": { "main": [[{ "node": "Upload file", "type": "main", "index": 0 }]] },
+    "Upload file": { "main": [[{ "node": "Create draft receipt", "type": "main", "index": 0 }]] }
+  }
+}
