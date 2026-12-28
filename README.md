@@ -259,10 +259,10 @@ More questions, such as the cost or whether you need Haben: [FAQ](https://speich
 
 ## Documentation
 
-Everything in detail: **https://speicherstadt.org/abgeholt/**. To get started, [Quick start](https://speicherstadt.org/abgeholt/schnellstart.html)
+Everything in detail: **https://speicherstadt.org/abgeholt/ueberblick.html**. To get started, [Quick start](https://speicherstadt.org/abgeholt/schnellstart.html)
 and [Signing in](https://speicherstadt.org/abgeholt/anmelden.html); for forwarding, [Forwarding](https://speicherstadt.org/abgeholt/weitergabe.html);
 for your own recipes, [Developing recipes](https://speicherstadt.org/abgeholt/rezepte-entwickeln.html); plus the
-[REST API](https://speicherstadt.org/abgeholt/api.html) and the [plan](https://speicherstadt.org/abgeholt/plan.html).
+[REST API](https://speicherstadt.org/abgeholt/api.html).
 
 ## Development
 
