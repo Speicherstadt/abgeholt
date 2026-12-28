@@ -80,6 +80,25 @@ function toInvoice(t: Transaction) {
   };
 }
 
+/** Adds the paid invoices of one page from `since` on; `paged`: not the account's first page. */
+function collect(
+  invoices: Map<string, ReturnType<typeof toInvoice>>,
+  list: Transaction[],
+  since: string,
+  paged: boolean,
+) {
+  for (const t of list) {
+    if (!/^\d{4}-\d\d-\d\dT/.test(t.created_at ?? "")) throw new Error("Entry without a date");
+    if (t.created_at.slice(0, 10) < since) continue;
+    if (!t.type) throw new Error("Entry without a type");
+    if (t.type !== "invoice") continue;
+    if (!t.status) throw new Error("Invoice without a status");
+    if (t.status !== "paid") continue;
+    if (paged && invoices.has(t.id)) throw new Error("Paging repeats the same invoices");
+    invoices.set(t.id, toInvoice(t));
+  }
+}
+
 export default defineBrowserRecipe({
   id: "chatgpt",
   name: "ChatGPT",
@@ -125,14 +144,9 @@ export default defineBrowserRecipe({
         });
         const list = history.transactions;
         if (!Array.isArray(list)) throw new Error("Transaction history is missing");
-        for (const t of list) {
-          if (!/^\d{4}-\d\d-\d\dT/.test(t.created_at ?? ""))
-            throw new Error("Entry without a date");
-          if (t.created_at.slice(0, 10) < since) continue;
-          if (t.type !== "invoice" || t.status !== "paid") continue;
-          if (cursor && invoices.has(t.id)) throw new Error("Paging repeats the same invoices");
-          invoices.set(t.id, toInvoice(t));
-        }
+        await step("Check transaction history", () =>
+          collect(invoices, list, since, cursor !== null),
+        );
         cursor = history.next_cursor;
         if (!cursor || !list.length || list.every((t) => t.created_at.slice(0, 10) < since)) break;
       }
