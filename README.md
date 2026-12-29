@@ -244,7 +244,7 @@ The code is open; there is no independent audit so far.
   “Develop recipes” is never preselected for tokens, and deleting only works in the interface.
 - **Few dependencies:** few packages at runtime, no component library; `bun audit` checks for known vulnerabilities
   in every CI run.
-- **Open to everyone:** please report vulnerabilities confidentially, as described in [SECURITY.md](SECURITY.md).
+- **Open to everyone:** please report or fix vulnerabilities as described in [SECURITY.md](SECURITY.md).
 </details>
 
 <details>
@@ -296,7 +296,7 @@ Rules for agents in [`AGENTS.md`](AGENTS.md), design in [`DESIGN.md`](DESIGN.md)
 
 Bugs and ideas are welcome as issues, with the [bug report form](https://github.com/Speicherstadt/abgeholt/issues/new?template=fehler.yml)
 or the one for [feature requests and new portals](https://github.com/Speicherstadt/abgeholt/issues/new?template=funktionswunsch.yml).
-Please report security vulnerabilities privately, see [SECURITY.md](SECURITY.md). What helps most is a **new recipe** for a
+Please never report security vulnerabilities as an issue, see [SECURITY.md](SECURITY.md). What helps most is a **new recipe** for a
 portal you use, built [with your agent](#developing-recipes). How to proceed is described in
 [CONTRIBUTING.md](CONTRIBUTING.md) and under [Contributing](https://speicherstadt.org/abgeholt/mitwirken.html).
 Abgeholt is a German project: issues and pull requests are in German; issues in English are welcome too.

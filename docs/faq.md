@@ -43,7 +43,7 @@ The code is open; there has been no independent audit so far.
 - **Local:** Abgeholt only listens on 127.0.0.1 and rejects other websites ([details](daten-und-sicherheit.md)).
 - **Your own recipes are code:** they run without a sandbox with Abgeholt's permissions.
 - **Tokens:** “Develop recipes” is never preselected, and deleting recipes only works in the interface ([why](ki-assistenten.md#sicherheit)).
-- **Vulnerabilities:** please report them confidentially, as described in
+- **Vulnerabilities:** please report or fix them as described in
   [SECURITY.md](https://github.com/Speicherstadt/abgeholt/blob/main/SECURITY.md).
 
 ## Is Abgeholt developed with AI? { #wird-abgeholt-mit-ki-entwickelt }

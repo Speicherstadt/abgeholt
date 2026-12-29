@@ -8,7 +8,7 @@ start and test it locally is described in the [README](README.md#development). E
 
 Open a new issue via the forms: [create an issue](https://github.com/Speicherstadt/abgeholt/issues/new/choose). **No
 real invoices, invoice numbers, addresses, sessions or credentials** in issues, screenshots or logs.
-Please report security vulnerabilities privately, see [SECURITY.md](SECURITY.md).
+Please never report security vulnerabilities as an issue, see [SECURITY.md](SECURITY.md).
 
 ## Recipes and pull requests
 
