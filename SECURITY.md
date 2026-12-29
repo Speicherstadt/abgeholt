@@ -7,13 +7,22 @@ Meldung auf den neuesten Stand aktualisieren.
 
 ## Eine Lücke melden
 
-Bitte **kein öffentliches Issue** für ein Sicherheitsproblem. Melde es privat über GitHub:
-[Security › Report a vulnerability](https://github.com/Speicherstadt/abgeholt/security/advisories/new).
+Der Weg hängt davon ab, wie schwer die Lücke ist. Bitte nie als öffentliches Issue.
 
-Eine gute Meldung nennt die Version oder den Commit, den betroffenen Teil (Server, Oberfläche, Rezept, Datei-Webhook),
-wie sich das Problem nachstellen lässt und was ein Angreifer damit erreicht. Keine echten Rechnungen, Sitzungen oder
-Zugangsdaten mitschicken. Wir bestätigen die Meldung, arbeiten den Fix in einem privaten Security Advisory aus und
-veröffentlichen es mit dem Release, das ihn behebt.
+- **Schwere Lücken bitte privat melden:**
+  [Security › Report a vulnerability](https://github.com/Speicherstadt/abgeholt/security/advisories/new).
+  Schwer heißt: die Lücke ist ohne Zugang zum Rechner ausnutzbar (etwa über eine fremde Webseite
+  oder eine Rechnungsdatei), öffnet, ändert oder löscht fremde Daten, öffnet Geheimnisse oder Rechte, die man nicht hat,
+  führt fremden Code aus oder leitet Geld um.
+  Am meisten hilft ein fertiger Fix mit Test, etwa als Patch in der Meldung.
+- **Alles andere bitte gleich beheben:** als gewöhnlicher Pull Request mit Test und Fix. Titel und Beschreibung sagen,
+  was jetzt gilt, nicht wie der Angriff geht.
+- **Unsicher, oder du kannst es nicht selbst beheben?** Dann privat melden, wir klären den Weg.
+
+Eine gute private Meldung nennt die Version oder den Commit, den betroffenen Teil (Server, Oberfläche, Rezept,
+Datei-Webhook), wie sich das Problem nachstellen lässt und was ein Angreifer damit erreicht. Keine echten Rechnungen,
+Sitzungen oder Zugangsdaten mitschicken. Wir bestätigen die Meldung und veröffentlichen das Security Advisory mit dem
+Release, das die Lücke behebt.
 
 Besonders wichtig sind:
 
