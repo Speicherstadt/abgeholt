@@ -48,7 +48,7 @@ es zurzeit nur auf Englisch.</p>
 
 Du meldest dich im echten Fenster des Portals an, mit zweitem Faktor, Captcha oder Passkey. Abgeholt behält die
 Sitzung, nicht dein Passwort, und holt jeden Tag zur eingestellten Zeit ab. Codes, die per E-Mail kommen, liest es
-aus deinem Postfach; braucht ein Konto dich, meldet es sich auf dem Desktop.
+aus deinem Postfach; braucht ein Konto dich, meldet sich Abgeholt auf dem Desktop.
 
 [Anmelden](../anmelden.md)
 </div>

@@ -2,7 +2,7 @@
 title: "Doku: einrichten, nutzen und entwickeln"
 description: >-
   Die Anleitungen zu Abgeholt: installieren, bei Portalen anmelden, Rechnungen weiterleiten, KI-Assistenten
-  nutzen und eigene Rezepte schreiben.
+  nutzen, Rezepte und Integrationen bauen.
 ---
 
 # Dokumentation { #documentation }
