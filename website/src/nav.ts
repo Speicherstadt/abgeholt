@@ -1,43 +1,43 @@
 import type { Nav } from "@speicherstadt/docs";
 
-/** Das Menü: Datei ohne .md und ihr Name, zugleich Titel einer Seite ohne eigenes `title:`. Neue Seiten hier ergänzen. */
+/** Das Menü: Datei ohne .md, englischer Name (zugleich Titel einer Seite ohne eigenes `title:`) und deutscher Name. Neue Seiten hier ergänzen. */
 export const nav: Nav = [
-  ["index", "Abgeholt"],
-  ["ueberblick", "Documentation"],
-  ["ki-assistenten", "AI assistants"],
-  ["faq", "FAQ"],
+  ["index", "Abgeholt", "Abgeholt"],
+  ["ueberblick", "Documentation", "Dokumentation"],
+  ["ki-assistenten", "AI assistants", "KI-Assistenten"],
+  ["faq", "FAQ", "Häufige Fragen"],
   {
-    label: "Set up",
+    label: ["Set up", "Einrichten"],
     items: [
-      ["schnellstart", "Quick start"],
-      ["daten-und-sicherheit", "Data and security"],
-      ["sicherung", "Backup and moving"],
+      ["schnellstart", "Quick start", "Schnellstart"],
+      ["daten-und-sicherheit", "Data and security", "Daten und Sicherheit"],
+      ["sicherung", "Backup and moving", "Sicherung und Umzug"],
     ],
   },
   {
-    label: "Fetch invoices",
+    label: ["Fetch invoices", "Rechnungen abrufen"],
     items: [
-      ["anmelden", "Signing in"],
-      ["microsoft-postfach", "Microsoft mailbox"],
-      ["zugangsdaten-quellen", "Credential sources"],
-      ["rezepte", "Recipes"],
+      ["anmelden", "Signing in", "Anmelden"],
+      ["microsoft-postfach", "Microsoft mailbox", "Microsoft-Postfach"],
+      ["zugangsdaten-quellen", "Credential sources", "Zugangsdaten-Quellen"],
+      ["rezepte", "Recipes", "Rezepte"],
     ],
   },
   {
-    label: "Pass them on",
+    label: ["Pass them on", "Weitergeben"],
     items: [
-      ["weitergabe", "Forwarding"],
-      ["ziele-einrichten", "Destinations"],
-      ["per-e-mail", "By e-mail"],
+      ["weitergabe", "Forwarding", "Weitergabe"],
+      ["ziele-einrichten", "Destinations", "Ziele"],
+      ["per-e-mail", "By e-mail", "Per E-Mail"],
     ],
   },
   {
-    label: "Development",
+    label: ["Development", "Entwicklung"],
     items: [
-      ["rezepte-entwickeln", "Developing recipes"],
-      ["vorlagen-schreiben", "Destination templates"],
-      ["api", "REST API"],
-      ["mitwirken", "Contributing"],
+      ["rezepte-entwickeln", "Developing recipes", "Rezepte entwickeln"],
+      ["vorlagen-schreiben", "Destination templates", "Ziel-Vorlagen"],
+      ["api", "REST API", "REST-API"],
+      ["mitwirken", "Contributing", "Mitwirken"],
     ],
   },
 ];
