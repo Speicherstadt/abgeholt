@@ -51,6 +51,10 @@ the files you touch.
 | AGENTS.md, DESIGN.md, skills, SECURITY.md, code of conduct, issue forms | German for now |
 | Issues | German; English is fine if you don't speak it |
 
+The website also has the start page and the overview in German (`docs/de/`, informal “du” like the app): change them in
+the same pull request as the English page. Headings carry the English page's anchors; the pictures in
+`docs/assets/screenshots/de/` come from `bun run screenshots`.
+
 **Identifiers** are functions, variables, parameters, types, components, file names, message keys and public names:
 MCP tools and parameters, API paths and fields, environment variables, stored keys, tables and columns.
 

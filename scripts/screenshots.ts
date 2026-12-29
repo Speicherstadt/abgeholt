@@ -2,12 +2,13 @@
  * Screenshots für README, Doku und speicherstadt.org, mit ausgedachten Beispieldaten (nie echte
  * Rechnungen): `bun run build && bun scripts/screenshots.ts`.
  * Schreibt docs/assets/screenshots/{konten,rechnungen,weitergabe,rezepte,rezept-erstellen,ki}-{hell,dunkel}.png,
- * 1280 × 800 Pixel (16:10).
+ * 1280 × 800 Pixel (16:10), und unter de/ aus der deutschen Oberfläche die Bilder, die docs/de/ zeigt.
  */
-import { mkdir, rm } from "node:fs/promises";
+import { mkdir, readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { isNotNull } from "drizzle-orm";
 import { chromium } from "playwright";
+import de from "../messages/de.json";
 import en from "../messages/en.json";
 import { createApp } from "../src/server/app.ts";
 import { openDb } from "../src/server/db/index.ts";
@@ -15,12 +16,21 @@ import { accounts, deliveries, invoices, runs } from "../src/server/db/schema.ts
 import { storeInvoiceFile } from "../src/server/storage.ts";
 import { exampleValues, targetFromTemplate } from "../src/ui/target-template.ts";
 
-// Englische Oberfläche wie die Doku, mit deutschen Beispieldaten; die Beschriftungen kommen aus messages/en.json
+// Englische Oberfläche wie die Doku, deutsche für die deutschen Seiten, beide mit deutschen Beispieldaten; die
+// Beschriftungen kommen aus messages/
 const root = join(import.meta.dirname, "..");
 const dataDir = join(root, ".test-data", "screenshots");
 const outDir = join(root, "docs", "assets", "screenshots");
 await rm(dataDir, { recursive: true, force: true });
-await mkdir(outDir, { recursive: true });
+await rm(join(outDir, "de"), { recursive: true, force: true });
+await mkdir(join(outDir, "de"), { recursive: true });
+
+const germanDir = join(root, "docs", "de");
+const germanPages = (
+  await Promise.all(
+    (await readdir(germanDir)).map((name) => Bun.file(join(germanDir, name)).text()),
+  )
+).join("\n");
 
 const { app, service, close } = await createApp({
   dataDir,
@@ -174,15 +184,22 @@ await service.setAccessEnabled(true);
 await service.createAccessToken({ name: "Claude Code", scopes: ["read", "fetch"] });
 
 const browser = await chromium.launch();
-for (const [schema, name] of [
-  ["light", "hell"],
-  ["dark", "dunkel"],
+for (const [locale, texts, folder, schema, name] of [
+  ["en-GB", en, "", "light", "hell"],
+  ["en-GB", en, "", "dark", "dunkel"],
+  ["de-DE", de, "de", "light", "hell"],
+  ["de-DE", de, "de", "dark", "dunkel"],
 ] as const) {
   const page = await browser.newPage({
     viewport: { width: 1280, height: 800 },
     colorScheme: schema,
-    locale: "en-GB",
+    locale,
   });
+  const shoot = async (file: string) => {
+    const picture = `${file}-${name}.png`;
+    if (folder && !germanPages.includes(`screenshots/${folder}/${picture}`)) return;
+    await page.screenshot({ path: join(outDir, folder, picture) });
+  };
   // Die Dateinamen der Bilder bleiben, wie Doku und README sie nennen
   for (const [section, ready, file] of [
     ["accounts", "list", "konten"],
@@ -193,24 +210,24 @@ for (const [schema, name] of [
     await page.goto(`http://127.0.0.1:${server.port}/#${section}`);
     await page.getByRole("main").getByRole(ready).first().waitFor();
     await page.waitForTimeout(300);
-    await page.screenshot({ path: join(outDir, `${file}-${name}.png`) });
+    await shoot(file);
   }
   // Rezept erstellen: der Weg mit dem eigenen Agenten
   await page.goto(`http://127.0.0.1:${server.port}/#recipes`);
   await page.getByRole("main").getByRole("list").first().waitFor();
-  await page.getByRole("button", { name: en.recipe_create }).first().click();
-  await page.getByLabel(en.create_portal).fill("stadtwerke-musterstadt.de");
+  await page.getByRole("button", { name: texts.recipe_create }).first().click();
+  await page.getByLabel(texts.create_portal).fill("stadtwerke-musterstadt.de");
   await page.waitForTimeout(300);
-  await page.screenshot({ path: join(outDir, `rezept-erstellen-${name}.png`) });
+  await shoot("rezept-erstellen");
   // KI-Assistenten: Token anlegen mit den Rechten, dahinter der Abschnitt unter Einstellungen
   await page.goto(`http://127.0.0.1:${server.port}/#settings/ai`);
-  const ki = page.getByRole("heading", { name: en.access_title });
+  const ki = page.getByRole("heading", { name: texts.access_title });
   await ki.waitFor();
   await page.getByText("Claude Code").first().waitFor();
-  await page.getByRole("button", { name: en.token_create }).click();
-  await page.getByRole("dialog").getByLabel(en.token_name).fill("Claude Desktop");
+  await page.getByRole("button", { name: texts.token_create }).click();
+  await page.getByRole("dialog").getByLabel(texts.token_name).fill("Claude Desktop");
   await page.waitForTimeout(300);
-  await page.screenshot({ path: join(outDir, `ki-${name}.png`) });
+  await shoot("ki");
   await page.close();
 }
 await browser.close();
