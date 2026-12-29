@@ -138,16 +138,15 @@ async function readDocumentRows(page: Page): Promise<Row[]> {
     ).sap;
     const core = sap?.ui?.getCore?.();
     if (!core) throw new Error("Dokumentenoberfläche nicht verfügbar.");
-    for (let attempt = 0; attempt < 120; attempt++) {
-      let node: Element | null = element;
-      let control: Control | null | undefined;
-      while (node && !control) {
-        if (node.id) control = core.byId(node.id);
-        node = node.parentElement;
-      }
-      while (control && control.getViewName?.() !== "bme.np.documents.view.Documents") {
-        control = control.getParent?.();
-      }
+    const nearest = (node: Element | null): Control | undefined =>
+      node ? (node.id && core.byId(node.id)) || nearest(node.parentElement) : undefined;
+    const documentsView = (control: Control | null | undefined): Control | null | undefined =>
+      !control || control.getViewName?.() === "bme.np.documents.view.Documents"
+        ? control
+        : documentsView(control.getParent?.());
+    // 120 Versuche mit je 250 ms: 30 Sekunden
+    for (const _ of Array.from({ length: 120 })) {
+      const control = documentsView(nearest(element));
       const model = control?.getModel?.("Documents");
       const app = control?.getModel?.("appProperties");
       const busy =
@@ -190,7 +189,9 @@ async function documentRefs(
       if (!latestReading) {
         throw new Error("Aktueller Verbrauchsstand fehlt; Datum des UVI-Dokuments ist unklar.");
       }
-      const date = latestReading >= from && latestReading < to ? latestReading : to;
+      // Vor dem ersten Stand des Zeitraums nicht das Ende nehmen: Das läge in der Zukunft, und die fertige
+      // Fassung bekäme dieselbe ID und würde nie geladen.
+      const date = latestReading < from ? from : latestReading < to ? latestReading : to;
       if (date < since) continue;
       const url = streamUrl("UviPdfDocStreamSet", UVI_KEYS, doc);
       const id = await stableId("uvi", `${url}|${date}`);

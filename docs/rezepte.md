@@ -58,6 +58,7 @@ account from another country.
 | [Amazon.de](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/de/amazon) | Browser | Invoices and credit notes per order; the Amazon account may be set to German or English | Login window |
 | [Amazon Seller Central – Verkaufsgebühren](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/de/amazon-seller-central) | Browser | Seller fee invoices, credit notes and CSV breakdowns from Tax Documents | Login window |
 | [Bambu Lab](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/de/bambulab) | Browser | Invoices and credit notes from the EU Store | Login window |
+| [BRUdirekt](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/de/brudirekt) | Browser | PDF documents from BRUNATA-METRONA's user portal: statements and the interim consumption report (UVI) | Login window |
 | [CHECK24](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/de/check24) | Browser | Insurance policy and premium invoice (car), invoices and installments (electricity, gas) | Login window |
 | [ddownload](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/de/ddownload) | Browser | Invoices for premium purchases | Login window |
 | [dm](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/de/dm) | Browser | Receipts of purchases in the store from Meine Einkäufe, no online orders | Login window |
