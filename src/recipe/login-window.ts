@@ -137,10 +137,10 @@ export async function interactiveLogin(options: {
     };
   } catch (error) {
     // Geschlossen oder abgebrochen, während die Login-Seite lädt: Dann scheitert das Laden nur deshalb
-    if (!options.signal?.aborted) await closeReported(closed.signal);
+    const message = error instanceof Error ? error.message.split("\n")[0]! : String(error);
+    if (message.includes("net::ERR_ABORTED")) await closeReported(closed.signal);
     const ended = endedByUser(closed.signal, options.signal);
     if (ended) return ended;
-    const message = error instanceof Error ? error.message.split("\n")[0]! : String(error);
     return { status: "failed", messageCode: "login_failed", message, detail: message };
   } finally {
     await context?.close().catch(() => {});
@@ -161,12 +161,13 @@ function endedByUser(closed: AbortSignal, cancel: AbortSignal | undefined): Logi
   return null;
 }
 
-/** So lange wartet das Fenster nach einem Fehler höchstens auf die Meldung, dass es geschlossen wurde */
+/** So lange wartet das Fenster nach net::ERR_ABORTED höchstens auf die Meldung, dass es geschlossen wurde */
 const CLOSE_REPORT_MS = 1000;
 
 /**
- * Wartet kurz auf das Schließen: Beim Laden meldet Playwright zuerst den Fehler (net::ERR_ABORTED) und erst danach,
- * dass die Seite geschlossen ist. Den Fehlertext zu prüfen reicht nicht, ERR_ABORTED gibt es auch bei offenem Fenster.
+ * Wartet kurz auf das Schließen: Beim Laden meldet Playwright zuerst net::ERR_ABORTED und erst danach, dass die Seite
+ * geschlossen ist. Der Fehlertext allein reicht nicht, ERR_ABORTED gibt es auch bei offenem Fenster (HTTP 204). Bei
+ * anderen Fehlern wartet es nicht, sonst verdeckt ein Schließen der Fehlerseite den Grund.
  */
 function closeReported(closed: AbortSignal): Promise<void> {
   if (closed.aborted) return Promise.resolve();
