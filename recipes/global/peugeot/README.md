@@ -15,4 +15,4 @@ from the dealer or for the car itself are not in this list. Amounts in a currenc
   Peugeot shows a captcha, log in in the login window.
 - **By e-mail:** Peugeot currently does not send these invoices as an attachment.
 
-Last checked: 2026-12-10
+Last checked: 2027-01-01
