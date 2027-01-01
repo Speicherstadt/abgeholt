@@ -127,6 +127,14 @@ describe("nextStep ohne Sitzung nach einem früheren Abruf (etwa nach „Sitzung
     expect(nextStep(account({ status: "ok", loginMethod: "google" }), several)).toBe("login");
   });
 
+  it("gilt auch vor dem ersten Abruf: Meldet er sich selbst an, ist er der Schritt", () => {
+    const fresh = (over: Parameters<typeof account>[0] = {}) =>
+      ({ ...account(over), lastRun: null }) as Account;
+    expect(nextStep(fresh(), recipe())).toBe("fetch");
+    expect(nextStep(fresh({ secretNames: [] }), recipe())).toBe("login");
+    expect(nextStep(fresh(), windowOnly())).toBe("login");
+  });
+
   it("wechselt nicht, solange ein Abruf läuft", () => {
     for (const status of ["running", "waiting"])
       expect(nextStep(account({ status, secretNames: [] }), recipe())).toBe("fetch");

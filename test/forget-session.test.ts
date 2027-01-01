@@ -15,6 +15,8 @@ const session = { cookies: [], origins: [] };
 
 /** Abruf und Login-Fenster warten, bis der Test sie freigibt */
 let gate = Promise.withResolvers<void>();
+/** Läuft vor jedem Verschlüsseln */
+let beforeEncrypt = async () => {};
 
 const recipe = defineBrowserRecipe({
   id: "sitzung-de",
@@ -45,16 +47,24 @@ describe("Sitzung vergessen", () => {
 
   beforeEach(async () => {
     gate = Promise.withResolvers<void>();
+    beforeEncrypt = async () => {};
     windowSession = undefined;
     const t = await testDir("forget-session");
     cleanup = t.cleanup;
     const db = openDb(`${t.dir}/abgeholt.db`);
     close = () => db.$client.close();
+    const cipher = await loadCipher(t.dir);
     service = createService({
       db,
       dataDir: t.dir,
       recipes: new Map([["sitzung-de", { recipe, readme: null }]]),
-      cipher: await loadCipher(t.dir),
+      cipher: {
+        ...cipher,
+        async encrypt(value) {
+          await beforeEncrypt();
+          return cipher.encrypt(value);
+        },
+      },
       interactiveLogin: async (input): Promise<LoginResult> => {
         windowSession = input.session;
         await gate.promise;
@@ -103,6 +113,22 @@ describe("Sitzung vergessen", () => {
     const trial = service.testRecipe("sitzung-de", { accountId });
     await service.forgetSession(accountId);
     gate.resolve();
+    expect((await trial).status).toBe("ok");
+    expect((await service.getAccount(accountId)).sessionSavedAt).toBeNull();
+  });
+
+  it("bleibt vergessen, auch wenn der Testlauf seine Sitzung gerade verschlüsselt, sonst schreibt er sie danach zurück", async () => {
+    gate.resolve();
+    const encrypting = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    beforeEncrypt = async () => {
+      encrypting.resolve();
+      await release.promise;
+    };
+    const trial = service.testRecipe("sitzung-de", { accountId });
+    await encrypting.promise;
+    await service.forgetSession(accountId);
+    release.resolve();
     expect((await trial).status).toBe("ok");
     expect((await service.getAccount(accountId)).sessionSavedAt).toBeNull();
   });
