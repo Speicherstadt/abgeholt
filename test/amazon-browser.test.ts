@@ -50,14 +50,20 @@ const popoverHtml = (labels: string[], documentId = DOCUMENT_ID) =>
 
 async function list(
   heading: string,
-  cards: string[],
+  /** Karten einer Seite oder, als Liste von Listen, mehrerer Seiten */
+  cards: string[] | string[][],
   since = "2026-01-01",
   fetchFile: FetchFile = async () => reply(popoverHtml(["Invoice"])),
 ) {
   const context = await browser.newContext();
   await context.route(`${ORIGIN}/**`, (route) => {
-    const year = new URL(route.request().url()).searchParams.get("timeFilter");
-    const body = year === "year-2026" ? cards.join("") : "";
+    const query = new URL(route.request().url()).searchParams;
+    const pages = cards.map((entry) => (Array.isArray(entry) ? entry : [entry]));
+    const paged = cards.some(Array.isArray) ? pages : [pages.flat()];
+    const body =
+      query.get("timeFilter") === "year-2026"
+        ? (paged[Number(query.get("page"))]?.join("") ?? "")
+        : "";
     return route.fulfill({
       contentType: "text/html; charset=utf-8",
       body: `<!doctype html><h1>${heading}</h1>${body}`,
@@ -110,6 +116,39 @@ describe("Rezept amazon-de: Bestellkarten", () => {
       `${ORDER}/Rechnung 1 von 2`,
       `${ORDER}/Rechnung 2 von 2`,
       `${ORDER}/Gutschrift`,
+    ]);
+  });
+
+  it.each([
+    ["Rechnung", 2999],
+    ["Invoice 1", 2999],
+    ["Gutschrift", undefined],
+    ["Credit note", undefined],
+    ["Rechnungskorrektur", undefined],
+  ])("nennt die Summe der Bestellung nur für eine Rechnung: %s", async (label, expected) => {
+    const cards = [
+      card(["BESTELLUNG AUFGEGEBEN", "3. März 2026", "SUMME", "29,99 €", `BESTELLNR. ${ORDER}`]),
+    ];
+    const invoices = await list("Meine Bestellungen", cards, "2026-01-01", async () =>
+      reply(popoverHtml([label])),
+    );
+    expect(invoices.map(({ total }) => total)).toEqual([expected]);
+  });
+
+  it.each([
+    ["Meine Bestellungen", "Weiter"],
+    ["Your Orders", "Next"],
+  ])("blättert bis zur letzten Seite: %s", async (heading, next) => {
+    const order = (n: number) =>
+      card(["ORDER PLACED", "3 March 2026", "TOTAL", "€1.00", `ORDER # 302-0000000-000000${n}`]);
+    const invoices = await list(heading, [
+      [order(1), `<a href="#">${next}</a>`],
+      [order(2)],
+      [order(3)],
+    ]);
+    expect(invoices.map(({ id }) => id)).toEqual([
+      "302-0000000-0000001/Invoice",
+      "302-0000000-0000002/Invoice",
     ]);
   });
 

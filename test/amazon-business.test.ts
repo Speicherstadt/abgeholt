@@ -178,22 +178,19 @@ describe("Rezept amazon-de: Business-Konto", () => {
     expect(requests.map(({ page }) => page)).toEqual([`${YEAR}/0`, `${YEAR - 1}/0`]);
   });
 
-  it("nennt für eine einzelne Gutschrift nicht die Summe der Bestellung", async () => {
-    const { invoices } = await list(
-      { pages: { [YEAR]: [[order(1, `2. März ${YEAR}`, { documents: ["Gutschrift"] })]] } },
-      `${YEAR}-01-01`,
-    );
-    expect(invoices?.map(({ id, total }) => [id, total])).toEqual([
-      ["000-0000001-0000001/Gutschrift", undefined],
-    ]);
-  });
-
-  it("scheitert, wenn der Filter „wessen Bestellungen“ fehlt, statt nur die eigenen abzufragen", async () => {
-    const { error, requests } = await list({ filter: "" }, `${YEAR}-01-01`);
-    expect((error as RecipeStepError).step).toBe("Bestellungen öffnen");
-    expect((error as RecipeStepError).message).toContain("wessen Bestellungen");
-    expect(requests).toEqual([]);
-  }, 40_000);
+  it.each([
+    ["fehlt", ""],
+    ["leer bleibt", '<select id="orderedAndPaidByFilterDropdown"></select>'],
+  ])(
+    "scheitert, wenn der Filter „wessen Bestellungen“ %s",
+    async (_, filter) => {
+      const { error, requests } = await list({ filter }, `${YEAR}-01-01`);
+      expect((error as RecipeStepError).step).toBe("Bestellungen öffnen");
+      expect((error as RecipeStepError).message).toContain("wessen Bestellungen");
+      expect(requests).toEqual([]);
+    },
+    40_000,
+  );
 
   it.each([
     [10, [`${YEAR}/0`, `${YEAR}/1`]],

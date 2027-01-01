@@ -200,8 +200,9 @@ async function readBusinessFilter(page: Page): Promise<string | undefined> {
   await openOrders(page, ORDERS);
   if ((await page.locator('meta[name="ab-yo-csrf-token"]').count()) === 0) return undefined;
   const filter = page.locator("#orderedAndPaidByFilterDropdown");
-  // Die Seite lädt den Filter nach
-  await filter.waitFor({ state: "attached", timeout: 20_000 }).catch(() => {
+  // Die Seite lädt den Filter nach; ohne Auswahl wäre sein Wert leer
+  const selected = filter.locator('option:checked:not([value=""])');
+  await selected.waitFor({ state: "attached", timeout: 20_000 }).catch(() => {
     throw new Error("Business-Konto: Filter „wessen Bestellungen“ nicht gefunden");
   });
   return filter.inputValue();
@@ -365,8 +366,9 @@ async function orderInvoices(
       // Bestellnummer plus Beschriftung: kommt später eine Gutschrift dazu, bleibt die erste ID gleich
       id: `${orderKey(orderId, date)}/${key}`,
       date,
-      // Die Summe der Bestellung gilt nur für eine einzelne Rechnung, nie für eine Gutschrift
-      total: documents.length === 1 && !/gutschrift|credit note/i.test(label) ? total : undefined,
+      // Die Summe der Bestellung gilt nur für eine einzelne Rechnung, nicht für Gutschrift oder Korrektur
+      total:
+        documents.length === 1 && /^(rechnung|invoice)?[\s\d]*$/i.test(label) ? total : undefined,
       title: `Amazon ${label || "Rechnung"} ${orderId}`,
       data: { popover, key } satisfies AmazonInvoiceData,
     };
@@ -417,7 +419,7 @@ export default defineBrowserRecipe({
     const invoices: InvoiceRef[] = [];
     for (const year of years) {
       const readPage = (pageIndex: number) =>
-        businessFilter
+        businessFilter !== undefined
           ? readBusinessPage(page, year, pageIndex, since, businessFilter)
           : readPersonalPage(page, year, pageIndex, since);
       invoices.push(...(await listYear(ctx, year, since, readPage)));
