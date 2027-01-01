@@ -99,6 +99,14 @@ describe("Sitzung vergessen", () => {
     expect((await service.getAccount(accountId)).sessionSavedAt).not.toBeNull();
   });
 
+  it("bleibt vergessen, wenn gerade ein Testlauf des Rezepts mit diesem Konto läuft, sonst bringt dessen Ende die Sitzung zurück", async () => {
+    const trial = service.testRecipe("sitzung-de", { accountId });
+    await service.forgetSession(accountId);
+    gate.resolve();
+    expect((await trial).status).toBe("ok");
+    expect((await service.getAccount(accountId)).sessionSavedAt).toBeNull();
+  });
+
   it("lässt die Zugangsdaten stehen und öffnet das Login-Fenster danach ohne Sitzung, sonst wäre man dort wieder mit demselben Portal-Konto angemeldet", async () => {
     const before = await service.getAccount(accountId);
     const after = await service.forgetSession(accountId);
