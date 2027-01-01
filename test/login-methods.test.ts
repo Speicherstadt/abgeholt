@@ -231,11 +231,12 @@ describe("Login-Fenster bei einer Fremd-Anmeldung", () => {
   it("prüft auf den Seiten des Anbieters nicht, sonst lädt das Fenster mitten in der Anmeldung die Login-Seite neu", () => {
     const { recipe } = portal({ microsoft: "window" });
     expect(inLoginFlow(recipe, "https://login.live.com/ppsecure/post.srf")).toBe(true);
+    expect(inLoginFlow(recipe, "https://account.live.com/proofs/Add")).toBe(true);
     expect(inLoginFlow(recipe, "https://portal.example/rechnungen")).toBe(false);
   });
 
   it("prüft dort weiter, wenn das Rezept den Anbieter nicht nennt", () => {
-    expect(inLoginFlow(portal().recipe, "https://login.live.com/ppsecure/post.srf")).toBe(false);
+    expect(inLoginFlow(portal().recipe, "https://account.live.com/proofs/Add")).toBe(false);
   });
 
   it("lädt eine Seite mit neuen Nutzungsbedingungen nicht weg, eine Seite mit „terms“ im Wort schon", () => {

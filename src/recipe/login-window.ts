@@ -29,7 +29,12 @@ export type LoginResult =
 
 /** Seiten, auf denen der Login noch läuft: dort nicht prüfen, sonst bricht die Prüfung ihn ab. */
 const loginFlow =
-  /(log-?in|sign-?in|sign_in|session|two-factor|2fa|mfa|otp|verify|verif|challenge|auth|captcha|passkey|webauthn|ap\/)/i;
+  /(log-?in|sign-?in|sign_in|session|two-factor|2fa|mfa|otp|verify|verif|challenge|auth|captcha|passkey|webauthn|ap\/|\/ax\/)/i;
+/**
+ * Server, die nur der Anmeldung dienen (signin.ebay.de, dort steht im Pfad nichts davon). Nur der ganze erste Namensteil:
+ * account.proton.me etwa ist der angemeldete Bereich.
+ */
+const loginHost = /^(log-?in|sign-?in|auth)\./i;
 
 /** Neue Nutzungsbedingungen mitten in der Anmeldung: Der Nutzer liest sie, das Fenster darf sie nicht wegladen */
 const termsPage = /\/(consent|terms)(\/|$)/i;
@@ -43,10 +48,13 @@ const PROVIDER_HOSTS: Partial<Record<LoginMethod, string[]>> = {
 
 /** Läuft der Login auf dieser Seite noch? Bei Google, Apple und Microsoft immer, wenn das Rezept sie angibt */
 export function inLoginFlow(recipe: BrowserRecipe, address: string): boolean {
-  const url = new URL(address);
+  const { hostname, pathname } = new URL(address);
   const providers = offeredLoginMethods(recipe).flatMap((o) => PROVIDER_HOSTS[o.method] ?? []);
   return (
-    providers.includes(url.hostname) || loginFlow.test(url.pathname) || termsPage.test(url.pathname)
+    providers.includes(hostname) ||
+    loginHost.test(hostname) ||
+    loginFlow.test(pathname) ||
+    termsPage.test(pathname)
   );
 }
 
@@ -73,29 +81,27 @@ export async function interactiveLogin(options: {
   try {
     context = await opened.newContext(options.session);
     const page = await context.newPage();
-    let closed = false;
-    page.on("close", () => {
-      closed = true;
-    });
+    const closed = new AbortController();
+    page.on("close", () => closed.abort());
     await page.goto(recipe.loginUrl);
     await page.bringToFront().catch(() => {});
 
     const timeoutMs = options.timeoutMs ?? 10 * 60_000;
     const deadline = Date.now() + timeoutMs;
-    const signal = windowSignal(options.signal, timeoutMs);
+    const signal = windowSignal(timeoutMs, closed.signal, options.signal);
     const ctx = browserContext(baseContext(recipe, { secrets: {}, log, signal }), page, context);
     let checkedUrl = "";
     while (Date.now() < deadline) {
       if (options.signal?.aborted)
         return { status: "cancelled", messageCode: "login_cancelled", message: "Abgebrochen" };
-      if (closed)
+      if (closed.signal.aborted)
         return {
           status: "cancelled",
           messageCode: "login_window_closed",
           message: "Fenster geschlossen, bevor die Anmeldung fertig war",
         };
       await new Promise((r) => setTimeout(r, 1500));
-      if (closed) continue;
+      if (closed.signal.aborted) continue;
       const url = page.url();
       if (url === checkedUrl || inLoginFlow(recipe, url)) continue;
       await page.waitForLoadState("load").catch(() => {});
@@ -111,7 +117,7 @@ export async function interactiveLogin(options: {
       if (ok) return { status: "ok", session: await context.storageState() };
       // Noch nicht angemeldet: zurück zur Login-Seite, wenn die Prüfung woanders hingeführt hat
       checkedUrl = page.url();
-      // Abgebrochen oder Frist vorbei: das Fenster endet oben in der Schleife, ohne die Login-Seite neu zu laden
+      // Abgebrochen, geschlossen oder Frist vorbei: das Fenster endet oben in der Schleife, ohne die Login-Seite zu laden
       if (signal.aborted) continue;
       if (!inLoginFlow(recipe, checkedUrl)) await page.goto(recipe.loginUrl).catch(() => {});
     }
@@ -137,8 +143,12 @@ const MAX_TIMER_MS = 2 ** 31 - 1;
  * hält das Fenster dann nicht bis zu ihrer Rückkehr auf. Ungültige Fristen werfen nicht, damit das Fenster wie vorher
  * endet: negativ oder NaN sofort mit „Zeit abgelaufen“ (die Schleife läuft nicht), Infinity gar nicht von selbst.
  */
-function windowSignal(cancel: AbortSignal | undefined, timeoutMs: number): AbortSignal {
-  const signals = cancel ? [cancel] : [];
+function windowSignal(
+  timeoutMs: number,
+  closed: AbortSignal,
+  cancel: AbortSignal | undefined,
+): AbortSignal {
+  const signals = cancel ? [closed, cancel] : [closed];
   if (timeoutMs <= MAX_TIMER_MS) signals.push(AbortSignal.timeout(Math.max(0, timeoutMs)));
   return AbortSignal.any(signals);
 }

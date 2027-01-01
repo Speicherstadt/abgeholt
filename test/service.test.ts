@@ -1,6 +1,6 @@
 /**
  * Ablauf ohne Browser: API-Rezept im Speicher → Abruf → Datei im Datenordner → Datei-Webhook mit
- * der Einstellung für Haben aus docs/plan.md. Die gesendete Anfrage wird gegen das Upload-Schema
+ * der Einstellung für Haben aus docs/ziele-einrichten.md, „To Haben“. Die Anfrage wird gegen das Upload-Schema
  * von Haben geprüft (apps/web/src/server/modules/api/belege-schemas.ts in Speicherstadt/haben).
  */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";

@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "bb3c1893-1ae6-4b57-b884-175fd7ef7ad4",
+  "id": "08f85250-3b19-4c1d-83e4-c67cc665d8a4",
   "prevId": "bc8e7714-6518-48aa-abae-2e5501b4d3b7",
   "tables": {
     "accounts": {
@@ -52,13 +52,6 @@
         },
         "credential_ref": {
           "name": "credential_ref",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "login_method": {
-          "name": "login_method",
           "type": "text",
           "primaryKey": false,
           "notNull": false,
@@ -329,6 +322,14 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
+        },
+        "document_kind": {
+          "name": "document_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'invoice'"
         },
         "kind": {
           "name": "kind",
@@ -634,6 +635,60 @@
             "account_id"
           ],
           "name": "webhook_accounts_webhook_id_account_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "webhook_document_kinds": {
+      "name": "webhook_document_kinds",
+      "columns": {
+        "webhook_id": {
+          "name": "webhook_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "document_kind": {
+          "name": "document_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "webhook_document_kinds_kind_idx": {
+          "name": "webhook_document_kinds_kind_idx",
+          "columns": [
+            "document_kind"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "webhook_document_kinds_webhook_id_webhooks_id_fk": {
+          "name": "webhook_document_kinds_webhook_id_webhooks_id_fk",
+          "tableFrom": "webhook_document_kinds",
+          "tableTo": "webhooks",
+          "columnsFrom": [
+            "webhook_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "webhook_document_kinds_webhook_id_document_kind_pk": {
+          "columns": [
+            "webhook_id",
+            "document_kind"
+          ],
+          "name": "webhook_document_kinds_webhook_id_document_kind_pk"
         }
       },
       "uniqueConstraints": {},

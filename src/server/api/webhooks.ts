@@ -40,7 +40,7 @@ const patchWebhooksId = createRoute({
   path: "/webhooks/{id}",
   tags: ["Forwarding"],
   summary:
-    "Ziel ändern (leere Header-Werte bleiben unverändert; die Art bleibt). Fallen durch eine neue Auswahl der Konten offene Zustellungen weg, braucht es discardOpen, sonst 409",
+    "Ziel ändern (leere Header-Werte bleiben unverändert, außer die URL zeigt auf einen anderen Server; die Art bleibt). Fallen durch eine neue Auswahl der Konten offene Zustellungen weg, braucht es discardOpen, sonst 409",
   request: { params: idParam, ...body(WebhookUpdate) },
   responses: { 200: json(Webhook), ...errors },
 });
@@ -93,7 +93,7 @@ const getTargetTemplates = createRoute({
   path: "/target-templates",
   tags: ["Forwarding"],
   summary:
-    "Ziel-Vorlagen (targets/<id>/): Felder, die man eingibt, und der Webhook mit {{feld}}; ohne Zugangsdaten",
+    "Ziel-Vorlagen (targets/<id>/): Felder, die man eingibt, und je nach kind der Webhook oder die E-Mail mit {{feld}}; ohne Zugangsdaten",
   responses: { 200: json(z.object({ data: z.array(TargetTemplate) })) },
 });
 

@@ -171,7 +171,7 @@ describe("Kriterium 6: Ziele aus den mitgelieferten Vorlagen", () => {
     const { templates, errors } = await loadTargetTemplates(targetsDir);
     expect(errors).toEqual([]);
     expect(templates.length).toBeGreaterThan(0);
-    for (const template of templates) {
+    for (const template of templates.filter((t) => t.kind === "webhook")) {
       const body = targetFromTemplate(template, exampleValues(template));
       const created = await call("POST", "/webhooks", body);
       expect(created.status, `${template.id}: ${JSON.stringify(created.json)}`).toBe(201);

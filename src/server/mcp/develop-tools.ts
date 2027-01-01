@@ -51,10 +51,15 @@ Rules:
 - In isLoggedIn, check \`new URL(page.url()).pathname\` rather than \`page.url().includes(…)\` (avoids false positives on
   login redirect query parameters). In listInvoices, respect \`since\` and avoid downloading every PDF during listing.
 - hosts: the domains the recipe calls (shown for the review).
+- Documents other than invoices: declare their kinds in documentKinds (id plus label de/en; invoice is always
+  present) and set documentKind on those InvoiceRefs. Invoices are PDF or XML; other kinds may also be CSV (filename
+  ending in .csv). One document is one file, so PDF and CSV are separate entries with unique IDs. Destinations get
+  only invoices unless configured otherwise.
 - If the recipe needs the portal's German page (German text in selectors, German date or amount formats, a German
   address such as /de/ or hl=de), the ID ends in -de, the name is the portal's name without the country (the
   catalog shows it) and the README is in German; otherwise in English.
-  README: what the recipe fetches, where the invoices are in the portal, login, and at the end
+  README: first one short sentence (at most 80 characters) on what you get, shown on the recipe card; then what the
+  recipe fetches, where the invoices are in the portal, login, and at the end
   "Last checked: YYYY-MM-DD" or "Zuletzt geprüft: JJJJ-MM-TT".
 - New recipes start at version "1.0.0". Repairing a built-in recipe: save it with the same ID (it overrides the
   built-in one) and raise the version.`;

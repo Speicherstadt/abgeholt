@@ -4,6 +4,7 @@
  * wie der Nutzer gefragt wird, sagt der Aufrufer.
  */
 import type { BrowserContext, Page } from "playwright";
+import { abortableFetch, untilAborted } from "./abort.ts";
 import { BrowserMissingError, type BrowserSettings, openBrowser, type Session } from "./browser.ts";
 import type { MailCodeOptions } from "./contract.ts";
 import {
@@ -18,6 +19,15 @@ import {
   type Recipe,
   RecipeStepError,
 } from "./contract.ts";
+import { DEFAULT_DOCUMENT_KIND, documentKindOf, isKnownDocumentKind } from "./document-kind.ts";
+import {
+  type ExecuteResult,
+  failed,
+  isLoginRequired,
+  loginRequired,
+  type RunError,
+  stepError,
+} from "./execute-result.ts";
 import { detectFileKind, type FileKind } from "./file-kind.ts";
 import { accountLoginMethod, hasCredentials } from "./login-methods.ts";
 import { runTexts } from "./run-texts.ts";
@@ -47,8 +57,11 @@ export interface ExecuteOptions {
   since: string;
   /** Schon abgeholt? Dann lädt der Abruf die Rechnung nicht erneut. */
   isKnown(invoiceId: string): boolean;
-  /** Neue Rechnung mit Datei; der Aufrufer speichert sie. */
-  onInvoice(invoice: InvoiceRef, file: InvoiceFile & { kind: FileKind }): Promise<void>;
+  /** Neues Dokument mit Datei und aufgelöster Art; der Aufrufer speichert sie. */
+  onInvoice(
+    invoice: InvoiceRef & { documentKind: string },
+    file: InvoiceFile & { kind: FileKind },
+  ): Promise<void>;
   /** Fragt den Nutzer nach einem Code (UI-Dialog); fehlt es, scheitert ctx.ask.code. */
   askCode?(label: string, signal: AbortSignal): Promise<string>;
   /** Code aus dem hinterlegten Postfach; null, wenn keins da ist oder keine Mail kam. */
@@ -58,14 +71,7 @@ export interface ExecuteOptions {
   fetch?: typeof fetch;
 }
 
-type RunError = { step: string; message: string; invoiceId?: string };
-
-/** Gefunden, geladen, übersprungen: auch nach „Anmeldung nötig“ mitten im Abruf, was bis dahin geschah */
-type Counts = { found: number; downloaded: number; skipped: number };
-
-export type ExecuteResult =
-  | ({ status: "ok"; errors: [] } & Counts)
-  | ({ status: "login_required" | "failed"; errors: RunError[] } & Counts);
+export type { ExecuteResult } from "./execute-result.ts";
 
 const isoDate = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -140,7 +146,7 @@ export function baseContext(
       if (signal.aborted) throw new RecipeStepError(recipe.id, recipe.version, name, t.aborted);
       log(`→ ${name}`);
       try {
-        return await fn();
+        return await untilAborted(signal, fn);
       } catch (error) {
         if (error instanceof RecipeStepError) throw error;
         throw new RecipeStepError(recipe.id, recipe.version, name, error);
@@ -203,7 +209,8 @@ export async function executeRecipe(options: ExecuteOptions): Promise<ExecuteRes
   }
 
   if (recipe.kind === "api") {
-    const ctx: ApiContext = { ...base, fetch: options.fetch ?? fetch };
+    const api = abortableFetch(options.fetch ?? fetch, options.signal);
+    const ctx: ApiContext = { ...base, fetch: api };
     return run(ctx, recipe, options, log);
   }
   return runInBrowser(recipe, base, options, log);
@@ -284,15 +291,19 @@ async function runInBrowser(
     if (context && loggedIn && options.onSession) {
       // Die Sitzung kann sich beim Abruf erneuert haben: die neueste speichern (außer nach LoginRequiredError)
       try {
-        await options.onSession(await context.storageState());
+        const current = context;
+        await options.onSession(await bounded(() => current.storageState()));
       } catch (error) {
         log(t.sessionNotSaved(errorMessage(error)));
       }
     }
-    await context?.close().catch(() => {});
+    await bounded(async () => context?.close()).catch(() => {});
     await opened.close();
   }
 }
+
+/** Aufräumen wartet nicht ewig auf einen hängenden Browser; `opened.close` beendet ihn dann */
+const bounded = <T>(task: () => Promise<T>) => untilAborted(AbortSignal.timeout(10_000), task);
 
 async function run<C extends ApiContext | BrowserContextForRecipe>(
   ctx: C,
@@ -306,17 +317,17 @@ async function run<C extends ApiContext | BrowserContextForRecipe>(
   let invoices: InvoiceRef[];
   try {
     // Je nach Art passt ctx zum Rezept; TypeScript sieht die Verbindung über die Union nicht
-    invoices = await (recipe.listInvoices as (c: C, o: { since: string }) => Promise<InvoiceRef[]>)(
-      ctx,
-      { since: options.since },
-    );
+    const list = recipe.listInvoices as (c: C, o: { since: string }) => Promise<InvoiceRef[]>;
+    invoices = await untilAborted(options.signal, () => list(ctx, { since: options.since }), {
+      afterSteps: true,
+    });
   } catch (error) {
     const errors = [stepError(error, t.unknownStep)];
     return sessionExpired(error) ? loginRequired(0, 0, 0, errors) : failed(0, 0, 0, errors);
   }
 
   const errors: RunError[] = [];
-  const valid: InvoiceRef[] = [];
+  const valid: (InvoiceRef & { documentKind: string })[] = [];
   const seen = new Set<string>();
   for (const invoice of invoices) {
     if (!invoice || typeof invoice.id !== "string" || invoice.id === "") {
@@ -327,9 +338,18 @@ async function run<C extends ApiContext | BrowserContextForRecipe>(
         message: t.invalidDate(invoice.date),
         invoiceId: invoice.id,
       });
+    } else if (
+      invoice.documentKind !== undefined &&
+      !isKnownDocumentKind(recipe, invoice.documentKind)
+    ) {
+      errors.push({
+        step: t.listInvoices,
+        message: t.unknownDocumentKind(String(invoice.documentKind).slice(0, 80)),
+        invoiceId: invoice.id,
+      });
     } else if (!seen.has(invoice.id)) {
       seen.add(invoice.id);
-      valid.push(invoice);
+      valid.push({ ...invoice, documentKind: documentKindOf(invoice) });
     }
   }
   log(t.found(valid.length));
@@ -337,18 +357,29 @@ async function run<C extends ApiContext | BrowserContextForRecipe>(
   let downloaded = 0;
   let skipped = 0;
   for (const invoice of valid) {
+    // Abgebrochen: nichts mehr laden, was schon geladen ist, bleibt und zählt mit
+    if (options.signal?.aborted) return failed(valid.length, downloaded, skipped, errors);
     if (invoice.date < options.since || options.isKnown(invoice.id)) {
       skipped++;
       continue;
     }
     try {
-      const file = await (recipe.download as (c: C, i: InvoiceRef) => Promise<InvoiceFile>)(
-        ctx,
-        invoice,
-      );
-      const kind = detectFileKind(file.bytes);
-      if (!kind) {
-        throw new RecipeStepError(recipe.id, recipe.version, t.checkFile, t.notPdfOrXml);
+      const load = recipe.download as (c: C, i: InvoiceRef) => Promise<InvoiceFile>;
+      const file = await untilAborted(options.signal, () => load(ctx, invoice), {
+        afterSteps: true,
+      });
+      const kind = detectFileKind(file.bytes, file.filename);
+      const invoiceDocument = invoice.documentKind === DEFAULT_DOCUMENT_KIND;
+      const allowed = invoiceDocument
+        ? kind === "pdf" || kind === "xml"
+        : kind === "pdf" || kind === "csv";
+      if (!kind || !allowed) {
+        throw new RecipeStepError(
+          recipe.id,
+          recipe.version,
+          t.checkFile,
+          invoiceDocument ? t.notPdfOrXml : t.notPdfOrCsv,
+        );
       }
       await options.onInvoice(invoice, { bytes: file.bytes, filename: file.filename, kind });
       downloaded++;
@@ -360,37 +391,4 @@ async function run<C extends ApiContext | BrowserContextForRecipe>(
   }
   if (errors.length > 0) return failed(valid.length, downloaded, skipped, errors);
   return { status: "ok", found: valid.length, downloaded, skipped, errors: [] };
-}
-
-function stepError(error: unknown, unknownStep: string): { step: string; message: string } {
-  if (error instanceof RecipeStepError)
-    return { step: error.step, message: errorMessage(error.cause) };
-  return { step: unknownStep, message: errorMessage(error) };
-}
-
-/**
- * LoginRequiredError aus dem Rezept, direkt oder in einem Schritt. Am Namen erkannt, nicht mit instanceof: Eigene
- * Rezepte importieren eine Kopie des Vertrags (src/server/service/own-recipes.ts), deren Klasse eine andere ist.
- */
-function isLoginRequired(error: unknown): boolean {
-  const cause = error instanceof RecipeStepError ? error.cause : error;
-  return cause instanceof Error && cause.name === "LoginRequiredError";
-}
-
-function failed(
-  found: number,
-  downloaded: number,
-  skipped: number,
-  errors: RunError[],
-): ExecuteResult {
-  return { status: "failed", found, downloaded, skipped, errors };
-}
-
-function loginRequired(
-  found: number,
-  downloaded: number,
-  skipped: number,
-  errors: RunError[],
-): ExecuteResult {
-  return { status: "login_required", found, downloaded, skipped, errors };
 }

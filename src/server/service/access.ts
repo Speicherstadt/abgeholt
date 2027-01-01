@@ -6,6 +6,7 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { settings } from "../db/schema.ts";
+import { unreadableAsNull } from "../secrets.ts";
 import { type Ctx, ServiceError } from "./context.ts";
 
 /**
@@ -45,6 +46,8 @@ interface AccessState {
   enabled: boolean;
   tokens: Token[];
   calls: Call[];
+  /** Gespeicherter Stand nicht lesbar (secret.key): Zugang aus, Tokens neu anlegen */
+  unreadable?: boolean;
 }
 
 export interface Access {
@@ -58,17 +61,29 @@ const hash = (token: string) => createHash("sha256").update(token).digest("hex")
 async function load(c: Ctx): Promise<AccessState> {
   const row = c.db.select().from(settings).where(eq(settings.key, "access")).get();
   if (!row) return { enabled: false, tokens: [], calls: [] };
-  const { data } = await c.cipher.decrypt(row.valueCiphertext);
-  return JSON.parse(data ?? "{}") as AccessState;
+  const v = await unreadableAsNull(c.cipher.decrypt(row.valueCiphertext));
+  if (!v) return { enabled: false, tokens: [], calls: [], unreadable: true };
+  return JSON.parse(v.data ?? "{}") as AccessState;
 }
 
-async function save(c: Ctx, state: AccessState) {
+async function save(c: Ctx, { unreadable: _, ...state }: AccessState) {
   const valueCiphertext = await c.cipher.encrypt({ data: JSON.stringify(state) });
   c.db
     .insert(settings)
     .values({ key: "access", valueCiphertext, updatedAt: c.iso() })
     .onConflictDoUpdate({ target: settings.key, set: { valueCiphertext, updatedAt: c.iso() } })
     .run();
+}
+
+/**
+ * Ändert den Zugang. Alles liegt in einem Eintrag, deshalb laufen alle Änderungen nacheinander und lesen den Stand erst
+ * dann: Sonst schriebe etwa das Protokoll eines Aufrufs einen gleichzeitig widerrufenen Token als gültig zurück.
+ * `change` gibt den neuen Stand zurück.
+ */
+function updateAccess(c: Ctx, change: (latest: AccessState) => AccessState): Promise<void> {
+  const run = c.state.accessWrites.then(async () => save(c, change(await load(c))));
+  c.state.accessWrites = run.catch(() => {});
+  return run;
 }
 
 const tokenView = ({ hash: _hash, ...t }: Token) => t;
@@ -79,14 +94,14 @@ export async function getAccessSettings(c: Ctx) {
   const tokenNames = new Map(z.tokens.map((t) => [t.id, t.name]));
   return {
     enabled: z.enabled,
+    unreadable: z.unreadable,
     tokens: z.tokens.map(tokenView),
     calls: z.calls.map((call) => ({ ...call, tokenName: tokenNames.get(call.tokenId) ?? null })),
   };
 }
 
 export async function setAccessEnabled(c: Ctx, enabled: boolean) {
-  const z = await load(c);
-  await save(c, { ...z, enabled });
+  await updateAccess(c, (z) => ({ ...z, enabled }));
   return getAccessSettings(c);
 }
 
@@ -108,17 +123,17 @@ export async function createAccessToken(c: Ctx, input: { name: string; scopes: T
     lastUsedAt: null,
     revokedAt: null,
   };
-  const z = await load(c);
-  await save(c, { ...z, tokens: [...z.tokens, entry] });
+  await updateAccess(c, (z) => ({ ...z, tokens: [...z.tokens, entry] }));
   return { token, ...tokenView(entry) };
 }
 
 export async function revokeAccessToken(c: Ctx, id: string) {
-  const z = await load(c);
-  const t = z.tokens.find((x) => x.id === id);
-  if (!t) throw new ServiceError(404, "token_not_found", "Token nicht gefunden");
-  t.revokedAt ??= c.iso();
-  await save(c, z);
+  await updateAccess(c, (z) => {
+    const t = z.tokens.find((x) => x.id === id);
+    if (!t) throw new ServiceError(404, "token_not_found", "Token nicht gefunden");
+    t.revokedAt ??= c.iso();
+    return z;
+  });
 }
 
 /**
@@ -142,9 +157,10 @@ export async function authenticate(
 
 /** Ein Aufruf ins Protokoll; vorne die neuesten */
 export async function recordCall(c: Ctx, access: Access, action: string, ok: boolean, ms: number) {
-  const z = await load(c);
-  const t = z.tokens.find((x) => x.id === access.tokenId);
-  if (t) t.lastUsedAt = c.iso();
   const call: Call = { at: c.iso(), tokenId: access.tokenId, action, ok, ms: Math.round(ms) };
-  await save(c, { ...z, calls: [call, ...z.calls].slice(0, CALL_LOG_LIMIT) });
+  await updateAccess(c, (z) => {
+    const t = z.tokens.find((x) => x.id === access.tokenId);
+    if (t) t.lastUsedAt = c.iso();
+    return { ...z, calls: [call, ...z.calls].slice(0, CALL_LOG_LIMIT) };
+  });
 }

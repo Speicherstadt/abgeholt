@@ -5,13 +5,13 @@
  */
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { type Browser, chromium } from "playwright";
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
 import { defineBrowserRecipe } from "../src/recipe/contract.ts";
 import { interactiveLogin } from "../src/recipe/login-window.ts";
+import { launchCdpBrowser } from "./cdp-browser.ts";
 
 const SLOW_MS = 8000;
-let browser: Browser;
+let cdp: Awaited<ReturnType<typeof launchCdpBrowser>>;
 let cdpEndpoint: string;
 let server: Server;
 let base: string;
@@ -19,9 +19,8 @@ let startRequests = 0;
 let checking: (() => void) | null = null;
 
 beforeAll(async () => {
-  const cdpPort = 20000 + Math.floor(Math.random() * 20000);
-  browser = await chromium.launch({ args: [`--remote-debugging-port=${cdpPort}`] });
-  cdpEndpoint = `http://127.0.0.1:${cdpPort}`;
+  cdp = await launchCdpBrowser("login-window-slow-page");
+  cdpEndpoint = cdp.endpoint;
   server = createServer((req, res) => {
     const send = () => {
       res.writeHead(200, { "content-type": "text/html" });
@@ -46,7 +45,7 @@ beforeEach(() => {
 afterAll(async () => {
   server.closeAllConnections();
   server.close();
-  await browser.close();
+  await cdp.close();
 });
 
 const makeRecipe = () =>

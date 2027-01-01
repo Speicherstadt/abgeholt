@@ -16,7 +16,7 @@ without your credentials sitting with a third-party service.
 ![Status: Beta](https://img.shields.io/badge/Status-Beta-orange)
 [![CI](https://github.com/Speicherstadt/abgeholt/actions/workflows/ci.yml/badge.svg)](https://github.com/Speicherstadt/abgeholt/actions/workflows/ci.yml)
 [![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0-blue)](LICENSE)
-[![Docs](https://img.shields.io/badge/Docs-speicherstadt.org%2Fabgeholt-4f46e5?logo=zensical&logoColor=white)](https://speicherstadt.org/abgeholt/)
+[![Docs](https://img.shields.io/badge/Docs-speicherstadt.org%2Fabgeholt-4f46e5?logo=astro&logoColor=white)](https://speicherstadt.org/abgeholt/)
 [![Demo](https://img.shields.io/badge/Demo-speicherstadt.org%2Fabgeholt%2Fdemo-16a34a)](https://speicherstadt.org/abgeholt/demo/)
 
 [Why?](#why-abgeholt) •
@@ -65,7 +65,7 @@ login, in the menu “Account › Billing › Receipts › Download”.
 | 📥 **Fetch** | One click fetches everything new; the first time one year back, after that from the last successful fetch with one month of overlap. Anything already fetched is never downloaded twice. If you like, daily on its own, with a desktop notification when an account needs you |
 | 💻 **App** | One file for Linux, Windows and macOS: run `install` once, then Abgeholt starts when you log in; the interface opens as its own window or in the browser |
 | 🧾 **Invoices** | List with date, amount and portal, preview of PDF and e-invoice XML, download |
-| 📤 **Forwarding** | File webhook for every new invoice (`multipart/form-data`), per destination for all accounts or only the ticked ones, with ready-made templates for Belegt, Haben and Lexware Office, with placeholders, several targets and retries from 1 minute to 24 hours ([docs](https://speicherstadt.org/abgeholt/weitergabe.html)) |
+| 📤 **Forwarding** | File webhook (`multipart/form-data`) or e-mail for every new invoice, per destination for all accounts or only the ticked ones, with ready-made templates for Belegt, Haben, Lexware Office and sevDesk, with placeholders, several targets and retries from 1 minute to 24 hours ([docs](https://speicherstadt.org/abgeholt/weitergabe.html)) |
 | 🩺 **Error report** | If a recipe breaks, the fetch names recipe, version and step – exactly what the agent needs for the repair |
 | 🤖 **AI assistants** | MCP server at `/api/mcp`: “Fetch all new invoices” from Claude Code or Claude Desktop, with API tokens and permissions ([docs](https://speicherstadt.org/abgeholt/ki-assistenten.html)) |
 | 🧪 **Your own recipes** | If a portal is missing, your agent builds the recipe with you from the app: open a window, you sign in, it writes and tests ([docs](https://speicherstadt.org/abgeholt/rezepte-entwickeln.html#aus-der-app)) |
@@ -244,7 +244,7 @@ The code is open; there is no independent audit so far.
   “Develop recipes” is never preselected for tokens, and deleting only works in the interface.
 - **Few dependencies:** few packages at runtime, no component library; `bun audit` checks for known vulnerabilities
   in every CI run.
-- **Open to everyone:** please report vulnerabilities confidentially, as described in [SECURITY.md](SECURITY.md).
+- **Open to everyone:** please report or fix vulnerabilities as described in [SECURITY.md](SECURITY.md).
 </details>
 
 <details>
@@ -259,10 +259,10 @@ More questions, such as the cost or whether you need Haben: [FAQ](https://speich
 
 ## Documentation
 
-Everything in detail: **https://speicherstadt.org/abgeholt/**. To get started, [Quick start](https://speicherstadt.org/abgeholt/schnellstart.html)
+Everything in detail: **https://speicherstadt.org/abgeholt/ueberblick.html**. To get started, [Quick start](https://speicherstadt.org/abgeholt/schnellstart.html)
 and [Signing in](https://speicherstadt.org/abgeholt/anmelden.html); for forwarding, [Forwarding](https://speicherstadt.org/abgeholt/weitergabe.html);
 for your own recipes, [Developing recipes](https://speicherstadt.org/abgeholt/rezepte-entwickeln.html); plus the
-[REST API](https://speicherstadt.org/abgeholt/api.html) and the [plan](https://speicherstadt.org/abgeholt/plan.html).
+[REST API](https://speicherstadt.org/abgeholt/api.html).
 
 ## Development
 
@@ -296,7 +296,7 @@ Rules for agents in [`AGENTS.md`](AGENTS.md), design in [`DESIGN.md`](DESIGN.md)
 
 Bugs and ideas are welcome as issues, with the [bug report form](https://github.com/Speicherstadt/abgeholt/issues/new?template=fehler.yml)
 or the one for [feature requests and new portals](https://github.com/Speicherstadt/abgeholt/issues/new?template=funktionswunsch.yml).
-Please report security vulnerabilities privately, see [SECURITY.md](SECURITY.md). What helps most is a **new recipe** for a
+Please never report security vulnerabilities as an issue, see [SECURITY.md](SECURITY.md). What helps most is a **new recipe** for a
 portal you use, built [with your agent](#developing-recipes). How to proceed is described in
 [CONTRIBUTING.md](CONTRIBUTING.md) and under [Contributing](https://speicherstadt.org/abgeholt/mitwirken.html).
 Abgeholt is a German project: issues and pull requests are in German; issues in English are welcome too.
@@ -312,6 +312,6 @@ More open source apps for your own server, such as the bookkeeping app [Haben](h
 <sub>License: <a href="LICENSE">AGPL-3.0</a> · © Tristan Teufel and contributors · Mirror: <a href="https://git.speicherstadt.org/speicherstadt/abgeholt">git.speicherstadt.org</a><br>
 Anyone who runs a modified version of Abgeholt for others over a network must offer them the source code (§ 13 AGPL).<br>
 For IT service providers and hosters: <a href="https://speicherstadt.org/partner/">partner program</a>.<br>
-Airbnb, AliExpress, Amazon, Anthropic, Bambu Lab, Bitwarden, Booking.com, CHECK24, Claude, Cloudflare, ddownload, Dext, eBay, freenet, GetMyInvoices, GitHub, Google, handyvertrag.de, Hubdoc, o2, Proton, Setapp, Skool, smartmobil.de, Tailride, Temu, Tesla, Xentra and Xero are trademarks of their respective owners; Abgeholt is not affiliated with these companies.</sub>
+Airbnb, AliExpress, Amazon, Anthropic, Backblaze, Bambu Lab, Bitwarden, Booking.com, BRUdirekt, ChatGPT, CHECK24, Claude, Cloudflare, ddownload, Dext, dm, eBay, freenet, GetMyInvoices, GitHub, Globus, Google, handyvertrag.de, Hubdoc, NetCologne, o2, Proton, Setapp, sim.de, Skool, smartmobil.de, Tailride, Temu, Tesla, Xentra and Xero are trademarks of their respective owners; Abgeholt is not affiliated with these companies.</sub>
 
 </div>

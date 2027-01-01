@@ -10,7 +10,8 @@ import {
   testMailbox,
 } from "../mail.ts";
 import { MICROSOFT_CLIENT_ID } from "../microsoft.ts";
-import { type Ctx, ServiceError } from "./context.ts";
+import { unreadableAsNull } from "../secrets.ts";
+import { type Ctx, ServiceError, sameHost } from "./context.ts";
 import { deleteStoredMail, loadMailSettings, updateMailSettings } from "./mail-store.ts";
 import { cancelMicrosoft, microsoftAccessToken } from "./microsoft.ts";
 
@@ -22,7 +23,9 @@ export async function mailboxForUse(c: Ctx): Promise<MailSettings | null> {
   const stored = await loadMailSettings(c);
   if (!stored) return null;
   const { microsoft, ...mail } = stored;
-  return microsoft ? { ...mail, accessToken: await microsoftAccessToken(c, stored) } : mail;
+  return microsoft
+    ? { ...mail, accessToken: await microsoftAccessToken(c, "mailbox", microsoft) }
+    : mail;
 }
 
 /** Einstellungen ohne Passwort und ohne Tokens, für die Oberfläche */
@@ -58,7 +61,7 @@ export async function saveMailSettings(
     folder?: string;
   },
 ) {
-  const current = await loadMailSettings(c);
+  const current = await unreadableAsNull(loadMailSettings(c));
   const folder = input.folder?.trim() || "INBOX";
   if (isMicrosoftHost(input.host)) {
     // Microsoft lehnt die Anmeldung mit Passwort ab (535 5.7.3); nur Ordner und Adresse lassen sich ändern
@@ -84,7 +87,16 @@ export async function saveMailSettings(
     return getMailSettings(c);
   }
   // Ein Wechsel weg von Microsoft braucht ein Passwort; die Tokens fallen weg
-  const password = input.password || (current?.microsoft ? "" : current?.password) || "";
+  const stored = (current?.microsoft ? "" : current?.password) || "";
+  // Das gespeicherte Passwort geht an keinen anderen Server als den, für den es eingegeben wurde
+  const kept = stored && sameHost(current?.host ?? "", input.host) ? stored : "";
+  const password = input.password || kept;
+  if (!password && stored)
+    throw new ServiceError(
+      400,
+      "mailbox_password_new_server",
+      "Anderer Server: Gib das Passwort neu ein",
+    );
   if (!password) throw new ServiceError(400, "mailbox_password_missing", "Passwort fehlt");
   // Ein anderes Postfach ersetzt ein laufendes „Mit Microsoft verbinden“: eine späte Bestätigung schreibt nichts mehr
   cancelMicrosoft(c);

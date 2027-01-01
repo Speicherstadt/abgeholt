@@ -7,7 +7,7 @@ Abgeholt holt Rechnungen aus Online-Portalen (Rezepte unter `recipes/`, per API 
 sie per Datei-Webhook weiter, etwa an Haben. Bun, Hono, SQLite mit Drizzle, Playwright, Oberfläche in Solid 2.
 
 Die Regeln stehen einmal, in [`docs/mitwirken.md`](docs/mitwirken.md) (Beitragen, englisch) und in dieser Datei (Bauen,
-unten), für Menschen und Agenten. Der Plan steht in [`docs/plan.md`](docs/plan.md). Vor dem Start die
+unten), für Menschen und Agenten. Entscheidungen stehen in [`docs/adr/`](docs/adr/). Vor dem Start die
 Abschnitte lesen, die die Änderung berühren.
 
 | Bereich | Wo |
@@ -18,7 +18,7 @@ Abschnitte lesen, die die Änderung berühren.
 | Datei-Webhook | `src/server/webhook/` (Platzhalter, Zustellversuch), Wiederholung in `service/webhooks.ts` |
 | Ziel-Vorlagen | `targets/<name>/` (`target.json`, `README.md`), Prüfung `src/server/targets.ts`, Ausfüllen `src/ui/target-template.ts` |
 | Oberfläche | Solid 2 in `src/ui/`, Komponenten in `src/ui/components/` (aus Soll), Texte in `messages/` |
-| Doku | `docs/` (Zensical, https://speicherstadt.org/abgeholt/) |
+| Doku | `docs/`, gebaut aus `website/` (Astro Starlight, https://speicherstadt.org/abgeholt/) |
 | Aussehen | [`DESIGN.md`](DESIGN.md): Grundsätze, Farben, Maße, Aufbau, Komponenten |
 
 ## Skills
@@ -32,7 +32,8 @@ Markdowns), `design-pruefen` (Oberfläche gegen `DESIGN.md`, Screenshots und Bar
 `issue-schreiben`, `board-pflegen` (das Board auf GitHub), `release`, `fehler-eingrenzen` (Ursache eines Fehlers über
 eine rote Prüfung finden) und `vorhaben-klaeren` (einen Plan vor dem Bauen mit der Person durchfragen),
 `sicherheit-pruefen` (Lücken mit Angriffstest belegen, parallel zu `tdd-review` oder als Audit),
-`funde-sichten` (ob aus einem Nebenfund ein Issue wird).
+`funde-sichten` (ob aus einem Nebenfund ein Issue wird),
+`sicherheitsmeldungen` (private Meldungen über GitHub finden und beheben).
 Aus diesem Projekt: `checks` (alle Prüfungen), `recipe-author` (Rezept schreiben oder reparieren) und
 `browser-profile` (Entwickler-Browserprofil für den Agenten).
 
@@ -64,7 +65,7 @@ Aus diesem Projekt: `checks` (alle Prüfungen), `recipe-author` (Rezept schreibe
 
 ## Arbeitsweise
 
-- Sprache: nach dem Punkt „Language“ in [`docs/mitwirken.md`](docs/mitwirken.md) (Doku und README englisch, deutsche Rezepte unter
+- Sprache: nach dem Abschnitt „Language“ in [`docs/mitwirken.md`](docs/mitwirken.md) (Doku und README englisch, Startseite und Übersicht der Doku auch deutsch unter `docs/de/`, deutsche Rezepte unter
   `recipes/de/` mit Kennung auf `-de` und deutscher README, Zusammenarbeit deutsch).
 - Bezeichner englisch, Kommentare deutsch; was dazugehört und wann umbenannt wird, steht unter „Language“ in
   docs/mitwirken.md.

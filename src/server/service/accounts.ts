@@ -2,10 +2,15 @@
 import { asc, desc, eq } from "drizzle-orm";
 import type { Session } from "../../recipe/browser.ts";
 import type { LoginMethod, Recipe } from "../../recipe/contract.ts";
-import { canLogInAutomatically, offeredLoginMethods } from "../../recipe/login-methods.ts";
+import {
+  accountLoginMethod,
+  canLogInAutomatically,
+  offeredLoginMethods,
+} from "../../recipe/login-methods.ts";
 import { interactiveLogin, type LoginResult } from "../../recipe/login-window.ts";
 import { parseTotpSecret } from "../../recipe/totp.ts";
 import { accounts, runs } from "../db/schema.ts";
+import { unreadableAsNull } from "../secrets.ts";
 import { type Ctx, LOGIN_KEYS, type LoginState, runView, ServiceError } from "./context.ts";
 import { validateCredentialSource } from "./credential-sources.ts";
 import { heldInvoices } from "./held-invoices.ts";
@@ -30,7 +35,10 @@ function checkLoginMethod(recipe: Recipe, method: LoginMethod | null | undefined
 async function accountView(c: Ctx, row: typeof accounts.$inferSelect) {
   const { db, cipher } = c;
   const { logins } = c.state;
-  const secrets = await cipher.decrypt(row.secretsCiphertext);
+  const secrets = await unreadableAsNull(cipher.decrypt(row.secretsCiphertext));
+  const sessionUnreadable =
+    row.sessionCiphertext !== null &&
+    (await unreadableAsNull(cipher.decrypt(row.sessionCiphertext))) === null;
   const lastRun = db
     .select()
     .from(runs)
@@ -44,7 +52,10 @@ async function accountView(c: Ctx, row: typeof accounts.$inferSelect) {
     recipeId: row.recipeId,
     name: row.name,
     /** Nur die Namen; die Werte gibt die API nie heraus. */
-    secretNames: Object.keys(secrets).filter((k) => secrets[k]),
+    secretNames: Object.keys(secrets ?? {}).filter((k) => secrets?.[k]),
+    /** secret.key fehlt oder passt nicht: Gespeichertes neu hinterlegen bzw. neu anmelden */
+    secretsUnreadable: secrets === null,
+    sessionUnreadable,
     /** Zugangsdaten gespeichert oder aus einer Quelle (Vorlage und Verweis, nie die Werte) */
     credentialMode: row.credentialMode,
     credentialTemplate: row.credentialTemplate,
@@ -52,7 +63,7 @@ async function accountView(c: Ctx, row: typeof accounts.$inferSelect) {
     /** Gewählter Anmeldeweg; null: nie gewählt, dann gilt die Vorgabe des Rezepts */
     loginMethod: row.loginMethod,
     /** Browser-Rezepte: gespeicherte Sitzung und wann */
-    sessionSavedAt: row.sessionSavedAt,
+    sessionSavedAt: sessionUnreadable ? null : row.sessionSavedAt,
     /** Erster Tag, ab dem Rechnungen geholt werden; null bei älteren Konten (dann ein Jahr zurück) */
     startDate: row.startDate,
     login: login
@@ -156,13 +167,16 @@ export async function updateAccount(
   checkLoginMethod(recipe, input.loginMethod);
   if (input.loginMethod !== undefined) patch.loginMethod = input.loginMethod;
   const mode = input.credentialMode ?? row.credentialMode;
-  // Nur prüfen, was sich ändert: Sonst ließe sich ein Konto nicht mehr speichern, dessen Rezept keinen automatischen
-  // Weg oder dessen Quelle keine Vorlage mehr hat
-  const sourceChanged = [input.credentialMode, input.credentialTemplate, input.credentialRef].some(
-    (value) => value !== undefined,
-  );
+  // Meldet sich das Konto nur noch im Login-Fenster an, prüft nur eine Änderung der Quelle: Sonst ließe sich ein Konto
+  // nicht mehr speichern, dessen Rezept keinen automatischen Weg mehr hat
+  const chosen = input.loginMethod === undefined ? row.loginMethod : input.loginMethod;
+  const checkSource =
+    accountLoginMethod(recipe, chosen).mode === "auto" ||
+    [input.credentialMode, input.credentialTemplate, input.credentialRef].some(
+      (value) => value !== undefined,
+    );
   const source =
-    mode === "source" && sourceChanged
+    mode === "source" && checkSource
       ? validateCredentialSource(
           c.options.credentialSources ?? [],
           recipe,
@@ -170,7 +184,7 @@ export async function updateAccount(
           input.credentialRef ?? row.credentialRef ?? undefined,
         )
       : null;
-  if (sourceChanged) {
+  if (checkSource) {
     patch.credentialMode = mode;
     patch.credentialTemplate = source?.templateId ?? null;
     patch.credentialRef = source?.ref ?? null;
@@ -178,9 +192,9 @@ export async function updateAccount(
   if (input.secrets !== undefined || mode !== row.credentialMode) {
     // Leere Werte behalten das gespeicherte Geheimnis; das Formular kennt es ja nicht.
     // "-" löscht es (etwa ein TOTP-Geheimnis, das nicht mehr gilt).
-    const current = await cipher.decrypt(row.secretsCiphertext);
+    const current = await unreadableAsNull(cipher.decrypt(row.secretsCiphertext));
     // Bei einer Quelle gehören keine Zugangsdaten ans Konto; gespeicherte login.* entfallen.
-    const next = mode === "source" ? withoutLogin(current) : { ...current };
+    const next = mode === "source" ? withoutLogin(current ?? {}) : { ...current };
     if (input.secrets) {
       for (const [k, v] of Object.entries(onlyAllowed(allowedSecretNames(recipe), input.secrets))) {
         if (mode === "source" && k.startsWith("login.")) continue;
@@ -189,7 +203,11 @@ export async function updateAccount(
       }
     }
     validateTotp(next);
-    patch.secretsCiphertext = await cipher.encrypt(next);
+    // Unlesbares überschreiben nur neu eingegebene Werte, nie bloßes Speichern; außer beim Wechsel zur Quelle, wenn das
+    // Rezept keine eigenen Geheimnisse hat: dann gibt es nichts einzugeben, und das Konto bliebe unlesbar
+    const nothingToEnter = mode === "source" && !recipe.secrets?.length;
+    if (current || nothingToEnter || Object.keys(next).length > 0)
+      patch.secretsCiphertext = await cipher.encrypt(next);
   }
   if (Object.keys(patch).length > 0)
     db.update(accounts).set(patch).where(eq(accounts.id, id)).run();
@@ -228,7 +246,8 @@ export async function loadSession(
 ): Promise<Session | null> {
   const { cipher } = c;
   if (!row.sessionCiphertext) return null;
-  const { state } = await cipher.decrypt(row.sessionCiphertext);
+  // Unlesbar gilt wie keine Sitzung: neu anmelden
+  const state = (await unreadableAsNull(cipher.decrypt(row.sessionCiphertext)))?.state;
   return state ? (JSON.parse(state) as Session) : null;
 }
 

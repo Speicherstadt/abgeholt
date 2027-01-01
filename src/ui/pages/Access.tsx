@@ -17,14 +17,15 @@ import { Dialog } from "../components/dialog.tsx";
 import { Icon } from "../components/icon.tsx";
 import { Input } from "../components/input.tsx";
 import { m } from "../paraglide/messages.js";
+import { CopyField, createCopy } from "./CopyField.tsx";
 import {
   ConfirmDialog,
-  CopyField,
   createAction,
   Empty,
   ErrorMessage,
   LoadingArea,
   LoadingText,
+  Unreadable,
 } from "./Shared.tsx";
 
 const SCOPE_TEXT: Record<TokenScope, () => string> = {
@@ -48,12 +49,14 @@ export const Access = () => {
 const AccessContent = (props: { access: AccessSettings; onChanged: () => void }) => {
   const toggle = createAction();
   // Sofort umschalten, nicht erst nach dem Neuladen; scheitert das Speichern, zurück
-  const [enabled, setEnabled] = createSignal(props.access.enabled);
+  // Abgeleitet statt im Rumpf gelesen (lädt womöglich noch); nach jedem Neuladen gilt der Stand des Servers
+  const [enabled, setEnabled] = createSignal(() => props.access.enabled);
   const [creating, setCreating] = createSignal(false);
   const [revoking, setRevoking] = createSignal<AccessToken | null>(null);
   const activeTokens = () => props.access.tokens.filter((t) => !t.revokedAt);
   return (
     <div class="flex flex-col gap-5">
+      <Unreadable when={props.access.unreadable} />
       <ErrorMessage text={toggle.error()} />
       <label class="flex min-h-9 items-center gap-3">
         <input
@@ -270,9 +273,7 @@ const TokenForm = (props: { error: string | null; onSubmit: (e: SubmitEvent) => 
 const NewToken = (props: { token: string }) => {
   const command = () =>
     `claude mcp add --transport http abgeholt ${mcpUrl()} --header "Authorization: Bearer ${props.token}"`;
-  const [copied, setCopied] = createSignal<string | null>(null);
-  const copy = (text: string, what: string) =>
-    void navigator.clipboard.writeText(text).then(() => setCopied(what));
+  const clipboard = createCopy();
   return (
     <div class="flex flex-col gap-4">
       <p role="status" class="text-success">
@@ -281,15 +282,16 @@ const NewToken = (props: { token: string }) => {
       <CopyField
         label={m.token_value()}
         text={props.token}
-        onCopy={() => copy(props.token, "token")}
-        copied={copied() === "token"}
+        onCopy={() => clipboard.copy(props.token)}
+        copied={clipboard.copied(props.token)}
       />
       <CopyField
         label={m.token_claude_code()}
         text={command()}
-        onCopy={() => copy(command(), "command")}
-        copied={copied() === "command"}
+        onCopy={() => clipboard.copy(command())}
+        copied={clipboard.copied(command())}
       />
+      <ErrorMessage text={clipboard.error()} />
       <p class="text-meta text-muted-foreground">{m.token_other_clients({ address: mcpUrl() })}</p>
     </div>
   );

@@ -5,7 +5,7 @@ description: "Prüfungen von Abgeholt ausführen (Typen, Biome, Vitest mit Chrom
 
 # Prüfungen
 
-Vor jedem Push grün, danach die CI prüfen. Voraussetzung: Bun 1.4 und der Chromium von Playwright.
+Vor jedem Push grün, danach die CI prüfen. Voraussetzung: Bun 1.5 und der Chromium von Playwright.
 
 ```sh
 bun install --frozen-lockfile
@@ -39,11 +39,10 @@ des Repositorys starten. Alte große Dateien stehen in `.checks/large-files.txt`
 Request geteilt. Alte `let` stehen in `.checks/let.txt`; `bunx checks let --clean` streicht die behobenen. Ein
 Produktname im Code bekommt `i18n-ignore` auf seiner Zeile oder der davor.
 
-Wenn sich `docs/` oder `mkdocs.yml` geändert haben (`pip install -r requirements-docs.txt`):
+Wenn sich `docs/` oder `website/` geändert haben (eine neue Seite kommt ins Menü in `website/src/nav.ts`):
 
 ```sh
-zensical build --strict
-test -z "$(grep -L '^description:' docs/*.md)"   # jede Seite hat eine description
+cd website && bun install --frozen-lockfile && bun run build && bun run typecheck && bun run check:dist
 ```
 
 Ein Rezept wird nicht in der CI geprüft, sondern am echten Portal (Skill `recipe-author`, Schritt „Testen in der

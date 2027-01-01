@@ -8,8 +8,8 @@ data/
 .test-data/
 test-results/
 playwright-report/
-site/
-.cache/
+# Doku-Website (website/)
+website/.astro/
 # App als eine Datei: erzeugter Einstieg (bun run app)
 .app/
 # Mitschnitte des Playwright MCP beim Erkunden (Konsole, Seiten, Netzwerk, Downloads)

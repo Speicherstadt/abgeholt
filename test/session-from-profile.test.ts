@@ -8,7 +8,7 @@ import type { AddressInfo } from "node:net";
 import { type BrowserContext, chromium } from "playwright";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { sessionForDomain } from "../scripts/session-state.ts";
-import { testDir } from "./helpers.ts";
+import { launchCdpBrowser } from "./cdp-browser.ts";
 
 const html = "<!doctype html><title>Erfundenes Portal</title><p>Portal</p>";
 const server = createServer((_req, res) => {
@@ -24,11 +24,8 @@ beforeAll(async () => {
 afterAll(() => server.close());
 
 it("übernimmt Cookies und localStorage der Domain, nichts von anderen", async () => {
-  const cdpPort = 20000 + Math.floor(Math.random() * 20000);
-  const profileDir = await testDir("session-from-profile");
-  const profile = await chromium.launchPersistentContext(profileDir.dir, {
-    args: [`--remote-debugging-port=${cdpPort}`],
-  });
+  const cdp = await launchCdpBrowser("session-from-profile");
+  const { profile } = cdp;
   const app = await chromium.launch();
   try {
     // „Profil“: Sitzung im Cookie und im localStorage, dazu eine fremde Domain (localhost)
@@ -41,7 +38,7 @@ it("übernimmt Cookies und localStorage der Domain, nichts von anderen", async (
       await page.evaluate((h) => localStorage.setItem("token", `token-${h}`), host);
     }
 
-    const connected = await chromium.connectOverCDP(`http://127.0.0.1:${cdpPort}`);
+    const connected = await chromium.connectOverCDP(cdp.endpoint);
     const state = await sessionForDomain(connected.contexts()[0] as BrowserContext, "127.0.0.1");
     await connected.close();
     expect(state.cookies.map((c) => c.value)).toEqual(["cookie-127.0.0.1"]);
@@ -60,18 +57,14 @@ it("übernimmt Cookies und localStorage der Domain, nichts von anderen", async (
     expect(await fresh.evaluate(() => localStorage.getItem("token"))).toBe("token-127.0.0.1");
   } finally {
     await app.close();
-    await profile.close();
-    await profileDir.cleanup();
+    await cdp.close();
   }
 });
 
 /** Profil vorbereiten und das Skript mit der Domain aufrufen; zurück kommen Ende, Fehlerausgabe und was „Abgeholt“ bekam */
 async function runScript(domain: string, prepare: (profile: BrowserContext) => Promise<unknown>) {
-  const cdpPort = 20000 + Math.floor(Math.random() * 20000);
-  const profileDir = await testDir("session-from-profile-skript");
-  const profile = await chromium.launchPersistentContext(profileDir.dir, {
-    args: [`--remote-debugging-port=${cdpPort}`],
-  });
+  const cdp = await launchCdpBrowser("session-from-profile-skript");
+  const { profile } = cdp;
   const sent: { request: string; body: { cookies: unknown[]; origins: unknown[] } }[] = [];
   const abgeholt = createServer((req, res) => {
     let body = "";
@@ -88,17 +81,15 @@ async function runScript(domain: string, prepare: (profile: BrowserContext) => P
   try {
     await prepare(profile);
     const base = `http://127.0.0.1:${(abgeholt.address() as AddressInfo).port}`;
-    const cdp = `http://127.0.0.1:${cdpPort}`;
     const run = Bun.spawn(
-      ["bun", "scripts/session-from-profile.ts", "konto-1", domain, cdp, base],
+      ["bun", "scripts/session-from-profile.ts", "konto-1", domain, cdp.endpoint, base],
       { stdout: "pipe", stderr: "pipe" },
     );
     const [code, errors] = await Promise.all([run.exited, new Response(run.stderr).text()]);
     return { code, errors, sent };
   } finally {
     abgeholt.close();
-    await profile.close();
-    await profileDir.cleanup();
+    await cdp.close();
   }
 }
 

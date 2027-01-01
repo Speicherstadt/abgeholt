@@ -28,6 +28,7 @@ function accountView(a: Account) {
     name: a.name,
     recipe: a.recipeId,
     sessionSavedAt: a.sessionSavedAt,
+    secretsUnreadable: a.secretsUnreadable,
     loginWindowOpen: a.login?.status === "open",
     lastRun: run && {
       id: run.id,
@@ -49,6 +50,10 @@ function accountView(a: Account) {
 /** Was der Nutzer selbst tun muss, damit ein Konto wieder abholt */
 function nextStep(a: Account): string | null {
   const status = a.lastRun?.status;
+  // secret.key fehlt oder passt nicht
+  if (a.secretsUnreadable)
+    return "In Abgeholt, under Accounts, edit the account and enter its secrets again";
+  if (a.sessionUnreadable) return "In Abgeholt, under Accounts, click “Sign in”";
   if (status === "waiting")
     return `Enter code: ${a.lastRun?.prompt?.label ?? "code"} (tool enter_code)`;
   if (status === "login_required") return "In Abgeholt, under Accounts, click “Sign in”";
@@ -115,39 +120,42 @@ export const MCP_TOOLS: McpTool[] = [
     name: "invoices",
     title: "Invoices",
     description:
-      "Fetched invoices, newest first, with date, account, number, title, amount in euros or the currency, file type, " +
-      "delivery status and a link to the file. Filter by account, period and search text.",
+      "Fetched invoices and other documents, newest first, with date, account, number, title, amount in euros or the " +
+      "currency, document kind, file type, delivery status and a link to the file. Filter by account, kind, period " +
+      "and search text (number, title or account name). count and totalEuro cover all matches, even if the list is cut.",
     scope: "read",
     input: {
       account: z
         .string()
         .optional()
         .describe("Name or ID of the account, for example “Amazon private”"),
+      documentKind: z
+        .string()
+        .optional()
+        .describe("Document kind, for example invoice or a kind declared by a recipe"),
       from: z.string().date().optional().describe("Invoice date from (YYYY-MM-DD)"),
       to: z.string().date().optional().describe("Invoice date to (YYYY-MM-DD)"),
-      search: z.string().optional().describe("Part of the number or title"),
+      search: z.string().optional().describe("Part of the number, title or account name"),
       limit: limitSchema,
     },
-    run: async ({ account, from, to, search, limit }, { service, base }) => {
+    run: async ({ account, documentKind, from, to, search, limit }, { service, base }) => {
       const accountId = account ? (await findAccount(service, account)).id : undefined;
       const accountNames = new Map((await service.listAccounts()).map((a) => [a.id, a.name]));
-      const q = search?.toLowerCase();
-      const matches = service
-        .listInvoices({ accountId, limit: 500 })
-        .data.filter(
-          (i) =>
-            (!from || i.date >= from) &&
-            (!to || i.date <= to) &&
-            (!q || `${i.invoiceId} ${i.title ?? ""}`.toLowerCase().includes(q)),
-        );
+      const found = service.listInvoices({
+        accountId,
+        documentKind,
+        from,
+        to,
+        q: search,
+        limit,
+      });
       return {
-        count: matches.length,
-        totalEuro: euros(
-          matches
-            .filter((i) => (i.currency ?? "EUR") === "EUR")
-            .reduce((s, i) => s + (i.total ?? 0), 0),
-        ),
-        invoices: matches.slice(0, limit).map((i) => ({
+        count: found.total,
+        totalEuro: euros(found.sums.find((s) => s.currency === "EUR")?.total ?? 0),
+        ...(found.total > found.data.length && {
+          truncated: `Only the newest ${found.data.length} of ${found.total} matches are listed`,
+        }),
+        invoices: found.data.map((i) => ({
           id: i.id,
           date: i.date,
           account: (i.accountId && accountNames.get(i.accountId)) ?? null,
@@ -156,6 +164,7 @@ export const MCP_TOOLS: McpTool[] = [
           title: i.title,
           amount: euros(i.total),
           currency: i.currency,
+          documentKind: i.documentKind,
           kind: i.kind,
           deliveries: i.deliveries.map((d) => d.status),
           link: `${base}/api/v1/invoices/${i.id}/file`,

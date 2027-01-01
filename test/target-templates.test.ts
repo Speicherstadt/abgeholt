@@ -45,12 +45,17 @@ describe("Ziel-Vorlagen im Repo", () => {
   });
   const byId = (id: string) => {
     const t = templates.find((x) => x.id === id);
-    if (!t) throw new Error(`Vorlage ${id} fehlt`);
+    if (t?.kind !== "webhook") throw new Error(`Webhook-Vorlage ${id} fehlt`);
     return t;
   };
 
   it("laden alle fehlerfrei, je mit README", () => {
-    expect(templates.map((t) => t.id).sort()).toEqual(["belegt", "haben", "lexware-office"]);
+    expect(templates.map((t) => t.id).sort()).toEqual([
+      "belegt",
+      "haben",
+      "lexware-office",
+      "sevdesk",
+    ]);
     for (const t of templates) expect(t.readme).toMatch(/Last checked: \d{4}-\d{2}-\d{2}/);
   });
 
@@ -180,7 +185,7 @@ describe("Prüfung einer Vorlage", () => {
     [
       "Art, die es noch nicht gibt",
       (t: ReturnType<typeof valid>) => {
-        t.kind = "email";
+        t.kind = "ftp";
       },
       /kind/,
     ],
@@ -262,9 +267,9 @@ describe("REST: Vorlagen und Ziele daraus", () => {
     const { status, json } = await call("GET", "/target-templates");
     expect(status).toBe(200);
     const list = json.data as TargetTemplate[];
-    expect(list.map((t) => t.id).sort()).toEqual(["belegt", "haben", "lexware-office"]);
+    expect(list.map((t) => t.id).sort()).toEqual(["belegt", "haben", "lexware-office", "sevdesk"]);
     // Ein Header enthält nur Felder ({{token}}) und feste Angaben, nie einen Wert für ein Geheimnis
-    for (const t of list) {
+    for (const t of list.filter((x) => x.kind === "webhook")) {
       for (const f of t.fields.filter((x) => x.type === "secret")) {
         const headers = Object.values(t.webhook.headers ?? {}).join(" ");
         expect(headers).toContain(`{{${f.name}}}`);

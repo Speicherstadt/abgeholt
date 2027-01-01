@@ -71,6 +71,11 @@ export const runs = sqliteTable(
     log: text("log").notNull().default("[]"),
     startedAt: text("started_at").notNull().default(now),
     finishedAt: text("finished_at"),
+    /**
+     * Für das Standardfenster gilt die Lückenregel (service/run-window.ts). false bei Läufen von vor ihr: Die zählen
+     * wie damals jeder, damit nach dem Update nicht ungefragt Älteres geholt und zugestellt wird.
+     */
+    gapRule: integer("gap_rule", { mode: "boolean" }).notNull().default(false),
   },
   (t) => [index("runs_account_idx").on(t.accountId, t.startedAt)],
 );
@@ -88,7 +93,10 @@ export const invoices = sqliteTable(
     total: integer("total"),
     currency: text("currency"),
     title: text("title"),
-    kind: text("kind").$type<"pdf" | "xml">().notNull(),
+    /** Dokumentenart: Rechnung (`invoice`) oder eine vom Rezept deklarierte Art */
+    documentKind: text("document_kind").notNull().default("invoice"),
+    /** Dateiformat */
+    kind: text("kind").$type<"pdf" | "xml" | "csv">().notNull(),
     /** Pfad relativ zum Datenordner */
     path: text("path").notNull(),
     sha256: text("sha256").notNull(),
@@ -153,6 +161,21 @@ export const webhookAccounts = sqliteTable(
   ],
 );
 
+/** Dokumentenarten, die ein Ziel bekommt; je Paar eine Zeile. Leer: das Ziel bekommt nichts. */
+export const webhookDocumentKinds = sqliteTable(
+  "webhook_document_kinds",
+  {
+    webhookId: text("webhook_id")
+      .notNull()
+      .references(() => webhooks.id, { onDelete: "cascade" }),
+    documentKind: text("document_kind").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.webhookId, t.documentKind] }),
+    index("webhook_document_kinds_kind_idx").on(t.documentKind),
+  ],
+);
+
 /** Zustellung einer Rechnung an ein Ziel (Webhook oder E-Mail), mit Wiederholung. */
 export const deliveries = sqliteTable(
   "deliveries",
@@ -185,6 +208,7 @@ export const deliveries = sqliteTable(
   (t) => [
     uniqueIndex("deliveries_webhook_invoice_uq").on(t.webhookId, t.invoiceId),
     index("deliveries_due_idx").on(t.status, t.nextAttemptAt),
+    index("deliveries_invoice_idx").on(t.invoiceId),
   ],
 );
 

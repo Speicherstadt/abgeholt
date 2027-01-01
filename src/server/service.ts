@@ -35,6 +35,7 @@ import {
   testRecipe,
 } from "./service/development.ts";
 import { releaseAccount } from "./service/held-invoices.ts";
+import { exportInvoices } from "./service/invoice-export.ts";
 import { getInvoice, getInvoiceFile, listInvoices } from "./service/invoices.ts";
 import {
   deleteMailSettings,
@@ -44,6 +45,7 @@ import {
   testMail,
 } from "./service/mail.ts";
 import { cancelMicrosoft, getMicrosoftStatus, startMicrosoft } from "./service/microsoft.ts";
+import { overview } from "./service/overview.ts";
 import {
   contractSource,
   deleteOwnRecipe,
@@ -52,18 +54,26 @@ import {
   saveOwnRecipe,
 } from "./service/own-recipes.ts";
 import { listRecipes, recipeErrors } from "./service/recipes.ts";
+import { failInterruptedRuns } from "./service/run-abort.ts";
 import {
   answerPrompt,
   getRun,
   idle,
   listRuns,
-  overview,
+  shutdownRuns,
   startAllRuns,
   startRun,
 } from "./service/runs.ts";
 import { getSchedule, runScheduleIfDue, saveSchedule } from "./service/schedule.ts";
-import { deleteSmtpSettings, getSmtpSettings, saveSmtpSettings, testSmtp } from "./service/smtp.ts";
+import {
+  deleteSmtpSettings,
+  getSmtpSettings,
+  saveSmtpSender,
+  saveSmtpSettings,
+  testSmtp,
+} from "./service/smtp.ts";
 import { getSubmission, startSubmission } from "./service/submission.ts";
+import { checkForUpdateIfDue, getUpdateStatus, saveUpdateSettings } from "./service/update.ts";
 import {
   countExisting,
   createWebhook,
@@ -82,12 +92,31 @@ export { retryDelaysMs, ServiceError, type ServiceOptions } from "./service/cont
 
 export type Service = ReturnType<typeof createService>;
 
+/** Bindet einen Ablauf an den gemeinsamen Zustand */
+const binder =
+  (c: Ctx) =>
+  <A extends unknown[], R>(f: (c: Ctx, ...args: A) => R) =>
+  (...args: A) =>
+    f(c, ...args);
+
+/** Die Abläufe rund um Abrufe */
+function bindRuns(c: Ctx) {
+  const bind = binder(c);
+  return {
+    startRun: bind(startRun),
+    startAllRuns: bind(startAllRuns),
+    answerPrompt: bind(answerPrompt),
+    getRun: bind(getRun),
+    listRuns: bind(listRuns),
+    idle: bind(idle),
+    shutdownRuns: bind(shutdownRuns),
+    failInterruptedRuns: bind(failInterruptedRuns),
+  };
+}
+
 export function createService(options: ServiceOptions) {
   const c = createContext(options);
-  const bind =
-    <A extends unknown[], R>(f: (c: Ctx, ...args: A) => R) =>
-    (...args: A) =>
-      f(c, ...args);
+  const bind = binder(c);
   return {
     listRecipes: bind(listRecipes),
     recipeErrors: bind(recipeErrors),
@@ -123,20 +152,17 @@ export function createService(options: ServiceOptions) {
     cancelMicrosoft: bind(cancelMicrosoft),
     getSmtpSettings: bind(getSmtpSettings),
     saveSmtpSettings: bind(saveSmtpSettings),
+    saveSmtpSender: bind(saveSmtpSender),
     deleteSmtpSettings: bind(deleteSmtpSettings),
     testSmtp: bind(testSmtp),
     startLogin: bind(startLogin),
     releaseAccount: bind(releaseAccount),
-    startRun: bind(startRun),
-    startAllRuns: bind(startAllRuns),
+    ...bindRuns(c),
     overview: bind(overview),
-    answerPrompt: bind(answerPrompt),
-    getRun: bind(getRun),
-    listRuns: bind(listRuns),
-    idle: bind(idle),
     listInvoices: bind(listInvoices),
     getInvoice: bind(getInvoice),
     getInvoiceFile: bind(getInvoiceFile),
+    exportInvoices: bind(exportInvoices),
     listWebhooks: bind(listWebhooks),
     listTargetTemplates: bind(listTargetTemplates),
     getWebhook: bind(getWebhook),
@@ -160,5 +186,8 @@ export function createService(options: ServiceOptions) {
     runScheduleIfDue: bind(runScheduleIfDue),
     getWindowSettings: bind(getWindowSettings),
     saveWindowSettings: bind(saveWindowSettings),
+    getUpdateStatus: bind(getUpdateStatus),
+    saveUpdateSettings: bind(saveUpdateSettings),
+    checkForUpdateIfDue: bind(checkForUpdateIfDue),
   };
 }

@@ -4,6 +4,8 @@
  * Pausen; GitHub fragt beim ersten Abruf einen Code ab, damit man den Dialog sieht. Neuladen setzt alles zurück.
  */
 import type { Account, Run } from "../api.ts";
+import { demoTexts } from "../demo-texts.ts";
+import { m } from "../paraglide/messages.js";
 import {
   credentialFields,
   credentialSourceRoutes,
@@ -13,12 +15,15 @@ import {
 import { type DemoState, daysAgo, initialState, recipes, targetTemplates } from "./data.ts";
 import { delivery, deliveryList } from "./deliveries.ts";
 import { releaseAccount } from "./held-invoices.ts";
+import { invoiceList } from "./invoices.ts";
 import { samplePdf } from "./pdf.ts";
 import { type Body, DemoError, type Route } from "./route.ts";
 import { resetSettings, settingsRoutes } from "./settings.ts";
 import {
+  discardChanged,
   discardForDeletedAccount,
   discardOutside,
+  kindsFrom,
   receivesAccount,
   selectionFrom,
   toggledSelection,
@@ -38,24 +43,10 @@ const run = (id: string | null) => state.runs.find((r) => r.id === id) ?? null;
 
 function account(id: string): Account {
   const a = state.accounts.find((x) => x.id === id);
-  if (!a) throw new DemoError("Konto nicht gefunden");
+  if (!a) throw new DemoError(m.error_account_not_found());
   const { lastRunId, released: _, ...rest } = a;
   return { ...rest, lastRun: run(lastRunId), heldInvoices: null };
 }
-
-const invoice = (i: DemoState["invoices"][number]) => ({
-  ...i,
-  deliveries: state.deliveries
-    .filter((d) => d.invoiceId === i.id)
-    .map(({ id, webhookId, status, attempts, responseStatus, lastError }) => ({
-      id,
-      webhookId,
-      status,
-      attempts,
-      responseStatus,
-      lastError,
-    })),
-});
 
 const webhook = (w: DemoTarget) => {
   const counts: Record<string, number> = {};
@@ -67,9 +58,8 @@ const webhook = (w: DemoTarget) => {
 /** Ein Abruf zum Schein: läuft kurz, fragt bei GitHub einmal einen Code ab, findet nichts Neues */
 async function fetchRun(accountId: string): Promise<Run> {
   const a = state.accounts.find((x) => x.id === accountId);
-  if (!a) throw new DemoError("Konto nicht gefunden");
-  if (run(a.lastRunId)?.status === "running")
-    throw new DemoError("Für dieses Konto läuft schon ein Abruf");
+  if (!a) throw new DemoError(m.error_account_not_found());
+  if (run(a.lastRunId)?.status === "running") throw new DemoError(m.error_run_already_running());
   const known = state.invoices.filter((i) => i.accountId === accountId).length;
   const r: Run = {
     id: `lauf-${crypto.randomUUID()}`,
@@ -82,7 +72,7 @@ async function fetchRun(accountId: string): Promise<Run> {
     downloaded: 0,
     skipped: 0,
     errors: [],
-    log: ["Sitzung geladen"],
+    log: ["Anmeldung geprüft"],
     startedAt: now(),
     finishedAt: null,
     prompt: null,
@@ -131,7 +121,7 @@ const noLoginError = { message: null, messageCode: null, params: {}, detail: nul
 
 async function login(accountId: string) {
   const a = state.accounts.find((x) => x.id === accountId);
-  if (!a) throw new DemoError("Konto nicht gefunden");
+  if (!a) throw new DemoError(m.error_account_not_found());
   a.login = { status: "open", ...noLoginError };
   void wait(3000).then(() => {
     a.login = { status: "ok", ...noLoginError };
@@ -142,9 +132,8 @@ async function login(accountId: string) {
 
 function answer(runId: string, body: { promptId: string; code: string }) {
   const r = run(runId);
-  if (!r?.prompt || r.prompt.id !== body.promptId) throw new DemoError("Keine offene Frage");
-  if (!/^\d{4,8}$/.test(body.code))
-    throw new DemoError("In der Demo passt jeder Code aus 4 bis 8 Ziffern");
+  if (!r?.prompt || r.prompt.id !== body.promptId) throw new DemoError(m.error_prompt_closed());
+  if (!/^\d{4,8}$/.test(body.code)) throw new DemoError(demoTexts.codeDigits());
   Object.assign(r, { status: "running", prompt: null });
   r.log.push("Code eingegeben");
   const known = state.invoices.filter((i) => i.accountId === r.accountId).length;
@@ -153,7 +142,7 @@ function answer(runId: string, body: { promptId: string; code: string }) {
 }
 
 function fetchAll() {
-  if (fetchingAll) throw new DemoError("„Alle abrufen“ läuft schon");
+  if (fetchingAll) throw new DemoError(m.error_fetch_all_running());
   const ids = state.accounts.map((a) => a.id);
   fetchingAll = true;
   void (async () => {
@@ -188,12 +177,15 @@ function deliver(d: DemoState["deliveries"][number]) {
   );
 }
 
-/** Rechnungen der ausgewählten Konten, die noch nicht an das Ziel gingen */
+/** Dokumente der ausgewählten Konten und Arten, die noch nicht an das Ziel gingen */
 function existingFor(webhookId: string) {
-  const selection = state.webhooks.find((w) => w.id === webhookId)?.accounts ?? "all";
+  const target = state.webhooks.find((w) => w.id === webhookId);
+  const selection = target?.accounts ?? "all";
+  const kinds = target?.documentKinds ?? ["invoice"];
   return state.invoices.filter(
     (i) =>
       receivesAccount(selection, i.accountId) &&
+      kinds.includes(i.documentKind) &&
       !state.deliveries.some((d) => d.webhookId === webhookId && d.invoiceId === i.id),
   );
 }
@@ -231,47 +223,40 @@ const routes: Route[] = [
   ["GET", /^\/recipes$/, () => ({ data: recipes, errors: [] })],
   ["GET", /^\/accounts$/, () => ({ data: state.accounts.map((a) => account(a.id)) })],
   ["POST", /^\/accounts$/, (_, b) => createAccount(b)],
-  ["PATCH", /^\/accounts\/([^/]+)$/, (m, b) => updateAccount(m[1] ?? "", b)],
-  ["DELETE", /^\/accounts\/([^/]+)$/, (m) => deleteAccount(m[1] ?? "")],
-  ["POST", /^\/accounts\/([^/]+)\/login$/, (m) => login(m[1] ?? "")],
-  ["POST", /^\/accounts\/([^/]+)\/release$/, (m) => releaseAccount(state, m[1] ?? "")],
-  ["POST", /^\/accounts\/([^/]+)\/runs$/, (m) => fetchRun(m[1] ?? "")],
+  ["PATCH", /^\/accounts\/([^/]+)$/, (match, b) => updateAccount(match[1] ?? "", b)],
+  ["DELETE", /^\/accounts\/([^/]+)$/, (match) => deleteAccount(match[1] ?? "")],
+  ["POST", /^\/accounts\/([^/]+)\/login$/, (match) => login(match[1] ?? "")],
+  ["POST", /^\/accounts\/([^/]+)\/release$/, (match) => releaseAccount(state, match[1] ?? "")],
+  ["POST", /^\/accounts\/([^/]+)\/runs$/, (match) => fetchRun(match[1] ?? "")],
   ["POST", /^\/runs\/all$/, () => fetchAll()],
   ["GET", /^\/overview$/, () => overview()],
   [
     "POST",
     /^\/runs\/([^/]+)\/answer$/,
-    (m, b) => answer(m[1] ?? "", b as { promptId: string; code: string }),
+    (match, b) => answer(match[1] ?? "", b as { promptId: string; code: string }),
   ],
   [
     "GET",
     /^\/runs\?accountId=([^&]+)/,
-    (m) => ({
-      data: state.runs.filter((r) => r.accountId === decodeURIComponent(m[1] ?? "")).reverse(),
+    (match) => ({
+      data: state.runs.filter((r) => r.accountId === decodeURIComponent(match[1] ?? "")).reverse(),
     }),
   ],
-  [
-    "GET",
-    /^\/invoices/,
-    () => ({
-      data: [...state.invoices].sort((a, b) => b.date.localeCompare(a.date)).map(invoice),
-      total: state.invoices.length,
-    }),
-  ],
+  ["GET", /^\/invoices(?:\?(.*))?$/, (match) => invoiceList(state, new URLSearchParams(match[1]))],
   ["GET", /^\/webhooks$/, () => ({ data: state.webhooks.map(webhook), placeholders })],
   ["GET", /^\/target-templates$/, () => ({ data: targetTemplates })],
   ["POST", /^\/webhooks$/, (_, b) => saveWebhook(null, b)],
-  ["PATCH", /^\/webhooks\/([^/]+)$/, (m, b) => saveWebhook(m[1] ?? "", b)],
-  ["DELETE", /^\/webhooks\/([^/]+)$/, (m) => deleteWebhook(m[1] ?? "")],
+  ["PATCH", /^\/webhooks\/([^/]+)$/, (match, b) => saveWebhook(match[1] ?? "", b)],
+  ["DELETE", /^\/webhooks\/([^/]+)$/, (match) => deleteWebhook(match[1] ?? "")],
   [
     "PUT",
     /^\/webhooks\/([^/]+)\/accounts\/([^/]+)$/,
-    (m, b) => setWebhookAccount(m[1] ?? "", { ...b, accountId: m[2] }),
+    (match, b) => setWebhookAccount(match[1] ?? "", { ...b, accountId: match[2] }),
   ],
-  ["GET", /^\/webhooks\/([^/]+)\/send-existing$/, (m) => countExisting(m[1] ?? "")],
-  ["POST", /^\/webhooks\/([^/]+)\/send-existing$/, (m) => sendExisting(m[1] ?? "")],
-  ["GET", /^\/deliveries(?:\?status=(\w+))?/, (m) => ({ data: deliveryList(state, m[1]) })],
-  ["POST", /^\/deliveries\/([^/]+)\/retry$/, (m) => retry(m[1] ?? "")],
+  ["GET", /^\/webhooks\/([^/]+)\/send-existing$/, (match) => countExisting(match[1] ?? "")],
+  ["POST", /^\/webhooks\/([^/]+)\/send-existing$/, (match) => sendExisting(match[1] ?? "")],
+  ["GET", /^\/deliveries(?:\?status=(\w+))?/, (match) => ({ data: deliveryList(state, match[1]) })],
+  ["POST", /^\/deliveries\/([^/]+)\/retry$/, (match) => retry(match[1] ?? "")],
   ...settingsRoutes,
   ...credentialSourceRoutes,
 ];
@@ -285,6 +270,8 @@ function createAccount(b: Body) {
     secretNames: secretNamesOf(b),
     ...credentialFields(b),
     loginMethod: loginMethodOf(b, null),
+    secretsUnreadable: false,
+    sessionUnreadable: false,
     sessionSavedAt: null,
     startDate: typeof b.startDate === "string" ? b.startDate : null,
     login: null,
@@ -306,7 +293,7 @@ function deleteAccount(id: string) {
 
 function updateAccount(id: string, b: Body) {
   const a = state.accounts.find((x) => x.id === id);
-  if (!a) throw new DemoError("Konto nicht gefunden");
+  if (!a) throw new DemoError(m.error_account_not_found());
   if (typeof b.name === "string") a.name = b.name;
   a.loginMethod = loginMethodOf(b, a.loginMethod);
   if (b.credentialMode === "source" || b.credentialMode === "stored")
@@ -319,13 +306,17 @@ function saveWebhook(id: string | null, b: Body) {
   const existing = state.webhooks[index];
   const accounts = selectionFrom(state, b.accounts);
   if (existing) {
-    const { accounts: _, discardOpen, ...rest } = b;
-    if (accounts !== undefined) discardOutside(state, existing.id, accounts, discardOpen === true);
+    const { accounts: _, discardOpen, documentKinds: rawKinds, ...rest } = b;
+    const nextKinds = kindsFrom(rawKinds);
+    const kinds = nextKinds ?? existing.documentKinds;
+    if (accounts !== undefined || nextKinds !== undefined)
+      discardChanged(state, existing.id, accounts, nextKinds, discardOpen === true);
     const merged = { ...existing, ...rest } as Body;
     state.webhooks[index] = {
       ...existing,
       ...targetData(existing.kind, merged),
       accounts: accounts ?? existing.accounts,
+      documentKinds: kinds,
     } as DemoTarget;
     return webhook(state.webhooks[index]!);
   }
@@ -335,6 +326,7 @@ function saveWebhook(id: string | null, b: Body) {
     createdAt: now(),
     template: typeof b.template === "string" ? b.template : null,
     accounts: accounts ?? "all",
+    documentKinds: kindsFrom(b.documentKinds) ?? ["invoice"],
     ...targetData(kind, b),
   } as DemoTarget;
   state.webhooks.push(created);
@@ -343,7 +335,7 @@ function saveWebhook(id: string | null, b: Body) {
 
 function setWebhookAccount(id: string, b: Body) {
   const target = state.webhooks.find((w) => w.id === id);
-  if (!target) throw new DemoError("Ziel nicht gefunden");
+  if (!target) throw new DemoError(m.error_target_not_found());
   const next = toggledSelection(state, target.accounts, b);
   discardOutside(state, id, next, b.discardOpen === true);
   target.accounts = next;
@@ -357,7 +349,7 @@ function deleteWebhook(id: string) {
 
 function retry(id: string) {
   const d = state.deliveries.find((x) => x.id === id);
-  if (!d) throw new DemoError("Zustellung nicht gefunden");
+  if (!d) throw new DemoError(m.error_delivery_not_found());
   deliver(d);
   return delivery(state, d);
 }
@@ -365,11 +357,11 @@ function retry(id: string) {
 /** Antwort auf einen Aufruf von /api/v1…, wie vom Server; ein Fehler mit der Meldung, die der Server gäbe */
 export async function demoResponse<T>(method: string, path: string, body?: unknown): Promise<T> {
   await wait(120);
-  for (const [m, pattern, fn] of routes) {
-    const match = method === m ? path.match(pattern) : null;
+  for (const [verb, pattern, fn] of routes) {
+    const match = method === verb ? path.match(pattern) : null;
     if (match) return (await fn(match, (body ?? {}) as Body)) as T;
   }
-  throw new DemoError(`In der Demo nicht verfügbar: ${method} ${path}`);
+  throw new DemoError(demoTexts.unavailable(`${method} ${path}`));
 }
 
 const files = new Map<string, string>();

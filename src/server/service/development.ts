@@ -12,9 +12,11 @@ import type { InvoiceRef, Recipe } from "../../recipe/contract.ts";
 import { type ExecuteResult, executeRecipe } from "../../recipe/execute.ts";
 import { runTexts } from "../../recipe/run-texts.ts";
 import { settings } from "../db/schema.ts";
+import { unreadableAsNull } from "../secrets.ts";
 import { accountRow, loadSession, saveSession } from "./accounts.ts";
 import { type Ctx, ServiceError } from "./context.ts";
-import { mailCodeFor, readAccess } from "./runs.ts";
+import { mailCodeFor } from "./run-prompts.ts";
+import { readAccess } from "./runs.ts";
 import { rememberTestRun } from "./submission.ts";
 
 interface PortalRequest {
@@ -58,7 +60,7 @@ async function loadPortalSession(c: Ctx, id: string): Promise<Session | null> {
     .where(eq(settings.key, settingsKey(id)))
     .get();
   if (!row) return null;
-  const { state } = await c.cipher.decrypt(row.valueCiphertext);
+  const state = (await unreadableAsNull(c.cipher.decrypt(row.valueCiphertext)))?.state;
   return state ? (JSON.parse(state) as Session) : null;
 }
 
@@ -242,12 +244,16 @@ export async function testRecipe(
   const portal = openPortals(c).get(id);
   if (portal) await portal.context.storageState().then((s) => savePortalSession(c, id, s));
 
-  const access = account
-    ? await readAccess(c, account, recipe)
-    : { secrets: {}, credentials: null };
+  const access = account && (await readAccess(c, account, recipe));
   const log: string[] = [];
   const listed: InvoiceRef[] = [];
-  const samples: { id: string; kind: string; bytes: number; filename: string | null }[] = [];
+  const samples: {
+    id: string;
+    kind: string;
+    documentKind: string;
+    bytes: number;
+    filename: string | null;
+  }[] = [];
   const probeRecipe = {
     ...recipe,
     listInvoices: async (ctx: never, options: { since: string }) => {
@@ -263,9 +269,7 @@ export async function testRecipe(
     input.since ?? new Date(c.now().getTime() - 365 * 86_400_000).toISOString().slice(0, 10);
   const result = await executeRecipe({
     recipe: probeRecipe,
-    secrets: access.secrets,
-    credentials: access.credentials,
-    loginMethod: account?.loginMethod,
+    ...(access ?? { secrets: {}, credentials: null }),
     session: account ? await loadSession(c, account) : await loadPortalSession(c, id),
     onSession: (s) => (account ? saveSession(c, account.id, s) : savePortalSession(c, id, s)),
     browser: c.options.browser,
@@ -276,6 +280,7 @@ export async function testRecipe(
       samples.push({
         id: invoice.id,
         kind: file.kind,
+        documentKind: invoice.documentKind,
         bytes: file.bytes.length,
         filename: file.filename ?? null,
       });
@@ -297,6 +302,7 @@ export async function testRecipe(
       amount: i.total === undefined ? null : i.total / 100,
       currency: i.currency ?? "EUR",
       title: i.title ?? null,
+      documentKind: i.documentKind ?? "invoice",
     })),
     samples,
     errors: result.errors.map(({ step, message }) => ({ step, message })),
