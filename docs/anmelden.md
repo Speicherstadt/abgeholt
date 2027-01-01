@@ -10,7 +10,7 @@ description: >-
 API recipes only need a token. With browser recipes, Abgeholt signs in to the portal the way you do, and then
 keeps the **session**, not your password.
 
-**Jump to:** [store credentials](#zugangsdaten-hinterlegen-optional) · [codes by e-mail or SMS](#codes-wahrend-eines-abrufs) · [Microsoft](#microsoft) · [server](#auf-einem-server)
+**Jump to:** [sign-in method](#anmeldeweg) · [store credentials](#zugangsdaten-hinterlegen-optional) · [codes by e-mail or SMS](#codes-wahrend-eines-abrufs) · [Microsoft](#microsoft) · [server](#auf-einem-server)
 
 ## In this order { #in-dieser-reihenfolge }
 
@@ -41,8 +41,8 @@ Abgeholt never signs in to Google, Apple or Microsoft for you: it would need the
 account. Choose the method, save, and click **Sign in**. When the session expires, sign in there again. We have not yet
 tested signing in with Google in the window at a real portal; Google may reject the browser.
 
-If a recipe no longer offers the method you chose, the fetch ends with “sign-in required” and says so. Abgeholt does
-not switch to another method by itself.
+If a recipe no longer offers the method you chose, fetches keep working until the session expires. Then the fetch ends
+with “sign-in required” and says so. Abgeholt does not switch to another method by itself.
 
 ## Storing credentials (optional) { #zugangsdaten-hinterlegen-optional }
 
