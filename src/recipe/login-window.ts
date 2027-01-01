@@ -5,8 +5,9 @@
  */
 import type { BrowserContext } from "playwright";
 import { BrowserMissingError, type BrowserSettings, openBrowser, type Session } from "./browser.ts";
-import type { BrowserRecipe } from "./contract.ts";
+import type { BrowserRecipe, LoginMethod } from "./contract.ts";
 import { baseContext, browserContext } from "./execute.ts";
+import { offeredLoginMethods } from "./login-methods.ts";
 
 /**
  * Ergebnis des Login-Fensters. Ohne Erfolg: die deutsche Meldung und ihr Code, den die Oberfläche übersetzt
@@ -43,9 +44,27 @@ const loginHost = /^(log-?in|sign-?in|auth)\./i;
 const forgottenLogin =
   /\/(recovery|account-recovery|password_reset|reset-password|forgot-username|passwort)(\/|$)/i;
 
-function inLoginFlow(url: string): boolean {
-  const { hostname, pathname } = new URL(url);
-  return loginHost.test(hostname) || loginFlow.test(pathname) || forgottenLogin.test(pathname);
+/** Neue Nutzungsbedingungen mitten in der Anmeldung: Der Nutzer liest sie, das Fenster darf sie nicht wegladen */
+const termsPage = /\/(consent|terms)(\/|$)/i;
+
+/** Seiten der Fremd-Anmeldungen; manche ihrer Pfade (login.live.com/ppsecure) erkennt `loginFlow` nicht */
+const PROVIDER_HOSTS: Partial<Record<LoginMethod, string[]>> = {
+  google: ["accounts.google.com", "gds.google.com"],
+  apple: ["appleid.apple.com"],
+  microsoft: ["login.microsoftonline.com", "login.live.com", "account.live.com"],
+};
+
+/** Läuft der Login auf dieser Seite noch? Bei Google, Apple und Microsoft immer, wenn das Rezept sie angibt */
+export function inLoginFlow(recipe: BrowserRecipe, address: string): boolean {
+  const { hostname, pathname } = new URL(address);
+  const providers = offeredLoginMethods(recipe).flatMap((o) => PROVIDER_HOSTS[o.method] ?? []);
+  return (
+    providers.includes(hostname) ||
+    loginHost.test(hostname) ||
+    loginFlow.test(pathname) ||
+    forgottenLogin.test(pathname) ||
+    termsPage.test(pathname)
+  );
 }
 
 export async function interactiveLogin(options: {
@@ -93,7 +112,7 @@ export async function interactiveLogin(options: {
       await new Promise((r) => setTimeout(r, 1500));
       if (closed.signal.aborted) continue;
       const url = page.url();
-      if (url === checkedUrl || inLoginFlow(url)) continue;
+      if (url === checkedUrl || inLoginFlow(recipe, url)) continue;
       await page.waitForLoadState("load").catch(() => {});
       checkedUrl = url;
       let ok = false;
@@ -109,7 +128,7 @@ export async function interactiveLogin(options: {
       checkedUrl = page.url();
       // Abgebrochen, geschlossen oder Frist vorbei: das Fenster endet oben in der Schleife, ohne die Login-Seite zu laden
       if (signal.aborted) continue;
-      if (!inLoginFlow(checkedUrl)) await page.goto(recipe.loginUrl).catch(() => {});
+      if (!inLoginFlow(recipe, checkedUrl)) await page.goto(recipe.loginUrl).catch(() => {});
     }
     return {
       status: "timeout",

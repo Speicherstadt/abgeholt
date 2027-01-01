@@ -44,7 +44,8 @@ The program comes from the template only; the interface, REST API and MCP can't 
 
 1. Abgeholt first checks the saved session. Only if it no longer works does it start the program, in the step “Log in”.
 2. It runs the fixed argument list with the reference: no shell, time and output limit, narrow environment.
-3. It reads the JSON output, checks `success` and reads user name, password and TOTP from the configured paths.
+3. It reads the JSON output, checks `success` and reads user name, password and TOTP from the configured paths;
+   for an account that signs in with a code only the user name, so that entry needs no password.
 4. It passes them only to the automatic sign-in.
 
 ## Limits

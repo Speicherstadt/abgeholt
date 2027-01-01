@@ -6,7 +6,12 @@
 import type { Account, Run } from "../api.ts";
 import { demoTexts } from "../demo-texts.ts";
 import { m } from "../paraglide/messages.js";
-import { credentialFields, credentialSourceRoutes, secretNamesOf } from "./credentials.ts";
+import {
+  credentialFields,
+  credentialSourceRoutes,
+  loginMethodOf,
+  secretNamesOf,
+} from "./credentials.ts";
 import { type DemoState, daysAgo, initialState, recipes, targetTemplates } from "./data.ts";
 import { delivery, deliveryList } from "./deliveries.ts";
 import { releaseAccount } from "./held-invoices.ts";
@@ -264,6 +269,7 @@ function createAccount(b: Body) {
     name: String(b.name),
     secretNames: secretNamesOf(b),
     ...credentialFields(b),
+    loginMethod: loginMethodOf(b, null),
     secretsUnreadable: false,
     sessionUnreadable: false,
     sessionSavedAt: null,
@@ -289,6 +295,7 @@ function updateAccount(id: string, b: Body) {
   const a = state.accounts.find((x) => x.id === id);
   if (!a) throw new DemoError(m.error_account_not_found());
   if (typeof b.name === "string") a.name = b.name;
+  a.loginMethod = loginMethodOf(b, a.loginMethod);
   if (b.credentialMode === "source" || b.credentialMode === "stored")
     Object.assign(a, credentialFields(b));
   return account(id);

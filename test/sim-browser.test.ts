@@ -219,7 +219,11 @@ async function logIn(password: string, { landing = LOGIN_FORM, redirect = "", wa
   });
   try {
     const ctx = ctxFor(page, context);
-    const error = await recipe.login!(ctx, { username: "erika", password }).then(
+    const error = await recipe.login!(ctx, {
+      method: "password",
+      username: "erika",
+      password,
+    }).then(
       () => null,
       (e: unknown) => String(e),
     );
