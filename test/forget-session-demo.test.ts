@@ -65,4 +65,44 @@ describe("Sitzung vergessen in der Demo", () => {
     await demoResponse("POST", `/accounts/${amazon.id}/login`);
     await expect(forget(amazon)).rejects.toThrow(/Login-Fenster/);
   });
+
+  it("lehnt auch ab, während der Abruf auf einen Code wartet, sonst vergisst die Demo mitten im Abruf", async () => {
+    const github = await fetched("GitHub");
+    expect(github.lastRun?.status).toBe("waiting");
+    await expect(forget(github)).rejects.toThrow(/Abruf/);
+    expect((await byName("GitHub")).sessionSavedAt).toBe(github.sessionSavedAt);
+  });
+
+  it("die abgelaufene Sitzung des Handyvertrags verlangt eine Anmeldung, sonst zeigt die Demo den Fall nicht mehr", async () => {
+    expect((await fetched("Handyvertrag")).lastRun?.status).toBe("login_required");
+  });
+});
+
+describe("Zugangsdaten in der Demo nach dem Bearbeiten", () => {
+  beforeEach(resetDemo);
+
+  const patch = (a: Account, body: unknown) =>
+    demoResponse<Account>("PATCH", `/accounts/${a.id}`, body);
+  const secrets = { "login.username": "beispiel", "login.password": "beispiel" };
+
+  it("„-“ löscht ein Geheimnis, sonst meldet sich die Demo mit einem gelöschten Passwort an", async () => {
+    const github = await byName("GitHub");
+    await patch(github, { credentialMode: "stored", secrets });
+    const removed = { "login.username": "", "login.password": "-" };
+    const after = await patch(github, { credentialMode: "stored", secrets: removed });
+    expect(after.secretNames).toEqual(["login.username"]);
+  });
+
+  it("der Wechsel zu einer Quelle entfernt die Zugangsdaten am Konto, sonst stehen sie nach dem Zurückwechseln noch da", async () => {
+    const github = await byName("GitHub");
+    await patch(github, { credentialMode: "stored", secrets });
+    await patch(github, {
+      credentialMode: "source",
+      credentialTemplate: "beispiel",
+      credentialRef: "github.com",
+      secrets: {},
+    });
+    const back = await patch(github, { credentialMode: "stored", secrets: {} });
+    expect(back.secretNames).toEqual([]);
+  });
 });

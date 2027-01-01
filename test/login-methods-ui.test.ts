@@ -90,6 +90,8 @@ describe("Anmeldeweg in der Oberfläche", () => {
       "Passkey (nur im Login-Fenster)",
     ]);
     expect(await field("Passwort").count()).toBe(1);
+    // Mit Zugangsdaten ist der Schritt danach „Abrufen“, „Anmelden“ braucht es nur ohne
+    await page.getByText("Ohne Zugangsdaten meldest du dich").waitFor();
     await field("Benutzername oder E-Mail").fill("ich@example.com");
 
     await field("Anmeldung").selectOption("email-code");

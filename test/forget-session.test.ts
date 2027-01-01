@@ -44,11 +44,14 @@ describe("Sitzung vergessen", () => {
   let cleanup: () => Promise<void>;
   /** Mit welcher Sitzung das Login-Fenster startete */
   let windowSession: unknown;
+  /** Wie das Login-Fenster endet */
+  let loginResult: LoginResult;
 
   beforeEach(async () => {
     gate = Promise.withResolvers<void>();
     beforeEncrypt = async () => {};
     windowSession = undefined;
+    loginResult = { status: "ok", session };
     const t = await testDir("forget-session");
     cleanup = t.cleanup;
     const db = openDb(`${t.dir}/abgeholt.db`);
@@ -68,7 +71,7 @@ describe("Sitzung vergessen", () => {
       interactiveLogin: async (input): Promise<LoginResult> => {
         windowSession = input.session;
         await gate.promise;
-        return { status: "ok", session };
+        return loginResult;
       },
     });
     const account = await service.createAccount({
@@ -107,6 +110,49 @@ describe("Sitzung vergessen", () => {
       messageCode: "login_window_open",
     });
     expect((await service.getAccount(accountId)).sessionSavedAt).not.toBeNull();
+  });
+
+  it("auch das Löschen des Kontos lehnt während eines Abrufs und bei offenem Login-Fenster mit 409 ab, sonst verschwindet das Konto mitten im Abruf", async () => {
+    await service.startRun(accountId);
+    expect(() => service.deleteAccount(accountId)).toThrowError(
+      expect.objectContaining({ status: 409, messageCode: "run_in_progress" }),
+    );
+    gate.resolve();
+    await service.idle();
+    gate = Promise.withResolvers<void>();
+    await service.startLogin(accountId);
+    expect(() => service.deleteAccount(accountId)).toThrowError(
+      expect.objectContaining({ status: 409, messageCode: "login_window_open" }),
+    );
+    expect((await service.getAccount(accountId)).name).toBe("Privat");
+  });
+
+  it("speichert ein Testlauf nichts, bleibt die Meldung des Login-Fensters, sonst fehlt der Grund, obwohl niemand angemeldet ist", async () => {
+    const encrypting = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    gate.resolve();
+    beforeEncrypt = async () => {
+      encrypting.resolve();
+      await release.promise;
+    };
+    const trial = service.testRecipe("sitzung-de", { accountId });
+    await encrypting.promise;
+    await service.forgetSession(accountId);
+    loginResult = {
+      status: "cancelled",
+      messageCode: "login_window_closed",
+      message: "Fenster geschlossen",
+    };
+    await service.startLogin(accountId);
+    await expect
+      .poll(async () => (await service.getAccount(accountId)).login?.messageCode)
+      .toBe("login_window_closed");
+    release.resolve();
+    expect((await trial).status).toBe("ok");
+    expect(await service.getAccount(accountId)).toMatchObject({
+      sessionSavedAt: null,
+      login: { status: "cancelled", messageCode: "login_window_closed" },
+    });
   });
 
   it("bleibt vergessen, wenn gerade ein Testlauf des Rezepts mit diesem Konto läuft, sonst bringt dessen Ende die Sitzung zurück", async () => {

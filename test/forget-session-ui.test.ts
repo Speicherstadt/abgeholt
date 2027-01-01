@@ -160,6 +160,42 @@ describe("Sitzung vergessen in der Oberfläche", () => {
     await page.getByRole("button", { name: "Abrufen: Handy", exact: true }).waitFor();
   });
 
+  it("danach verschwindet der Fehler eines früheren Schritts, sonst stehen Fehler und Erfolg zugleich da", async () => {
+    const page = await open();
+    await page.route("**/accounts/*/runs", (route) => route.abort());
+    await page.getByRole("button", { name: "Abrufen: Privat", exact: true }).click();
+    await page.getByRole("alert").filter({ hasText: /./ }).waitFor();
+    await page.getByRole("button", { name: "Mehr zu Privat" }).click();
+    await page.getByRole("button", { name: "Sitzung vergessen: Privat" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Vergessen" }).click();
+    await page.getByText("Privat: Sitzung vergessen.").waitFor();
+    await uiPoll(() => page.getByRole("alert").filter({ hasText: /./ }).count()).toBe(0);
+  });
+
+  it("eine abgebrochene, noch laufende Rückfrage schließt die eines anderen Kontos nicht, sonst verschwindet sie unter der Hand", async () => {
+    const other = await app.service.createAccount({ recipeId: browserRecipe.id, name: "Firma" });
+    await app.service.importSession(other.id, session);
+    const page = await open();
+    const slow = Promise.withResolvers<void>();
+    await page.route(`**/accounts/${signedIn}/session`, async (route) => {
+      await slow.promise;
+      await route.continue();
+    });
+    const ask = async (name: string) => {
+      await page.getByRole("button", { name: `Mehr zu ${name}` }).click();
+      await page.getByRole("button", { name: `Sitzung vergessen: ${name}` }).click();
+    };
+    const dialog = page.getByRole("dialog");
+    await ask("Privat");
+    await dialog.getByRole("button", { name: "Vergessen" }).click();
+    await dialog.getByRole("button", { name: "Abbrechen" }).click();
+    await ask("Firma");
+    await dialog.getByText("„Firma“").waitFor();
+    slow.resolve();
+    await row(page, "Privat").getByText("nicht angemeldet").waitFor();
+    expect(await dialog.count()).toBe(1);
+  });
+
   it("danach fragt das Angebot „täglich abrufen“ nicht mehr, sonst richtet man Abrufe ein, die nur scheitern können", async () => {
     for (const a of await app.service.listAccounts()) app.service.deleteAccount(a.id);
     const { id } = await app.service.createAccount({ recipeId: browserRecipe.id, name: "Privat" });
