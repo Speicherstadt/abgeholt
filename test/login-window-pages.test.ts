@@ -110,10 +110,15 @@ describe("Login-Fenster: Anmeldeseiten", () => {
 
 /**
  * Anmeldung auf einer Seite ohne Anmeldewort in der Adresse, wie bei sim.de (/): Das Fenster prüft einmal und lädt sie
- * neu, erst dann wechselt der Nutzer zu `target`. `signedIn`: ob er dort angemeldet ist.
+ * neu, erst dann wechselt der Nutzer zu `target`. `signedIn`: ob er dort angemeldet ist. `duringCheck`: Er wechselt schon
+ * während der ersten Prüfung. `reached`: ob der Wechsel angekommen ist.
  */
-async function switchTo(target: string, signedIn: boolean) {
+async function switchTo(
+  target: string,
+  { signedIn = false, duringCheck = false }: { signedIn?: boolean; duringCheck?: boolean } = {},
+) {
   const checkedPages: string[] = [];
+  const visited: string[] = [];
   const recipe = defineBrowserRecipe({
     id: "hash-de",
     name: "Hash",
@@ -121,11 +126,13 @@ async function switchTo(target: string, signedIn: boolean) {
     loginUrl: `http://127.0.0.1:${port}/start`,
     async isLoggedIn({ page }) {
       const { pathname, hash } = new URL(page.url());
-      if (checkedPages.length === 0)
-        page.once("load", () => {
-          void page.evaluate((to) => location.assign(to), target);
-        });
       checkedPages.push(pathname + hash);
+      if (checkedPages.length === 1) {
+        page.on("framenavigated", (frame) => visited.push(frame.url()));
+        const change = () => page.evaluate((to) => location.assign(to), target);
+        if (duringCheck) await change();
+        else page.once("load", () => void change());
+      }
       return signedIn && checkedPages.length > 1;
     },
     async listInvoices() {
@@ -143,7 +150,8 @@ async function switchTo(target: string, signedIn: boolean) {
     timeoutMs: 3500,
   });
   const loads = requests.filter((url) => url === "/start").length;
-  return { checkedPages, loads, status: result.status };
+  const reached = visited.includes(new URL(target, recipe.loginUrl).href);
+  return { checkedPages, loads, reached, status: result.status };
 }
 
 describe("Login-Fenster: nur der Teil nach # wechselt", () => {
@@ -153,10 +161,22 @@ describe("Login-Fenster: nur der Teil nach # wechselt", () => {
     ["Zwei-Faktor aktivieren (sim.de, smartmobil, handyvertrag.de)", "#2Faktor-tab"],
     ["zurück zur Anmeldung (sim.de, smartmobil, handyvertrag.de)", "#tab1362439021"],
     ["Kennwort vergessen (BRUdirekt)", "#/RequestResetPassword"],
+    ["Registrieren (BRUdirekt)", "#/Register"],
   ])("%s: das Fenster bleibt auf der Seite", async (_name, hash) => {
-    expect(await switchTo(hash, false)).toEqual({
+    expect(await switchTo(hash)).toEqual({
       checkedPages: ["/start"],
       loads: 2,
+      reached: true,
+      status: "timeout",
+    });
+  });
+
+  // Bei BRUdirekt bleibt die Prüfung auf der Anmeldeseite stehen, der Teil nach # also auch
+  it("Wechsel schon während der Prüfung: danach lädt das Fenster nicht noch einmal", async () => {
+    expect(await switchTo("#/RequestResetPassword", { duringCheck: true })).toEqual({
+      checkedPages: ["/start"],
+      loads: 2,
+      reached: true,
       status: "timeout",
     });
   });
@@ -168,9 +188,10 @@ describe("Login-Fenster: nur der Teil nach # wechselt", () => {
     // Nach dem Absenden kann der Reiter in der Adresse stehen bleiben
     ["andere Seite mit Reiter der Anmeldeseite", "/konto#tab1362439021", "/konto#tab1362439021"],
   ])("angemeldet, %s: hier wird geprüft", async (_name, target, page) => {
-    expect(await switchTo(target, true)).toEqual({
+    expect(await switchTo(target, { signedIn: true })).toEqual({
       checkedPages: ["/start", page],
       loads: 2,
+      reached: true,
       status: "ok",
     });
   });
