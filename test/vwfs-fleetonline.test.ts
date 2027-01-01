@@ -19,6 +19,10 @@ const entry = (patch: object = {}) => ({
   ...patch,
 });
 
+/** So viele Rechnungen mit eigener Nummer */
+const entries = (count: number) =>
+  Array.from({ length: count }, (_, i) => entry({ DocumentNumber: `R-${i}`, UekaId: `ueka-${i}` }));
+
 interface Postbox {
   /** Einträge der Seite ab 1, samt Gesamtzahl, falls das Portal sie nennt */
   answer(page: number, pageSize: number): object;
@@ -156,5 +160,36 @@ describe("Rezept vwfs-fleetonline-de", () => {
     } finally {
       await close();
     }
+  });
+
+  it("liest alle Seiten, auch wenn das Portal je Seite weniger liefert als verlangt", async () => {
+    expect(await list(postbox(entries(120), 50))).toHaveLength(120);
+  });
+
+  it("liest alle Seiten, auch wenn die Antwort keine Gesamtzahl nennt", async () => {
+    const { answer } = postbox(entries(150));
+    const withoutTotal: Postbox = {
+      answer: (page, pageSize) => ({ ...answer(page, pageSize), TotalCount: undefined }),
+    };
+    expect(await list(withoutTotal)).toHaveLength(150);
+  });
+
+  it("scheitert an der Obergrenze beim Blättern, statt Älteres still wegzulassen", async () => {
+    await expect(list(postbox(entries(5001)))).rejects.toThrow("Mehr als 50 Seiten");
+  });
+
+  // Mit derselben Kennung behielte der Abruf nur das erste Dokument, und die Rechnung fehlte still
+  it("gibt Mahnungen zu einer Rechnung eigene Kennungen, auch mit gleicher Belegnummer", async () => {
+    const reminder = (date: string) =>
+      entry({
+        DocumentType: "DOCUMENTTYPE_PAYMENTREMINDER",
+        DocumentDate: date,
+        UekaId: `ueka-${date}`,
+      });
+    const found = await list(
+      postbox([reminder("2026-12-20T00:00:00"), reminder("2026-12-05T00:00:00"), entry()]),
+    );
+    expect(new Set(found.map((i) => i.id)).size).toBe(3);
+    expect(found.at(-1)?.id).toBe("R-1");
   });
 });
