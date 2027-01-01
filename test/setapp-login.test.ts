@@ -246,18 +246,39 @@ describe.concurrent("Rezept setapp: Anmeldung über MacPaw ID", () => {
     },
   );
 
-  it.each([PASSWORD, "code"])(
-    "nennt eine unbekannte E-Mail als Grund, statt die Registrierung auszufüllen (Eintrag „%s“)",
-    async (password) => {
+  it.each([
+    ["Code", "code", CODE_PAGE],
+    ["Passwort", PASSWORD, passwordPage("")],
+  ])(
+    "gibt bei unbekannter E-Mail nichts in die Registrierung ein (%s)",
+    async (_name, password, form) => {
+      // MacPaw ID wechselt dann von selbst zur Registrierung und schickt dort einen Code; er legte ein Konto an
       const pages = {
-        [`${MACPAW}/sign-in/password`]: `<h1>Create a password</h1><label>Password <input type="password"></label>
-        <button>Continue</button><button>Sign up with email code</button>`,
+        [`${MACPAW}/sign-in/password`]: go(`${MACPAW}/sign-up`),
+        [`${MACPAW}/sign-up`]: `<h1>Create an account</h1>${form}`,
       };
       const result = await signIn({ pages, password });
-      expect(result.passwords).toEqual([]);
-      expect(result.error).toContain("log in in the login window");
+      expect(result).toMatchObject({ passwords: [], codes: [] });
+      expect(result.error).toContain("no account for this email");
     },
   );
+
+  it("gibt den Code nicht ein, wenn die Seite erst nach dem Anfordern zur Registrierung wechselt", async () => {
+    const pages = {
+      [`${MACPAW}/sign-in/code`]: go(`${MACPAW}/sign-up`),
+      [`${MACPAW}/sign-up`]: CODE_PAGE,
+    };
+    const result = await signIn({ pages, password: "code" });
+    expect(result.codes).toEqual([]);
+    expect(result.error).toContain("no account for this email");
+  });
+
+  it("meldet mit Passwort an, auch wenn ein verstecktes Feld „code“ im Namen trägt", async () => {
+    const pages = {
+      [`${MACPAW}/sign-in/password`]: `${passwordPage(`location.href='${MACPAW}/passkey'`)}<input name="code_challenge" hidden>`,
+    };
+    expect(await signIn({ pages })).toMatchObject({ error: null, passwords: [PASSWORD] });
+  });
 
   it("sagt im Protokoll, dass MacPaw ID kein Passwort anbietet", async () => {
     const pages = { [`${MACPAW}/sign-in/password`]: CODE_BUTTON };
