@@ -121,6 +121,7 @@ const texts: Record<ServiceErrorCode, Translate> = {
   token_not_found: m.error_token_not_found,
   token_scope_missing: m.error_token_scope_missing,
   totp_secret_invalid: m.error_totp_secret_invalid,
+  webhook_header_name_invalid: m.error_webhook_header_name_invalid,
   webhook_headers_new_server: m.error_webhook_headers_new_server,
   webhook_unknown_placeholders: m.error_webhook_unknown_placeholders,
   webhook_url_invalid: m.error_webhook_url_invalid,

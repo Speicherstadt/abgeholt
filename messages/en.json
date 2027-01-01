@@ -513,6 +513,7 @@
   "error_token_scope_missing": "Choose at least one permission",
   "error_totp_secret_invalid": "The TOTP secret is invalid (Base32 or an otpauth:// link expected)",
   "error_webhook_unknown_placeholders": "Unknown placeholders: {placeholders}",
+  "error_webhook_header_name_invalid": "A header name is invalid. Write one “Name: value” per line, with no spaces or special letters in the name.",
   "error_webhook_headers_new_server": "The address points to a different server: enter the header values again or remove the lines",
   "error_webhook_url_invalid": "The URL is invalid",
   "error_webhook_url_placeholder_host": "The host of the URL must not contain a placeholder, otherwise a portal could redirect the invoice to a different address. Use placeholders only in the path or query.",

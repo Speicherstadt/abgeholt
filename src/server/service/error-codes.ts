@@ -108,6 +108,7 @@ export const serviceErrorCodes = [
   "token_not_found",
   "token_scope_missing",
   "totp_secret_invalid",
+  "webhook_header_name_invalid",
   "webhook_headers_new_server",
   "webhook_unknown_placeholders",
   "webhook_url_invalid",
