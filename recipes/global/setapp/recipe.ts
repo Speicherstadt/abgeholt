@@ -1,11 +1,12 @@
 /**
- * Setapp: Quittungen der Mitgliedschaft aus Purchases › Setapp membership › Receipts. Die Seite lädt sie über die
- * interne API `user-api.setapp.com/v1/invoices` mit dem Zugriffstoken der NextAuth-Sitzung
- * (`/api/auth/session`). Jede Quittung ist eine Rechnungsseite bei Paddle (my.paddle.com/receipt/…) ohne
- * PDF-Variante; das Rezept druckt sie als PDF.
+ * Setapp: Quittungen der Mitgliedschaft aus Purchases › Setapp Membership › Receipts. Die Seite lädt sie über die
+ * interne API `user-api.setapp.com/v1/invoices` mit dem Zugriffstoken der Sitzung (`/api/session/access-token`).
+ * Angemeldet wird über MacPaw ID (id.macpaw.com). Jede Quittung ist eine Rechnungsseite bei Paddle
+ * (my.paddle.com/receipt/…) ohne PDF-Variante; das Rezept druckt sie als PDF.
  */
-import type { APIRequestContext, Page } from "playwright";
+import type { APIRequestContext, Locator, Page } from "playwright";
 import {
+  type BrowserContextForRecipe,
   defineBrowserRecipe,
   type InvoiceRef,
   LoginRequiredError,
@@ -14,6 +15,7 @@ import {
 const ACCOUNT = "https://account.setapp.com";
 const USER_API = "https://user-api.setapp.com/v1";
 const PADDLE_HOST = "my.paddle.com";
+const MACPAW_ID = "id.macpaw.com";
 
 export interface SetappInvoice {
   id: string;
@@ -26,13 +28,17 @@ export interface SetappInvoice {
 }
 
 /**
- * Die Sitzung (NextAuth): Status der Antwort, ob sie JSON war, und das Zugriffstoken; ohne Anmeldung kommt 200 mit
- * JSON ohne Token
+ * Zugriffstoken der Sitzung: Die Seite holt es per POST von `/api/session/access-token` (gilt eine Stunde). Ohne
+ * Anmeldung antwortet Setapp mit 401; das heißt hier `token: null`
  */
 async function readSession(
   request: APIRequestContext,
 ): Promise<{ status: number; json: boolean; token: string | null }> {
-  const response = await request.get(`${ACCOUNT}/api/auth/session`);
+  // Ohne `origin` antwortet Setapp immer mit 403, auch angemeldet
+  const response = await request.post(`${ACCOUNT}/api/session/access-token`, {
+    headers: { origin: ACCOUNT },
+  });
+  if (response.status() === 401) return { status: 401, json: true, token: null };
   if (!response.ok()) return { status: response.status(), json: false, token: null };
   const session = (await response.json().catch(() => undefined)) as
     | { accessToken?: string }
@@ -41,28 +47,30 @@ async function readSession(
   return {
     status: response.status(),
     json: session !== undefined,
-    token: session?.accessToken ?? null,
+    token: session?.accessToken || null,
   };
 }
 
-/**
- * Zugriffstoken der angemeldeten Sitzung; `null` ohne Sitzung, bei einem Fehlerstatus oder einer Antwort, die kein
- * JSON ist. Antwortet Setapp gar nicht, wirft es
- */
-async function accessToken(request: APIRequestContext): Promise<string | null> {
-  return (await readSession(request)).token;
+/** Ein abgelaufenes Token steht noch in der Sitzung; erst die API sagt, ob es gilt */
+async function sessionValid(request: APIRequestContext): Promise<boolean> {
+  const { token } = await readSession(request);
+  if (!token) return false;
+  const me = await request.get("https://user-api.setapp.com/v2/me", { headers: apiHeaders(token) });
+  return me.ok();
 }
 
 /**
- * Im Abruf: Sitzung ohne Token heißt „Anmeldung nötig“; eine Antwort mit Fehlerstatus oder ohne JSON (etwa eine
+ * Im Abruf: keine Sitzung heißt „Anmeldung nötig“; eine Antwort mit anderem Fehlerstatus oder ohne JSON (etwa eine
  * Wartungsseite) ist ein gewöhnlicher Fehler
  */
 async function requireToken(request: APIRequestContext): Promise<string> {
   const { status, json, token } = await readSession(request);
+  if (token) return token;
+  if (status === 401 || (json && status < 400)) {
+    throw new LoginRequiredError("Not signed in to Setapp: please log in again");
+  }
   if (status >= 400) throw new Error(`Setapp session: HTTP ${status}`);
-  if (!json) throw new Error("Setapp session: unexpected answer (no JSON)");
-  if (!token) throw new LoginRequiredError("Not signed in to Setapp: please log in again");
-  return token;
+  throw new Error("Setapp session: unexpected answer (no JSON)");
 }
 
 /** Ohne `accept: application/json` antwortet die API ohne `data` */
@@ -157,93 +165,228 @@ async function describePage(page: Page): Promise<string> {
   ].join("; ");
 }
 
-/** Schließt das Cookie-Banner, falls es die Seite verdeckt (lehnt alle optionalen Cookies ab) */
-async function rejectCookies(page: Page) {
-  // Das Banner erscheint erst kurz nach dem Laden
-  const reject = page.getByRole("button", { name: "Reject all" });
+/** Fragt jede Sekunde nach, bis `check` ein Ergebnis hat; `undefined` nach `seconds` Sekunden */
+async function poll<T>(
+  page: Page,
+  seconds: number,
+  check: () => Promise<T | undefined>,
+): Promise<T | undefined> {
+  for (const _ of Array.from({ length: seconds })) {
+    const result = await check();
+    if (result !== undefined) return result;
+    await page.waitForTimeout(1000);
+  }
+  return undefined;
+}
+
+const appears = (locator: Locator, timeout: number) =>
+  locator.waitFor({ timeout }).then(
+    () => true,
+    () => false,
+  );
+
+const onSetapp = (url: URL) => url.host === new URL(ACCOUNT).host;
+const onTerms = (url: URL) => url.host === MACPAW_ID && /consent|terms/i.test(url.pathname);
+
+/** Neue Nutzungsbedingungen nimmt das Rezept nicht an: Das muss der Nutzer im Login-Fenster selbst tun */
+function assertNoTerms(page: Page) {
+  if (onTerms(new URL(page.url()))) {
+    throw new Error("MacPaw ID asks to accept its terms: please log in once in the login window");
+  }
+}
+
+const signedIn = async (page: Page) =>
+  onSetapp(new URL(page.url())) && (await sessionValid(page.context().request));
+
+/**
+ * Vor jeder Eingabe: E-Mail, Passwort und Code gehen nur an MacPaw ID, nicht an eine Seite, auf die es umleitet. Bei
+ * einer unbekannten E-Mail wechselt MacPaw ID selbst zur Registrierung und schickt dort einen Code; ihn einzugeben,
+ * legte ein Konto an
+ */
+function assertMacPaw(page: Page) {
+  const url = new URL(page.url());
+  if (url.protocol !== "https:" || url.host !== MACPAW_ID) {
+    throw new Error(`Not on MacPaw ID but on ${url.host}: please log in in the login window`);
+  }
+  if (url.pathname.includes("sign-up")) {
+    throw new Error(
+      "MacPaw ID has no account for this email: check it at the account or log in in the login window",
+    );
+  }
+}
+
+const emailField = (page: Page) =>
+  page
+    .getByRole("textbox", { name: /e-?mail/i })
+    .or(page.getByPlaceholder(/e-?mail/i))
+    .first();
+const passwordField = (page: Page) => page.locator('input[type="password"]:visible').first();
+const codeInput = (page: Page) =>
+  page
+    .locator('input[autocomplete="one-time-code"]:visible, input[name*="code" i]:visible')
+    .first();
+const codeButton = (page: Page) => page.getByRole("button", { name: /sign-in code/i });
+
+/**
+ * Schließt das Cookie-Banner von MacPaw ID, falls es die Seite verdeckt. Es erscheint erst kurz nach dem Laden;
+ * beide Knöpfe lassen nur die nötigen Cookies zu
+ */
+async function closeCookieBanner(page: Page) {
+  const close = page
+    .getByRole("region", { name: /privacy/i })
+    .getByRole("button", { name: /^(Close|Reject All)$/ })
+    .first();
+  if (await appears(close, 5000)) {
+    await close.click();
+    await close.waitFor({ state: "hidden", timeout: 5000 }).catch(() => {});
+  }
+}
+
+/**
+ * account.setapp.com leitet zur Anmeldung bei MacPaw ID (id.macpaw.com) weiter. Gilt die Sitzung dort noch, kommt die
+ * Seite ohne Eingabe zurück; darum zählt erst das Feld für die E-Mail als „nicht angemeldet“
+ */
+async function openSignIn(page: Page): Promise<"form" | "signed-in"> {
+  await page.goto(`${ACCOUNT}/signin`);
+  const opened = await poll(page, 20, async () => {
+    assertNoTerms(page);
+    if (new URL(page.url()).host === MACPAW_ID && (await emailField(page).isVisible())) {
+      return "form" as const;
+    }
+    return (await signedIn(page)) ? ("signed-in" as const) : undefined;
+  });
+  if (!opened) throw new Error(`MacPaw ID did not open [${await describePage(page)}]`);
+  if (opened === "form") await closeCookieBanner(page);
+  return opened;
+}
+
+/**
+ * Was MacPaw ID nach der E-Mail anbietet. Hat das Konto kein Passwort, schickt MacPaw ID den Code ungefragt und zeigt
+ * gleich das Feld dafür. Der Knopf für den Code kann kurz vor dem Passwortfeld erscheinen
+ */
+async function offeredSignIn(page: Page): Promise<"password" | "code" | "code-sent"> {
+  const offers = passwordField(page).or(codeButton(page)).or(codeInput(page)).first();
+  const offered = await appears(offers, 20_000);
+  assertMacPaw(page);
+  if (!offered) {
+    throw new Error(
+      `MacPaw ID did not ask for a password or code (captcha?): please log in in the login window [${await describePage(page)}]`,
+    );
+  }
+  if (await codeInput(page).isVisible()) return "code-sent";
+  return (await appears(passwordField(page), 3000)) ? "password" : "code";
+}
+
+/**
+ * Passwort bei MacPaw ID abschicken. Angenommen: Die Seite verlässt die Anmeldung (Passkey-Angebot, neue
+ * Nutzungsbedingungen oder zurück zu Setapp). Abgelehnt: Das Passwortfeld meldet einen Fehler. Sonst (Captcha, zweiter
+ * Faktor) wirft es
+ */
+async function submitPassword(page: Page, password: string): Promise<"accepted" | "rejected"> {
+  assertMacPaw(page);
+  await passwordField(page).fill(password);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  const accepted = page
+    .waitForURL((url) => onSetapp(url) || onTerms(url) || url.pathname.includes("passkey"), {
+      timeout: 20_000,
+    })
+    .then(() => "accepted" as const);
+  const rejected = page
+    .locator('input[type="password"][aria-invalid="true"]')
+    .or(page.getByText(/^(email or )?password is (incorrect|invalid|wrong)/i))
+    .first()
+    .waitFor({ timeout: 20_000 })
+    .then(() => "rejected" as const);
+  return Promise.any([accepted, rejected]).catch(async () => {
+    throw new Error(
+      `MacPaw ID did not finish the password sign-in (captcha?): please log in in the login window [${await describePage(page)}]`,
+    );
+  });
+}
+
+/** Einmalcode eintippen; oft schickt die Seite ihn dann selbst ab, sonst ein Klick auf den Knopf */
+async function typeCode(page: Page, code: string) {
+  assertMacPaw(page);
+  // Ein Feld oder ein Feld je Ziffer: Tippen füllt beides
+  await codeInput(page).click();
+  await page.keyboard.type(code, { delay: 50 });
+  await page.waitForTimeout(2000);
+  const submit = page.getByRole("button", { name: /^(Continue|Sign in|Verify)$/ });
   if (
-    await reject.waitFor({ timeout: 5000 }).then(
-      () => true,
-      () => false,
-    )
+    new URL(page.url()).pathname.includes("sign-in") &&
+    (await submit.isEnabled({ timeout: 1000 }).catch(() => false))
   ) {
-    await reject.click();
-    await reject.waitFor({ state: "hidden", timeout: 5000 }).catch(() => {});
+    await submit.click({ timeout: 5000 }).catch(() => {});
+  }
+}
+
+/** `sent`: MacPaw ID hat den Code schon ungefragt geschickt */
+async function signInWithCode({ page, step, mail }: BrowserContextForRecipe, sent: boolean) {
+  if (!sent) {
+    await step("Request code", async () => {
+      assertMacPaw(page);
+      await codeButton(page).click();
+      await codeInput(page).waitFor({ timeout: 20_000 });
+    });
+  }
+  const code = await mail.code({
+    from: "support@macpaw.com",
+    subject: /code/i,
+    label: "Sign-in code from the MacPaw ID email",
+  });
+  await step("Enter code", () => typeCode(page, code));
+}
+
+/** Nach der Anmeldung bietet MacPaw ID einen Passkey an; das Rezept überspringt ihn */
+async function finishSignIn(page: Page) {
+  const skipPasskey = page.locator('[data-qa="passkey-setup-skip"]');
+  const done = await poll(page, 40, async () => {
+    if (await signedIn(page)) return true;
+    assertNoTerms(page);
+    if (await skipPasskey.isVisible().catch(() => false)) await skipPasskey.click().catch(() => {});
+    return undefined;
+  });
+  if (!done) {
+    throw new Error(
+      `Setapp sign-in did not finish: please log in in the login window [${await describePage(page)}]`,
+    );
   }
 }
 
 export default defineBrowserRecipe({
   id: "setapp",
   name: "Setapp",
-  version: "1.0.1",
+  version: "1.1.0",
   loginUrl: `${ACCOUNT}/signin`,
-  hosts: ["account.setapp.com", "user-api.setapp.com", PADDLE_HOST],
+  hosts: [MACPAW_ID, "account.setapp.com", "user-api.setapp.com", PADDLE_HOST],
 
-  async isLoggedIn({ context }) {
-    const token = await accessToken(context.request);
-    if (!token) return false;
-    // Ein abgelaufenes Token steht noch in der Sitzung; erst die API sagt, ob es gilt
-    const me = await context.request.get("https://user-api.setapp.com/v2/me", {
-      headers: apiHeaders(token),
-    });
-    return me.ok();
-  },
+  isLoggedIn: ({ context }) => sessionValid(context.request),
 
-  async login({ page, step, mail }, { username }) {
-    await step("Open login page", async () => {
-      await page.goto(`${ACCOUNT}/signin`);
-      await rejectCookies(page);
-    });
+  async login(ctx, { username, password }) {
+    const { page, step, log } = ctx;
+    if ((await step("Open login page", () => openSignIn(page))) === "signed-in") return;
     await step("Enter email", async () => {
-      await page
-        .getByRole("textbox", { name: /email/i })
-        .or(page.getByPlaceholder(/email/i))
-        .first()
-        .fill(username);
+      assertMacPaw(page);
+      await emailField(page).fill(username);
       await page.getByRole("button", { name: "Continue", exact: true }).click();
     });
-    // Setapp schickt einen Einmalcode per Mail; ein Captcha an dieser Stelle beendet den automatischen Login
-    await step("Wait for code entry", async () => {
-      await page
-        .waitForFunction(
-          (email) => {
-            const inputs = [...document.querySelectorAll("input")].filter(
-              (i) => i.offsetParent !== null && i.type !== "checkbox" && i.type !== "hidden",
-            );
-            return inputs.length > 0 && !inputs.some((i) => i.value === email);
-          },
-          username,
-          { timeout: 20_000 },
-        )
-        .catch(async () => {
-          throw new Error(
-            `Setapp did not ask for a code (captcha?): please log in in the login window [${await describePage(page)}]`,
-          );
-        });
-    });
-    const code = await mail.code({
-      from: "service.setapp.com",
-      label: "Sign-in code from Setapp's email",
-    });
-    await step("Enter code", async () => {
-      // Ein Feld oder ein Feld je Ziffer: Tippen füllt beides
-      await page.getByRole("textbox").first().click();
-      await page.keyboard.type(code, { delay: 50 });
-      // Angemeldet ist erst, wer ein Token hat; die Adresse allein sagt das nicht
-      const signedIn = async (seconds: number) => {
-        for (let i = 0; i < seconds; i++) {
-          if (await accessToken(page.context().request)) return true;
-          await page.waitForTimeout(1000);
-        }
-        return false;
-      };
-      if (await signedIn(10)) return;
-      const submit = page.getByRole("button", { name: /^(Continue|Sign in|Verify|Log in)$/ });
-      if (await submit.isVisible().catch(() => false)) await submit.click();
-      if (!(await signedIn(20))) {
-        throw new Error("Setapp did not accept the code: please log in in the login window");
+    const offered = await step("Wait for sign-in options", () => offeredSignIn(page));
+    // Das Wort `code` statt eines Passworts wählt den Einmalcode: Ohne Passwort startet kein automatischer Login (#143)
+    const wantsCode = password.trim().toLowerCase() === "code";
+    const accepted =
+      !wantsCode &&
+      offered === "password" &&
+      (await step("Enter password", () => submitPassword(page, password))) === "accepted";
+    if (!accepted) {
+      // Ältere Konten haben einen beliebigen Text als Passwort
+      if (!wantsCode) {
+        log(
+          'Password not accepted or not offered, signing in with a code. Enter your MacPaw ID password or "code" at the account',
+        );
       }
-    });
+      await signInWithCode(ctx, offered === "code-sent");
+    }
+    await step("Finish sign-in", () => finishSignIn(page));
   },
 
   async listInvoices({ context, step, log }, { since }) {
