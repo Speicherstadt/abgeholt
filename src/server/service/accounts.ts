@@ -181,13 +181,18 @@ export async function updateAccount(
   return getAccount(c, id);
 }
 
-export function deleteAccount(c: Ctx, id: string) {
-  const { db } = c;
+/** Lehnt ab, solange ein Abruf läuft oder das Login-Fenster offen ist: Beide speichern am Ende noch ihre Sitzung. */
+function requireIdle(c: Ctx, id: string) {
   const { running, logins } = c.state;
   if (running.has(id))
     throw new ServiceError(409, "run_in_progress", "Für dieses Konto läuft gerade ein Abruf");
   if (logins.get(id)?.status === "open")
     throw new ServiceError(409, "login_window_open", "Das Login-Fenster ist noch offen");
+}
+
+export function deleteAccount(c: Ctx, id: string) {
+  const { db } = c;
+  requireIdle(c, id);
   const deleted = db.transaction((tx) => {
     discardForDeletedAccount(tx, id);
     return tx.delete(accounts).where(eq(accounts.id, id)).returning({ id: accounts.id }).all();
@@ -233,6 +238,7 @@ export async function importSession(c: Ctx, accountId: string, session: Session)
 export async function forgetSession(c: Ctx, accountId: string) {
   const { db } = c;
   accountRow(c, accountId);
+  requireIdle(c, accountId);
   db.update(accounts)
     .set({ sessionCiphertext: null, sessionSavedAt: null })
     .where(eq(accounts.id, accountId))

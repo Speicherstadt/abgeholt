@@ -125,7 +125,8 @@ const deleteAccountsIdSession = createRoute({
   method: "delete",
   path: "/accounts/{id}/session",
   tags: ["Accounts"],
-  summary: "Gespeicherte Sitzung vergessen",
+  summary:
+    "Gespeicherte Sitzung vergessen (409, solange ein Abruf läuft oder das Login-Fenster offen ist)",
   request: { params: idParam },
   responses: { 200: json(Account), ...errors },
 });
