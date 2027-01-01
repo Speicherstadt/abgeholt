@@ -119,6 +119,18 @@ it("Login-Seite nicht erreichbar: bleibt „fehlgeschlagen“ mit dem Grund", as
   });
 });
 
+it("Laden gescheitert, danach schließt der Nutzer die Fehlerseite: bleibt „fehlgeschlagen“ mit dem Grund", async () => {
+  const { result, response, tab } = await openLoading("/login");
+  response.destroy();
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  await fetch(`${cdp.endpoint}/json/close/${tab}`);
+  expect(await result).toMatchObject({
+    status: "failed",
+    messageCode: "login_failed",
+    detail: expect.stringContaining("net::ERR_EMPTY_RESPONSE"),
+  });
+});
+
 // Denselben Fehler meldet der Browser, wenn das Fenster beim Laden schließt
 it("Login-Seite ohne Inhalt (HTTP 204, net::ERR_ABORTED) bei offenem Fenster: bleibt „fehlgeschlagen“", async () => {
   expect(await open(`${base}/login/leer`)).toMatchObject({
