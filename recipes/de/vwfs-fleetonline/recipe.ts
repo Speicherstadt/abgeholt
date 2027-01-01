@@ -119,8 +119,10 @@ function toInvoice(item: PostboxItem, since: string): InvoiceRef | null {
     kind: "other",
   };
   const number = item.DocumentNumber?.trim();
+  // Eine Mahnung kann die Nummer ihrer Rechnung tragen, und mehrere Mahnungen dieselbe
+  const idSuffix = type.kind ? `-${type.kind}-${date}` : "";
   return {
-    id: number || item.UekaId,
+    id: number ? `${number}${idSuffix}` : item.UekaId,
     date,
     total: type.sign * Math.round(Math.abs(item.Amount) * 100),
     currency: "EUR",
