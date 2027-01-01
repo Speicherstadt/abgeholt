@@ -10,7 +10,7 @@ description: >-
 API recipes only need a token. With browser recipes, Abgeholt signs in to the portal the way you do, and then
 keeps the **session**, not your password.
 
-**Jump to:** [store credentials](#zugangsdaten-hinterlegen-optional) · [codes by e-mail or SMS](#codes-wahrend-eines-abrufs) · [Microsoft](#microsoft) · [server](#auf-einem-server)
+**Jump to:** [forget a session](#sitzung-vergessen) · [store credentials](#zugangsdaten-hinterlegen-optional) · [codes by e-mail or SMS](#codes-wahrend-eines-abrufs) · [Microsoft](#microsoft) · [server](#auf-einem-server)
 
 ## In this order { #in-dieser-reihenfolge }
 
@@ -25,6 +25,15 @@ required” can also come mid-fetch, when the recipe notices the session expired
 
 Each account has its own session, encrypted in the data folder. That way two accounts at the same portal work too,
 say a private and a business one.
+
+## Forgetting a session { #sitzung-vergessen }
+
+Signed in with the wrong portal account, or want to check new credentials? Under **Accounts › More**, choose
+**Forget session**. Only accounts with a stored session have it.
+
+- **Afterwards:** the account shows “not signed in”. The next fetch signs in again, automatically with stored credentials, otherwise in the login window.
+- **Stays:** credentials and invoices. You are not signed out at the portal; the session there ends when it expires.
+- **Not possible** while a fetch runs or the login window is open: both save their session again at the end.
 
 ## Storing credentials (optional) { #zugangsdaten-hinterlegen-optional }
 
