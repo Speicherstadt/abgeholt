@@ -198,11 +198,20 @@ function assertNoTerms(page: Page) {
 const signedIn = async (page: Page) =>
   onSetapp(new URL(page.url())) && (await sessionValid(page.context().request));
 
-/** Vor jeder Eingabe: E-Mail, Passwort und Code gehen nur an MacPaw ID, nicht an eine Seite, auf die es umleitet */
+/**
+ * Vor jeder Eingabe: E-Mail, Passwort und Code gehen nur an MacPaw ID, nicht an eine Seite, auf die es umleitet. Bei
+ * einer unbekannten E-Mail wechselt MacPaw ID selbst zur Registrierung und schickt dort einen Code; ihn einzugeben,
+ * legte ein Konto an
+ */
 function assertMacPaw(page: Page) {
   const url = new URL(page.url());
   if (url.protocol !== "https:" || url.host !== MACPAW_ID) {
     throw new Error(`Not on MacPaw ID but on ${url.host}: please log in in the login window`);
+  }
+  if (url.pathname.includes("sign-up")) {
+    throw new Error(
+      "MacPaw ID has no account for this email: check it at the account or log in in the login window",
+    );
   }
 }
 
@@ -213,7 +222,9 @@ const emailField = (page: Page) =>
     .first();
 const passwordField = (page: Page) => page.locator('input[type="password"]:visible').first();
 const codeInput = (page: Page) =>
-  page.locator('input[autocomplete="one-time-code"], input[name*="code" i]').first();
+  page
+    .locator('input[autocomplete="one-time-code"]:visible, input[name*="code" i]:visible')
+    .first();
 const codeButton = (page: Page) => page.getByRole("button", { name: /sign-in code/i });
 
 /**
@@ -255,21 +266,15 @@ async function openSignIn(page: Page): Promise<"form" | "signed-in"> {
  */
 async function offeredSignIn(page: Page): Promise<"password" | "code" | "code-sent"> {
   const offers = passwordField(page).or(codeButton(page)).or(codeInput(page)).first();
-  if (!(await appears(offers, 20_000))) {
-    assertMacPaw(page);
+  const offered = await appears(offers, 20_000);
+  assertMacPaw(page);
+  if (!offered) {
     throw new Error(
       `MacPaw ID did not ask for a password or code (captcha?): please log in in the login window [${await describePage(page)}]`,
     );
   }
   if (await codeInput(page).isVisible()) return "code-sent";
-  const withPassword = await appears(passwordField(page), 3000);
-  // Eine unbekannte E-Mail führt zur Registrierung, auch dort steht ein Passwortfeld
-  if (await page.getByRole("button", { name: /^sign up/i }).isVisible()) {
-    throw new Error(
-      "MacPaw ID has no account for this email: check it at the account or log in in the login window",
-    );
-  }
-  return withPassword ? "password" : "code";
+  return (await appears(passwordField(page), 3000)) ? "password" : "code";
 }
 
 /**
