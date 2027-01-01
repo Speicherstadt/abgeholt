@@ -146,4 +146,12 @@ describe("Konto bearbeiten: gespeicherte Zugangsdaten (Oberfläche)", () => {
     expect(await token.inputValue()).toBe("");
     expect(await token.getAttribute("placeholder")).toBe("•••••• gespeichert");
   });
+
+  it("schickt einen gespeicherten Benutzernamen mit Leerzeichen am Rand unverändert nicht mit", async () => {
+    await app.service.updateAccount(accountId, { secrets: { "login.username": " ich " } });
+    const page = await openEdit();
+    const body = await save(page);
+    expect(body.secrets).not.toHaveProperty("login.username");
+    expect((await app.service.getAccount(accountId)).loginUsername).toBe(" ich ");
+  });
 });

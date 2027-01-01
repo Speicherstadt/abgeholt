@@ -89,6 +89,7 @@ describe("Benutzername des automatischen Logins", () => {
     expect(one.json.loginUsername).toBeNull();
     const list = await request("/api/v1/accounts", { token });
     expect(list.status).toBe(200);
+    for (const account of list.json.data) expect(account.loginUsername).toBeNull();
     for (const text of [one.text, list.text]) {
       expect(text).not.toContain(USERNAME);
       expect(text).not.toContain(PASSWORD);

@@ -45,6 +45,8 @@ const USERNAME_KEY = "login.username";
  * mit (ein anderer Tab könnte ihn inzwischen geändert haben), geleert wird er gelöscht („-“; leer hieße „behalten“).
  */
 function usernameToSend(saved: string | null, typed: string): string | undefined {
+  // Erst der Wert wie angezeigt: unverändert geht nichts mit, auch nicht mit Leerzeichen am Rand
+  if (typed === (saved ?? "")) return undefined;
   const value = typed.trim();
   if (value === (saved ?? "")) return undefined;
   return value || "-";
