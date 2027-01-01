@@ -72,6 +72,7 @@ Abgeholt fills in the fields (`{{address}}`, `{{token}}`) once, when the destina
 - **Names:** a field named like an invoice placeholder, or a placeholder that is neither field nor invoice placeholder.
 - **Completeness:** a field missing from the webhook or e-mail, a text without a language, or an unknown key.
 - **Webhook secrets:** a `secret` field anywhere but in a header.
+- **Header names:** a name HTTP does not allow, for example with a space.
 - **Webhook URL:** a URL (with `url` fields filled in) that breaks the [rules for URLs](ziele-einrichten.md#ein-ziel-anlegen).
 - **E-mail addresses:** a `secret` field, or `to`/`from` with an invoice placeholder or no address (with `email` fields filled in).
 - **E-mail length:** `subject` longer than 500 or `text` longer than 5000 characters.
