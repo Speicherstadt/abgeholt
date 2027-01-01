@@ -183,6 +183,26 @@ describe.concurrent("Rezept setapp: Anmeldung über MacPaw ID", () => {
     expect(await signIn({ pages })).toMatchObject({ error: null, passwords: [PASSWORD] });
   });
 
+  it("nimmt beim Weg „Passwort“ auch ein Codefeld, das erst Sekunden nach dem Knopf für den Code erscheint", async () => {
+    const pages = {
+      [`${MACPAW}/sign-in/password`]: `${CODE_BUTTON}<div hidden>${CODE_PAGE}</div>
+        <script>setTimeout(() => { document.querySelector("div").hidden = false; }, 5000)</script>`,
+    };
+    expect(await signIn({ pages })).toMatchObject({
+      error: null,
+      passwords: [],
+      codes: ["123456"],
+    });
+  });
+
+  it("nennt eine unbekannte E-Mail auch, wenn MacPaw ID erst beim Warten auf das Passwortfeld zur Registrierung wechselt", async () => {
+    const pages = {
+      [`${MACPAW}/sign-in/password`]: `${CODE_BUTTON}${go(`${MACPAW}/sign-up`, 5000)}`,
+      [`${MACPAW}/sign-up`]: "<h1>Create an account</h1>",
+    };
+    expect((await signIn({ pages })).error).toContain("no account for this email");
+  });
+
   it("meldet neu an, wenn Setapp noch ein abgelaufenes Token liefert, statt fertig zu melden", async () => {
     const pages = { [`${SETAPP}/signin`]: go(`${MACPAW}/sign-in`, 1500) };
     expect(await signIn({ pages, stale: true })).toMatchObject({
