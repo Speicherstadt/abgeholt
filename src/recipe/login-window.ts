@@ -36,10 +36,12 @@ const loginFlow =
 const loginHost = /^(log-?in|sign-?in|auth)\./i;
 /**
  * Seiten für vergessene Zugangsdaten: id.macpaw.com/recovery, github.com/password_reset, www.skool.com/reset-password,
- * account.proton.me/reset-password und /forgot-username, auch mit Sprache davor (/de/recovery). Nur ganze Pfadteile:
+ * account.proton.me/reset-password und /forgot-username, account.booking.com/account-recovery/options,
+ * www.meinekundenwelt.netcologne.de/passwort, auch mit Sprache davor (/de/recovery). Nur ganze Pfadteile:
  * /disaster-recovery etwa ist keine Anmeldung.
  */
-const forgottenLogin = /\/(recovery|password_reset|reset-password|forgot-username)(\/|$)/i;
+const forgottenLogin =
+  /\/(recovery|account-recovery|password_reset|reset-password|forgot-username|passwort)(\/|$)/i;
 
 function inLoginFlow(url: string): boolean {
   const { hostname, pathname } = new URL(url);
