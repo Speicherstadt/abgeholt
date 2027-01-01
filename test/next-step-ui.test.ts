@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { createApp } from "../src/server/app.ts";
 import { openDb } from "../src/server/db/index.ts";
 import { runs } from "../src/server/db/schema.ts";
-import { testDir, uiContext } from "./helpers.ts";
+import { testDir, uiContext, uiPoll } from "./helpers.ts";
 import { buildUi } from "./ui-build.ts";
 
 type RunError = { step: string; message: string; invoiceId?: string };
@@ -74,7 +74,7 @@ describe("Nächster Schritt nach „Anmeldung nötig“ (Oberfläche)", () => {
       await row("Bereit")
         .getByRole("button", { name: /Erneut abrufen/ })
         .waitFor();
-      await row("Bereit").getByText("meldet sich mit den hinterlegten Zugangsdaten an").waitFor();
+      await row("Bereit").getByText("meldet sich mit deinen Zugangsdaten an").waitFor();
 
       await row("Falsch")
         .getByRole("button", { name: /^Anmelden/ })
@@ -88,7 +88,7 @@ describe("Nächster Schritt nach „Anmeldung nötig“ (Oberfläche)", () => {
       await page.keyboard.press("Escape");
 
       // Inzwischen gespeicherte Sitzung: der alte Login-Fehler ist überholt
-      await row("Erneuert").getByText("Wieder angemeldet").waitFor();
+      await row("Erneuert").getByText("Angemeldet; jetzt").waitFor();
       expect(await row("Erneuert").getByText("Nach dem Login nicht angemeldet").count()).toBe(0);
       await row("Defekt").getByText("R-7").waitFor();
 
@@ -104,6 +104,20 @@ describe("Nächster Schritt nach „Anmeldung nötig“ (Oberfläche)", () => {
       expect(await log.getByText("Sitzung abgelaufen").count()).toBe(1);
       expect(await log.getByText("R-1").count()).toBe(1);
       expect(await log.getByText("R-3").count()).toBe(1);
+      await page.keyboard.press("Escape");
+
+      // Der Eintrag im Menü startet einen Abruf, nicht das Login-Fenster; abgefangen, damit kein Portal gefragt wird
+      const started: string[] = [];
+      await page.route(/\/accounts\/[^/]+\/(runs|login)$/, (route) => {
+        if (route.request().method() !== "POST") return route.continue();
+        started.push(new URL(route.request().url()).pathname.split("/").slice(-2).join("/"));
+        return route.fulfill({ status: 200, json: {} });
+      });
+      await row("Falsch").getByRole("button", { name: /Mehr/ }).click();
+      await row("Falsch")
+        .getByRole("button", { name: /Erneut abrufen/ })
+        .click();
+      await uiPoll(() => started).toEqual([`${wrong.id}/runs`]);
     } finally {
       await browser.close();
       server.stop(true);
