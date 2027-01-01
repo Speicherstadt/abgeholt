@@ -93,10 +93,10 @@ export async function interactiveLogin(options: {
     throw error;
   }
   let context: BrowserContext | undefined;
+  const closed = new AbortController();
   try {
     context = await opened.newContext(options.session);
     const page = await context.newPage();
-    const closed = new AbortController();
     page.on("close", () => closed.abort());
     await page.goto(recipe.loginUrl);
     await page.bringToFront().catch(() => {});
@@ -107,14 +107,8 @@ export async function interactiveLogin(options: {
     const ctx = browserContext(baseContext(recipe, { secrets: {}, log, signal }), page, context);
     let checkedUrl = "";
     while (Date.now() < deadline) {
-      if (options.signal?.aborted)
-        return { status: "cancelled", messageCode: "login_cancelled", message: "Abgebrochen" };
-      if (closed.signal.aborted)
-        return {
-          status: "cancelled",
-          messageCode: "login_window_closed",
-          message: "Fenster geschlossen, bevor die Anmeldung fertig war",
-        };
+      const ended = endedByUser(closed.signal, options.signal);
+      if (ended) return ended;
       await new Promise((r) => setTimeout(r, 1500));
       if (closed.signal.aborted) continue;
       const url = pageAddress(page.url());
@@ -142,12 +136,47 @@ export async function interactiveLogin(options: {
       message: "Keine Anmeldung in 10 Minuten",
     };
   } catch (error) {
+    // Geschlossen oder abgebrochen, während die Login-Seite lädt: Dann scheitert das Laden nur deshalb
+    if (!options.signal?.aborted) await closeReported(closed.signal);
+    const ended = endedByUser(closed.signal, options.signal);
+    if (ended) return ended;
     const message = error instanceof Error ? error.message.split("\n")[0]! : String(error);
     return { status: "failed", messageCode: "login_failed", message, detail: message };
   } finally {
     await context?.close().catch(() => {});
     await opened.close();
   }
+}
+
+/** Ergebnis, wenn der Nutzer den Vorgang abgebrochen oder das Fenster geschlossen hat, sonst null */
+function endedByUser(closed: AbortSignal, cancel: AbortSignal | undefined): LoginResult | null {
+  if (cancel?.aborted)
+    return { status: "cancelled", messageCode: "login_cancelled", message: "Abgebrochen" };
+  if (closed.aborted)
+    return {
+      status: "cancelled",
+      messageCode: "login_window_closed",
+      message: "Fenster geschlossen, bevor die Anmeldung fertig war",
+    };
+  return null;
+}
+
+/** So lange wartet das Fenster nach einem Fehler höchstens auf die Meldung, dass es geschlossen wurde */
+const CLOSE_REPORT_MS = 1000;
+
+/**
+ * Wartet kurz auf das Schließen: Beim Laden meldet Playwright zuerst den Fehler (net::ERR_ABORTED) und erst danach,
+ * dass die Seite geschlossen ist. Den Fehlertext zu prüfen reicht nicht, ERR_ABORTED gibt es auch bei offenem Fenster.
+ */
+function closeReported(closed: AbortSignal): Promise<void> {
+  if (closed.aborted) return Promise.resolve();
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, CLOSE_REPORT_MS);
+    closed.addEventListener("abort", () => {
+      clearTimeout(timer);
+      resolve();
+    });
+  });
 }
 
 /** Obergrenze für Timer: Node lässt längere sofort ablaufen oder wirft, Bun nicht */
