@@ -90,4 +90,21 @@ describe("Header-Namen beim Speichern", () => {
       service.updateWebhook(id, { headers: { "X Token": "neu" } }),
     ).rejects.toMatchObject(rejected);
   });
+
+  it("behält den Wert, wenn die Oberfläche Leerzeichen am Rand des gespeicherten Namens abschneidet", async () => {
+    const id = await storedTarget({ " X-Token ": "geheim" });
+    const renamed = await service.updateWebhook(id, { name: "Neu", headers: { "X-Token": "" } });
+    expect(renamed).toMatchObject({ name: "Neu", headerNames: ["X-Token"] });
+    const { headers } = db.$client
+      .query("SELECT headers_ciphertext AS headers FROM webhooks WHERE id = ?")
+      .get(id) as { headers: string };
+    expect(await cipher.decrypt(headers)).toEqual({ "X-Token": "geheim" });
+  });
+
+  it("gibt so einen Wert nicht an einen neuen Server weiter", async () => {
+    const id = await storedTarget({ " X-Token ": "geheim" });
+    await expect(
+      service.updateWebhook(id, { url: "https://example.com/x", headers: { "X-Token": "" } }),
+    ).rejects.toMatchObject({ status: 400, messageCode: "webhook_headers_new_server" });
+  });
 });
