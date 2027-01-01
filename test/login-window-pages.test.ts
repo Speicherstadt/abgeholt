@@ -7,7 +7,7 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { defineBrowserRecipe } from "../src/recipe/contract.ts";
+import { type BrowserRecipe, defineBrowserRecipe } from "../src/recipe/contract.ts";
 import { interactiveLogin } from "../src/recipe/login-window.ts";
 import { launchCdpBrowser } from "./cdp-browser.ts";
 
@@ -34,18 +34,14 @@ afterAll(async () => {
   await cdp.close();
 });
 
-/** Wie oft das Fenster auf der Seite `loginUrl` prüft; die Prüfung gelingt dabei immer */
-async function checksOn(loginUrl: string) {
-  let checks = 0;
+/** Öffnet das Fenster auf `loginUrl`; die Frist reicht für zwei Durchläufe der Schleife (alle 1,5 s) */
+function openWindow(loginUrl: string, isLoggedIn: BrowserRecipe["isLoggedIn"]) {
   const recipe = defineBrowserRecipe({
     id: "seiten-de",
     name: "Seiten",
     version: "1.0.0",
     loginUrl,
-    async isLoggedIn() {
-      checks += 1;
-      return true;
-    },
+    isLoggedIn,
     async listInvoices() {
       return [];
     },
@@ -53,12 +49,15 @@ async function checksOn(loginUrl: string) {
       throw new Error("nicht gebraucht");
     },
   });
-  // Die Frist reicht für zwei Durchläufe der Schleife (alle 1,5 s)
-  const result = await interactiveLogin({
-    recipe,
-    session: null,
-    browser: { cdpEndpoint },
-    timeoutMs: 3500,
+  return interactiveLogin({ recipe, session: null, browser: { cdpEndpoint }, timeoutMs: 3500 });
+}
+
+/** Wie oft das Fenster auf der Seite `loginUrl` prüft; die Prüfung gelingt dabei immer */
+async function checksOn(loginUrl: string) {
+  let checks = 0;
+  const result = await openWindow(loginUrl, async () => {
+    checks += 1;
+    return true;
   });
   return { checks, status: result.status };
 }
@@ -85,25 +84,12 @@ describe("Login-Fenster: Anmeldeseiten", () => {
   });
 
   it("führt die Prüfung auf den Anmeldeserver, lädt das Fenster nicht neu", async () => {
-    const recipe = defineBrowserRecipe({
-      id: "umleitung-de",
-      name: "Umleitung",
-      version: "1.0.0",
-      loginUrl: `http://127.0.0.1:${port}/bestellungen`,
-      // Wie eBay ohne Sitzung: Die Bestellseite leitet auf den Anmeldeserver um
-      async isLoggedIn({ page }) {
-        await page.goto(`http://signin.localhost:${port}/ws/eBayISAPI.dll`);
-        return false;
-      },
-      async listInvoices() {
-        return [];
-      },
-      async download() {
-        throw new Error("nicht gebraucht");
-      },
-    });
     requests.length = 0;
-    await interactiveLogin({ recipe, session: null, browser: { cdpEndpoint }, timeoutMs: 3500 });
+    // Wie eBay ohne Sitzung: Die Bestellseite leitet auf den Anmeldeserver um
+    await openWindow(`http://127.0.0.1:${port}/bestellungen`, async ({ page }) => {
+      await page.goto(`http://signin.localhost:${port}/ws/eBayISAPI.dll`);
+      return false;
+    });
     expect(requests.filter((url) => url === "/bestellungen")).toHaveLength(1);
   });
 });
