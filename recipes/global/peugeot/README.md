@@ -1,5 +1,7 @@
 # Peugeot
 
+Invoices for your Peugeot connected services as PDF.
+
 Fetches the invoices of Peugeot's connected services (Connect One, Connect Plus and other subscriptions bought in
 the Peugeot Services Store) from **My account › My invoices** at `account.services-store.peugeot.com`. Works for
 accounts from every country: the recipe reads the list and the PDFs from the page's data, not its text. Invoices

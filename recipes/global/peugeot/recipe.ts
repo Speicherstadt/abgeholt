@@ -6,7 +6,11 @@
  * mit dem Sitzungstoken der Seite selbst auf.
  */
 import type { APIRequestContext, BrowserContext, Page } from "playwright";
-import { defineBrowserRecipe, type InvoiceRef } from "../../../src/recipe/contract.ts";
+import {
+  defineBrowserRecipe,
+  type InvoiceRef,
+  LoginRequiredError,
+} from "../../../src/recipe/contract.ts";
 
 const ACCOUNT_HOST = "account.services-store.peugeot.com";
 const HOME = `https://${ACCOUNT_HOST}/myaccountpeugeot/s/`;
@@ -186,7 +190,7 @@ async function openAccount(page: Page): Promise<AuraSession> {
   sent.catch(() => {});
   await page.goto(HOME);
   if (!isAccountPage(new URL(page.url()))) {
-    throw new Error("Not signed in to Peugeot: please log in again");
+    throw new LoginRequiredError("Not signed in to Peugeot: please log in again");
   }
   const request = await sent.catch(() => {
     throw new Error("Peugeot: the invoice list did not load");
@@ -264,7 +268,7 @@ export default defineBrowserRecipe({
   async isLoggedIn({ page }) {
     // Mitten in der Anmeldung (Login-Fenster) nicht neu starten, nur abwarten, ob sie in „My account“ ankommt
     const host = page.url().startsWith("https://") ? new URL(page.url()).host : "";
-    if (host === IDP_HOST || host === ID_HOST) return backInAccount(page, 15_000);
+    if (host === IDP_HOST || host === ID_HOST) return backInAccount(page, 30_000);
     // Mit gültiger Peugeot-ID-Sitzung leitet die Anmeldung ohne Formular zurück
     await page.goto(SSO);
     return backInAccount(page, 30_000);

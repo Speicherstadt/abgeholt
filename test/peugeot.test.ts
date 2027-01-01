@@ -279,7 +279,7 @@ describe("Rezept peugeot: Aura-Aufruf und PDF", () => {
     );
     await expect(
       recipe.listInvoices(ctx, { since: SINCE } as Parameters<typeof recipe.listInvoices>[1]),
-    ).rejects.toThrow(/Not signed in/);
+    ).rejects.toMatchObject({ name: "LoginRequiredError" });
     expect(posts).toEqual([]);
   });
 });
