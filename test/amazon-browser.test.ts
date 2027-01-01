@@ -213,6 +213,28 @@ describe("Rezept amazon-de: Bestellkarten", () => {
   });
 });
 
+describe("Rezept amazon-de: Anmeldung beim Öffnen der Bestellungen", () => {
+  it("verlangt die Anmeldung, wenn Amazon auf die Anmeldeseite umleitet", async () => {
+    const context = await browser.newContext();
+    await context.route(`${ORIGIN}/**`, (route) =>
+      route.fulfill({
+        contentType: "text/html; charset=utf-8",
+        // Umleitung per Skript: route.fulfill kann keine HTTP-Umleitung nachstellen
+        body: route.request().url().includes("/ap/signin")
+          ? SIGN_IN_PAGE
+          : `<script>location.replace("/ap/signin")</script>`,
+      }),
+    );
+    const page = await context.newPage();
+    const ctx = browserContext(baseContext(recipe, { secrets: {} }), page, context);
+    const error = await recipe
+      .listInvoices(ctx, { since: "2026-01-01" })
+      .catch((error: unknown) => error);
+    await context.close();
+    expect((error as RecipeStepError).cause).toBeInstanceOf(LoginRequiredError);
+  });
+});
+
 describe("Rezept amazon-de: Herunterladen", () => {
   const cards = [
     card(["BESTELLUNG AUFGEGEBEN", "3. März 2026", "SUMME", "29,99 €", `BESTELLNR. ${ORDER}`]),

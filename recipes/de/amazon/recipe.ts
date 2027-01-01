@@ -17,6 +17,8 @@ const ORDERS = `${BASE}/your-orders/orders`;
 const BUSINESS_ORDERS = `${BASE}/ab/your-orders/orderHistory`;
 /** Höchstens so viele Seiten Bestellungen je Jahr; mehr ist ein Fehler, kein stilles Ende */
 const MAX_PAGES = 100;
+/** So viele Bestellungen zeigt ein Business-Konto je Seite (geprüft 2026-12) */
+const BUSINESS_PAGE_SIZE = 10;
 
 const months = [
   "januar",
@@ -180,31 +182,29 @@ async function readPersonalPage(
   return { cards: parseCards(raw, since), hasNext: raw.length > 0 && next > 0 };
 }
 
+/** Öffnet „Meine Bestellungen“; ist die Sitzung abgelaufen, kommt stattdessen die Anmeldung */
 async function openOrders(page: Page, url: string) {
   await page.goto(url, { waitUntil: "domcontentloaded" });
-  await page
-    .getByRole("heading", { name: /^(Meine Bestellungen|Your Orders)$/ })
-    .waitFor({ timeout: 20_000 });
+  const heading = page.getByRole("heading", { name: /^(Meine Bestellungen|Your Orders)$/ });
+  const signIn = page.locator('form[action*="/ap/signin"]');
+  await heading.or(signIn).first().waitFor({ state: "attached", timeout: 20_000 });
+  if ((await heading.count()) === 0) throw new LoginRequiredError("Sitzung abgelaufen");
 }
 
 /**
  * Filter „wessen Bestellungen“ eines Business-Kontos aus der Vorauswahl der Seite (beim Admin „Alle Bestellungen“);
- * ohne Business-Konto undefined. Nur einmal gelesen, damit jede Seite mit demselben Filter fragt.
+ * ohne Business-Konto undefined. Nur einmal gelesen, damit jede Seite mit demselben Filter fragt. Fehlt er, ist das
+ * ein Fehler: Nur die eigenen Bestellungen abzufragen, ließe beim Admin still Rechnungen aus.
  */
-async function readBusinessFilter(
-  page: Page,
-  log: BrowserContextForRecipe["log"],
-): Promise<string | undefined> {
+async function readBusinessFilter(page: Page): Promise<string | undefined> {
   await openOrders(page, ORDERS);
   if ((await page.locator('meta[name="ab-yo-csrf-token"]').count()) === 0) return undefined;
   const filter = page.locator("#orderedAndPaidByFilterDropdown");
-  await filter.waitFor({ state: "attached", timeout: 10_000 }).catch(() => {});
-  if ((await filter.count()) > 0) {
-    log("Business-Konto");
-    return filter.inputValue();
-  }
-  log("Business-Konto ohne Filter „wessen Bestellungen“: nur die eigenen");
-  return "yoYourOrdersPaidByYou";
+  // Die Seite lädt den Filter nach
+  await filter.waitFor({ state: "attached", timeout: 20_000 }).catch(() => {
+    throw new Error("Business-Konto: Filter „wessen Bestellungen“ nicht gefunden");
+  });
+  return filter.inputValue();
 }
 
 /**
@@ -272,7 +272,7 @@ async function readBusinessPage(
   orderedBy: string,
 ): Promise<OrderPage> {
   const html = await fetchBusinessOrders(page, year, pageNumber, orderedBy);
-  const { raw, empty, hasNext } = await page.evaluate((html) => {
+  const { raw, empty, lastPage } = await page.evaluate((html) => {
     const doc = new DOMParser().parseFromString(html, "text/html");
     // Das Fragment ist nicht gerendert, innerText kennt dort keine Zeilen: ein Textknoten je Zeile
     const textLines = (node: Node): string[] =>
@@ -297,7 +297,7 @@ async function readBusinessPage(
     return {
       raw,
       empty: section?.querySelector("#noOrdersMessage") != null,
-      hasNext: doc.querySelector(".a-pagination li.a-last:not(.a-disabled)") !== null,
+      lastPage: doc.querySelector(".a-pagination li.a-last")?.classList.contains("a-disabled"),
     };
   }, html);
   if (raw.length === 0 && !empty) throw new Error("Antwort ohne Liste der Bestellungen");
@@ -305,7 +305,8 @@ async function readBusinessPage(
   if (cards.some((card) => card.popover && card.total === undefined && card.date >= since)) {
     throw new Error("Bestellung ohne lesbare Summe: Kopf der Bestellung hat sich geändert");
   }
-  return { cards, hasNext: raw.length > 0 && hasNext };
+  // Passt alles auf eine Seite, fehlt „Weiter“ ganz. Fehlt es unter einer vollen Seite, zeigt erst die nächste das Ende.
+  return { cards, hasNext: lastPage === undefined ? raw.length >= BUSINESS_PAGE_SIZE : !lastPage };
 }
 
 interface AmazonInvoiceData {
@@ -406,8 +407,8 @@ export default defineBrowserRecipe({
   },
 
   async listInvoices(ctx, { since }) {
-    const { page, step, log } = ctx;
-    const businessFilter = await step("Bestellungen öffnen", () => readBusinessFilter(page, log));
+    const { page, step } = ctx;
+    const businessFilter = await step("Bestellungen öffnen", () => readBusinessFilter(page));
     const thisYear = new Date().getFullYear();
     const years = Array.from(
       { length: thisYear - Number(since.slice(0, 4)) + 1 },

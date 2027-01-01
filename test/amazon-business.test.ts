@@ -73,16 +73,17 @@ interface Portal {
   answer?: { status?: number; body: string };
   token?: string;
   filter?: string;
+  /** Ohne Blättern, wie am Portal bei einem Jahr mit einer Seite (geprüft 2026-12) */
+  pagination?: boolean;
 }
 
 /** Listet die Rechnungen auf; `requests` nennt die Aufrufe von orderHistory */
 async function list(
-  { pages = {}, answer, token = "TESTTOKEN", filter = FILTER }: Portal,
+  { pages = {}, answer, token = "TESTTOKEN", filter = FILTER, pagination = true }: Portal,
   since: string,
 ) {
   const context = await browser.newContext();
   const requests: { page: string; token?: string; orderedBy: string }[] = [];
-  const lines: string[] = [];
   await context.route(`${ORIGIN}/**`, (route) => {
     const request = route.request();
     const html = (body: string, status = 200) =>
@@ -101,7 +102,8 @@ async function list(
     });
     if (answer) return html(answer.body, answer.status);
     const ofYear = pages[year] ?? [];
-    return html(fragment(ofYear[pageNumber] ?? [], pageNumber < ofYear.length - 1));
+    const body = fragment(ofYear[pageNumber] ?? [], pageNumber < ofYear.length - 1);
+    return html(pagination ? body : body.replace(/<ul class="a-pagination">.*<\/ul>/, ""));
   });
   const fetchFile = async (url: string) => {
     const id = new URL(url, ORIGIN).searchParams.get("orderId");
@@ -118,7 +120,7 @@ async function list(
     };
   };
   const page = await context.newPage();
-  const base = baseContext(recipe, { secrets: {}, log: (line) => lines.push(line) });
+  const base = baseContext(recipe, { secrets: {} });
   try {
     const result = await recipe
       .listInvoices({ ...browserContext(base, page, context), fetchFile }, { since })
@@ -126,7 +128,7 @@ async function list(
         (invoices) => ({ invoices, error: undefined }),
         (error: unknown) => ({ invoices: undefined, error }),
       );
-    return { ...result, requests, lines };
+    return { ...result, requests };
   } finally {
     await context.close();
   }
@@ -186,11 +188,30 @@ describe("Rezept amazon-de: Business-Konto", () => {
     ]);
   });
 
-  it("sagt im Protokoll, wenn es ohne den Filter der Seite nur die eigenen Bestellungen abfragt", async () => {
-    const { requests, lines } = await list({ filter: "" }, `${YEAR}-01-01`);
-    expect(requests[0]?.orderedBy).toBe("yoYourOrdersPaidByYou");
-    expect(lines.join("\n")).toContain("nur die eigenen");
-  }, 20_000);
+  it("scheitert, wenn der Filter „wessen Bestellungen“ fehlt, statt nur die eigenen abzufragen", async () => {
+    const { error, requests } = await list({ filter: "" }, `${YEAR}-01-01`);
+    expect((error as RecipeStepError).step).toBe("Bestellungen öffnen");
+    expect((error as RecipeStepError).message).toContain("wessen Bestellungen");
+    expect(requests).toEqual([]);
+  }, 40_000);
+
+  it.each([
+    [10, [`${YEAR}/0`, `${YEAR}/1`]],
+    [9, [`${YEAR}/0`]],
+  ])(
+    "fragt ohne „Weiter“ nach %i Bestellungen nur nach einer vollen Seite weiter",
+    async (count, asked) => {
+      const orders = Array.from({ length: count }, (_, i) =>
+        order(i, `2. März ${YEAR}`, { documents: undefined }),
+      );
+      const { error, requests } = await list(
+        { pages: { [YEAR]: [orders] }, pagination: false },
+        `${YEAR}-01-01`,
+      );
+      expect(error).toBeUndefined();
+      expect(requests.map(({ page }) => page)).toEqual(asked);
+    },
+  );
 
   const march = `2. März ${YEAR}`;
   it.each<[string, Portal, string]>([
