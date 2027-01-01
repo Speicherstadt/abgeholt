@@ -4,6 +4,7 @@
  */
 import type { Browser } from "playwright";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { openPage } from "../src/recipe/browser.ts";
 import { defineBrowserRecipe } from "../src/recipe/contract.ts";
 import { findBrowser } from "../src/recipe/find-browser.ts";
 import { chromium } from "../src/recipe/playwright.ts";
@@ -30,11 +31,12 @@ const recipe = defineBrowserRecipe({
   },
 });
 
-let cleanup: () => Promise<void>;
+let cleanup: (() => Promise<void>) | undefined;
 afterEach(async () => {
   vi.restoreAllMocks();
   isLoggedIn.mockClear();
-  await cleanup();
+  await cleanup?.();
+  cleanup = undefined;
 });
 
 /**
@@ -84,6 +86,7 @@ describe.skipIf(!findBrowser())("Gesamtfrist beim Start des Browsers", () => {
 
   it("antwortet der Browser nach dem Start nicht mehr, endet der Abruf trotzdem und der Browser ist zu", async () => {
     const hanging = Promise.withResolvers<never>();
+    hanging.promise.catch(() => {});
     const s = await startRun((browser, expire) => {
       vi.spyOn(browser, "newContext").mockImplementation(() => {
         expire();
@@ -100,3 +103,20 @@ describe.skipIf(!findBrowser())("Gesamtfrist beim Start des Browsers", () => {
     }
   });
 });
+
+it.skipIf(!findBrowser())(
+  "die Seite eines Abrufs meldet sich nicht als „HeadlessChrome“; manche Portale lehnen das ab",
+  async () => {
+    const { opened, page } = await openPage(
+      { executablePath: findBrowser() ?? undefined },
+      { headless: true, recipeId: recipe.id, session: null },
+    );
+    try {
+      const userAgent = await page.evaluate(() => navigator.userAgent);
+      expect(userAgent).toContain(" Chrome/");
+      expect(userAgent).not.toContain("Headless");
+    } finally {
+      await opened.close();
+    }
+  },
+);
