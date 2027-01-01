@@ -107,6 +107,24 @@ describe("Sitzung vergessen", () => {
     expect((await service.getAccount(accountId)).sessionSavedAt).toBeNull();
   });
 
+  it("nach neuer Anmeldung während eines Testlaufs bleibt die neue Sitzung, sonst ist das Konto wieder mit dem alten Portal-Konto angemeldet", async () => {
+    const other = { cookies: [], origins: [{ origin: "https://neu.example", localStorage: [] }] };
+    const trial = service.testRecipe("sitzung-de", { accountId });
+    await service.forgetSession(accountId);
+    await service.importSession(accountId, other);
+    gate.resolve();
+    expect((await trial).status).toBe("ok");
+    await service.startLogin(accountId);
+    await expect.poll(() => windowSession).toEqual(other);
+  });
+
+  it("ein Testlauf ohne gespeicherte Sitzung speichert seine am Konto, sonst ginge die automatische Anmeldung verloren", async () => {
+    await service.forgetSession(accountId);
+    gate.resolve();
+    expect((await service.testRecipe("sitzung-de", { accountId })).status).toBe("ok");
+    expect((await service.getAccount(accountId)).sessionSavedAt).not.toBeNull();
+  });
+
   it("lässt die Zugangsdaten stehen und öffnet das Login-Fenster danach ohne Sitzung, sonst wäre man dort wieder mit demselben Portal-Konto angemeldet", async () => {
     const before = await service.getAccount(accountId);
     const after = await service.forgetSession(accountId);
