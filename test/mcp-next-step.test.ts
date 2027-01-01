@@ -28,6 +28,10 @@ const portal = defineBrowserRecipe({
 
 const secrets = { "login.username": "ich@example.com", "login.password": "geheim" };
 
+/** Dasselbe Rezept nach einem Update ohne automatischen Login */
+const withoutLogin = defineBrowserRecipe({ ...portal, login: undefined });
+
+let recipes: Map<string, { recipe: typeof portal; readme: null }>;
 let service: Service;
 let db: Db;
 let cleanup: () => Promise<void>;
@@ -36,10 +40,11 @@ beforeEach(async () => {
   const t = await testDir("mcp-next-step");
   cleanup = t.cleanup;
   db = openDb(`${t.dir}/abgeholt.db`);
+  recipes = new Map([["portal", { recipe: portal, readme: null }]]);
   service = createService({
     db,
     dataDir: t.dir,
-    recipes: new Map([["portal", { recipe: portal, readme: null }]]),
+    recipes,
     cipher: await loadCipher(t.dir),
   });
 });
@@ -54,6 +59,7 @@ async function afterLoginRequired(input: {
   secrets?: Record<string, string>;
   errors?: { step: string; message: string }[];
   session?: boolean;
+  updatedRecipe?: boolean;
 }) {
   const a = await service.createAccount({
     recipeId: "portal",
@@ -73,6 +79,7 @@ async function afterLoginRequired(input: {
     })
     .run();
   if (input.session) await service.importSession(a.id, { cookies: [], origins: [] });
+  if (input.updatedRecipe) recipes.set("portal", { recipe: withoutLogin, readme: null });
   const tool = MCP_TOOLS.find((t) => t.name === "overview")!;
   const result = (await tool.run({}, { service, base: "http://localhost" })) as {
     accounts: { nextStep: string | null }[];
@@ -87,6 +94,10 @@ describe("overview: nächster Schritt nach „Anmeldung nötig“", () => {
 
   it("rät zum Abruf, wenn inzwischen eine Sitzung gespeichert ist", async () => {
     expect(await afterLoginRequired({ session: true })).toMatch(/^Fetch again/);
+  });
+
+  it("rät zu „Sign in“, wenn das Rezept sich nach einem Update nicht mehr selbst anmeldet", async () => {
+    expect(await afterLoginRequired({ secrets, updatedRecipe: true })).toContain("“Sign in”");
   });
 
   it("rät zu „Sign in“ ohne Zugangsdaten", async () => {
