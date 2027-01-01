@@ -166,6 +166,47 @@ describe("Anmeldeweg am Konto", () => {
     expect(changed.loginMethod).toBeNull();
   });
 
+  it("ruft mit gültiger Sitzung weiter ab, auch wenn der gewählte Weg weggefallen ist", async () => {
+    const account = await service.createAccount({
+      recipeId: "wege-de",
+      name: "Wege",
+      loginMethod: "email-code",
+    });
+    recipe.loginMethods = { password: "auto" };
+    recipe.isLoggedIn = async () => true;
+    expect((await fetchOnce(account.id)).status).toBe("ok");
+  });
+
+  it("weist beim Bearbeiten einen fremden Weg und beim Login-Fenster eine unbekannte Vorlage ab", async () => {
+    const { id } = await service.createAccount({
+      recipeId: "wege-de",
+      name: "Wege",
+      loginMethod: "google",
+    });
+    await expect(service.updateAccount(id, { loginMethod: "apple" })).rejects.toMatchObject({
+      status: 400,
+      messageCode: "login_method_not_offered",
+    });
+    await expect(
+      service.updateAccount(id, {
+        credentialMode: "source",
+        credentialTemplate: "unbekannt",
+        credentialRef: "example.com",
+      }),
+    ).rejects.toMatchObject({ status: 400, messageCode: "credential_template_unknown" });
+  });
+
+  it("geht beim Testlauf eines Rezepts den am Konto gewählten Weg", async () => {
+    const account = await service.createAccount({
+      recipeId: "wege-de",
+      name: "Wege",
+      loginMethod: "email-code",
+      secrets: { "login.username": "u", "login.password": "p" },
+    });
+    await service.testRecipe("wege-de", { accountId: account.id });
+    expect(calls).toEqual([{ method: "email-code", username: "u", password: "" }]);
+  });
+
   it("weist einen Weg ab, den das Rezept nicht anbietet", async () => {
     await expect(
       service.createAccount({ recipeId: "wege-de", name: "Wege", loginMethod: "apple" }),

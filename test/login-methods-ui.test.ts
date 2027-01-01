@@ -159,6 +159,21 @@ describe("Anmeldeweg in der Oberfläche", () => {
     await uiPoll(async () => (await app.service.getAccount(account.id)).loginMethod).toBeNull();
   });
 
+  it("zeigt bei einem weggefallenen Weg auch den einzigen übrigen und speichert ihn", async () => {
+    const account = await app.service.createAccount({ recipeId: "github", name: "GitHub" });
+    const db = new Database(join(dataDir, "abgeholt.db"));
+    db.run("UPDATE accounts SET login_method = 'email-code'");
+    db.close();
+    await open("#accounts");
+    await page.getByRole("button", { name: "Mehr zu GitHub" }).click();
+    await page.getByRole("button", { name: "GitHub bearbeiten", exact: true }).click();
+    await page.getByText("bietet den gespeicherten Weg „Code per E-Mail“ nicht mehr an").waitFor();
+    await save();
+    await uiPoll(async () => (await app.service.getAccount(account.id)).loginMethod).toBe(
+      "password",
+    );
+  });
+
   it("lässt die Auswahl bei nur einem Weg weg, die Felder bleiben wie bisher", async () => {
     await newAccount("github");
     await uiPoll(() => field("Passwort").count()).toBe(1);
