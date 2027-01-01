@@ -212,16 +212,19 @@ const emailField = (page: Page) =>
     .or(page.getByPlaceholder(/e-?mail/i))
     .first();
 const passwordField = (page: Page) => page.locator('input[type="password"]:visible').first();
+const codeInput = (page: Page) =>
+  page.locator('input[autocomplete="one-time-code"], input[name*="code" i]').first();
 const codeButton = (page: Page) => page.getByRole("button", { name: /sign-in code/i });
 
 /**
- * Schließt das Cookie-Banner von MacPaw ID, falls es die Seite verdeckt. Es erscheint erst kurz nach dem Laden; „Close“
- * lässt nur die nötigen Cookies zu
+ * Schließt das Cookie-Banner von MacPaw ID, falls es die Seite verdeckt. Es erscheint erst kurz nach dem Laden;
+ * beide Knöpfe lassen nur die nötigen Cookies zu
  */
 async function closeCookieBanner(page: Page) {
   const close = page
     .getByRole("region", { name: /privacy/i })
-    .getByRole("button", { name: "Close", exact: true });
+    .getByRole("button", { name: /^(Close|Reject All)$/ })
+    .first();
   if (await appears(close, 5000)) {
     await close.click();
     await close.waitFor({ state: "hidden", timeout: 5000 }).catch(() => {});
@@ -246,15 +249,27 @@ async function openSignIn(page: Page): Promise<"form" | "signed-in"> {
   return opened;
 }
 
-/** Was MacPaw ID nach der E-Mail anbietet. Der Knopf für den Code kann kurz vor dem Passwortfeld erscheinen */
-async function offeredSignIn(page: Page): Promise<"password" | "code"> {
-  if (!(await appears(passwordField(page).or(codeButton(page)).first(), 20_000))) {
+/**
+ * Was MacPaw ID nach der E-Mail anbietet. Hat das Konto kein Passwort, schickt MacPaw ID den Code ungefragt und zeigt
+ * gleich das Feld dafür. Der Knopf für den Code kann kurz vor dem Passwortfeld erscheinen
+ */
+async function offeredSignIn(page: Page): Promise<"password" | "code" | "code-sent"> {
+  const offers = passwordField(page).or(codeButton(page)).or(codeInput(page)).first();
+  if (!(await appears(offers, 20_000))) {
     assertMacPaw(page);
     throw new Error(
       `MacPaw ID did not ask for a password or code (captcha?): please log in in the login window [${await describePage(page)}]`,
     );
   }
-  return (await appears(passwordField(page), 3000)) ? "password" : "code";
+  if (await codeInput(page).isVisible()) return "code-sent";
+  const withPassword = await appears(passwordField(page), 3000);
+  // Eine unbekannte E-Mail führt zur Registrierung, auch dort steht ein Passwortfeld
+  if (await page.getByRole("button", { name: /^sign up/i }).isVisible()) {
+    throw new Error(
+      "MacPaw ID has no account for this email: check it at the account or log in in the login window",
+    );
+  }
+  return withPassword ? "password" : "code";
 }
 
 /**
@@ -273,11 +288,7 @@ async function submitPassword(page: Page, password: string): Promise<"accepted" 
     .then(() => "accepted" as const);
   const rejected = page
     .locator('input[type="password"][aria-invalid="true"]')
-    .or(
-      page.getByText(
-        /(incorrect|invalid|wrong)[^.]*password|password[^.]*(incorrect|invalid|wrong)/i,
-      ),
-    )
+    .or(page.getByText(/^(email or )?password is (incorrect|invalid|wrong)/i))
     .first()
     .waitFor({ timeout: 20_000 })
     .then(() => "rejected" as const);
@@ -289,10 +300,10 @@ async function submitPassword(page: Page, password: string): Promise<"accepted" 
 }
 
 /** Einmalcode eintippen; oft schickt die Seite ihn dann selbst ab, sonst ein Klick auf den Knopf */
-async function typeCode(page: Page, codeField: Locator, code: string) {
+async function typeCode(page: Page, code: string) {
   assertMacPaw(page);
   // Ein Feld oder ein Feld je Ziffer: Tippen füllt beides
-  await codeField.click();
+  await codeInput(page).click();
   await page.keyboard.type(code, { delay: 50 });
   await page.waitForTimeout(2000);
   const submit = page.getByRole("button", { name: /^(Continue|Sign in|Verify)$/ });
@@ -304,21 +315,21 @@ async function typeCode(page: Page, codeField: Locator, code: string) {
   }
 }
 
-async function signInWithCode({ page, step, mail }: BrowserContextForRecipe) {
-  const codeField = page
-    .locator('input[autocomplete="one-time-code"], input[name*="code" i]')
-    .first();
-  await step("Request code", async () => {
-    assertMacPaw(page);
-    await codeButton(page).click();
-    await codeField.waitFor({ timeout: 20_000 });
-  });
+/** `sent`: MacPaw ID hat den Code schon ungefragt geschickt */
+async function signInWithCode({ page, step, mail }: BrowserContextForRecipe, sent: boolean) {
+  if (!sent) {
+    await step("Request code", async () => {
+      assertMacPaw(page);
+      await codeButton(page).click();
+      await codeInput(page).waitFor({ timeout: 20_000 });
+    });
+  }
   const code = await mail.code({
     from: "support@macpaw.com",
     subject: /code/i,
     label: "Sign-in code from the MacPaw ID email",
   });
-  await step("Enter code", () => typeCode(page, codeField, code));
+  await step("Enter code", () => typeCode(page, code));
 }
 
 /** Nach der Anmeldung bietet MacPaw ID einen Passkey an; das Rezept überspringt ihn */
@@ -356,17 +367,20 @@ export default defineBrowserRecipe({
     });
     const offered = await step("Wait for sign-in options", () => offeredSignIn(page));
     // Das Wort `code` statt eines Passworts wählt den Einmalcode: Ohne Passwort startet kein automatischer Login (#143)
-    const withPassword = offered === "password" && password.trim().toLowerCase() !== "code";
-    const outcome = withPassword
-      ? await step("Enter password", () => submitPassword(page, password))
-      : undefined;
-    if (outcome === "rejected") {
+    const wantsCode = password.trim().toLowerCase() === "code";
+    const accepted =
+      !wantsCode &&
+      offered === "password" &&
+      (await step("Enter password", () => submitPassword(page, password))) === "accepted";
+    if (!accepted) {
       // Ältere Konten haben einen beliebigen Text als Passwort
-      log(
-        'Password not accepted, signing in with a code. Enter your MacPaw ID password or "code" at the account',
-      );
+      if (!wantsCode) {
+        log(
+          'Password not accepted or not offered, signing in with a code. Enter your MacPaw ID password or "code" at the account',
+        );
+      }
+      await signInWithCode(ctx, offered === "code-sent");
     }
-    if (outcome !== "accepted") await signInWithCode(ctx);
     await step("Finish sign-in", () => finishSignIn(page));
   },
 
