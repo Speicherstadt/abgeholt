@@ -19,6 +19,10 @@ keeps the **session**, not your password.
 2. **Sign in automatically** with stored credentials or a [credential source](zugangsdaten-quellen.md), if the recipe supports it. TOTP codes come from the secret.
 3. **Otherwise “sign-in required”.** Click **Sign in**, sign in on the portal's real login page, and Abgeholt stores the session.
 
+Added credentials after “sign-in required”? Then the button says **Fetch again**, and that fetch signs in by itself. If
+the automatic sign-in fails, the button stays **Sign in**; **Fetch again** is in the menu next to it, for a corrected
+password.
+
 The window takes whatever the portal wants: 2FA, captcha or passkey. It closes once sign-in has worked. “Sign-in
 required” can also come mid-fetch, when the recipe notices the session expired
 ([rule for recipes](rezepte-entwickeln.md#von-hand)).

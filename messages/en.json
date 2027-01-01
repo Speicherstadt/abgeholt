@@ -49,6 +49,8 @@
   "sign_in": "Sign in",
   "log": "Log",
   "result_sign_in": "The sign-in has expired; please sign in again.",
+  "result_sign_in_auto": "Not signed in; “Fetch again” signs in with the stored credentials.",
+  "result_sign_in_session": "Signed in again; now choose “Fetch again”.",
   "result_counts": "{downloaded} new, {skipped} already here or older",
   "error_step": "Step “{step}”: {message}",
   "account_delete_question": "Delete account “{name}”?",

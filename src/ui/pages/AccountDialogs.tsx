@@ -16,14 +16,27 @@ import {
   RunBadge,
 } from "./Shared.tsx";
 
-/** Ergebnis eines Abrufs in einem Satz; ein Fehler nennt den Schritt */
-export const RunSummary = (props: { run: Run }) => (
+/**
+ * Ergebnis eines Abrufs in einem Satz; ein Fehler nennt den Schritt, auch ein gescheiterter automatischer Login
+ * bei „Anmeldung nötig“ (etwa falsches Passwort). In der Kontenliste sagt `signInBy` bei
+ * „Anmeldung nötig“, ob „Erneut abrufen“ schon angemeldet ist (Sitzung, automatischer Login) statt des
+ * Login-Fensters.
+ */
+export const RunSummary = (props: { run: Run; signInBy?: "session" | "auto" | null }) => (
   <Show
-    when={props.run.status === "failed" && props.run.errors[0]}
+    when={
+      (props.run.status === "failed" ||
+        (props.run.status === "login_required" && props.signInBy !== "session")) &&
+      props.run.errors[0]
+    }
     fallback={
       <span class="text-muted-foreground">
         {props.run.status === "login_required"
-          ? m.result_sign_in()
+          ? props.signInBy === "session"
+            ? m.result_sign_in_session()
+            : props.signInBy === "auto"
+              ? m.result_sign_in_auto()
+              : m.result_sign_in()
           : props.run.status === "running"
             ? m.result_running()
             : props.run.status === "waiting"
@@ -51,7 +64,11 @@ const RunEntry = (props: { run: Run }) => (
       </span>
     </div>
     <RunSummary run={props.run} />
-    <For each={props.run.errors.slice(props.run.status === "failed" ? 1 : 0)}>
+    <For
+      each={props.run.errors.slice(
+        props.run.status === "failed" || props.run.status === "login_required" ? 1 : 0,
+      )}
+    >
       {(e) => (
         <p class="text-danger">
           <Show when={e.invoiceId}>
