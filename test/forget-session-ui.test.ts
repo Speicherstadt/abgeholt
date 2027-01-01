@@ -134,16 +134,30 @@ describe("Sitzung vergessen in der Oberfläche", () => {
   });
 
   it("ohne Sitzung ist der nächste Schritt „Anmelden“, mit Zugangsdaten „Abrufen“, sonst führt der Knopf in einen Abruf, der nur scheitern kann", async () => {
-    const manual = await app.service.createAccount({ recipeId: browserRecipe.id, name: "Handy" });
+    const create = async (name: string, secrets?: Record<string, string>) =>
+      (await app.service.createAccount({ recipeId: browserRecipe.id, name, secrets })).id;
+    const manual = await create("Handy");
+    const incomplete = await create("Halb", { "login.username": "beispiel" });
+    const source = await create("Quelle");
     gate.resolve();
-    for (const id of [signedIn, manual.id]) {
+    for (const id of [signedIn, manual, incomplete, source]) {
       await app.service.startRun(id);
       await app.service.idle();
       expect((await app.service.forgetSession(id)).lastRun?.status).toBe("ok");
     }
+    const db = new Database(join(dataDir, "abgeholt.db"));
+    db.run("UPDATE accounts SET credential_mode = 'source' WHERE id = ?", [source]);
+    db.close();
     const page = await open();
-    await page.getByRole("button", { name: "Anmelden: Handy" }).waitFor();
-    await page.getByRole("button", { name: "Abrufen: Privat" }).waitFor();
+    for (const name of ["Anmelden: Handy", "Anmelden: Halb", "Abrufen: Quelle", "Abrufen: Privat"])
+      await page.getByRole("button", { name, exact: true }).waitFor();
+  });
+
+  it("während eines Abrufs ohne Sitzung und Zugangsdaten bleibt der Knopf „Abrufen“, sonst wechselt er mitten im Lauf", async () => {
+    const { id } = await app.service.createAccount({ recipeId: browserRecipe.id, name: "Handy" });
+    await app.service.startRun(id);
+    const page = await open();
+    await page.getByRole("button", { name: "Abrufen: Handy", exact: true }).waitFor();
   });
 
   it("nach der Rückfrage ist das Konto nicht angemeldet und behält seine Zugangsdaten; abgebrochen bleibt die Sitzung", async () => {

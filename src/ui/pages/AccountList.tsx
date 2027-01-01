@@ -21,9 +21,10 @@ export const isBusy = (a: Account) =>
 /** Ist eine Sitzung gespeichert, lesbar oder nicht? */
 const hasSession = (a: Account) => a.sessionSavedAt !== null || a.sessionUnreadable;
 
-/** Kann sich der nächste Abruf selbst anmelden? */
+/** Kann sich der nächste Abruf selbst anmelden? Wie `canLogIn` in src/recipe/execute.ts */
 const hasCredentials = (a: Account) =>
-  a.credentialMode === "source" || a.secretNames.some((name) => name.startsWith("login."));
+  a.credentialMode === "source" ||
+  ["login.username", "login.password"].every((name) => a.secretNames.includes(name));
 
 export type Step = "code" | "secrets" | "login" | "retry" | "fetch";
 
