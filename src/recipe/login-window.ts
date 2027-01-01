@@ -34,10 +34,16 @@ const loginFlow =
  * account.proton.me etwa ist der angemeldete Bereich.
  */
 const loginHost = /^(log-?in|sign-?in|auth)\./i;
+/**
+ * Seiten für vergessene Zugangsdaten: id.macpaw.com/recovery, github.com/password_reset, www.skool.com/reset-password,
+ * account.proton.me/reset-password und /forgot-username, auch mit Sprache davor (/de/recovery). Nur ganze Pfadteile:
+ * /disaster-recovery etwa ist keine Anmeldung.
+ */
+const forgottenLogin = /\/(recovery|password_reset|reset-password|forgot-username)(\/|$)/i;
 
 function inLoginFlow(url: string): boolean {
   const { hostname, pathname } = new URL(url);
-  return loginHost.test(hostname) || loginFlow.test(pathname);
+  return loginHost.test(hostname) || loginFlow.test(pathname) || forgottenLogin.test(pathname);
 }
 
 export async function interactiveLogin(options: {
