@@ -118,6 +118,16 @@ export function toInvoices(list: PeugeotInvoice[], since: string): InvoiceRef[] 
   return invoices;
 }
 
+type AuraAnswer = { actions?: { id?: string; state?: string; returnValue?: unknown }[] };
+
+function parseAnswer(text: string): AuraAnswer {
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new Error("Peugeot: unexpected answer");
+  }
+}
+
 /**
  * Rückgabewert der Aktion `id` aus der Antwort einer Aura-Anfrage; Fehler des Frameworks als Meldung ohne Inhalte
  */
@@ -126,13 +136,7 @@ export function auraReturnValue(body: string, id: string): unknown {
   if (text.startsWith("*/") || text.endsWith("/*ERROR*/")) {
     throw new Error(AURA_ERROR);
   }
-  let json: { actions?: { id?: string; state?: string; returnValue?: unknown }[] };
-  try {
-    json = JSON.parse(text);
-  } catch {
-    throw new Error("Peugeot: unexpected answer");
-  }
-  const action = json.actions?.find((a) => a.id === id);
+  const action = parseAnswer(text).actions?.find((a) => a.id === id);
   if (action?.state !== "SUCCESS") {
     // Ohne Sitzung antwortet Aura auch so, ohne die Fehlerhülle
     throw new Error(`${AURA_ERROR} (action ${action?.state ?? "missing"})`);
