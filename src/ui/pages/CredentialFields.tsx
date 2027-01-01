@@ -78,6 +78,7 @@ const StoredFields = (props: {
       autocomplete="off"
       {...RAW_INPUT}
       value={props.username ?? ""}
+      hint={props.username ? m.saved_username_hint() : undefined}
     />
     <Show when={props.method === "password"}>
       <Input

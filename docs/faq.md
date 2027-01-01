@@ -17,7 +17,7 @@ fetching.
 No. The default is the [login window](anmelden.md): Abgeholt only stores the session. Storing credentials, or
 fetching them from a [credential source](zugangsdaten-quellen.md), is optional and only needed to sign in again by itself
 ([how](anmelden.md#zugangsdaten-hinterlegen-optional)). Credentials you enter are stored
-encrypted, and the API never hands them out; with a source, Abgeholt stores only the template and the reference.
+encrypted; the API never hands out password and TOTP secret, and the user name only to the interface; with a source, Abgeholt stores only the template and the reference.
 
 ## What happens when a portal redesigns its page? { #was-passiert-wenn-ein-portal-seine-seite-umbaut }
 

@@ -73,6 +73,7 @@ describe("Konto bearbeiten: gespeicherte Zugangsdaten (Oberfläche)", () => {
   it("zeigt den Benutzernamen im Feld und Passwort und TOTP als gespeichert oder leer", async () => {
     const page = await openEdit();
     expect(await page.getByLabel("Benutzername oder E-Mail").inputValue()).toBe(USERNAME);
+    await page.getByText("Gespeichert. Leeren löscht ihn.").waitFor();
     const password = page.getByLabel("Passwort", { exact: true });
     expect(await password.inputValue()).toBe("");
     expect(await password.getAttribute("placeholder")).toBe("•••••• gespeichert");
