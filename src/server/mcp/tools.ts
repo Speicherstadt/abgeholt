@@ -8,6 +8,7 @@
 import { toolError } from "@speicherstadt/mcp";
 import { z } from "zod";
 import { LOGIN_KEYS } from "../service/context.ts";
+import type { Service } from "../service.ts";
 import { DEVELOP_TOOLS } from "./develop-tools.ts";
 import { type Account, defineTool, findAccount, type McpTool, stepErrorText } from "./tool.ts";
 
@@ -48,23 +49,36 @@ function accountView(a: Account) {
   };
 }
 
+type LoadedRecipe = ReturnType<Service["listRecipes"]>[number];
+
+/** Meldet sich der nächste Abruf auf dem Weg des Kontos selbst an? Wie `autoLoginReady` in src/ui/pages/next-step.ts */
+function signsInByItself(a: Account, recipe: LoadedRecipe | undefined): boolean {
+  const method = a.loginMethod ?? recipe?.defaultLoginMethod;
+  const automatic = recipe?.loginMethods.some((o) => o.method === method && o.mode === "auto");
+  if (!automatic) return false;
+  const needed =
+    method === "password" ? [LOGIN_KEYS.username, LOGIN_KEYS.password] : [LOGIN_KEYS.username];
+  return a.credentialMode === "source" || needed.every((k) => a.secretNames.includes(k));
+}
+
 /**
  * Nach „Anmeldung nötig“: Wie in der Kontenliste (signInBy in src/ui/pages/next-step.ts) reicht ein Abruf, wenn die
- * Sitzung neuer ist oder er sich mit Zugangsdaten selbst anmeldet, die er noch nicht versucht hat.
+ * Sitzung neuer ist oder er sich selbst anmeldet und das noch nicht versucht hat.
  */
-function signInStep(a: Account, run: NonNullable<Account["lastRun"]>, autoLogin: boolean): string {
+function signInStep(
+  a: Account,
+  run: NonNullable<Account["lastRun"]>,
+  recipe: LoadedRecipe | undefined,
+): string {
   if (a.sessionSavedAt && a.sessionSavedAt > run.startedAt)
     return "Fetch again (tool fetch): the account is signed in by now";
-  const credentials =
-    a.credentialMode === "source" ||
-    [LOGIN_KEYS.username, LOGIN_KEYS.password].every((k) => a.secretNames.includes(k));
-  if (autoLogin && credentials && run.errors.length === 0)
+  if (run.errors.length === 0 && signsInByItself(a, recipe))
     return "Fetch again (tool fetch): it signs in with the account's credentials";
   return "In Abgeholt, under Accounts, click “Sign in”";
 }
 
 /** Was der Nutzer selbst tun muss, damit ein Konto wieder abholt */
-function nextStep(a: Account, autoLogin: boolean): string | null {
+function nextStep(a: Account, recipe: LoadedRecipe | undefined): string | null {
   const status = a.lastRun?.status;
   // secret.key fehlt oder passt nicht
   if (a.secretsUnreadable)
@@ -72,7 +86,7 @@ function nextStep(a: Account, autoLogin: boolean): string | null {
   if (a.sessionUnreadable) return "In Abgeholt, under Accounts, click “Sign in”";
   if (status === "waiting")
     return `Enter code: ${a.lastRun?.prompt?.label ?? "code"} (tool enter_code)`;
-  if (a.lastRun && status === "login_required") return signInStep(a, a.lastRun, autoLogin);
+  if (a.lastRun && status === "login_required") return signInStep(a, a.lastRun, recipe);
   if (status === "failed") return "Fetch again; if it fails again, the recipe needs a repair";
   // Offene Frage eines neuen Kontos (#84): beantworten kann sie nur ein Mensch in Abgeholt
   const held = a.heldInvoices;
@@ -98,20 +112,14 @@ export const MCP_TOOLS: McpTool[] = [
         Promise.resolve(service.listInvoices({ limit: 5 })),
         Promise.resolve(service.overview()),
       ]);
-      /** Rezepte, die sich selbst anmelden können, wie sie gerade geladen sind */
-      const autoLogin = new Set(
-        service
-          .listRecipes()
-          .filter((r) => r.autoLogin)
-          .map((r) => r.id),
-      );
+      const recipes = new Map(service.listRecipes().map((r) => [r.id, r]));
       return {
         accounts: accounts.map((a) => ({
           name: a.name,
           recipe: a.recipeId,
           lastRun: a.lastRun?.status ?? "never",
           startedAt: a.lastRun?.startedAt ?? null,
-          nextStep: nextStep(a, autoLogin.has(a.recipeId)),
+          nextStep: nextStep(a, recipes.get(a.recipeId)),
         })),
         invoicesTotal: invoices.total,
         latestInvoices: invoices.data.map((i) => ({

@@ -9,11 +9,18 @@ export type Step = "code" | "secrets" | "login" | "retry" | "fetch";
 /** Schlüssel der Zugangsdaten bei den Geheimnissen des Kontos (LOGIN_KEYS in src/server/service/context.ts) */
 export const LOGIN_SECRETS = ["login.username", "login.password"];
 
-/** Meldet sich das Rezept beim Abruf selbst an, mit Zugangsdaten am Konto oder aus einer Quelle (#65)? */
-const autoLoginReady = (a: Account, recipe: Recipe | undefined) =>
-  recipe?.kind === "browser" &&
-  recipe.autoLogin &&
-  (a.credentialMode === "source" || LOGIN_SECRETS.every((k) => a.secretNames.includes(k)));
+/**
+ * Meldet sich der nächste Abruf selbst an? Ja, wenn der Weg des Kontos (#144, sonst der Standardweg des Rezepts)
+ * automatisch geht und die Zugangsdaten dafür am Konto stehen oder aus einer Quelle kommen (#65). Dieselbe Regel wie
+ * `accountLoginMethod` und `hasCredentials` in src/recipe/login-methods.ts: Mit Code reicht der Benutzer.
+ */
+const autoLoginReady = (a: Account, recipe: Recipe | undefined) => {
+  const method = a.loginMethod ?? recipe?.defaultLoginMethod;
+  const automatic = recipe?.loginMethods.some((o) => o.method === method && o.mode === "auto");
+  if (!automatic) return false;
+  const needed = method === "password" ? LOGIN_SECRETS : LOGIN_SECRETS.slice(0, 1);
+  return a.credentialMode === "source" || needed.every((k) => a.secretNames.includes(k));
+};
 
 /**
  * Wie ein erneuter Abruf nach „Anmeldung nötig“ angemeldet ist: mit der inzwischen gespeicherten Sitzung
@@ -31,7 +38,7 @@ export const signInBy = (a: Account, recipe: Recipe | undefined): "session" | "a
 /**
  * Nach „Anmeldung nötig“ ist der Schritt „Anmelden“ (Login-Fenster), außer
  * - die Sitzung ist schon neuer als der gescheiterte Abruf, oder
- * - das Rezept meldet sich selbst an (autoLogin), Zugangsdaten stehen am Konto und der letzte Abruf endete ohne
+ * - der Abruf meldet sich selbst an (`autoLoginReady`) und der letzte Abruf endete ohne
  *   Fehler, hat also keinen Login versucht.
  *
  * Dann „Erneut abrufen“: Nur der Abruf führt den automatischen Login aus (src/recipe/execute.ts). Hat der Abruf

@@ -22,6 +22,7 @@ const portal = defineBrowserRecipe({
   loginUrl: "https://portal.example/login",
   isLoggedIn: unused,
   login: unused,
+  loginMethods: { password: "auto", "email-code": "auto", google: "window" },
   listInvoices: unused,
   download: unused,
 });
@@ -29,7 +30,11 @@ const portal = defineBrowserRecipe({
 const secrets = { "login.username": "ich@example.com", "login.password": "geheim" };
 
 /** Dasselbe Rezept nach einem Update ohne automatischen Login */
-const withoutLogin = defineBrowserRecipe({ ...portal, login: undefined });
+const withoutLogin = defineBrowserRecipe({
+  ...portal,
+  login: undefined,
+  loginMethods: undefined,
+});
 
 let recipes: Map<string, { recipe: typeof portal; readme: null }>;
 let service: Service;
@@ -59,12 +64,14 @@ async function afterLoginRequired(input: {
   secrets?: Record<string, string>;
   errors?: { step: string; message: string }[];
   session?: boolean;
+  loginMethod?: "email-code" | "google";
   updatedRecipe?: boolean;
 }) {
   const a = await service.createAccount({
     recipeId: "portal",
     name: "Portal",
     secrets: input.secrets,
+    loginMethod: input.loginMethod,
   });
   db.insert(runs)
     .values({
@@ -98,6 +105,17 @@ describe("overview: nächster Schritt nach „Anmeldung nötig“", () => {
 
   it("rät zu „Sign in“, wenn das Rezept sich nach einem Update nicht mehr selbst anmeldet", async () => {
     expect(await afterLoginRequired({ secrets, updatedRecipe: true })).toContain("“Sign in”");
+  });
+
+  it("rät beim Code per E-Mail auch ohne Passwort zum Abruf (#144)", async () => {
+    const user = { "login.username": "ich@example.com" };
+    expect(await afterLoginRequired({ secrets: user, loginMethod: "email-code" })).toMatch(
+      /^Fetch again/,
+    );
+  });
+
+  it("rät bei Google zu „Sign in“, auch mit gespeichertem Passwort (#144)", async () => {
+    expect(await afterLoginRequired({ secrets, loginMethod: "google" })).toContain("“Sign in”");
   });
 
   it("rät zu „Sign in“ ohne Zugangsdaten", async () => {
