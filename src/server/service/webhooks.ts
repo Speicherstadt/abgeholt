@@ -21,7 +21,7 @@ import {
   toggled,
   writeSelection,
 } from "./target-accounts.ts";
-import { changedOnly, keepsStored, serverChanged } from "./target-changes.ts";
+import { changedOnly, keepsStored, serverChanged, storedHeader } from "./target-changes.ts";
 import { checkKinds, kindsOf, kindsRemoved, writeKinds } from "./target-kinds.ts";
 import {
   type EmailFields,
@@ -183,7 +183,7 @@ async function patchFor(c: Ctx, row: typeof webhooks.$inferSelect, input: Target
     const current = await unreadableAsNull(c.cipher.decrypt(row.headersCiphertext));
     const next: Record<string, string> = {};
     for (const [k, v] of Object.entries(input.headers)) {
-      const value = v || current?.[k];
+      const value = v || (current ? storedHeader(current, k) : undefined);
       if (value) next[k] = value;
     }
     // Unlesbare überschreiben nur neu eingegebene Werte

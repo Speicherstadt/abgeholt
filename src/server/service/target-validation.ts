@@ -1,5 +1,6 @@
 /** Prüfung der Eingaben für Ziele der Weitergabe (webhooks.ts). */
 import { isAddress } from "../smtp.ts";
+import { isHeaderName } from "../webhook/header-name.ts";
 import { unknownPlaceholders } from "../webhook/template.ts";
 import { type WebhookUrlProblem, webhookUrlProblem } from "../webhook/url.ts";
 import { ServiceError } from "./context.ts";
@@ -61,6 +62,14 @@ function validateWebhook(input: Partial<WebhookFields>) {
   if (input.url !== undefined) {
     const problem = webhookUrlProblem(input.url);
     if (problem) throw new ServiceError(400, problem, urlMessages[problem]);
+  }
+  // Die Meldung nennt den Namen nicht: Fehlt in „Name: Wert“ der Doppelpunkt, steht der Token darin
+  if (!Object.keys(input.headers ?? {}).every(isHeaderName)) {
+    throw new ServiceError(
+      400,
+      "webhook_header_name_invalid",
+      "Ein Header-Name ist ungültig: je Zeile „Name: Wert“, der Name ohne Leerzeichen und Umlaute",
+    );
   }
 }
 

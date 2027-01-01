@@ -107,8 +107,12 @@ export async function openBilling(page: Page, waitMs = 30_000): Promise<boolean>
   );
 }
 
+/** Beleg, den das Rezept abholt (nicht storniert oder vorläufig), ohne Betrag */
+const lacksTotal = ({ status, total }: XentraDocument) =>
+  !NO_DOCUMENT.has(status ?? "") && typeof total !== "number";
+
 /** Öffnet den Reiter „Rechnungen“ und liest die Liste mit, die die Seite dafür lädt */
-async function readList(page: Page, waitMs = 30_000): Promise<XentraList> {
+async function readList(page: Page, since: string, waitMs = 30_000): Promise<XentraList> {
   const isList = (r: Response) =>
     r.url() === `${API}/chargebee-invoices` && r.request().method() === "POST";
   // Vor dem Öffnen warten, falls die Seite die Liste einmal schon beim Laden holt
@@ -133,6 +137,10 @@ async function readList(page: Page, waitMs = 30_000): Promise<XentraList> {
   if (documents.some((d) => !d?.id)) {
     throw new Error("Xentra listed an entry without a number (has the list changed?)");
   }
+  // Ob Xentra den Betrag je weglässt (etwa bei 0 €), ist nicht bekannt: lieber ein Fehler (docs/rezepte-entwickeln.md, „Rules“)
+  if (documents.some((d) => lacksTotal(d) && isoDay(d.date) >= since)) {
+    throw new Error("Xentra listed an entry without an amount (has the list changed?)");
+  }
   const { authorization, apikey } = await response.request().allHeaders();
   if (!authorization || !apikey) throw new Error("Credentials for the PDF request not found");
   apiHeaders.set(page, { authorization, apikey });
@@ -149,7 +157,7 @@ function quiet<T>(promise: Promise<T>, message: string): Promise<T> {
 export default defineBrowserRecipe({
   id: "xentra",
   name: "Xentra",
-  version: "1.0.1",
+  version: "1.0.2",
   loginUrl: `${APP}/auth/login`,
   hosts: ["app.myxentra.com", "api.myxentra.com", PDF_HOST],
 
@@ -158,7 +166,7 @@ export default defineBrowserRecipe({
   },
 
   async listInvoices({ page, step, log }, { since }) {
-    const list = await step("Read invoice list", () => readList(page));
+    const list = await step("Read invoice list", () => readList(page, since));
     const entries: [DocumentKind, XentraDocument[]][] = [
       ["invoice", list.subscriptionInvoices ?? []],
       ["insurance", list.insuranceInvoices ?? []],
