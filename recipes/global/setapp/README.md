@@ -14,8 +14,8 @@ currency (often USD).
 
   Do not leave **Password** empty: Abgeholt then does not start the automatic login
   ([#143](https://github.com/Speicherstadt/abgeholt/issues/143)). If your account in Abgeholt still has a made-up
-  password, as this page used to recommend, replace it: otherwise every automatic login starts with a failed attempt
-  at MacPaw ID.
+  password, as this page used to recommend, replace it: otherwise, if your MacPaw ID has a
+  password, every automatic login starts with a failed attempt at MacPaw ID.
 
   If MacPaw ID rejects the password or does not offer one, the recipe uses a code. The recipe skips the offer to add
   a passkey. It does not accept new MacPaw terms of use and does not solve a captcha: in both cases, log in in the
