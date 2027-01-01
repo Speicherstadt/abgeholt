@@ -2,7 +2,8 @@
  * Login-Fenster erkennt die Anmeldeseiten von eBay und Amazon (#195): Dort darf es nicht prüfen, sonst bricht die
  * Prüfung die Anmeldung ab. eBay trägt „signin“ nur im Servernamen (signin.ebay.de/ws/eBayISAPI.dll), Amazons
  * Passwortseite liegt unter /ax/claim. Ein lokaler Server und headless Chromium über CDP, ohne Portal; Chromium löst
- * *.localhost selbst auf 127.0.0.1 auf.
+ * *.localhost selbst auf 127.0.0.1 auf. Ebenso die Seiten für vergessene Zugangsdaten (MacPaw ID, GitHub, Skool,
+ * Proton): Wer dorthin wechselt, darf nicht wieder auf der Anmeldeseite landen.
  */
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -17,13 +18,19 @@ let server: Server;
 let port: number;
 const requests: string[] = [];
 
+/** Anmeldeseite, die kurz nach dem Laden zu `to` wechselt, wie ein Klick auf „Passwort vergessen“ */
+const signInPage = `<html><body><script>
+  const to = new URLSearchParams(location.search).get("to");
+  addEventListener("load", () => setTimeout(() => location.assign(to), 200));
+</script></body></html>`;
+
 beforeAll(async () => {
   cdp = await launchCdpBrowser("login-window-pages");
   cdpEndpoint = cdp.endpoint;
   server = createServer((req, res) => {
     requests.push(req.url ?? "");
     res.writeHead(200, { "content-type": "text/html" });
-    res.end("<html><body>ok</body></html>");
+    res.end(req.url?.startsWith("/sign-in") ? signInPage : "<html><body>ok</body></html>");
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   port = (server.address() as AddressInfo).port;
@@ -79,6 +86,8 @@ describe("Login-Fenster: Anmeldeseiten", () => {
     ["Kontobereich unter account.…", "account.localhost", "/konto"],
     ["Anmeldewort nur als Teil eines Namens", "oauthority.localhost", "/konto"],
     ["Name endet nur auf ein Anmeldewort", "myauth.localhost", "/konto"],
+    // Backblaze etwa wirbt mit „Disaster Recovery“
+    ["„recovery“ nur als Teil eines Pfadteils", "127.0.0.1", "/disaster-recovery"],
   ])("%s: hier wird geprüft", async (_name, host, path) => {
     expect(await checksOn(`http://${host}:${port}${path}`)).toEqual({ checks: 1, status: "ok" });
   });
@@ -91,5 +100,25 @@ describe("Login-Fenster: Anmeldeseiten", () => {
       return false;
     });
     expect(requests.filter((url) => url === "/bestellungen")).toHaveLength(1);
+  });
+
+  it.each([
+    ["MacPaw ID", "/recovery?flow=1"],
+    ["MacPaw ID auf Deutsch", "/de/recovery?flow=1"],
+    ["GitHub", "/password_reset"],
+    ["GitHub, Link aus der E-Mail", "/password_reset/beispiel"],
+    ["Skool und Proton", "/reset-password"],
+    ["Proton, Benutzername vergessen", "/forgot-username"],
+  ])("Zugangsdaten vergessen (%s): das Fenster bleibt auf der Seite", async (_name, path) => {
+    const signIn = `/sign-in?to=${encodeURIComponent(path)}`;
+    const checkedPages: string[] = [];
+    requests.length = 0;
+    const result = await openWindow(`http://127.0.0.1:${port}${signIn}`, async ({ page }) => {
+      checkedPages.push(page.url());
+      return false;
+    });
+    expect(requests.filter((url) => url !== "/favicon.ico")).toEqual([signIn, path]);
+    expect(checkedPages).toEqual([]);
+    expect(result.status).toBe("timeout");
   });
 });
