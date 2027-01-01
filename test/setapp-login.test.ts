@@ -168,8 +168,16 @@ describe.concurrent("Rezept setapp: Anmeldung über MacPaw ID", () => {
 
   it("nennt nach dem Passwort neue Nutzungsbedingungen als Grund, nicht ein Captcha", async () => {
     const pages = {
-      [`${MACPAW}/sign-in/password`]: passwordPage(`location.href='${MACPAW}/consent'`),
-      [`${MACPAW}/consent`]: "<h1>Terms of Use</h1><button>Accept</button>",
+      [`${MACPAW}/sign-in/password`]: passwordPage(`location.href='${MACPAW}/oauth/consent'`),
+      [`${MACPAW}/oauth/consent`]: "<h1>Terms of Use</h1><button>Accept</button>",
+    };
+    expect((await signIn({ pages })).error).toContain("accept its terms");
+  });
+
+  it("nennt neue Nutzungsbedingungen auch als Grund, wenn sie ohne Eingabe gleich am Anfang erscheinen", async () => {
+    const pages = {
+      [`${MACPAW}/sign-in`]: go(`${MACPAW}/oauth/consent`),
+      [`${MACPAW}/oauth/consent`]: "<h1>Terms of Use</h1><button>Accept</button>",
     };
     expect((await signIn({ pages })).error).toContain("accept its terms");
   });
