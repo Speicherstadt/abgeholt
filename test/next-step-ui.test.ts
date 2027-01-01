@@ -28,8 +28,15 @@ describe("Nächster Schritt nach „Anmeldung nötig“ (Oberfläche)", () => {
     const ready = await app.service.createAccount({ recipeId: "o2-de", name: "Bereit", secrets });
     const wrong = await app.service.createAccount({ recipeId: "o2-de", name: "Falsch", secrets });
     const midway = await app.service.createAccount({ recipeId: "o2-de", name: "Mitten", secrets });
+    const failed = await app.service.createAccount({ recipeId: "o2-de", name: "Defekt", secrets });
+    const renewed = await app.service.createAccount({ recipeId: "o2-de", name: "Erneuert" });
+    await app.service.importSession(renewed.id, { cookies: [], origins: [] });
     const db = openDb(`${t.dir}/abgeholt.db`);
-    const loginRequired = (accountId: string, errors: RunError[]) =>
+    const addRun = (
+      accountId: string,
+      errors: RunError[],
+      status: "login_required" | "failed" = "login_required",
+    ) =>
       db
         .insert(runs)
         .values({
@@ -37,19 +44,25 @@ describe("Nächster Schritt nach „Anmeldung nötig“ (Oberfläche)", () => {
           accountId,
           recipeId: "o2-de",
           recipeVersion: "1.0.0",
-          status: "login_required",
+          status,
           since: "2026-01-01",
           startedAt: "2026-12-10T10:00:00.000Z",
           finishedAt: "2026-12-10T10:00:05.000Z",
           errors: JSON.stringify(errors),
         })
         .run();
-    loginRequired(ready.id, []);
-    loginRequired(wrong.id, [{ step: "Anmelden", message: "Nach dem Login nicht angemeldet" }]);
-    loginRequired(midway.id, [
+    addRun(ready.id, []);
+    addRun(wrong.id, [{ step: "Anmelden", message: "Nach dem Login nicht angemeldet" }]);
+    addRun(midway.id, [
       { step: "Datei prüfen", message: "Kaputte Datei", invoiceId: "R-1" },
       { step: "PDF herunterladen", message: "Sitzung abgelaufen", invoiceId: "R-3" },
     ]);
+    addRun(renewed.id, [{ step: "Anmelden", message: "Nach dem Login nicht angemeldet" }]);
+    addRun(
+      failed.id,
+      [{ step: "Datei prüfen", message: "Kaputte Datei", invoiceId: "R-7" }],
+      "failed",
+    );
     db.$client.close();
     const server = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: app.app.fetch });
     const browser = await chromium.launch();
@@ -73,6 +86,11 @@ describe("Nächster Schritt nach „Anmeldung nötig“ (Oberfläche)", () => {
         .getByRole("button", { name: /Erneut abrufen/ })
         .waitFor();
       await page.keyboard.press("Escape");
+
+      // Inzwischen gespeicherte Sitzung: der alte Login-Fehler ist überholt
+      await row("Erneuert").getByText("Wieder angemeldet").waitFor();
+      expect(await row("Erneuert").getByText("Nach dem Login nicht angemeldet").count()).toBe(0);
+      await row("Defekt").getByText("R-7").waitFor();
 
       // Mitten im Abruf abgelaufen (#133): Die Zeile nennt den Grund der Anmeldung, nicht den Fehler davor
       await row("Mitten").getByText("Sitzung abgelaufen").waitFor();
