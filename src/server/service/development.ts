@@ -204,7 +204,7 @@ export async function closeAllPortals(c: Ctx) {
   await Promise.all([...openPortals(c).keys()].map((id) => closePortal(c, id)));
 }
 
-/** Sitzung nach einem Testlauf: ans Konto oder ans Fenster. Was am Konto inzwischen vergessen wurde, bleibt vergessen */
+/** Sitzung nach einem Testlauf: ans Konto oder ans Fenster. Inzwischen Vergessenes oder neu Angemeldetes bleibt */
 async function saveTestSession(
   c: Ctx,
   id: string,
@@ -212,9 +212,8 @@ async function saveTestSession(
   session: Session,
 ) {
   if (!account) return savePortalSession(c, id, session);
-  const forgotten =
-    account.sessionCiphertext !== null && accountRow(c, account.id).sessionCiphertext === null;
-  if (!forgotten) await saveSession(c, account.id, session);
+  const unchanged = accountRow(c, account.id).sessionCiphertext === account.sessionCiphertext;
+  if (unchanged) await saveSession(c, account.id, session);
 }
 
 /**
