@@ -1,0 +1,111 @@
+/**
+ * Sitzung vergessen (#246) über den Dienst: Ein laufender Abruf und ein offenes Login-Fenster speichern am Ende ihre
+ * Sitzung. Solange einer davon läuft, lehnt der Server darum ab, sonst wäre die vergessene Sitzung gleich wieder da.
+ * Mit echtem Chromium, ohne Portal.
+ */
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { defineBrowserRecipe } from "../src/recipe/contract.ts";
+import type { LoginResult } from "../src/recipe/login-window.ts";
+import { openDb } from "../src/server/db/index.ts";
+import { loadCipher } from "../src/server/secrets.ts";
+import { createService, type Service } from "../src/server/service.ts";
+import { testDir } from "./helpers.ts";
+
+const session = { cookies: [], origins: [] };
+
+/** Abruf und Login-Fenster warten, bis der Test sie freigibt */
+let gate = Promise.withResolvers<void>();
+
+const recipe = defineBrowserRecipe({
+  id: "sitzung-de",
+  name: "Sitzung",
+  version: "1.0.0",
+  loginUrl: "https://abgeholt.invalid/login",
+  async isLoggedIn() {
+    await gate.promise;
+    return true;
+  },
+  // Nur damit das Konto Zugangsdaten annimmt
+  async login() {},
+  async listInvoices() {
+    return [];
+  },
+  async download() {
+    throw new Error("nicht gebraucht");
+  },
+});
+
+describe("Sitzung vergessen", () => {
+  let service: Service;
+  let accountId: string;
+  let close: () => void;
+  let cleanup: () => Promise<void>;
+  /** Mit welcher Sitzung das Login-Fenster startete */
+  let windowSession: unknown;
+
+  beforeEach(async () => {
+    gate = Promise.withResolvers<void>();
+    windowSession = undefined;
+    const t = await testDir("forget-session");
+    cleanup = t.cleanup;
+    const db = openDb(`${t.dir}/abgeholt.db`);
+    close = () => db.$client.close();
+    service = createService({
+      db,
+      dataDir: t.dir,
+      recipes: new Map([["sitzung-de", { recipe, readme: null }]]),
+      cipher: await loadCipher(t.dir),
+      interactiveLogin: async (input): Promise<LoginResult> => {
+        windowSession = input.session;
+        await gate.promise;
+        return { status: "ok", session };
+      },
+    });
+    const account = await service.createAccount({
+      recipeId: "sitzung-de",
+      name: "Privat",
+      secrets: { "login.username": "beispiel", "login.password": "beispiel" },
+    });
+    accountId = account.id;
+    await service.importSession(accountId, session);
+  });
+
+  afterEach(async () => {
+    gate.resolve();
+    await service.idle();
+    close();
+    await cleanup();
+  });
+
+  it("lehnt während eines Abrufs mit 409 ab und behält die Sitzung, sonst speichert der Abruf sie danach wieder", async () => {
+    await service.startRun(accountId);
+    await expect(service.forgetSession(accountId)).rejects.toMatchObject({
+      status: 409,
+      messageCode: "run_in_progress",
+    });
+    expect((await service.getAccount(accountId)).sessionSavedAt).not.toBeNull();
+
+    gate.resolve();
+    await service.idle();
+    expect((await service.forgetSession(accountId)).sessionSavedAt).toBeNull();
+  });
+
+  it("lehnt bei offenem Login-Fenster mit 409 ab und behält die Sitzung, sonst speichert das Fenster sie danach wieder", async () => {
+    await service.startLogin(accountId);
+    await expect(service.forgetSession(accountId)).rejects.toMatchObject({
+      status: 409,
+      messageCode: "login_window_open",
+    });
+    expect((await service.getAccount(accountId)).sessionSavedAt).not.toBeNull();
+  });
+
+  it("lässt die Zugangsdaten stehen und öffnet das Login-Fenster danach ohne Sitzung, sonst wäre man dort wieder mit demselben Portal-Konto angemeldet", async () => {
+    const before = await service.getAccount(accountId);
+    const after = await service.forgetSession(accountId);
+    expect(after).toEqual({ ...before, sessionSavedAt: null });
+    expect(after.secretNames).toEqual(["login.username", "login.password"]);
+
+    await service.startLogin(accountId);
+    await expect.poll(() => windowSession).toBeNull();
+  });
+});
