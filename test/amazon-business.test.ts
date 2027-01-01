@@ -79,11 +79,20 @@ interface Portal {
   filter?: string;
   /** Ohne Blättern, wie am Portal bei einem Jahr mit einer Seite (geprüft 2026-12) */
   pagination?: boolean;
+  /** Ab der zweiten Seite antwortet orderHistory so */
+  laterPages?: string;
 }
 
 /** Listet die Rechnungen auf; `requests` nennt die Aufrufe von orderHistory */
 async function list(
-  { pages = {}, answer, token = "TESTTOKEN", filter = FILTER, pagination = true }: Portal,
+  {
+    pages = {},
+    answer,
+    token = "TESTTOKEN",
+    filter = FILTER,
+    pagination = true,
+    laterPages,
+  }: Portal,
   since: string,
 ) {
   const context = await browser.newContext();
@@ -104,6 +113,7 @@ async function list(
       token: request.headers()["anti-csrftoken-a2z"],
       orderedBy: filters.orderedAndPaidBy.id,
     });
+    if (laterPages && pageNumber > 0) return html(laterPages);
     if (answer) return html(answer.body, answer.status);
     const ofYear = pages[year] ?? [];
     const body = fragment(
@@ -231,6 +241,14 @@ describe("Rezept amazon-de: Business-Konto", () => {
     [
       "einer leeren Seite mit „Weiter“",
       { answer: { body: fragment([], true, true) } },
+      "ohne Liste",
+    ],
+    [
+      "einer fremden Seite beim Blättern",
+      {
+        pages: { [YEAR]: [[order(1, march)], [order(2, march)]] },
+        laterPages: "<h1>Hoppla</h1>",
+      },
       "ohne Liste",
     ],
     ["unlesbarem Datum", { pages: { [YEAR]: [[order(1, "irgendwann")]] } }, "lesbares Datum"],

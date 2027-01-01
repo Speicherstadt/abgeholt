@@ -10,7 +10,8 @@ Holt aus **Meine Bestellungen** zu jeder Bestellung die Rechnungen und Gutschrif
 - **Business-Konto:** Es gilt der Filter, den „Meine Bestellungen“ beim Öffnen zeigt (beim Admin „Alle Bestellungen“).
   - Noch nicht geprüft: Konten mit mehreren Nutzern und Business-Konten auf Englisch.
   - Nicht dabei: Sammelrechnungen für den Kauf auf Rechnung.
-  - Warum nicht die Amazon Business API: Jeder Nutzer bräuchte dafür eine eigene Freigabe durch Amazon.
+  - Warum nicht die Amazon Business API: Der Zugang braucht eine
+    [Freigabe durch Amazon](https://docs.business.amazon.com/docs/onboarding-overview), und die müsste wohl jeder Nutzer selbst beantragen.
 - **Ohne Rechnung:** Bestellungen bei Marktplatz-Händlern, die noch keine Rechnung hochgeladen haben,
   überspringt das Rezept; ein späterer Abruf holt sie nach (er schaut 31 Tage zurück).
 - **Kontosprache:** Deutsch oder Englisch; das Rezept liest Datum, Summe und Rechnungs-Links in beiden

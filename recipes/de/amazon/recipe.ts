@@ -6,7 +6,7 @@
  *
  * Ein Business-Konto zeigt dieselbe Seite, lädt die Bestellungen aber nachträglich per
  * POST /ab/your-orders/orderHistory; Popover und PDF sind dieselben (geprüft 2026-12). Die Amazon Business API
- * bräuchte eine Freigabe durch Amazon für jeden Nutzer, darum der Weg über die Seite.
+ * gibt es nur nach einer Freigabe durch Amazon; die bräuchte wohl jeder Nutzer selbst, darum der Weg über die Seite.
  */
 import type { Page } from "playwright";
 import type { BrowserContextForRecipe, InvoiceRef } from "../../../src/recipe/contract.ts";
@@ -264,7 +264,7 @@ async function fetchBusinessOrders(
   return checkedHtml(status, html);
 }
 
-/** Bestellungen aus dem HTML-Fragment von orderHistory; ohne Liste und ohne Hinweis „keine Bestellungen“ ein Fehler */
+/** Bestellungen aus dem HTML-Fragment von orderHistory; eine Antwort ohne Liste ist ein Fehler */
 async function readBusinessPage(
   page: Page,
   year: number,
