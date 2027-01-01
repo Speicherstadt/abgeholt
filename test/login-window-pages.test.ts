@@ -3,7 +3,7 @@
  * Prüfung die Anmeldung ab. eBay trägt „signin“ nur im Servernamen (signin.ebay.de/ws/eBayISAPI.dll), Amazons
  * Passwortseite liegt unter /ax/claim. Ein lokaler Server und headless Chromium über CDP, ohne Portal; Chromium löst
  * *.localhost selbst auf 127.0.0.1 auf. Ebenso die Seiten für vergessene Zugangsdaten (MacPaw ID, GitHub, Skool,
- * Proton): Wer dorthin wechselt, darf nicht wieder auf der Anmeldeseite landen.
+ * Proton, Booking.com, NetCologne): Wer dorthin wechselt, darf nicht wieder auf der Anmeldeseite landen.
  */
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -88,6 +88,7 @@ describe("Login-Fenster: Anmeldeseiten", () => {
     ["Name endet nur auf ein Anmeldewort", "myauth.localhost", "/konto"],
     // Backblaze etwa wirbt mit „Disaster Recovery“
     ["„recovery“ nur als Teil eines Pfadteils", "127.0.0.1", "/disaster-recovery"],
+    ["„recovery“ nur als Anfang eines Pfadteils", "127.0.0.1", "/recovery-plan"],
   ])("%s: hier wird geprüft", async (_name, host, path) => {
     expect(await checksOn(`http://${host}:${port}${path}`)).toEqual({ checks: 1, status: "ok" });
   });
@@ -109,6 +110,8 @@ describe("Login-Fenster: Anmeldeseiten", () => {
     ["GitHub, Link aus der E-Mail", "/password_reset/beispiel"],
     ["Skool und Proton", "/reset-password"],
     ["Proton, Benutzername vergessen", "/forgot-username"],
+    ["Booking.com", "/account-recovery/options?op_token=beispiel"],
+    ["NetCologne", "/passwort"],
   ])("Zugangsdaten vergessen (%s): das Fenster bleibt auf der Seite", async (_name, path) => {
     const signIn = `/sign-in?to=${encodeURIComponent(path)}`;
     const checkedPages: string[] = [];
