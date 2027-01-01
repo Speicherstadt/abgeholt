@@ -273,9 +273,13 @@ describe.concurrent("Rezept setapp: Anmeldung über MacPaw ID", () => {
     expect(result.error).toContain("no account for this email");
   });
 
-  it("meldet mit Passwort an, auch wenn ein verstecktes Feld „code“ im Namen trägt", async () => {
+  it("meldet mit Passwort an, auch wenn davor ein verstecktes Feld „code“ im Namen trägt", async () => {
+    const form = passwordPage(`location.href='${MACPAW}/passkey'`).replace(
+      "querySelector('input')",
+      "querySelector('[type=password]')",
+    );
     const pages = {
-      [`${MACPAW}/sign-in/password`]: `${passwordPage(`location.href='${MACPAW}/passkey'`)}<input name="code_challenge" hidden>`,
+      [`${MACPAW}/sign-in/password`]: `<input type="hidden" name="code_challenge" value="x">${form}`,
     };
     expect(await signIn({ pages })).toMatchObject({ error: null, passwords: [PASSWORD] });
   });
