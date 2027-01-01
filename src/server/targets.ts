@@ -8,6 +8,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
 import { isAddress } from "./smtp.ts";
+import { isHeaderName } from "./webhook/header-name.ts";
 import { PLACEHOLDER, placeholders } from "./webhook/template.ts";
 import { type WebhookUrlProblem, webhookUrlProblem } from "./webhook/url.ts";
 
@@ -126,6 +127,8 @@ function checkWebhook({ url, headers = {}, params = {} }: WebhookBlock, fields: 
     if (fields.get(name)?.type === "secret")
       throw new Error(`Geheimnis „${name}“ darf nur in einem Header stehen`);
   }
+  const badHeader = Object.keys(headers).find((name) => !isHeaderName(name));
+  if (badHeader !== undefined) throw new Error(`Header-Name „${badHeader}“ ist ungültig`);
   checkUrl(url, fields);
 }
 

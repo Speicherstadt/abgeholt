@@ -261,6 +261,11 @@ describe("Zugang zu Entwicklung", () => {
     expect(content.contractTs).toContain("defineBrowserRecipe");
     expect(content.guide).toContain("captcha");
     expect(content.guide).toContain("How to build a recipe with Abgeholt");
+    // Erst der Mailweg, dann API, dann Browser (#162)
+    const order = ["Check e-mail first", "defineApiRecipe", "defineBrowserRecipe"];
+    const positions = order.map((text) => content.guide.indexOf(text));
+    expect(positions).not.toContain(-1);
+    expect(positions).toEqual(positions.toSorted((a, b) => a - b));
 
     const tested = await request("POST", "/api/mcp", developToken, {
       jsonrpc: "2.0",

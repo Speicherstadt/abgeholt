@@ -9,21 +9,25 @@ import { defineTool, findAccount, type McpTool, stepErrorText } from "./tool.ts"
 /** Was ein Agent vor dem ersten Rezept wissen muss (Kurzfassung des Skills recipe-author), englisch wie das ganze MCP */
 const GUIDE = `How to build a recipe with Abgeholt:
 
-1. Choose an ID: the portal's name in lowercase letters, digits and -, for one country with its code at the end
+1. Check e-mail first: look in the portal's help and invoice settings whether the invoice comes by e-mail as an
+   attachment, perhaps after switching on a setting (an e-mail with only a link to the portal does not count). Then no
+   recipe is needed: tell the human that a mailbox rule can forward it, and go on only if they still want a recipe.
+   Its README then says that the invoice also comes by e-mail and where to switch it on.
+2. Choose an ID: the portal's name in lowercase letters, digits and -, for one country with its code at the end
    (such as stadtwerke-ulm-de, see below); without a country it does not end in - and two letters. If there is an
    API with invoices as PDF and a token, it becomes an API recipe (defineApiRecipe, token in secrets); otherwise a
    browser recipe (defineBrowserRecipe).
-2. Browser recipe: portal_open with the login page. The human logs in THEMSELVES (password, captcha, second
+3. Browser recipe: portal_open with the login page. The human logs in THEMSELVES (password, captcha, second
    factor); you neither see nor type credentials and you do not solve captchas. Wait until they say they are done.
-3. Use portal_page and portal_network to find the way to the invoice list and the PDF. Internal JSON endpoints
+4. Use portal_page and portal_network to find the way to the invoice list and the PDF. Internal JSON endpoints
    (portal_response) are more stable than HTML; selectors by role and text, never generated classes.
    The window uses the language of the country in the ID, as the fetch will later.
-4. recipe_save with recipe.ts and README.md. Examples: recipe_read tesla-de (browser, JSON), github (browser with
+5. recipe_save with recipe.ts and README.md. Examples: recipe_read tesla-de (browser, JSON), github (browser with
    login), cloudflare (API). The contract is below.
-5. recipe_test until status is ok and samples show a file; check the date (YYYY-MM-DD), the amount in cents and
+6. recipe_test until status is ok and samples show a file; check the date (YYYY-MM-DD), the amount in cents and
    stable IDs. API recipe: the human creates an account with the recipe in Abgeholt and enters the token, then
    recipe_test with account.
-6. portal_close when you are done.
+7. portal_close when you are done.
 
 Rules:
 - Missing required fields are an error, never “0 invoices”: the list is missing, an entry has no readable date, or an
