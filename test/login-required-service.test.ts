@@ -109,7 +109,7 @@ describe("Anmeldung nötig mitten im Abruf, am Konto", () => {
     expect(ids).toEqual(["R-1", "R-2"]);
 
     // Am Konto: wie nach „Anmeldung nötig“ vor dem Abruf zählt es zu „braucht Handeln“, der Knopf heißt
-    // „Anmelden“ (src/ui/pages/AccountList.tsx, nextStep: nur eine Sitzung, die neuer ist als der Abruf, macht
+    // „Anmelden“ (src/ui/pages/next-step.ts, nextStep: nur eine Sitzung, die neuer ist als der Abruf, macht
     // daraus „Erneut abrufen“)
     const after = await service.getAccount(account.id);
     expect(after.lastRun?.status).toBe("login_required");
