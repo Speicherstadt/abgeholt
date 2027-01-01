@@ -13,5 +13,6 @@ from the dealer or for the car itself are not in this list. Amounts in a currenc
   password. A sign-in did not last until the next morning in a test, so store email and password: Abgeholt
   then signs in again by itself before each fetch. Without them you log in in the login window again. If
   Peugeot shows a captcha, log in in the login window.
+- **By e-mail:** Peugeot currently does not send these invoices as an attachment.
 
 Last checked: 2026-12-10
