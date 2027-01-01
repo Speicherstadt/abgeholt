@@ -49,6 +49,8 @@
   "sign_in": "Anmelden",
   "log": "Protokoll",
   "result_sign_in": "Die Anmeldung ist abgelaufen; bitte neu anmelden.",
+  "result_sign_in_auto": "Nicht angemeldet; „Erneut abrufen“ meldet sich mit den hinterlegten Zugangsdaten an.",
+  "result_sign_in_session": "Wieder angemeldet; jetzt „Erneut abrufen“ wählen.",
   "result_counts": "{downloaded} neu, {skipped} schon da oder älter",
   "error_step": "Schritt „{step}“: {message}",
   "account_delete_question": "Konto „{name}“ löschen?",

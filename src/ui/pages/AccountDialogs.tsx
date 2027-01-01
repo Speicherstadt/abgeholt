@@ -16,14 +16,22 @@ import {
   RunBadge,
 } from "./Shared.tsx";
 
-/** Ergebnis eines Abrufs in einem Satz; ein Fehler nennt den Schritt */
-export const RunSummary = (props: { run: Run }) => (
+/** Zeigt die Zusammenfassung den ersten Fehler? Auch „Anmeldung nötig“ hat einen, etwa nach falschem Passwort. */
+const showsError = (run: Run) => run.status === "failed" || run.status === "login_required";
+
+const SIGN_IN_HINT = { session: m.result_sign_in_session, auto: m.result_sign_in_auto };
+
+/**
+ * Ergebnis eines Abrufs in einem Satz; ein Fehler nennt den Schritt. `signInBy` (next-step.ts): womit sich
+ * „Erneut abrufen“ in der Kontenliste anmeldet, sonst verweist „Anmeldung nötig“ auf das Login-Fenster.
+ */
+export const RunSummary = (props: { run: Run; signInBy?: keyof typeof SIGN_IN_HINT | null }) => (
   <Show
-    when={props.run.status === "failed" && props.run.errors[0]}
+    when={showsError(props.run) && !props.signInBy && props.run.errors[0]}
     fallback={
       <span class="text-muted-foreground">
         {props.run.status === "login_required"
-          ? m.result_sign_in()
+          ? (props.signInBy ? SIGN_IN_HINT[props.signInBy] : m.result_sign_in)()
           : props.run.status === "running"
             ? m.result_running()
             : props.run.status === "waiting"
@@ -51,7 +59,7 @@ const RunEntry = (props: { run: Run }) => (
       </span>
     </div>
     <RunSummary run={props.run} />
-    <For each={props.run.errors.slice(props.run.status === "failed" ? 1 : 0)}>
+    <For each={props.run.errors.slice(showsError(props.run) ? 1 : 0)}>
       {(e) => (
         <p class="text-danger">
           <Show when={e.invoiceId}>

@@ -196,8 +196,13 @@ export function deleteAccount(c: Ctx, id: string) {
     throw new ServiceError(404, "account_not_found", "Konto nicht gefunden");
 }
 
+/**
+ * Speichert die Sitzung. Ein beendetes Login-Fenster ist damit überholt, etwa nach einem Abruf mit automatischem
+ * Login: Seine Meldung verschwindet vom Konto.
+ */
 export async function saveSession(c: Ctx, accountId: string, session: Session) {
   const { db, cipher, iso } = c;
+  const { logins } = c.state;
   db.update(accounts)
     .set({
       sessionCiphertext: await cipher.encrypt({ state: JSON.stringify(session) }),
@@ -205,6 +210,7 @@ export async function saveSession(c: Ctx, accountId: string, session: Session) {
     })
     .where(eq(accounts.id, accountId))
     .run();
+  if (logins.get(accountId)?.status !== "open") logins.delete(accountId);
 }
 
 export async function loadSession(
