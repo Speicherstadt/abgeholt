@@ -53,6 +53,11 @@ async function accountView(c: Ctx, row: typeof accounts.$inferSelect) {
     name: row.name,
     /** Nur die Namen; die Werte gibt die API nie heraus. */
     secretNames: Object.keys(secrets ?? {}).filter((k) => secrets?.[k]),
+    /**
+     * Benutzername der gespeicherten Zugangsdaten, damit das Formular ihn zeigt; kein Geheimnis wie Passwort und TOTP.
+     * Bei einer Quelle keiner. Die REST-API gibt ihn nur der Oberfläche, nie an Tokens (../api/accounts.ts).
+     */
+    loginUsername: row.credentialMode === "stored" ? secrets?.[LOGIN_KEYS.username] || null : null,
     /** secret.key fehlt oder passt nicht: Gespeichertes neu hinterlegen bzw. neu anmelden */
     secretsUnreadable: secrets === null,
     sessionUnreadable,

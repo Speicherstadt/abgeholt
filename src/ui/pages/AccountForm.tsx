@@ -7,7 +7,7 @@ import { Input } from "../components/input.tsx";
 import { Select } from "../components/select.tsx";
 import { m } from "../paraglide/messages.js";
 import { LoginFields, loginMethodFrom } from "./AccountLogin.tsx";
-import { credentialFrom, RAW_INPUT } from "./CredentialFields.tsx";
+import { credentialFrom, RAW_INPUT, savedProps, withUsername } from "./CredentialFields.tsx";
 import { Markdown } from "./Markdown.tsx";
 import { RecipePicker } from "./RecipePicker.tsx";
 import { ConfirmDialog, createAction, ErrorMessage } from "./Shared.tsx";
@@ -81,7 +81,7 @@ const AccessFields = (props: { account: Account | null; recipe: Recipe | undefin
           autocomplete="off"
           {...RAW_INPUT}
           required={!props.account}
-          hint={props.account?.secretNames.includes(s.name) ? m.saved() : undefined}
+          {...savedProps(props.account, m.saved)(s.name)}
         />
       )}
     </For>
@@ -107,10 +107,13 @@ export const AccountForm = (props: {
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget as HTMLFormElement);
-    const secrets = Object.fromEntries(
-      [...form.entries()]
-        .filter(([k]) => k.startsWith("secret:"))
-        .map(([k, v]) => [k.slice("secret:".length), String(v)]),
+    const secrets = withUsername(
+      Object.fromEntries(
+        [...form.entries()]
+          .filter(([k]) => k.startsWith("secret:"))
+          .map(([k, v]) => [k.slice("secret:".length), String(v)]),
+      ),
+      props.account,
     );
     const name = String(form.get("name")).trim();
     const credential = {

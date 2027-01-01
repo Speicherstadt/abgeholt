@@ -29,18 +29,53 @@ export function credentialFrom(form: FormData, autoLogin: boolean) {
   };
 }
 
+/** Gespeicherte Geheimnisse kommen nicht zurück: Platzhalter und Hinweis zeigen, dass eins da ist. */
+export type SavedProps = (name: string) => { placeholder?: string; hint?: string };
+
+/** Platzhalter „•••••• gespeichert“ und Hinweis für ein gespeichertes Geheimnis des Kontos, sonst nichts */
+export const savedProps =
+  (account: Account | null, hint: () => string): SavedProps =>
+  (name) =>
+    account?.secretNames.includes(name) ? { placeholder: m.saved_placeholder(), hint: hint() } : {};
+
+const USERNAME_KEY = "login.username";
+
+/**
+ * Was vom Benutzernamen gespeichert wird. Er steht im Feld, anders als die Geheimnisse: Unverändert geht er gar nicht
+ * mit (ein anderer Tab könnte ihn inzwischen geändert haben), geleert wird er gelöscht („-“; leer hieße „behalten“).
+ */
+function usernameToSend(saved: string | null, typed: string): string | undefined {
+  const value = typed.trim();
+  if (value === (saved ?? "")) return undefined;
+  return value || "-";
+}
+
+/** Benutzername in den Geheimnissen der Änderung, nach usernameToSend; ohne das Feld im Formular unverändert */
+export function withUsername(secrets: Record<string, string>, account: Account | null) {
+  const typed = secrets[USERNAME_KEY];
+  if (typed === undefined) return secrets;
+  const { [USERNAME_KEY]: _, ...rest } = secrets;
+  const username = usernameToSend(account?.loginUsername ?? null, typed);
+  return username === undefined ? rest : { ...rest, [USERNAME_KEY]: username };
+}
+
+/**
+ * Gespeicherte Zugangsdaten. Der Benutzername ist kein Geheimnis und steht im Feld; Passwort und TOTP-Geheimnis
+ * bleiben leer und zeigen nur, dass sie gespeichert sind.
+ */
 const StoredFields = (props: {
   method: LoginMethod;
-  savedHint: (name: string) => string | undefined;
+  username: string | null;
+  saved: SavedProps;
 }) => (
   <>
     <p class="text-muted-foreground">{m.credential_stored_hint()}</p>
     <Input
       label={m.field_user()}
-      name="secret:login.username"
+      name={`secret:${USERNAME_KEY}`}
       autocomplete="off"
       {...RAW_INPUT}
-      hint={props.savedHint("login.username")}
+      value={props.username ?? ""}
     />
     <Show when={props.method === "password"}>
       <Input
@@ -48,7 +83,7 @@ const StoredFields = (props: {
         name="secret:login.password"
         type="password"
         autocomplete="new-password"
-        hint={props.savedHint("login.password")}
+        {...props.saved("login.password")}
       />
       <Input
         label={m.field_totp()}
@@ -56,7 +91,8 @@ const StoredFields = (props: {
         type="password"
         autocomplete="off"
         {...RAW_INPUT}
-        hint={props.savedHint("login.totp") ?? m.totp_hint()}
+        {...props.saved("login.totp")}
+        hint={props.saved("login.totp").hint ?? m.totp_hint()}
       />
     </Show>
   </>
@@ -179,8 +215,6 @@ export const CredentialFields = (props: {
   const [mode, setMode] = createSignal<Mode>(props.account?.credentialMode ?? "stored");
   // Ein Konto, das schon eine Quelle nutzt, behält seine Wahl, auch wenn gerade keine Vorlage da ist
   const usesSource = () => props.account?.credentialMode === "source";
-  const savedHint = (name: string) =>
-    props.account?.secretNames.includes(name) ? m.saved_deletable() : undefined;
   return (
     <fieldset class="flex min-w-0 flex-col gap-3 rounded-lg border border-border p-4">
       <legend class="px-1 font-medium">{m.auto_login_title()}</legend>
@@ -205,7 +239,13 @@ export const CredentialFields = (props: {
       </LoadingArea>
       <Show
         when={mode() === "source"}
-        fallback={<StoredFields method={props.method} savedHint={savedHint} />}
+        fallback={
+          <StoredFields
+            method={props.method}
+            username={props.account?.loginUsername ?? null}
+            saved={savedProps(props.account, m.saved_deletable)}
+          />
+        }
       >
         <LoadingArea repeat fallback={<LoadingText />}>
           <Show when={templates().length > 0}>

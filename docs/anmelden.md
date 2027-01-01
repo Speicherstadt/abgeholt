@@ -55,8 +55,10 @@ Under **Accounts › Edit › Sign in automatically**, for recipes and methods t
 - **Enter here:** **User name or e-mail**, **Password** and the **TOTP secret** of your authenticator app.
 - **From a source:** a **Template** and a **Reference**. Abgeholt fetches name, password and TOTP only when signing in ([Credential sources](zugangsdaten-quellen.md)).
 
-The TOTP secret is the text behind the QR code (Base32) or the `otpauth://` link. Everything is stored encrypted,
-and the API only returns *that* something is stored. Leaving a field empty keeps the stored value, `-` deletes it.
+The TOTP secret is the text behind the QR code (Base32) or the `otpauth://` link. Everything is stored encrypted.
+When you open the form again, the user name is filled in; password and TOTP secret show “•••••• saved”, because
+the app never hands them out again. Leaving one of them empty keeps the stored value, `-` deletes it; clearing the
+user name deletes it.
 
 ## Codes during a fetch { #codes-wahrend-eines-abrufs }
 

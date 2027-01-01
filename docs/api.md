@@ -24,7 +24,8 @@ curl -s localhost:4317/api/v1/runs/<run-id>
 - **With an API token:** send `Authorization: Bearer <Token>`, also from another computer ([AI assistants and tokens](ki-assistenten.md)).
 - **Token limits:** only its permissions apply ([REST with a token](ki-assistenten.md#rest-mit-token)).
 - **Interface only:** `/settings/*` and every change to accounts, destinations or recipes work only without a token from the interface.
-- **No secrets:** tokens, credentials and webhook headers appear only as names (`secretNames`, `headerNames`).
+- **No secrets:** tokens, credentials and webhook headers appear only as names (`secretNames`, `headerNames`). Only
+  the user name of stored credentials comes back as `loginUsername`, for the interface and never with a token.
 - **Passwords** of mailbox and SMTP account appear only as `hasPassword`; Microsoft tokens never.
 
 ## Errors { #fehler }
