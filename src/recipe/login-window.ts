@@ -61,10 +61,11 @@ export function inLoginFlow(recipe: BrowserRecipe, address: string): boolean {
 /**
  * Wechsel nach #, die auf der Anmeldeseite bleiben: die Reiter von service.sim.de, service.smartmobil.de und
  * service.handyvertrag.de (Anmeldung, Passwort oder Benutzername vergessen, 2FA aktivieren) und „Kennwort vergessen“
- * bei BRUdirekt. Nur diese: Bei anderen Portalen kann eine Hash-Route der angemeldete Bereich sein.
+ * bei BRUdirekt. Nur diese: Bei anderen Portalen kann eine Hash-Route der angemeldete Bereich sein, auch #tab2. Der
+ * Reiter „Anmeldung“ trägt bei jedem Laden eine andere, lange Nummer (#tab1362439021).
  */
 const loginPageHash =
-  /#(tab\d+|(sendPasswordNotification|lostLoginName|2Faktor)-tab|\/RequestResetPassword)$/;
+  /#(tab\d{6,}|(sendPasswordNotification|lostLoginName|2Faktor)-tab|\/RequestResetPassword)$/;
 
 /** Adresse, an der das Fenster eine neue Seite erkennt */
 function pageAddress(url: string): string {
