@@ -7,7 +7,6 @@ import { describe, expect, it } from "vitest";
 import recipe, {
   receiptUrl,
   type SetappInvoice,
-  signInWithCode,
   toInvoices,
 } from "../recipes/global/setapp/recipe.ts";
 import { LoginRequiredError, RecipeStepError } from "../src/recipe/contract.ts";
@@ -227,19 +226,5 @@ describe("Rezept setapp: Sitzung läuft mitten im Abruf ab", () => {
     const error = await failure(recipe.listInvoices(ctxWithSession(500, {}), { since: SINCE }));
     expect(error).not.toBeInstanceOf(LoginRequiredError);
     expect(error.message).toContain("HTTP 500");
-  });
-});
-
-describe("Rezept setapp: Passwort oder Einmalcode", () => {
-  it("meldet mit Code an, wenn im Passwortfeld nichts oder „code“ steht, sonst probierte es ein falsches Passwort bei MacPaw ID", () => {
-    expect(signInWithCode("")).toBe(true);
-    expect(signInWithCode("  ")).toBe(true);
-    expect(signInWithCode("code")).toBe(true);
-    expect(signInWithCode(" Code ")).toBe(true);
-  });
-
-  it("nimmt ein anderes Passwort als Passwort, auch wenn es „code“ enthält", () => {
-    expect(signInWithCode("erfunden-123")).toBe(false);
-    expect(signInWithCode("codeword")).toBe(false);
   });
 });
