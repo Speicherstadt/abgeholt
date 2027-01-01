@@ -164,6 +164,7 @@ describe("Login-Fenster: nur der Teil nach # wechselt", () => {
   it.each([
     ["Hash-Route mit Schrägstrich", "#/rechnungen", "/start#/rechnungen"],
     ["Hash-Route ohne Schrägstrich", "#rechnungen", "/start#rechnungen"],
+    ["Reiter des Kontos", "#tab2", "/start#tab2"],
     // Nach dem Absenden kann der Reiter in der Adresse stehen bleiben
     ["andere Seite mit Reiter der Anmeldeseite", "/konto#tab1362439021", "/konto#tab1362439021"],
   ])("angemeldet, %s: hier wird geprüft", async (_name, target, page) => {
