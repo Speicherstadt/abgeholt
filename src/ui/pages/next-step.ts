@@ -49,7 +49,7 @@ export const signInBy = (a: Account, recipe: Recipe | undefined): "session" | "a
  * dann bleibt es beim Login-Fenster, sonst schlägt ein Abruf nach dem anderen am selben Login fehl.
  *
  * Ohne Sitzung und ohne automatischen Login (etwa nach „Sitzung vergessen“, #246) könnte ein Abruf nur scheitern:
- * auch dann „Anmelden“. Solange ein Abruf läuft, wechselt der Knopf nicht.
+ * auch dann „Anmelden“, ebenso vor dem ersten Abruf. Solange ein Abruf läuft, wechselt der Knopf nicht.
  */
 export const nextStep = (a: Account, recipe: Recipe | undefined): Step => {
   const run = a.lastRun;
@@ -58,7 +58,6 @@ export const nextStep = (a: Account, recipe: Recipe | undefined): Step => {
   if (a.secretsUnreadable) return "secrets";
   if (browser && a.sessionUnreadable) return "login";
   if (browser && run?.status === "login_required") return signInBy(a, recipe) ? "retry" : "login";
-  if (browser && !a.sessionSavedAt && !run) return "login";
   const active = run?.status === "running" || run?.status === "waiting";
   if (browser && !a.sessionSavedAt && !active && !autoLoginReady(a, recipe)) return "login";
   if (run?.status === "failed" || run?.status === "login_required") return "retry";

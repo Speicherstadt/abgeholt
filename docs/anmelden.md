@@ -21,7 +21,7 @@ keeps the **session**, not your password.
 
 Added credentials after “sign-in required”? Then the button says **Fetch again**, and that fetch signs in by itself. If
 the automatic sign-in failed or the session expired mid-fetch, the button stays **Sign in**; **Fetch again** is in the
-menu next to it.
+menu next to it. A new account with credentials needs no **Sign in** either: **Fetch** signs in by itself.
 
 The window takes whatever the portal wants: 2FA, captcha or passkey. It closes once sign-in has worked. “Sign-in
 required” can also come mid-fetch, when the recipe notices the session expired

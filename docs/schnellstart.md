@@ -66,7 +66,7 @@ The empty **Accounts** page shows the way in three steps: account, sign in, dest
     along. An invoice that appears late with an earlier date is never fetched on its own.
 
 1. **Accounts › Add account**, search your portal, choose its [recipe](rezepte.md) and name the account.
-2. **API recipe:** enter the token, as the recipe describes under “Requirements”. **Browser recipe:** save, then click **Sign in** ([Signing in](anmelden.md)).
+2. **API recipe:** enter the token, as the recipe describes under “Requirements”. **Browser recipe:** save, then click **Sign in** ([Signing in](anmelden.md)). With stored credentials, skip **Sign in**.
 3. Under **Fetch invoices**, choose how far back: **Only new from today**, **1 year** (default) or **From date**.
 4. **Fetch.** Under **Invoices** you can then view and download them.
 

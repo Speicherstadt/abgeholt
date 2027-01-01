@@ -212,8 +212,7 @@ async function saveTestSession(
   session: Session,
 ) {
   if (!account) return savePortalSession(c, id, session);
-  const unchanged = accountRow(c, account.id).sessionCiphertext === account.sessionCiphertext;
-  if (unchanged) await saveSession(c, account.id, session);
+  await saveSession(c, account.id, session, account.sessionCiphertext);
 }
 
 /**
