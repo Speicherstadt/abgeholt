@@ -10,6 +10,8 @@ import { runs } from "../src/server/db/schema.ts";
 import { testDir, uiContext } from "./helpers.ts";
 import { buildUi } from "./ui-build.ts";
 
+type RunError = { step: string; message: string; invoiceId?: string };
+
 const secrets = { "login.username": "ich@example.com", "login.password": "geheim" };
 
 describe("Nächster Schritt nach „Anmeldung nötig“ (Oberfläche)", () => {
@@ -25,8 +27,9 @@ describe("Nächster Schritt nach „Anmeldung nötig“ (Oberfläche)", () => {
     });
     const ready = await app.service.createAccount({ recipeId: "o2-de", name: "Bereit", secrets });
     const wrong = await app.service.createAccount({ recipeId: "o2-de", name: "Falsch", secrets });
+    const midway = await app.service.createAccount({ recipeId: "o2-de", name: "Mitten", secrets });
     const db = openDb(`${t.dir}/abgeholt.db`);
-    const loginRequired = (accountId: string, errors: { step: string; message: string }[]) =>
+    const loginRequired = (accountId: string, errors: RunError[]) =>
       db
         .insert(runs)
         .values({
@@ -43,6 +46,10 @@ describe("Nächster Schritt nach „Anmeldung nötig“ (Oberfläche)", () => {
         .run();
     loginRequired(ready.id, []);
     loginRequired(wrong.id, [{ step: "Anmelden", message: "Nach dem Login nicht angemeldet" }]);
+    loginRequired(midway.id, [
+      { step: "Datei prüfen", message: "Kaputte Datei", invoiceId: "R-1" },
+      { step: "PDF herunterladen", message: "Sitzung abgelaufen", invoiceId: "R-3" },
+    ]);
     db.$client.close();
     const server = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: app.app.fetch });
     const browser = await chromium.launch();
@@ -65,6 +72,20 @@ describe("Nächster Schritt nach „Anmeldung nötig“ (Oberfläche)", () => {
       await row("Falsch")
         .getByRole("button", { name: /Erneut abrufen/ })
         .waitFor();
+      await page.keyboard.press("Escape");
+
+      // Mitten im Abruf abgelaufen (#133): Die Zeile nennt den Grund der Anmeldung, nicht den Fehler davor
+      await row("Mitten").getByText("Sitzung abgelaufen").waitFor();
+      expect(await row("Mitten").getByText("Kaputte Datei").count()).toBe(0);
+      await row("Mitten").getByRole("button", { name: /Mehr/ }).click();
+      await row("Mitten")
+        .getByRole("button", { name: /Protokoll/ })
+        .click();
+      const log = page.getByRole("dialog");
+      await log.getByText("Kaputte Datei").waitFor();
+      expect(await log.getByText("Sitzung abgelaufen").count()).toBe(1);
+      expect(await log.getByText("R-1").count()).toBe(1);
+      expect(await log.getByText("R-3").count()).toBe(1);
     } finally {
       await browser.close();
       server.stop(true);

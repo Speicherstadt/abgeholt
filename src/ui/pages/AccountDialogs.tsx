@@ -16,19 +16,40 @@ import {
   RunBadge,
 } from "./Shared.tsx";
 
+type RunError = Run["errors"][number];
+
+/**
+ * Der Fehler, der das Ergebnis erklärt: bei „fehlgeschlagen“ der erste, bei „Anmeldung nötig“ der letzte. Dort endet
+ * der Abruf mit dem Login- oder Sitzungsfehler, davor können Fehler einzelner Rechnungen stehen (execute.ts).
+ */
+const mainError = (run: Run): RunError | undefined =>
+  run.status === "failed"
+    ? run.errors[0]
+    : run.status === "login_required"
+      ? run.errors.at(-1)
+      : undefined;
+
+/** Ein Fehler mit Schritt und, falls er eine betrifft, der Rechnung */
+const ErrorText = (props: { error: RunError }) => (
+  <>
+    <Show when={props.error.invoiceId}>
+      <span class="font-mono" translate="no">
+        {props.error.invoiceId}
+      </span>
+      {": "}
+    </Show>
+    {m.error_step({ step: props.error.step, message: storedErrorText(props.error) })}
+  </>
+);
+
 /**
  * Ergebnis eines Abrufs in einem Satz; ein Fehler nennt den Schritt, auch ein gescheiterter automatischer Login
- * bei „Anmeldung nötig“ (etwa falsches Passwort). In der Kontenliste sagt `signInBy` bei
- * „Anmeldung nötig“, ob „Erneut abrufen“ schon angemeldet ist (Sitzung, automatischer Login) statt des
- * Login-Fensters.
+ * (etwa falsches Passwort). In der Kontenliste sagt `signInBy` bei „Anmeldung nötig“, wie „Erneut abrufen“
+ * angemeldet ist: mit der neueren Sitzung oder über den automatischen Login.
  */
 export const RunSummary = (props: { run: Run; signInBy?: "session" | "auto" | null }) => (
   <Show
-    when={
-      (props.run.status === "failed" ||
-        (props.run.status === "login_required" && props.signInBy !== "session")) &&
-      props.run.errors[0]
-    }
+    when={props.signInBy !== "session" && mainError(props.run)}
     fallback={
       <span class="text-muted-foreground">
         {props.run.status === "login_required"
@@ -47,7 +68,7 @@ export const RunSummary = (props: { run: Run; signInBy?: "session" | "auto" | nu
   >
     {(e) => (
       <span class="text-danger">
-        {m.error_step({ step: e().step, message: storedErrorText(e()) })}
+        <ErrorText error={e()} />
       </span>
     )}
   </Show>
@@ -64,20 +85,10 @@ const RunEntry = (props: { run: Run }) => (
       </span>
     </div>
     <RunSummary run={props.run} />
-    <For
-      each={props.run.errors.slice(
-        props.run.status === "failed" || props.run.status === "login_required" ? 1 : 0,
-      )}
-    >
+    <For each={props.run.errors.filter((e) => e !== mainError(props.run))}>
       {(e) => (
         <p class="text-danger">
-          <Show when={e.invoiceId}>
-            <span class="font-mono" translate="no">
-              {e.invoiceId}
-            </span>
-            {": "}
-          </Show>
-          {m.error_step({ step: e.step, message: storedErrorText(e) })}
+          <ErrorText error={e} />
         </p>
       )}
     </For>

@@ -31,8 +31,8 @@ export const signInBy = (a: Account, recipe: Recipe | undefined): "session" | "a
 /**
  * Nach „Anmeldung nötig“ ist der Schritt „Anmelden“ (Login-Fenster), außer
  * - die Sitzung ist schon neuer als der gescheiterte Abruf, oder
- * - das Rezept meldet sich selbst an (autoLogin), Zugangsdaten stehen am Konto und der letzte Abruf hat den Login
- *   noch nicht damit versucht.
+ * - das Rezept meldet sich selbst an (autoLogin), Zugangsdaten stehen am Konto und der letzte Abruf endete ohne
+ *   Fehler, hat also keinen Login versucht.
  *
  * Dann „Erneut abrufen“: Nur der Abruf führt den automatischen Login aus (src/recipe/execute.ts). Hat der
  * Abruf Fehler, ist der Login schon gescheitert oder die Sitzung mitten im Abruf abgelaufen (#133); dann bleibt es
