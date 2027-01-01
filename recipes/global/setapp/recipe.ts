@@ -51,17 +51,9 @@ async function readSession(
   };
 }
 
-/**
- * Zugriffstoken der angemeldeten Sitzung; `null` ohne Sitzung, bei einem Fehlerstatus oder einer Antwort, die kein
- * JSON ist. Antwortet Setapp gar nicht, wirft es
- */
-async function accessToken(request: APIRequestContext): Promise<string | null> {
-  return (await readSession(request)).token;
-}
-
 /** Ein abgelaufenes Token steht noch in der Sitzung; erst die API sagt, ob es gilt */
 async function sessionValid(request: APIRequestContext): Promise<boolean> {
-  const token = await accessToken(request);
+  const { token } = await readSession(request);
   if (!token) return false;
   const me = await request.get("https://user-api.setapp.com/v2/me", { headers: apiHeaders(token) });
   return me.ok();
@@ -194,8 +186,14 @@ const appears = (locator: Locator, timeout: number) =>
   );
 
 const onSetapp = (url: URL) => url.host === new URL(ACCOUNT).host;
-/** Neue Nutzungsbedingungen von MacPaw ID */
 const onTerms = (url: URL) => url.host === MACPAW_ID && /consent|terms/i.test(url.pathname);
+
+/** Neue Nutzungsbedingungen nimmt das Rezept nicht an: Das muss der Nutzer im Login-Fenster selbst tun */
+function assertNoTerms(page: Page) {
+  if (onTerms(new URL(page.url()))) {
+    throw new Error("MacPaw ID asks to accept its terms: please log in once in the login window");
+  }
+}
 
 const signedIn = async (page: Page) =>
   onSetapp(new URL(page.url())) && (await sessionValid(page.context().request));
@@ -237,6 +235,7 @@ async function closeCookieBanner(page: Page) {
 async function openSignIn(page: Page): Promise<"form" | "signed-in"> {
   await page.goto(`${ACCOUNT}/signin`);
   const opened = await poll(page, 20, async () => {
+    assertNoTerms(page);
     if (new URL(page.url()).host === MACPAW_ID && (await emailField(page).isVisible())) {
       return "form" as const;
     }
@@ -322,17 +321,12 @@ async function signInWithCode({ page, step, mail }: BrowserContextForRecipe) {
   await step("Enter code", () => typeCode(page, codeField, code));
 }
 
-/**
- * Nach der Anmeldung bietet MacPaw ID einen Passkey an; das Rezept überspringt ihn. Neue Nutzungsbedingungen nimmt das
- * Rezept nicht an: Das muss der Nutzer im Login-Fenster selbst tun
- */
+/** Nach der Anmeldung bietet MacPaw ID einen Passkey an; das Rezept überspringt ihn */
 async function finishSignIn(page: Page) {
   const skipPasskey = page.locator('[data-qa="passkey-setup-skip"]');
   const done = await poll(page, 40, async () => {
     if (await signedIn(page)) return true;
-    if (onTerms(new URL(page.url()))) {
-      throw new Error("MacPaw ID asks to accept its terms: please log in once in the login window");
-    }
+    assertNoTerms(page);
     if (await skipPasskey.isVisible().catch(() => false)) await skipPasskey.click().catch(() => {});
     return undefined;
   });

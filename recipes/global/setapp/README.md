@@ -2,7 +2,7 @@
 
 Receipts for your Setapp membership as PDF.
 
-Fetches the receipts of the Setapp membership from **Purchases › Setapp membership › Receipts**. Setapp bills
+Fetches the receipts of the Setapp membership from **Purchases › Setapp Membership › Receipts**. Setapp bills
 through Paddle: every receipt is a Paddle invoice page, which the recipe prints as PDF. Amounts in the account
 currency (often USD).
 
@@ -22,4 +22,4 @@ currency (often USD).
   login window. Accounts that sign in with Google, Apple or a passkey also use the login window (not checked yet,
   [#144](https://github.com/Speicherstadt/abgeholt/issues/144)).
 
-Last checked: 2026-12-21
+Last checked: 2027-01-01
