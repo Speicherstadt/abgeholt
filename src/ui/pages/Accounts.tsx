@@ -89,6 +89,7 @@ export const Accounts = () => {
   });
 
   const forgetSession = createForgetSession((a) => {
+    stepAction.setError(null);
     setNotice(m.session_forgotten({ name: a.name }));
     afterAction();
   });

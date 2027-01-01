@@ -183,7 +183,8 @@ export function createForgetSession(onForgotten: (account: Account) => void) {
             onConfirm={async () => {
               const forgotten = a();
               await api.forgetSession(forgotten.id);
-              setAccount(null);
+              // Wer inzwischen abgebrochen und ein anderes Konto gewählt hat, behält dessen Rückfrage
+              setAccount((open) => (open?.id === forgotten.id ? null : open));
               onForgotten(forgotten);
             }}
           />

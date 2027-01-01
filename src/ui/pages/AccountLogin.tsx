@@ -71,7 +71,7 @@ export const LoginFields = (props: { account: Account | null; recipe: Recipe }) 
       >
         {(method) => (
           <>
-            <p class="text-muted-foreground">{m.browser_hint()}</p>
+            <p class="text-muted-foreground">{m.auto_login_without_hint()}</p>
             <CredentialFields account={props.account} recipe={props.recipe} method={method()} />
           </>
         )}
