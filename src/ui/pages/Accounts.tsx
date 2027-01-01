@@ -19,10 +19,11 @@ import { overview, refreshOverview } from "../overview.ts";
 import { m } from "../paraglide/messages.js";
 import { CodeDialog, RunLog } from "./AccountDialogs.tsx";
 import { AccountForm } from "./AccountForm.tsx";
-import { AccountList, accountRowId, isBusy, type Step } from "./AccountList.tsx";
+import { AccountList, accountRowId, isBusy } from "./AccountList.tsx";
 import { AccountsEmpty } from "./AccountsEmpty.tsx";
 import { createAccountTargets } from "./AccountTargets.tsx";
 import { DailyOffer } from "./DailyOffer.tsx";
+import type { Step } from "./next-step.ts";
 import {
   createAction,
   ErrorMessage,

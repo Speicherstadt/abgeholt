@@ -13,31 +13,15 @@ import { m } from "../paraglide/messages.js";
 import { receives } from "../target-selection.ts";
 import { LoginState, RunSummary } from "./AccountDialogs.tsx";
 import { HeldInvoices } from "./HeldInvoices.tsx";
+import { nextStep, type Step, secondStep, signInBy } from "./next-step.ts";
 import { Panel, RunBadge } from "./Shared.tsx";
+
 /** Läuft für das Konto gerade etwas, das ein zweites Abrufen stören würde? */
 export const isBusy = (a: Account) =>
   a.lastRun?.status === "running" || a.lastRun?.status === "waiting" || a.login?.status === "open";
 
-export type Step = "code" | "secrets" | "login" | "retry" | "fetch";
-
 /** Kennung der Zeile eines Kontos; sie bekommt den Fokus, wenn eine Antwort ihre Fläche entfernt (#84) */
 export const accountRowId = (id: string) => `account-${id}`;
-
-/**
- * Der nächste sinnvolle Schritt für ein Konto. Nach „Anmeldung nötig“ ist das „Anmelden“, außer die Sitzung ist
- * schon neuer als der gescheiterte Abruf: Dann „Erneut abrufen“.
- */
-const nextStep = (a: Account, browser: boolean): Step => {
-  const run = a.lastRun;
-  if (run?.status === "waiting" && run.prompt) return "code";
-  if (a.secretsUnreadable) return "secrets";
-  if (browser && a.sessionUnreadable) return "login";
-  if (browser && run?.status === "login_required")
-    return a.sessionSavedAt && a.sessionSavedAt > run.startedAt ? "retry" : "login";
-  if (browser && !a.sessionSavedAt && !run) return "login";
-  if (run?.status === "failed" || run?.status === "login_required") return "retry";
-  return "fetch";
-};
 
 const STEP_TEXT: Record<Step, () => string> = {
   code: m.enter_code,
@@ -76,9 +60,10 @@ type RowActions = {
 
 /** Der nächste Schritt als Knopf mit Wort, alles Seltene dahinter im Menü */
 const AccountActions = (
-  props: { account: Account; browser: boolean; locked: boolean } & RowActions,
+  props: { account: Account; recipe: Recipe | undefined; locked: boolean } & RowActions,
 ) => {
-  const step = () => nextStep(props.account, props.browser);
+  const step = () => nextStep(props.account, props.recipe);
+  const second = () => secondStep(props.account, props.recipe);
   return (
     <div class="flex items-center gap-1 @md:col-start-2 @md:row-span-4 @md:row-start-1 @4xl:col-auto @4xl:row-auto @4xl:justify-end">
       <Button
@@ -96,7 +81,7 @@ const AccountActions = (
         {STEP_TEXT[step()]()}
       </Button>
       <Menu label={m.more_for({ name: props.account.name })}>
-        <Show when={props.browser && step() !== "login"}>
+        <Show when={second() === "login"}>
           <MenuItem
             icon={LogIn}
             label={m.sign_in_again_for({ name: props.account.name })}
@@ -104,6 +89,16 @@ const AccountActions = (
             onSelect={() => props.onStep("login")}
           >
             {m.sign_in_again()}
+          </MenuItem>
+        </Show>
+        <Show when={second() === "retry"}>
+          <MenuItem
+            icon={RefreshCw}
+            label={m.step_for({ step: m.fetch_again(), name: props.account.name })}
+            disabled={props.locked || isBusy(props.account)}
+            onSelect={() => props.onStep("retry")}
+          >
+            {m.fetch_again()}
           </MenuItem>
         </Show>
         <MenuItem
@@ -158,7 +153,7 @@ const GoesTo = (props: { account: Account; targets: Webhook[]; onEdit: () => voi
   );
 };
 
-const LastRun = (props: { account: Account }) => (
+const LastRun = (props: { account: Account; recipe: Recipe | undefined }) => (
   <div class="flex min-w-0 flex-col gap-0.5 @md:col-start-1 @4xl:col-auto">
     <span class="sr-only">{m.column_last_fetch()}:</span>
     <Show
@@ -174,7 +169,7 @@ const LastRun = (props: { account: Account }) => (
             </span>
           </span>
           <span class="break-words">
-            <RunSummary run={run()} />
+            <RunSummary run={run()} signInBy={signInBy(props.account, props.recipe)} />
           </span>
         </>
       )}
@@ -216,10 +211,10 @@ const AccountRow = (
       <Show when={props.targets.length > 0}>
         <GoesTo account={a()} targets={props.targets} onEdit={props.onEditTargets} />
       </Show>
-      <LastRun account={a()} />
+      <LastRun account={a()} recipe={props.recipe} />
       <AccountActions
         account={a()}
-        browser={browser()}
+        recipe={props.recipe}
         locked={props.locked}
         onStep={props.onStep}
         onShowLog={props.onShowLog}
