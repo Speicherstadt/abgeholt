@@ -119,7 +119,12 @@ export const Accounts = () => {
             onRelease={release}
           />
         </Show>
-        <DailyOffer accounts={accounts()} action={stepAction} onNotice={setNotice} />
+        <DailyOffer
+          accounts={accounts()}
+          recipes={recipes().data}
+          action={stepAction}
+          onNotice={setNotice}
+        />
         <accountTargets.Dialogs />
         <forgetSession.Dialog />
         <CodePrompt
