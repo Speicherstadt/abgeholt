@@ -32,6 +32,9 @@ If the key is missing, Abgeholt creates a new one at the start. It can't decrypt
 Restore `secret.key` from your backup; then everything is readable again. The unreadable data stays in the database
 until you replace it.
 
+Exception: for an account with a credential source or a sign-in method that only works in the sign-in window, saving
+the form already discards the unreadable credentials. If you want to restore `secret.key`, do it before saving.
+
 Without the key, Abgeholt still starts and marks what it cannot read: enter credentials, tokens and settings again and
 sign in to the portals. The documents in `invoices/` are not encrypted.
 

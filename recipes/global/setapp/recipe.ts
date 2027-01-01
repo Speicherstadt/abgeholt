@@ -277,8 +277,11 @@ async function offeredSignIn(
       `MacPaw ID did not ask for a password or code (captcha?): please log in in the login window [${await describePage(page)}]`,
     );
   }
+  // Erst nur der Knopf: Passwortfeld, Codefeld oder Registrierung können noch folgen
+  await appears(passwordField(page).or(codeInput(page)).first(), wantsCode ? 3000 : 20_000);
+  assertMacPaw(page);
   if (await codeInput(page).isVisible()) return "code-sent";
-  return (await appears(passwordField(page), wantsCode ? 3000 : 20_000)) ? "password" : "code";
+  return (await passwordField(page).isVisible()) ? "password" : "code";
 }
 
 /**
