@@ -8,6 +8,7 @@
  * browser-profile); dann trennt `close` nur die Verbindung.
  */
 import type { Browser, BrowserContext } from "playwright";
+import { untilAborted } from "./abort.ts";
 import { chromium } from "./playwright.ts";
 import { type BrowserRegion, browserRegion } from "./recipe-path.ts";
 
@@ -35,13 +36,15 @@ export interface OpenBrowser {
  */
 export class BrowserMissingError extends Error {}
 
+interface OpenOptions {
+  headless: boolean;
+  /** Kennung des Rezepts; ihr Land bestimmt Sprache und Zeitzone */
+  recipeId: string;
+}
+
 export async function openBrowser(
   settings: BrowserSettings,
-  options: {
-    headless: boolean;
-    /** Kennung des Rezepts; ihr Land bestimmt Sprache und Zeitzone */
-    recipeId: string;
-  },
+  options: OpenOptions,
 ): Promise<OpenBrowser> {
   const region = browserRegion(options.recipeId);
   if (settings.cdpEndpoint) {
@@ -69,13 +72,35 @@ export async function openBrowser(
       }
       throw error;
     });
-  // Headless meldet sich als „HeadlessChrome“; manche Portale lehnen das ab
-  const userAgent = headless ? await plainUserAgent(browser) : undefined;
   return {
     browser,
-    newContext: (session) => contextFor(browser, session, region, userAgent),
+    newContext: async (session) => {
+      // Headless meldet sich als „HeadlessChrome“; manche Portale lehnen das ab
+      const userAgent = headless ? await plainUserAgent(browser) : undefined;
+      return contextFor(browser, session, region, userAgent);
+    },
     close: () => browser.close().catch(() => {}),
   };
+}
+
+/**
+ * Browser, Kontext mit der Sitzung und Seite für einen Abruf. Playwright begrenzt nur den Start selbst: Antwortet der
+ * Browser danach nicht, endet das Warten mit `signal`. Scheitert etwas davon, ist der Browser wieder zu.
+ */
+export async function openPage(
+  settings: BrowserSettings,
+  options: OpenOptions & { session: Session | null; signal?: AbortSignal },
+) {
+  const opened = await openBrowser(settings, options);
+  try {
+    return await untilAborted(options.signal, async () => {
+      const context = await opened.newContext(options.session);
+      return { opened, context, page: await context.newPage() };
+    });
+  } catch (error) {
+    await opened.close();
+    throw error;
+  }
 }
 
 function contextFor(
