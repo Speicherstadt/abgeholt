@@ -6,6 +6,7 @@ import { type Browser, chromium } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import recipe from "../recipes/global/setapp/recipe.ts";
 import { baseContext, browserContext } from "../src/recipe/execute.ts";
+import { type MailMessage, waitForCode } from "../src/recipe/mail-code.ts";
 
 const SETAPP = "https://account.setapp.com";
 const MACPAW = "https://id.macpaw.com";
@@ -55,10 +56,12 @@ describe.concurrent("Rezept setapp: Anmeldung über MacPaw ID", () => {
     password = PASSWORD,
     pages = {},
     stale = false,
+    mails,
   }: {
     password?: string;
     pages?: Record<string, string>;
     stale?: boolean;
+    mails?: MailMessage[];
   }) {
     const context = await started.browser!.newContext({ locale: "en-US" });
     try {
@@ -94,6 +97,14 @@ describe.concurrent("Rezept setapp: Anmeldung über MacPaw ID", () => {
       const base = baseContext(recipe, {
         secrets: {},
         log: (line) => log.push(line),
+        mailCode: mails
+          ? (options, signal) =>
+              waitForCode(
+                async () => mails,
+                { ...options, timeoutMs: 0 },
+                { since: new Date(0), signal },
+              )
+          : undefined,
         askCode: async () => "123456",
       });
       const error = await recipe.login!(browserContext(base, page, context), {
@@ -199,5 +210,133 @@ describe.concurrent("Rezept setapp: Anmeldung über MacPaw ID", () => {
     const result = await signIn({ pages });
     expect(result.error).toContain("Not on MacPaw ID but on sso.example.org");
     expect(result.passwords).toEqual([]);
+  });
+
+  it("hält eine Captcha-Meldung neben der Beschriftung „Password“ nicht für ein abgelehntes Passwort", async () => {
+    const pages = {
+      [`${MACPAW}/sign-in/password`]: `<form onsubmit="return false"><label for="p">Password</label>
+        ${passwordPage("document.querySelector('p').hidden = false").replace('type="password"', 'type="password" id="p"')}
+        <p role="alert" hidden>Invalid captcha</p></form>`,
+    };
+    const result = await signIn({ pages });
+    expect(result.codes).toEqual([]);
+    expect(result.log).not.toContain("Password not accepted");
+    expect(result.error).toContain("captcha");
+  });
+
+  it("lehnt optionale Cookies im Banner ab, das MacPaw ID heute zeigt", async () => {
+    const pages = {
+      [`${MACPAW}/sign-in`]: `<div role="region" aria-label="We value your privacy" style="position:fixed;left:0;right:0;bottom:0">
+        <button>Customize</button><button onclick="sendCode('abgelehnt'); this.parentElement.remove()">Reject All</button><button>Accept All</button></div>${EMAIL_PAGE}`,
+    };
+    expect(await signIn({ pages })).toMatchObject({ error: null, codes: ["abgelehnt"] });
+  });
+
+  it.each(["code", PASSWORD])(
+    "nimmt den Code, wenn MacPaw ID ihn bei einem Konto ohne Passwort ungefragt schickt (Eintrag „%s“)",
+    async (password) => {
+      const pages = {
+        [`${MACPAW}/sign-in/password`]: `<h1>Enter code</h1>${CODE_PAGE}<button>Sign in</button><p>You can request another code in 30 seconds.</p>`,
+      };
+      expect(await signIn({ pages, password })).toMatchObject({
+        error: null,
+        passwords: [],
+        codes: ["123456"],
+      });
+    },
+  );
+
+  it.each([PASSWORD, "code"])(
+    "nennt eine unbekannte E-Mail als Grund, statt die Registrierung auszufüllen (Eintrag „%s“)",
+    async (password) => {
+      const pages = {
+        [`${MACPAW}/sign-in/password`]: `<h1>Create a password</h1><label>Password <input type="password"></label>
+        <button>Continue</button><button>Sign up with email code</button>`,
+      };
+      const result = await signIn({ pages, password });
+      expect(result.passwords).toEqual([]);
+      expect(result.error).toContain("log in in the login window");
+    },
+  );
+
+  it("sagt im Protokoll, dass MacPaw ID kein Passwort anbietet", async () => {
+    const pages = { [`${MACPAW}/sign-in/password`]: CODE_BUTTON };
+    const result = await signIn({ pages });
+    expect(result).toMatchObject({ error: null, codes: ["123456"] });
+    expect(result.log).toMatch(/"code" at the account/);
+  });
+
+  it("schickt den Code per Knopf ab, wenn die Seite es nicht selbst tut", async () => {
+    const pages = {
+      [`${MACPAW}/sign-in/code`]: `<input autocomplete="one-time-code">
+        <button onclick="sendCode(document.querySelector('input').value); location.href='${SETAPP}/done'">Sign in</button>`,
+    };
+    expect(await signIn({ pages, password: "code" })).toMatchObject({
+      error: null,
+      codes: ["123456"],
+    });
+  });
+
+  it("erkennt die Ablehnung am Text der Seite", async () => {
+    const pages = {
+      [`${MACPAW}/sign-in/password`]: `${passwordPage("document.querySelector('p').hidden = false")}<p hidden>Email or password is incorrect. Please try again.</p>`,
+    };
+    expect(await signIn({ pages })).toMatchObject({
+      error: null,
+      passwords: [PASSWORD],
+      codes: ["123456"],
+    });
+  });
+
+  it("fordert auf einer fremden Seite keinen Code an und gibt ihn dort nicht ein", async () => {
+    const foreignCode = `<input autocomplete="one-time-code" oninput="sendCode(this.value)">`;
+    const first = await signIn({
+      password: "code",
+      pages: {
+        [`${MACPAW}/sign-in/password`]: go(`${FOREIGN}/login`),
+        [`${FOREIGN}/login`]: `<button onclick="location.href='${FOREIGN}/code'">Use sign-in code</button>`,
+        [`${FOREIGN}/code`]: foreignCode,
+      },
+    });
+    expect(first.codes).toEqual([]);
+    expect(first.error).toContain("Not on MacPaw ID");
+    const second = await signIn({
+      password: "code",
+      pages: {
+        [`${MACPAW}/sign-in/code`]: go(`${FOREIGN}/code`),
+        [`${FOREIGN}/code`]: foreignCode,
+      },
+    });
+    expect(second.codes).toEqual([]);
+    expect(second.error).toContain("Not on MacPaw ID");
+  });
+
+  it("meldet mit Passwort an, wenn MacPaw ID keinen Passkey anbietet", async () => {
+    const pages = {
+      [`${MACPAW}/sign-in/password`]: passwordPage(`location.href='${SETAPP}/done'`),
+    };
+    expect(await signIn({ pages })).toMatchObject({
+      error: null,
+      passwords: [PASSWORD],
+      codes: [],
+    });
+  });
+
+  it("liest den Code nur aus der Code-Mail von MacPaw", async () => {
+    const mail = (from: string, subject: string, text: string, minute: number): MailMessage => ({
+      from,
+      subject,
+      text,
+      date: new Date(2026, 0, 1, 12, minute),
+    });
+    const mails = [
+      mail("MacPaw <support@macpaw.com>", "Your sign-in code", "654321", 0),
+      mail("MacPaw <support@macpaw.com>", "Your receipt", "111111", 1),
+      mail("Shop <hallo@example.com>", "Your code", "222222", 2),
+    ];
+    expect(await signIn({ password: "code", mails })).toMatchObject({
+      error: null,
+      codes: ["654321"],
+    });
   });
 });
