@@ -235,6 +235,11 @@ describe("Login-Fenster bei einer Fremd-Anmeldung", () => {
     expect(inLoginFlow(recipe, "https://portal.example/rechnungen")).toBe(false);
   });
 
+  it("unterbricht auch die Zwischenseiten von Google nach dem Passwort nicht", () => {
+    const { recipe } = portal({ google: "window" });
+    expect(inLoginFlow(recipe, "https://gds.google.com/web/recoveryoptions")).toBe(true);
+  });
+
   it("prüft dort weiter, wenn das Rezept den Anbieter nicht nennt", () => {
     expect(inLoginFlow(portal().recipe, "https://account.live.com/proofs/Add")).toBe(false);
   });

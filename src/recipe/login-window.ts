@@ -41,7 +41,7 @@ const termsPage = /\/(consent|terms)(\/|$)/i;
 
 /** Seiten der Fremd-Anmeldungen; manche ihrer Pfade (login.live.com/ppsecure) erkennt `loginFlow` nicht */
 const PROVIDER_HOSTS: Partial<Record<LoginMethod, string[]>> = {
-  google: ["accounts.google.com"],
+  google: ["accounts.google.com", "gds.google.com"],
   apple: ["appleid.apple.com"],
   microsoft: ["login.microsoftonline.com", "login.live.com", "account.live.com"],
 };

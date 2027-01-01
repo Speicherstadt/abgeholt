@@ -77,6 +77,7 @@
   "credential_source_select": "Template",
   "credential_source_ref": "Reference",
   "credential_source_ref_hint": "Domain or entry ID. A suggestion from the recipe is filled in if available; Abgeholt stores only the reference you confirm.",
+  "credential_source_hint_user_only": "Abgeholt only asks the source when a sign-in is needed and then reads only the user name. Only the template and the reference are stored. The template decides which program runs.",
   "credential_source_hint": "Abgeholt only asks the source when a sign-in is needed and passes user name, password and TOTP only to the sign-in. Only the template and the reference are stored. The template decides which program runs.",
   "credential_source_none": "No templates found, so “From a source” isn’t available. Abgeholt ships with templates; the output at startup says if one could not be loaded.",
   "credential_source_missing": "No templates found, so this account can’t be saved with “From a source”. Choose “Enter here” or get the template loaded again; the output at startup says why it is missing.",

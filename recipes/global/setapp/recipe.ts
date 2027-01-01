@@ -262,9 +262,13 @@ async function openSignIn(page: Page): Promise<"form" | "signed-in"> {
 
 /**
  * Was MacPaw ID nach der E-Mail anbietet. Hat das Konto kein Passwort, schickt MacPaw ID den Code ungefragt und zeigt
- * gleich das Feld dafür. Der Knopf für den Code kann kurz vor dem Passwortfeld erscheinen
+ * gleich das Feld dafür. Der Knopf für den Code kann vor dem Passwortfeld erscheinen; wer das Passwort braucht
+ * (`wantsCode` falsch), wartet darum länger darauf
  */
-async function offeredSignIn(page: Page): Promise<"password" | "code" | "code-sent"> {
+async function offeredSignIn(
+  page: Page,
+  wantsCode: boolean,
+): Promise<"password" | "code" | "code-sent"> {
   const offers = passwordField(page).or(codeButton(page)).or(codeInput(page)).first();
   const offered = await appears(offers, 20_000);
   assertMacPaw(page);
@@ -274,7 +278,7 @@ async function offeredSignIn(page: Page): Promise<"password" | "code" | "code-se
     );
   }
   if (await codeInput(page).isVisible()) return "code-sent";
-  return (await appears(passwordField(page), 3000)) ? "password" : "code";
+  return (await appears(passwordField(page), wantsCode ? 3000 : 20_000)) ? "password" : "code";
 }
 
 /**
@@ -391,9 +395,9 @@ export default defineBrowserRecipe({
       await emailField(page).fill(username);
       await page.getByRole("button", { name: "Continue", exact: true }).click();
     });
-    const offered = await step("Wait for sign-in options", () => offeredSignIn(page));
     // Version 1.1.0 kannte keine Anmeldewege: Dort wählte das Wort `code` im Passwortfeld den Einmalcode
     const wantsCode = method === "email-code" || password.trim().toLowerCase() === "code";
+    const offered = await step("Wait for sign-in options", () => offeredSignIn(page, wantsCode));
     // Hat das Konto kein Passwort, verlangt MacPaw ID den Code ohnehin und hat ihn schon geschickt
     if (wantsCode || offered === "code-sent") await signInWithCode(ctx, offered === "code-sent");
     else await step("Enter password", () => signInWithPassword(page, offered, password));

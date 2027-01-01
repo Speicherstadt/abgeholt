@@ -90,6 +90,10 @@ describe("Anmeldeweg in der Oberfläche", () => {
     await uiPoll(() => field("Passwort").count()).toBe(0);
     expect(await field("TOTP-Geheimnis").count()).toBe(0);
     expect(await field("Benutzername oder E-Mail").inputValue()).toBe("ich@example.com");
+    await field("Aus einer Quelle").check();
+    await page.getByText("liest dann nur den Benutzernamen").waitFor();
+    await field("Hier eingeben").check();
+    await field("Benutzername oder E-Mail").fill("ich@example.com");
     await save();
     await uiPoll(async () => (await accounts()).length).toBe(1);
     expect((await accounts())[0]).toMatchObject({
@@ -102,6 +106,9 @@ describe("Anmeldeweg in der Oberfläche", () => {
     await newAccount("setapp");
     await field("Anmeldung").selectOption("google");
     await page.getByText("Geht nur im Login-Fenster.").waitFor();
+    // Der Hinweis gehört zur Auswahl, damit ein Screenreader ihn dort vorliest
+    const hintId = await field("Anmeldung").getAttribute("aria-describedby");
+    expect(await page.locator(`[id="${hintId}"]`).textContent()).toContain("Login-Fenster");
     expect(await field("Benutzername oder E-Mail").count()).toBe(0);
     expect(await field("Zugangsdaten").count()).toBe(0);
     await save();

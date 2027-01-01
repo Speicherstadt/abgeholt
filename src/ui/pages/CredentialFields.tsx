@@ -75,6 +75,7 @@ const SourceFields = (props: {
   templates: CredentialSource[];
   account: Account | null;
   recipe: Recipe | undefined;
+  method: LoginMethod;
 }) => {
   const [templateId, setTemplateId] = createSignal(props.account?.credentialTemplate ?? "");
   const [ref, setRef] = createSignal(props.account?.credentialRef ?? props.recipe?.hosts[0] ?? "");
@@ -89,7 +90,11 @@ const SourceFields = (props: {
   const active = () => props.templates.find((t) => t.id === activeId());
   return (
     <>
-      <p class="text-muted-foreground">{m.credential_source_hint()}</p>
+      <p class="text-muted-foreground">
+        {props.method === "password"
+          ? m.credential_source_hint()
+          : m.credential_source_hint_user_only()}
+      </p>
       <Select
         label={m.credential_source_select()}
         name="credentialTemplate"
@@ -204,7 +209,12 @@ export const CredentialFields = (props: {
       >
         <LoadingArea repeat fallback={<LoadingText />}>
           <Show when={templates().length > 0}>
-            <SourceFields templates={templates()} account={props.account} recipe={props.recipe} />
+            <SourceFields
+              templates={templates()}
+              account={props.account}
+              recipe={props.recipe}
+              method={props.method}
+            />
           </Show>
         </LoadingArea>
       </Show>

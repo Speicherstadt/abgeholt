@@ -28,6 +28,7 @@ export const LoginFields = (props: { account: Account | null; recipe: Recipe }) 
     const method = saved();
     return method && !find(method) ? method : null;
   };
+  const choosable = () => offered().length > 1 || Boolean(gone() && offered().length > 0);
   return (
     <>
       <Show when={gone()}>
@@ -40,10 +41,11 @@ export const LoginFields = (props: { account: Account | null; recipe: Recipe }) 
       <Show when={gone() && offered().length === 0}>
         <input type="hidden" name="loginMethod" value="" />
       </Show>
-      <Show when={offered().length > 1 || (gone() && offered().length > 0)}>
+      <Show when={choosable()}>
         <Select
           label={m.login_method_label()}
           name="loginMethod"
+          hint={active()?.mode === "window" ? m.login_window_only() : undefined}
           onChange={(e) => setPicked({ recipeId: props.recipe.id, method: e.currentTarget.value })}
         >
           <For each={offered()}>
@@ -60,7 +62,11 @@ export const LoginFields = (props: { account: Account | null; recipe: Recipe }) 
       <Show
         when={active()?.mode === "auto" ? active()?.method : undefined}
         fallback={
-          <p class="text-muted-foreground">{active() ? m.login_window_only() : m.browser_hint()}</p>
+          <Show when={!choosable()}>
+            <p class="text-muted-foreground">
+              {active() ? m.login_window_only() : m.browser_hint()}
+            </p>
+          </Show>
         }
       >
         {(method) => (

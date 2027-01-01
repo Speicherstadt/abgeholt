@@ -170,8 +170,9 @@ export async function updateAccount(
   // Meldet sich das Konto nur noch im Login-Fenster an, prüft nur eine Änderung der Quelle: Sonst ließe sich ein Konto
   // nicht mehr speichern, dessen Rezept keinen automatischen Weg mehr hat
   const chosen = input.loginMethod === undefined ? row.loginMethod : input.loginMethod;
+  const login = accountLoginMethod(recipe, chosen).mode;
   const checkSource =
-    accountLoginMethod(recipe, chosen).mode === "auto" ||
+    login === "auto" ||
     [input.credentialMode, input.credentialTemplate, input.credentialRef].some(
       (value) => value !== undefined,
     );
@@ -203,9 +204,10 @@ export async function updateAccount(
       }
     }
     validateTotp(next);
-    // Unlesbares überschreiben nur neu eingegebene Werte, nie bloßes Speichern; außer beim Wechsel zur Quelle, wenn das
-    // Rezept keine eigenen Geheimnisse hat: dann gibt es nichts einzugeben, und das Konto bliebe unlesbar
-    const nothingToEnter = mode === "source" && !recipe.secrets?.length;
+    // Unlesbares überschreiben nur neu eingegebene Werte, nie bloßes Speichern; außer bei einer Quelle oder einem Weg im
+    // Login-Fenster, wenn das Rezept keine eigenen Geheimnisse hat: dann gibt es nichts einzugeben, und das Konto
+    // bliebe unlesbar
+    const nothingToEnter = (mode === "source" || login === "window") && !recipe.secrets?.length;
     if (current || nothingToEnter || Object.keys(next).length > 0)
       patch.secretsCiphertext = await cipher.encrypt(next);
   }

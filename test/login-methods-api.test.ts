@@ -22,6 +22,7 @@ describe("Anmeldeweg am Konto", () => {
   let calls: Credentials[];
   /** Das Rezept im Dienst; ein Test ändert seine Wege, wie es eine neue Fassung täte */
   let recipe: BrowserRecipe;
+  let db: ReturnType<typeof openDb>;
   let close: () => void;
   let cleanup: () => Promise<void>;
 
@@ -50,7 +51,7 @@ describe("Anmeldeweg am Konto", () => {
       `#!${process.execPath}\nconsole.log(JSON.stringify({ login: { username: "quelle", password: null } }));\n`,
     );
     await chmod(join(bin, "bw"), 0o755);
-    const db = openDb(join(t.dir, "test.db"));
+    db = openDb(join(t.dir, "test.db"));
     close = () => db.$client.close();
     service = createService({
       db,
@@ -137,6 +138,20 @@ describe("Anmeldeweg am Konto", () => {
       credentialTemplate: "bw",
       credentialRef: "example.com",
     });
+  });
+
+  it("wird mit einem Weg im Login-Fenster durch Speichern wieder lesbar, denn das Formular zeigt keine Felder", async () => {
+    const account = await service.createAccount({
+      recipeId: "wege-de",
+      name: "Wege",
+      loginMethod: "password",
+      secrets: { "login.username": "u", "login.password": "p" },
+    });
+    db.$client.run("UPDATE accounts SET secrets_ciphertext = 'unlesbar'");
+    const same = await service.updateAccount(account.id, { secrets: {} });
+    expect(same.secretsUnreadable).toBe(true);
+    const changed = await service.updateAccount(account.id, { loginMethod: "google", secrets: {} });
+    expect(changed.secretsUnreadable).toBe(false);
   });
 
   it("vergisst die Wahl mit null, etwa wenn das Rezept keine Wege mehr nennt", async () => {

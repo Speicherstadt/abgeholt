@@ -175,6 +175,14 @@ describe.concurrent("Rezept setapp: Anmeldung über MacPaw ID", () => {
     });
   });
 
+  it("wartet beim Weg „Passwort“ auf ein Passwortfeld, das erst Sekunden nach dem Knopf für den Code erscheint", async () => {
+    const pages = {
+      [`${MACPAW}/sign-in/password`]: `${CODE_BUTTON}<div hidden>${passwordPage(`location.href='${MACPAW}/passkey'`).replace(CODE_BUTTON, "")}</div>
+        <script>setTimeout(() => { document.querySelector("div").hidden = false; }, 5000)</script>`,
+    };
+    expect(await signIn({ pages })).toMatchObject({ error: null, passwords: [PASSWORD] });
+  });
+
   it("meldet neu an, wenn Setapp noch ein abgelaufenes Token liefert, statt fertig zu melden", async () => {
     const pages = { [`${SETAPP}/signin`]: go(`${MACPAW}/sign-in`, 1500) };
     expect(await signIn({ pages, stale: true })).toMatchObject({
