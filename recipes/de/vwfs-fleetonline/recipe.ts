@@ -5,7 +5,7 @@
  * `api/AntiForgery`), das PDF aus `api/DocumentDownload?documentId=<UekaId>`.
  */
 import type { Page } from "playwright";
-import type { InvoiceRef } from "../../../src/recipe/contract.ts";
+import type { BrowserContextForRecipe, InvoiceRef } from "../../../src/recipe/contract.ts";
 import { defineBrowserRecipe, LoginRequiredError } from "../../../src/recipe/contract.ts";
 
 const BASE = "https://fleetonline.vwfs.com";
@@ -58,14 +58,8 @@ async function callApi(page: Page, url: string, body?: unknown): Promise<ApiResu
         credentials: "include",
         body: b === undefined ? undefined : JSON.stringify(b),
       });
-      const text = await r.text();
-      let json: unknown = null;
-      try {
-        json = text ? JSON.parse(text) : null;
-      } catch {
-        json = null;
-      }
-      return { status: r.status, json };
+      // Leer oder kein JSON (etwa eine HTML-Seite): null
+      return { status: r.status, json: (await r.json().catch(() => null)) as unknown };
     },
     { u: url, b: body, api: API },
   );
@@ -90,6 +84,26 @@ async function fetchPostboxPage(page: Page, since: string, pageNo: number): Prom
   if (r.status !== 200 || !data || !Array.isArray(data.Items))
     throw new Error(`Postbox: HTTP ${r.status}, Antwort ohne Dokumentliste`);
   return data;
+}
+
+/**
+ * Alle Seiten ab `pageNo`, bis `TotalCount` erreicht oder eine Seite leer ist: Das Portal darf je Seite weniger
+ * liefern als verlangt oder die Gesamtzahl weglassen.
+ */
+async function readPages(
+  { page, step }: Pick<BrowserContextForRecipe, "page" | "step">,
+  since: string,
+  pageNo = 1,
+  done: PostboxItem[] = [],
+): Promise<PostboxItem[]> {
+  const data = await step(`Postbox lesen (Seite ${pageNo})`, () => {
+    if (pageNo > MAX_PAGES) throw new Error(`Mehr als ${MAX_PAGES} Seiten`);
+    return fetchPostboxPage(page, since, pageNo);
+  });
+  const items = data.Items ?? [];
+  const all = [...done, ...items];
+  if (items.length === 0 || all.length >= (data.TotalCount ?? Number.POSITIVE_INFINITY)) return all;
+  return readPages({ page, step }, since, pageNo + 1, all);
 }
 
 /** Ein Eintrag der Postbox als InvoiceRef; Fehler, wenn Pflichtangaben fehlen */
@@ -145,23 +159,11 @@ export default defineBrowserRecipe({
 
   async listInvoices({ page, step, log }, { since }) {
     await step("Portal öffnen", () => page.goto(COCKPIT));
-    const invoices: InvoiceRef[] = [];
-    let total = 0;
-    for (let pageNo = 1; pageNo <= MAX_PAGES; pageNo++) {
-      const data = await step(`Postbox lesen (Seite ${pageNo})`, () =>
-        fetchPostboxPage(page, since, pageNo),
-      );
-      total = data.TotalCount ?? 0;
-      const items = data.Items ?? [];
-      await step("Dokumente auswerten", () => {
-        for (const item of items) {
-          const invoice = toInvoice(item, since);
-          if (invoice) invoices.push(invoice);
-        }
-      });
-      if (items.length < PAGE_SIZE || pageNo * PAGE_SIZE >= total) break;
-    }
-    log(`${total} Dokumente in der Postbox, ${invoices.length} ab ${since}`);
+    const items = await readPages({ page, step }, since);
+    const invoices = await step("Dokumente auswerten", () =>
+      items.map((item) => toInvoice(item, since)).filter((invoice) => invoice !== null),
+    );
+    log(`${items.length} Dokumente in der Postbox, ${invoices.length} ab ${since}`);
     return invoices;
   },
 
