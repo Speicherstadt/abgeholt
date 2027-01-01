@@ -20,4 +20,4 @@ Holt aus **Meine Bestellungen** zu jeder Bestellung die Rechnungen und Gutschrif
 - **Abos:** Karten „ABONNEMENT ABGERECHNET AM“ (Nummer D01-…) zählen mit ihrem Abrechnungsdatum.
 - **Nicht abgedeckt:** digitale Bestellungen (Kindle, Prime Video, Apps).
 
-Zuletzt geprüft: 2026-12-25
+Zuletzt geprüft: 2027-01-01

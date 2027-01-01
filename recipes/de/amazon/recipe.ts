@@ -273,7 +273,7 @@ async function readBusinessPage(
   orderedBy: string,
 ): Promise<OrderPage> {
   const html = await fetchBusinessOrders(page, year, pageNumber, orderedBy);
-  const { raw, empty, lastPage } = await page.evaluate((html) => {
+  const { raw, hasList, emptyYear, lastPage } = await page.evaluate((html) => {
     const doc = new DOMParser().parseFromString(html, "text/html");
     // Das Fragment ist nicht gerendert, innerText kennt dort keine Zeilen: ein Textknoten je Zeile
     const textLines = (node: Node): string[] =>
@@ -297,11 +297,16 @@ async function readBusinessPage(
       });
     return {
       raw,
-      empty: section?.querySelector("#noOrdersMessage") != null,
+      hasList: section !== null,
+      emptyYear: doc.querySelector("#noOrdersMessage") !== null,
       lastPage: doc.querySelector(".a-pagination li.a-last")?.classList.contains("a-disabled"),
     };
   }, html);
-  if (raw.length === 0 && !empty) throw new Error("Antwort ohne Liste der Bestellungen");
+  // Leer ist nur ein Jahr mit Hinweis oder eine Seite hinter der letzten; die kommt ohne Hinweis (geprüft 2027-01)
+  const emptyAllowed = (emptyYear || pageNumber > 0) && lastPage !== false;
+  if (!hasList || (raw.length === 0 && !emptyAllowed)) {
+    throw new Error("Antwort ohne Liste der Bestellungen");
+  }
   const cards = parseCards(raw, since);
   if (cards.some((card) => card.popover && card.total === undefined && card.date >= since)) {
     throw new Error("Bestellung ohne lesbare Summe: Kopf der Bestellung hat sich geändert");

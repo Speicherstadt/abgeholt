@@ -57,9 +57,13 @@ function orderBox({ id, date, total, documents }: Order) {
 </div>`;
 }
 
-function fragment(orders: Order[], hasNext: boolean) {
-  const empty = '<div id="noOrdersMessage">Du hast keine Bestellungen aufgegeben.</div>';
-  return `<div id="yourOrderHistorySection">${orders.length ? orders.map(orderBox).join("") : empty}</div>
+/** Aufbau wie am Portal (geprüft 2027-01): Der Hinweis auf ein leeres Jahr steht vor der Liste, nicht darin */
+function fragment(orders: Order[], hasNext: boolean, emptyYear = false) {
+  const message = emptyYear
+    ? '<div id="noOrdersMessage">Du hast keine Bestellungen aufgegeben.</div>'
+    : "";
+  return `<div id="orderHistoryMessages">${message}</div>
+<div id="yourOrderHistorySection">${orders.map(orderBox).join("")}</div>
 <ul class="a-pagination"><li class="${hasNext ? "a-last" : "a-disabled a-last"}"><a href="#pagination/next/">Weiter</a></li></ul>`;
 }
 
@@ -102,7 +106,11 @@ async function list(
     });
     if (answer) return html(answer.body, answer.status);
     const ofYear = pages[year] ?? [];
-    const body = fragment(ofYear[pageNumber] ?? [], pageNumber < ofYear.length - 1);
+    const body = fragment(
+      ofYear[pageNumber] ?? [],
+      pageNumber < ofYear.length - 1,
+      ofYear.length === 0,
+    );
     return html(pagination ? body : body.replace(/<ul class="a-pagination">.*<\/ul>/, ""));
   });
   const fetchFile = async (url: string) => {
@@ -218,6 +226,11 @@ describe("Rezept amazon-de: Business-Konto", () => {
     [
       "einer Liste ohne Bestellungen und ohne Hinweis „keine Bestellungen“",
       { answer: { body: '<div id="yourOrderHistorySection"></div>' } },
+      "ohne Liste",
+    ],
+    [
+      "einer leeren Seite mit „Weiter“",
+      { answer: { body: fragment([], true, true) } },
       "ohne Liste",
     ],
     ["unlesbarem Datum", { pages: { [YEAR]: [[order(1, "irgendwann")]] } }, "lesbares Datum"],
