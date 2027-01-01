@@ -46,7 +46,13 @@ describe("Anmeldeweg in der Oberfläche", () => {
     dataDir = t.dir;
     await mkdir(join(dataDir, "recipes", "zweites"), { recursive: true });
     await writeFile(join(dataDir, "recipes", "zweites", "recipe.ts"), OWN_RECIPE);
-    app = await createApp({ dataDir: t.dir, recipesDir: "recipes", uiDir, deliveryIntervalMs: 0 });
+    app = await createApp({
+      dataDir: t.dir,
+      recipesDir: "recipes",
+      credentialSourcesDir: "credential-sources",
+      uiDir,
+      deliveryIntervalMs: 0,
+    });
     server = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: app.app.fetch });
     browser = await chromium.launch();
     const context = await uiContext(browser, {
