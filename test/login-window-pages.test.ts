@@ -161,7 +161,9 @@ describe("Login-Fenster: nur der Teil nach # wechselt", () => {
     ["Zwei-Faktor aktivieren (sim.de, smartmobil, handyvertrag.de)", "#2Faktor-tab"],
     ["zurück zur Anmeldung (sim.de, smartmobil, handyvertrag.de)", "#tab1362439021"],
     ["Kennwort vergessen (BRUdirekt)", "#/RequestResetPassword"],
+    ["Kennwort vergessen mit E-Mail (BRUdirekt)", "#/RequestResetPassword/beispiel"],
     ["Registrieren (BRUdirekt)", "#/Register"],
+    ["Registrieren nach dem Sicherheitscode (BRUdirekt)", "#/RegisterWith/beispiel/beispiel"],
   ])("%s: das Fenster bleibt auf der Seite", async (_name, hash) => {
     expect(await switchTo(hash)).toEqual({
       checkedPages: ["/start"],
