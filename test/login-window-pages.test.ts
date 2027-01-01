@@ -107,3 +107,70 @@ describe("Login-Fenster: Anmeldeseiten", () => {
     expect(requests.filter((url) => url === "/bestellungen")).toHaveLength(1);
   });
 });
+
+/**
+ * Anmeldung auf einer Seite ohne Anmeldewort in der Adresse, wie bei sim.de (/): Das Fenster prüft einmal und lädt sie
+ * neu, erst dann wechselt der Nutzer zu `target`. `signedIn`: ob er dort angemeldet ist.
+ */
+async function switchTo(target: string, signedIn: boolean) {
+  const checkedPages: string[] = [];
+  const recipe = defineBrowserRecipe({
+    id: "hash-de",
+    name: "Hash",
+    version: "1.0.0",
+    loginUrl: `http://127.0.0.1:${port}/start`,
+    async isLoggedIn({ page }) {
+      const { pathname, hash } = new URL(page.url());
+      if (checkedPages.length === 0)
+        page.once("load", () => {
+          void page.evaluate((to) => location.assign(to), target);
+        });
+      checkedPages.push(pathname + hash);
+      return signedIn && checkedPages.length > 1;
+    },
+    async listInvoices() {
+      return [];
+    },
+    async download() {
+      throw new Error("nicht gebraucht");
+    },
+  });
+  requests.length = 0;
+  const result = await interactiveLogin({
+    recipe,
+    session: null,
+    browser: { cdpEndpoint },
+    timeoutMs: 3500,
+  });
+  const loads = requests.filter((url) => url === "/start").length;
+  return { checkedPages, loads, status: result.status };
+}
+
+describe("Login-Fenster: nur der Teil nach # wechselt", () => {
+  it.each([
+    ["Passwort vergessen (sim.de, smartmobil, handyvertrag.de)", "#sendPasswordNotification-tab"],
+    ["Benutzername vergessen (sim.de, smartmobil, handyvertrag.de)", "#lostLoginName-tab"],
+    ["Zwei-Faktor aktivieren (sim.de, smartmobil, handyvertrag.de)", "#2Faktor-tab"],
+    ["zurück zur Anmeldung (sim.de, smartmobil, handyvertrag.de)", "#tab1362439021"],
+    ["Kennwort vergessen (BRUdirekt)", "#/RequestResetPassword"],
+  ])("%s: das Fenster bleibt auf der Seite", async (_name, hash) => {
+    expect(await switchTo(hash, false)).toEqual({
+      checkedPages: ["/start"],
+      loads: 2,
+      status: "timeout",
+    });
+  });
+
+  it.each([
+    ["Hash-Route mit Schrägstrich", "#/rechnungen", "/start#/rechnungen"],
+    ["Hash-Route ohne Schrägstrich", "#rechnungen", "/start#rechnungen"],
+    // Nach dem Absenden kann der Reiter in der Adresse stehen bleiben
+    ["andere Seite mit Reiter der Anmeldeseite", "/konto#tab1362439021", "/konto#tab1362439021"],
+  ])("angemeldet, %s: hier wird geprüft", async (_name, target, page) => {
+    expect(await switchTo(target, true)).toEqual({
+      checkedPages: ["/start", page],
+      loads: 2,
+      status: "ok",
+    });
+  });
+});
