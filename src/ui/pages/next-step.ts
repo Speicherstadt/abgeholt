@@ -37,6 +37,8 @@ export const signInBy = (a: Account, recipe: Recipe | undefined): "session" | "a
  * Dann „Erneut abrufen“: Nur der Abruf führt den automatischen Login aus (src/recipe/execute.ts). Hat der Abruf
  * Fehler, ist die Anmelde-Prüfung oder der Login gescheitert oder die Sitzung mitten im Abruf abgelaufen (#133);
  * dann bleibt es beim Login-Fenster, sonst schlägt ein Abruf nach dem anderen am selben Login fehl.
+ *
+ * Vor dem ersten Abruf ist es ebenso: „Abrufen“, wenn er sich selbst anmeldet, sonst „Anmelden“.
  */
 export const nextStep = (a: Account, recipe: Recipe | undefined): Step => {
   const run = a.lastRun;
@@ -45,7 +47,7 @@ export const nextStep = (a: Account, recipe: Recipe | undefined): Step => {
   if (a.secretsUnreadable) return "secrets";
   if (browser && a.sessionUnreadable) return "login";
   if (browser && run?.status === "login_required") return signInBy(a, recipe) ? "retry" : "login";
-  if (browser && !a.sessionSavedAt && !run) return "login";
+  if (browser && !a.sessionSavedAt && !run && !autoLoginReady(a, recipe)) return "login";
   if (run?.status === "failed" || run?.status === "login_required") return "retry";
   return "fetch";
 };

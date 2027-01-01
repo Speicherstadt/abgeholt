@@ -7,6 +7,7 @@
  */
 import { toolError } from "@speicherstadt/mcp";
 import { z } from "zod";
+import { LOGIN_KEYS } from "../service/context.ts";
 import { DEVELOP_TOOLS } from "./develop-tools.ts";
 import { type Account, defineTool, findAccount, type McpTool, stepErrorText } from "./tool.ts";
 
@@ -47,6 +48,22 @@ function accountView(a: Account) {
   };
 }
 
+/**
+ * Nach „Anmeldung nötig“: Wie in der Kontenliste (signInBy in src/ui/pages/next-step.ts) reicht ein Abruf, wenn die
+ * Sitzung neuer ist oder er sich mit Zugangsdaten selbst anmeldet, die er noch nicht versucht hat. Zugangsdaten
+ * stehen nur an Konten, deren Rezept sich selbst anmelden kann.
+ */
+function signInStep(a: Account, run: NonNullable<Account["lastRun"]>): string {
+  if (a.sessionSavedAt && a.sessionSavedAt > run.startedAt)
+    return "Fetch again (tool fetch): the account is signed in by now";
+  const credentials =
+    a.credentialMode === "source" ||
+    [LOGIN_KEYS.username, LOGIN_KEYS.password].every((k) => a.secretNames.includes(k));
+  if (credentials && run.errors.length === 0)
+    return "Fetch again (tool fetch): it signs in with the account's credentials";
+  return "In Abgeholt, under Accounts, click “Sign in”";
+}
+
 /** Was der Nutzer selbst tun muss, damit ein Konto wieder abholt */
 function nextStep(a: Account): string | null {
   const status = a.lastRun?.status;
@@ -56,7 +73,7 @@ function nextStep(a: Account): string | null {
   if (a.sessionUnreadable) return "In Abgeholt, under Accounts, click “Sign in”";
   if (status === "waiting")
     return `Enter code: ${a.lastRun?.prompt?.label ?? "code"} (tool enter_code)`;
-  if (status === "login_required") return "In Abgeholt, under Accounts, click “Sign in”";
+  if (a.lastRun && status === "login_required") return signInStep(a, a.lastRun);
   if (status === "failed") return "Fetch again; if it fails again, the recipe needs a repair";
   // Offene Frage eines neuen Kontos (#84): beantworten kann sie nur ein Mensch in Abgeholt
   const held = a.heldInvoices;

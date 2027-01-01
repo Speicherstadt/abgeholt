@@ -171,6 +171,9 @@ const LastRun = (props: { account: Account; recipe: Recipe | undefined }) => (
           <span class="break-words">
             <RunSummary run={run()} signInBy={signInBy(props.account, props.recipe)} />
           </span>
+          <Show when={secondStep(props.account, props.recipe) === "retry"}>
+            <span class="text-meta text-muted-foreground">{m.result_sign_in_menu()}</span>
+          </Show>
         </>
       )}
     </Show>

@@ -1,0 +1,100 @@
+/**
+ * Nächster Schritt im MCP-Werkzeug `overview` nach „Anmeldung nötig“: derselbe Rat wie in der Kontenliste
+ * (src/ui/pages/next-step.ts). Reicht ein Abruf, soll der Assistent niemanden ins Login-Fenster schicken.
+ */
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { defineBrowserRecipe } from "../src/recipe/contract.ts";
+import { type Db, openDb } from "../src/server/db/index.ts";
+import { runs } from "../src/server/db/schema.ts";
+import { MCP_TOOLS } from "../src/server/mcp/tools.ts";
+import { loadCipher } from "../src/server/secrets.ts";
+import { createService, type Service } from "../src/server/service.ts";
+import { testDir } from "./helpers.ts";
+
+const unused = async () => {
+  throw new Error("nicht gebraucht");
+};
+
+const portal = defineBrowserRecipe({
+  id: "portal",
+  name: "Portal",
+  version: "1.0.0",
+  loginUrl: "https://portal.example/login",
+  isLoggedIn: unused,
+  login: unused,
+  listInvoices: unused,
+  download: unused,
+});
+
+const secrets = { "login.username": "ich@example.com", "login.password": "geheim" };
+
+let service: Service;
+let db: Db;
+let cleanup: () => Promise<void>;
+
+beforeEach(async () => {
+  const t = await testDir("mcp-next-step");
+  cleanup = t.cleanup;
+  db = openDb(`${t.dir}/abgeholt.db`);
+  service = createService({
+    db,
+    dataDir: t.dir,
+    recipes: new Map([["portal", { recipe: portal, readme: null }]]),
+    cipher: await loadCipher(t.dir),
+  });
+});
+
+afterEach(async () => {
+  await service.idle();
+  db.$client.close();
+  await cleanup();
+});
+
+async function afterLoginRequired(input: {
+  secrets?: Record<string, string>;
+  errors?: { step: string; message: string }[];
+  session?: boolean;
+}) {
+  const a = await service.createAccount({
+    recipeId: "portal",
+    name: "Portal",
+    secrets: input.secrets,
+  });
+  db.insert(runs)
+    .values({
+      id: "run-1",
+      accountId: a.id,
+      recipeId: "portal",
+      recipeVersion: "1.0.0",
+      status: "login_required",
+      since: "2026-01-01",
+      startedAt: "2026-12-02T10:00:00.000Z",
+      errors: JSON.stringify(input.errors ?? []),
+    })
+    .run();
+  if (input.session) await service.importSession(a.id, { cookies: [], origins: [] });
+  const tool = MCP_TOOLS.find((t) => t.name === "overview")!;
+  const result = (await tool.run({}, { service, base: "http://localhost" })) as {
+    accounts: { nextStep: string | null }[];
+  };
+  return result.accounts[0]?.nextStep;
+}
+
+describe("overview: nächster Schritt nach „Anmeldung nötig“", () => {
+  it("rät zum Abruf, wenn er sich mit Zugangsdaten selbst anmeldet", async () => {
+    expect(await afterLoginRequired({ secrets })).toMatch(/^Fetch again/);
+  });
+
+  it("rät zum Abruf, wenn inzwischen eine Sitzung gespeichert ist", async () => {
+    expect(await afterLoginRequired({ session: true })).toMatch(/^Fetch again/);
+  });
+
+  it("rät zu „Sign in“ ohne Zugangsdaten", async () => {
+    expect(await afterLoginRequired({})).toContain("“Sign in”");
+  });
+
+  it("rät nach gescheitertem Login nicht zum nächsten Versuch mit denselben Zugangsdaten", async () => {
+    const errors = [{ step: "Anmelden", message: "Nach dem Login nicht angemeldet" }];
+    expect(await afterLoginRequired({ secrets, errors })).toContain("“Sign in”");
+  });
+});

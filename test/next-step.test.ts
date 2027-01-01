@@ -62,6 +62,22 @@ describe("nextStep nach „Anmeldung nötig“", () => {
   });
 });
 
+describe("nextStep vor dem ersten Abruf", () => {
+  const fresh = (over: Parameters<typeof account>[0] = {}) =>
+    ({ ...account(over), lastRun: null }) as Account;
+
+  it("ist „Abrufen“, wenn sich der Abruf mit Zugangsdaten selbst anmeldet, mit „Neu anmelden“ im Menü", () => {
+    expect(nextStep(fresh(), recipe())).toBe("fetch");
+    expect(secondStep(fresh(), recipe())).toBe("login");
+    expect(nextStep(fresh({ secretNames: [], credentialMode: "source" }), recipe())).toBe("fetch");
+  });
+
+  it("bleibt „Anmelden“ ohne Zugangsdaten oder ohne automatischen Login", () => {
+    expect(nextStep(fresh({ secretNames: [] }), recipe())).toBe("login");
+    expect(nextStep(fresh(), recipe({ autoLogin: false }))).toBe("login");
+  });
+});
+
 describe("nextStep mit Quelle oder Unlesbarem", () => {
   it("bietet „Erneut abrufen“ an, wenn die Zugangsdaten aus einer Quelle kommen (#65)", () => {
     const a = account({ secretNames: [], credentialMode: "source" });

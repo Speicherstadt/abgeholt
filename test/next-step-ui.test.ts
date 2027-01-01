@@ -12,6 +12,9 @@ import { buildUi } from "./ui-build.ts";
 
 type RunError = { step: string; message: string; invoiceId?: string };
 
+/** Ohne Trennstelle, breiter als ein Handy */
+const LONG = `https://portal.example/${"a".repeat(120)}`;
+
 const secrets = { "login.username": "ich@example.com", "login.password": "geheim" };
 
 describe("Nächster Schritt nach „Anmeldung nötig“ (Oberfläche)", () => {
@@ -31,6 +34,7 @@ describe("Nächster Schritt nach „Anmeldung nötig“ (Oberfläche)", () => {
     const failed = await app.service.createAccount({ recipeId: "o2-de", name: "Defekt", secrets });
     const renewed = await app.service.createAccount({ recipeId: "o2-de", name: "Erneuert" });
     await app.service.importSession(renewed.id, { cookies: [], origins: [] });
+    await app.service.createAccount({ recipeId: "o2-de", name: "Neuling", secrets });
     const db = openDb(`${t.dir}/abgeholt.db`);
     const addRun = (
       accountId: string,
@@ -54,7 +58,7 @@ describe("Nächster Schritt nach „Anmeldung nötig“ (Oberfläche)", () => {
     addRun(ready.id, []);
     addRun(wrong.id, [{ step: "Anmelden", message: "Nach dem Login nicht angemeldet" }]);
     addRun(midway.id, [
-      { step: "Datei prüfen", message: "Kaputte Datei", invoiceId: "R-1" },
+      { step: "Datei prüfen", message: `Kaputte Datei ${LONG}`, invoiceId: "R-1" },
       { step: "PDF herunterladen", message: "Sitzung abgelaufen", invoiceId: "R-3" },
     ]);
     addRun(renewed.id, [{ step: "Anmelden", message: "Nach dem Login nicht angemeldet" }]);
@@ -76,11 +80,21 @@ describe("Nächster Schritt nach „Anmeldung nötig“ (Oberfläche)", () => {
         .waitFor();
       await row("Bereit").getByText("meldet sich mit deinen Zugangsdaten an").waitFor();
 
+      await row("Neuling")
+        .getByRole("button", { name: /^Abrufen/ })
+        .waitFor();
+
       await row("Falsch")
         .getByRole("button", { name: /^Anmelden/ })
         .waitFor();
+      await row("Falsch").getByText("Im Menü „Erneut abrufen“ wählen").waitFor();
+      expect(await row("Bereit").getByText("Im Menü").count()).toBe(0);
       await row("Falsch").getByText("Nach dem Login nicht angemeldet").waitFor();
-      expect(await row("Falsch").getByText("Erneut abrufen").isVisible()).toBe(false);
+      expect(
+        await row("Falsch")
+          .getByRole("button", { name: /Erneut abrufen/ })
+          .isVisible(),
+      ).toBe(false);
       await row("Falsch").getByRole("button", { name: /Mehr/ }).click();
       await row("Falsch")
         .getByRole("button", { name: /Erneut abrufen/ })
@@ -104,6 +118,22 @@ describe("Nächster Schritt nach „Anmeldung nötig“ (Oberfläche)", () => {
       expect(await log.getByText("Sitzung abgelaufen").count()).toBe(1);
       expect(await log.getByText("R-1").count()).toBe(1);
       expect(await log.getByText("R-3").count()).toBe(1);
+      await page.setViewportSize({ width: 375, height: 700 });
+      const overflow = () =>
+        log.evaluate((d) =>
+          Math.max(...[d, ...d.querySelectorAll("*")].map((e) => e.scrollWidth - e.clientWidth)),
+        );
+      await uiPoll(overflow).toBeLessThanOrEqual(1);
+      await page.setViewportSize({ width: 1280, height: 720 });
+      await page.keyboard.press("Escape");
+
+      // Im Protokoll steht nur der Befund: Der Rat hängt am heutigen Stand des Kontos, nicht am alten Abruf
+      await row("Bereit").getByRole("button", { name: /Mehr/ }).click();
+      await row("Bereit")
+        .getByRole("button", { name: /Protokoll/ })
+        .click();
+      await log.getByText("nicht angemeldet").waitFor();
+      expect(await log.getByText("bitte neu anmelden").count()).toBe(0);
       await page.keyboard.press("Escape");
 
       // Der Eintrag im Menü startet einen Abruf, nicht das Login-Fenster; abgefangen, damit kein Portal gefragt wird
