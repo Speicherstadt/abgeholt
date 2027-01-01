@@ -142,7 +142,7 @@ function readRow(row: Row, since: string) {
 /** Öffnet das Detail der Zeile `index` und liest die Transaktions-ID */
 async function openDetail(frame: Frame, index: number): Promise<string | null> {
   const readId = async () =>
-    // biome-ignore lint/performance/useDomNodeTextContent: die Bezeichnung und die ID stehen erst im gerenderten Text getrennt
+    // innerText statt textContent: die Bezeichnung und die ID stehen erst im gerenderten Text getrennt
     (await frame.locator("body").innerText()).match(/TRANSAKTIONS-ID\s+(\S+)/i)?.[1] ?? null;
   // Das Detail der vorigen Transaktion bleibt stehen, bis das neue geladen ist: auf eine andere ID warten
   const previous = await readId();

@@ -1,4 +1,9 @@
 /** Rezepte, wie die App sie geladen hat. Teil von createService (../service.ts). */
+import {
+  canLogInAutomatically,
+  defaultLoginMethod,
+  offeredLoginMethods,
+} from "../../recipe/login-methods.ts";
 import { countryOfRecipe } from "../../recipe/recipe-path.ts";
 import type { Ctx } from "./context.ts";
 
@@ -13,7 +18,11 @@ export function listRecipes(c: Ctx) {
     /** Zusätzliche Dokumentarten neben Rechnungen (`invoice`), mit Anzeigename deutsch und englisch */
     documentKinds: recipe.documentKinds ?? [],
     /** Kann sich mit hinterlegten Zugangsdaten selbst anmelden */
-    autoLogin: recipe.kind === "browser" && typeof recipe.login === "function",
+    autoLogin: canLogInAutomatically(recipe),
+    /** Anmeldewege des Portals; leer: nur im Login-Fenster, das Rezept nennt keine */
+    loginMethods: offeredLoginMethods(recipe),
+    /** Weg eines Kontos, an dem keiner gewählt ist */
+    defaultLoginMethod: defaultLoginMethod(offeredLoginMethods(recipe))?.method ?? null,
     readme,
     /** own: im Datenordner, von dir oder deinem Agenten; überdeckt ein eingebautes gleicher Kennung */
     origin: (c.state.own.has(recipe.id) ? "own" : "builtin") as "own" | "builtin",

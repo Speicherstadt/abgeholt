@@ -12,6 +12,7 @@ import { Empty, LoadingArea, LoadingText } from "./Shared.tsx";
 export const RAW_INPUT = { spellcheck: "false", autocapitalize: "off" } as const;
 
 type Mode = "stored" | "source";
+export type LoginMethod = Recipe["loginMethods"][number]["method"];
 
 /** Zugangsdaten-Felder der Änderung aus dem Formular; nur für Rezepte mit automatischer Anmeldung. */
 export function credentialFrom(form: FormData, autoLogin: boolean) {
@@ -28,7 +29,10 @@ export function credentialFrom(form: FormData, autoLogin: boolean) {
   };
 }
 
-const StoredFields = (props: { savedHint: (name: string) => string | undefined }) => (
+const StoredFields = (props: {
+  method: LoginMethod;
+  savedHint: (name: string) => string | undefined;
+}) => (
   <>
     <p class="text-muted-foreground">{m.credential_stored_hint()}</p>
     <Input
@@ -38,21 +42,23 @@ const StoredFields = (props: { savedHint: (name: string) => string | undefined }
       {...RAW_INPUT}
       hint={props.savedHint("login.username")}
     />
-    <Input
-      label={m.field_password()}
-      name="secret:login.password"
-      type="password"
-      autocomplete="new-password"
-      hint={props.savedHint("login.password")}
-    />
-    <Input
-      label={m.field_totp()}
-      name="secret:login.totp"
-      type="password"
-      autocomplete="off"
-      {...RAW_INPUT}
-      hint={props.savedHint("login.totp") ?? m.totp_hint()}
-    />
+    <Show when={props.method === "password"}>
+      <Input
+        label={m.field_password()}
+        name="secret:login.password"
+        type="password"
+        autocomplete="new-password"
+        hint={props.savedHint("login.password")}
+      />
+      <Input
+        label={m.field_totp()}
+        name="secret:login.totp"
+        type="password"
+        autocomplete="off"
+        {...RAW_INPUT}
+        hint={props.savedHint("login.totp") ?? m.totp_hint()}
+      />
+    </Show>
   </>
 );
 
@@ -69,6 +75,7 @@ const SourceFields = (props: {
   templates: CredentialSource[];
   account: Account | null;
   recipe: Recipe | undefined;
+  method: LoginMethod;
 }) => {
   const [templateId, setTemplateId] = createSignal(props.account?.credentialTemplate ?? "");
   const [ref, setRef] = createSignal(props.account?.credentialRef ?? props.recipe?.hosts[0] ?? "");
@@ -83,7 +90,11 @@ const SourceFields = (props: {
   const active = () => props.templates.find((t) => t.id === activeId());
   return (
     <>
-      <p class="text-muted-foreground">{m.credential_source_hint()}</p>
+      <p class="text-muted-foreground">
+        {props.method === "password"
+          ? m.credential_source_hint()
+          : m.credential_source_hint_user_only()}
+      </p>
       <Select
         label={m.credential_source_select()}
         name="credentialTemplate"
@@ -158,10 +169,11 @@ const ModeChoice = (props: {
   );
 };
 
-/** Ein Kasten für Rezepte mit automatischer Anmeldung, die Wahl als erstes Feld. */
+/** Ein Kasten für einen automatischen Anmeldeweg, die Wahl als erstes Feld; zeigt nur, was der Weg braucht. */
 export const CredentialFields = (props: {
   account: Account | null;
-  recipe: Recipe | undefined;
+  recipe: Recipe;
+  method: LoginMethod;
 }) => {
   const templates = createMemo(() => api.credentialSources());
   const [mode, setMode] = createSignal<Mode>(props.account?.credentialMode ?? "stored");
@@ -173,6 +185,12 @@ export const CredentialFields = (props: {
     <fieldset class="flex min-w-0 flex-col gap-3 rounded-lg border border-border p-4">
       <legend class="px-1 font-medium">{m.auto_login_title()}</legend>
       <p class="text-muted-foreground">{m.auto_login_hint()}</p>
+      <Show when={props.method === "email-code"}>
+        <p class="text-muted-foreground">{m.login_email_code_hint()}</p>
+      </Show>
+      <Show when={props.method === "sms-code"}>
+        <p class="text-muted-foreground">{m.login_sms_code_hint()}</p>
+      </Show>
       <LoadingArea
         fallback={<ModeChoice mode={mode()} sourceLocked={!usesSource()} onChange={setMode} />}
       >
@@ -185,10 +203,18 @@ export const CredentialFields = (props: {
           <Empty>{usesSource() ? m.credential_source_missing() : m.credential_source_none()}</Empty>
         </Show>
       </LoadingArea>
-      <Show when={mode() === "source"} fallback={<StoredFields savedHint={savedHint} />}>
+      <Show
+        when={mode() === "source"}
+        fallback={<StoredFields method={props.method} savedHint={savedHint} />}
+      >
         <LoadingArea repeat fallback={<LoadingText />}>
           <Show when={templates().length > 0}>
-            <SourceFields templates={templates()} account={props.account} recipe={props.recipe} />
+            <SourceFields
+              templates={templates()}
+              account={props.account}
+              recipe={props.recipe}
+              method={props.method}
+            />
           </Show>
         </LoadingArea>
       </Show>

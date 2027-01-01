@@ -12,6 +12,7 @@ const passThrough = <T,>(props: PartProps<T>) => omit(props, "class", "children"
 
 /** A native table, dense and quiet (DESIGN.md); numbers and times line up with tabular-nums */
 export const Table = (props: PartProps<HTMLTableElement> & { caption: string }) => (
+  // biome-ignore lint/a11y/noNoninteractiveTabindex: the frame scrolls sideways and must be reachable by keyboard (WCAG 2.1.1)
   <section class="relative w-full overflow-x-auto" tabindex={0} aria-label={props.caption}>
     <table
       {...omit(props, "class", "children", "caption")}

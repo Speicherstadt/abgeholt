@@ -20,6 +20,8 @@ const de = {
     "Gespeicherte Geheimnisse sind nicht lesbar (secret.key fehlt oder passt nicht): am Konto neu hinterlegen",
   notLoggedInAfterLogin: "Nach dem Login nicht angemeldet",
   notLoggedIn: "Nicht angemeldet: bitte am Konto „Anmelden“ wählen.",
+  loginMethodGone: (method: string) =>
+    `Das Rezept bietet den gewählten Anmeldeweg „${method}“ nicht mehr an: bitte am Konto unter „Bearbeiten“ neu wählen`,
   sessionNotSaved: (message: string) => `Sitzung nicht gespeichert: ${message}`,
   invoiceWithoutId: "Rechnung ohne id",
   invalidDate: (date: string) => `Datum „${date}“ ist nicht JJJJ-MM-TT`,
@@ -55,6 +57,8 @@ const en: RunTexts = {
     "Stored secrets cannot be read (secret.key is missing or does not match): enter them again on the account",
   notLoggedInAfterLogin: "Not logged in after the login",
   notLoggedIn: "Not logged in: please choose “Log in” on the account.",
+  loginMethodGone: (method) =>
+    `The recipe no longer offers the chosen sign-in method “${method}”: please choose again under “Edit” on the account`,
   sessionNotSaved: (message) => `Session not saved: ${message}`,
   invoiceWithoutId: "Invoice without id",
   invalidDate: (date) => `Date “${date}” is not YYYY-MM-DD`,

@@ -33,3 +33,7 @@ export const changedSecretNames = (current: string[], b: Body) => {
     (k) => entered[k] !== "-" && !(b.credentialMode === "source" && k.startsWith("login.")),
   );
 };
+
+/** Gewählter Anmeldeweg aus dem Body; ohne Wahl bleibt der bisherige */
+export const loginMethodOf = (b: Body, previous: Account["loginMethod"]) =>
+  b.loginMethod === undefined ? previous : (b.loginMethod as Account["loginMethod"]);

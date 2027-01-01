@@ -11,13 +11,23 @@ import { LOGIN_SECRETS, nextStep, secondStep, signInBy } from "../src/ui/pages/n
 const STARTED = "2026-12-10T10:00:00.000Z";
 
 const recipe = (over: Partial<Recipe> = {}) =>
-  ({ id: "o2-de", kind: "browser", autoLogin: true, ...over }) as Recipe;
+  ({
+    id: "o2-de",
+    kind: "browser",
+    loginMethods: [{ method: "password", mode: "auto" }],
+    defaultLoginMethod: "password",
+    ...over,
+  }) as Recipe;
+
+/** Nur Login-Fenster, das Rezept nennt keine Wege */
+const windowOnly = () => recipe({ loginMethods: [], defaultLoginMethod: null });
 
 const account = (over: {
   secretNames?: string[];
   errors?: { step: string; message: string }[];
   sessionSavedAt?: string | null;
   credentialMode?: "stored" | "source";
+  loginMethod?: Account["loginMethod"];
   secretsUnreadable?: boolean;
   sessionUnreadable?: boolean;
   status?: string;
@@ -28,6 +38,7 @@ const account = (over: {
     secretNames: over.secretNames ?? ["login.username", "login.password"],
     sessionSavedAt: over.sessionSavedAt ?? null,
     credentialMode: over.credentialMode ?? "stored",
+    loginMethod: over.loginMethod ?? null,
     secretsUnreadable: over.secretsUnreadable ?? false,
     sessionUnreadable: over.sessionUnreadable ?? false,
     lastRun: {
@@ -49,7 +60,7 @@ describe("nextStep nach „Anmeldung nötig“", () => {
   });
 
   it("bleibt bei „Anmelden“, wenn das Rezept keinen automatischen Login hat", () => {
-    expect(nextStep(account({}), recipe({ autoLogin: false }))).toBe("login");
+    expect(nextStep(account({}), windowOnly())).toBe("login");
   });
 
   it("bleibt bei „Anmelden“, wenn der Login mit Zugangsdaten schon gescheitert ist", () => {
@@ -90,7 +101,7 @@ describe("nextStep ohne Sitzung nach einem früheren Abruf (etwa nach „Sitzung
       expect(nextStep(account({ status, secretNames: ["login.username"] }), recipe())).toBe(
         "login",
       );
-      expect(nextStep(account({ status }), recipe({ autoLogin: false }))).toBe("login");
+      expect(nextStep(account({ status }), windowOnly())).toBe("login");
     }
   });
 
@@ -99,13 +110,30 @@ describe("nextStep ohne Sitzung nach einem früheren Abruf (etwa nach „Sitzung
     expect(nextStep(account({ status: "failed" }), recipe())).toBe("retry");
   });
 
+  it("richtet sich nach dem Anmeldeweg des Kontos (#144): mit Code reicht der Benutzer, bei Google hilft kein Passwort", () => {
+    const several = recipe({
+      loginMethods: [
+        { method: "password", mode: "auto" },
+        { method: "email-code", mode: "auto" },
+        { method: "google", mode: "window" },
+      ],
+    });
+    const code = account({
+      status: "ok",
+      loginMethod: "email-code",
+      secretNames: ["login.username"],
+    });
+    expect(nextStep(code, several)).toBe("fetch");
+    expect(nextStep(account({ status: "ok", loginMethod: "google" }), several)).toBe("login");
+  });
+
   it("wechselt nicht, solange ein Abruf läuft", () => {
     for (const status of ["running", "waiting"])
       expect(nextStep(account({ status, secretNames: [] }), recipe())).toBe("fetch");
   });
 
   it("gilt nicht für API-Rezepte, sie haben keine Sitzung", () => {
-    const api = recipe({ kind: "api", autoLogin: false });
+    const api = recipe({ kind: "api", loginMethods: [], defaultLoginMethod: null });
     expect(nextStep(account({ status: "ok", secretNames: [] }), api)).toBe("fetch");
   });
 });
@@ -123,11 +151,13 @@ describe("zweiter Weg im Menü neben dem nächsten Schritt", () => {
 
   it("bleibt leer bei „Anmelden“ ohne Zugangsdaten oder ohne automatischen Login", () => {
     expect(secondStep(account({ secretNames: [] }), recipe())).toBeNull();
-    expect(secondStep(account({}), recipe({ autoLogin: false }))).toBeNull();
+    expect(secondStep(account({}), windowOnly())).toBeNull();
   });
 
   it("gibt es bei API-Rezepten nicht", () => {
-    expect(secondStep(account({}), recipe({ kind: "api", autoLogin: false }))).toBeNull();
+    expect(
+      secondStep(account({}), recipe({ kind: "api", loginMethods: [], defaultLoginMethod: null })),
+    ).toBeNull();
   });
 });
 
@@ -145,8 +175,6 @@ describe("Hinweis unter „Anmeldung nötig“", () => {
 
   it("verweist nach einer neueren Sitzung auf die Sitzung, nicht auf den automatischen Login", () => {
     const later = "2026-12-10T10:05:00.000Z";
-    expect(signInBy(account({ sessionSavedAt: later }), recipe({ autoLogin: false }))).toBe(
-      "session",
-    );
+    expect(signInBy(account({ sessionSavedAt: later }), windowOnly())).toBe("session");
   });
 });

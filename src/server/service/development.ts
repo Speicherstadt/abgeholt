@@ -256,7 +256,7 @@ export async function testRecipe(
   const portal = openPortals(c).get(id);
   if (portal) await portal.context.storageState().then((s) => savePortalSession(c, id, s));
 
-  const access = account ? await readAccess(c, account) : { secrets: {}, credentials: null };
+  const access = account && (await readAccess(c, account, recipe));
   const log: string[] = [];
   const listed: InvoiceRef[] = [];
   const samples: {
@@ -281,8 +281,7 @@ export async function testRecipe(
     input.since ?? new Date(c.now().getTime() - 365 * 86_400_000).toISOString().slice(0, 10);
   const result = await executeRecipe({
     recipe: probeRecipe,
-    secrets: access.secrets,
-    credentials: access.credentials,
+    ...(access ?? { secrets: {}, credentials: null }),
     session: account ? await loadSession(c, account) : await loadPortalSession(c, id),
     onSession: (s) => saveTestSession(c, id, account, s),
     browser: c.options.browser,
