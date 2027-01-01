@@ -145,10 +145,10 @@ For any app with an upload interface, such as Paperless-ngx:
 
 - **URL:** starts with `http://` or `https://`, without credentials (`user@`). A token belongs in a header.
 - **Placeholders** go in the path or query, not the host: portal values must not decide where invoice and token go.
-- **Header names:** letters, digits and characters such as `-`, no spaces. Abgeholt rejects others when saving.
+- **Header names:** ASCII letters, digits and characters such as `-`, no spaces. Abgeholt rejects others when saving.
 - **New server:** if scheme, host or port of the URL change, enter the header values again.
 - **API changes:** an empty header value keeps the stored one. For a new server it is rejected, and leaving out the headers drops them.
-- **Older destinations** keep working; each check applies only once that URL or header changes.
+- **Older destinations** can still be edited; each check applies only once that URL or header changes. With an invalid header name, deliveries fail until you correct it.
 
 ## Placeholders { #platzhalter }
 
