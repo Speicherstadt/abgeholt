@@ -101,6 +101,21 @@ describe("Header-Namen beim Speichern", () => {
     expect(await cipher.decrypt(headers)).toEqual({ "X-Token": "geheim" });
   });
 
+  it("weist beim Ändern eine neue Zeile ohne Doppelpunkt ab, statt sie still wegzulassen", async () => {
+    const hook = await service.createWebhook({ name: "W", url, headers: { "X-Token": "t" } });
+    await expect(
+      service.updateWebhook(hook.id, {
+        headers: { "X-Token": "", "Authorization Bearer geheim": "" },
+      }),
+    ).rejects.toMatchObject(rejected);
+  });
+
+  it("behält den Wert, wenn die API den gespeicherten Namen mit Leerzeichen am Rand unverändert mitschickt", async () => {
+    const id = await storedTarget({ " X-Token ": "geheim" });
+    const renamed = await service.updateWebhook(id, { name: "Neu", headers: { " X-Token ": "" } });
+    expect(renamed).toMatchObject({ name: "Neu", headerNames: [" X-Token "] });
+  });
+
   it("gibt so einen Wert nicht an einen neuen Server weiter", async () => {
     const id = await storedTarget({ " X-Token ": "geheim" });
     await expect(
