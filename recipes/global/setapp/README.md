@@ -6,20 +6,19 @@ Fetches the receipts of the Setapp membership from **Purchases › Setapp Member
 through Paddle: every receipt is a Paddle invoice page, which the recipe prints as PDF. Amounts in the account
 currency (often USD).
 
-- **Sign-in:** Setapp signs in through MacPaw ID (`id.macpaw.com`), either in the login window or automatically with
-  the email address in **User name or e-mail** and one of two entries in **Password**:
-  - your MacPaw ID password, or
-  - the word `code`: MacPaw ID then sends a one-time code from `support@macpaw.com`. Abgeholt reads it from the
-    mailbox under Settings, otherwise it asks for it.
+Setapp signs in through MacPaw ID (`id.macpaw.com`). Choose the method at the account:
 
-  Do not leave **Password** empty: Abgeholt then does not start the automatic login
-  ([#143](https://github.com/Speicherstadt/abgeholt/issues/143)). If your account in Abgeholt still has a made-up
-  password, as this page used to recommend, replace it: otherwise, if your MacPaw ID has a
-  password, every automatic login starts with a failed attempt at MacPaw ID.
-
-  If MacPaw ID rejects the password or does not offer one, the recipe uses a code. The recipe skips the offer to add
-  a passkey. It does not accept new MacPaw terms of use and does not solve a captcha: in both cases, log in in the
-  login window. Accounts that sign in with Google, Apple or a passkey also use the login window (not checked yet,
+- **Password:** your email address and your MacPaw ID password. If your MacPaw ID has no password, MacPaw ID sends a
+  code right away, and the recipe uses it.
+- **Code by e-mail:** only your email address. MacPaw ID sends a one-time code from `support@macpaw.com`. Abgeholt
+  reads it from the mailbox under Settings, otherwise it asks for it.
+- **Google, Apple, Passkey:** only in the login window (not checked yet,
   [#144](https://github.com/Speicherstadt/abgeholt/issues/144)).
+
+If MacPaw ID rejects the password, the fetch ends with “sign-in required” and says so; the recipe does not switch to a code by itself. An
+account with the word `code` as its password, as this page used to recommend, still signs in with a code.
+
+The recipe skips the offer to add a passkey. It does not accept new MacPaw terms of use and does not solve a
+captcha: in both cases, log in in the login window.
 
 Last checked: 2027-01-01

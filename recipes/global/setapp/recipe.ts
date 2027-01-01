@@ -262,9 +262,13 @@ async function openSignIn(page: Page): Promise<"form" | "signed-in"> {
 
 /**
  * Was MacPaw ID nach der E-Mail anbietet. Hat das Konto kein Passwort, schickt MacPaw ID den Code ungefragt und zeigt
- * gleich das Feld dafür. Der Knopf für den Code kann kurz vor dem Passwortfeld erscheinen
+ * gleich das Feld dafür. Der Knopf für den Code kann vor dem Passwortfeld erscheinen; wer das Passwort braucht
+ * (`wantsCode` falsch), wartet darum länger darauf
  */
-async function offeredSignIn(page: Page): Promise<"password" | "code" | "code-sent"> {
+async function offeredSignIn(
+  page: Page,
+  wantsCode: boolean,
+): Promise<"password" | "code" | "code-sent"> {
   const offers = passwordField(page).or(codeButton(page)).or(codeInput(page)).first();
   const offered = await appears(offers, 20_000);
   assertMacPaw(page);
@@ -273,8 +277,11 @@ async function offeredSignIn(page: Page): Promise<"password" | "code" | "code-se
       `MacPaw ID did not ask for a password or code (captcha?): please log in in the login window [${await describePage(page)}]`,
     );
   }
+  // Erst nur der Knopf: Passwortfeld, Codefeld oder Registrierung können noch folgen
+  await appears(passwordField(page).or(codeInput(page)).first(), wantsCode ? 3000 : 20_000);
+  assertMacPaw(page);
   if (await codeInput(page).isVisible()) return "code-sent";
-  return (await appears(passwordField(page), 3000)) ? "password" : "code";
+  return (await passwordField(page).isVisible()) ? "password" : "code";
 }
 
 /**
@@ -302,6 +309,20 @@ async function submitPassword(page: Page, password: string): Promise<"accepted" 
       `MacPaw ID did not finish the password sign-in (captcha?): please log in in the login window [${await describePage(page)}]`,
     );
   });
+}
+
+/** Kein stiller Wechsel zum Code, wenn das Passwort nicht geht: Jeder Fehlversuch zählt bei MacPaw ID */
+async function signInWithPassword(page: Page, offered: "password" | "code", password: string) {
+  if (offered === "code") {
+    throw new Error(
+      'MacPaw ID offers no password for this account: choose "Code by e-mail" at the account',
+    );
+  }
+  if ((await submitPassword(page, password)) === "rejected") {
+    throw new Error(
+      'MacPaw ID rejected the password: correct it at the account or choose "Code by e-mail" there',
+    );
+  }
 }
 
 /** Einmalcode eintippen; oft schickt die Seite ihn dann selbst ab, sonst ein Klick auf den Knopf */
@@ -356,36 +377,33 @@ async function finishSignIn(page: Page) {
 export default defineBrowserRecipe({
   id: "setapp",
   name: "Setapp",
-  version: "1.1.0",
+  version: "1.2.0",
   loginUrl: `${ACCOUNT}/signin`,
+  loginMethods: {
+    password: "auto",
+    "email-code": "auto",
+    google: "window",
+    apple: "window",
+    passkey: "window",
+  },
   hosts: [MACPAW_ID, "account.setapp.com", "user-api.setapp.com", PADDLE_HOST],
 
   isLoggedIn: ({ context }) => sessionValid(context.request),
 
-  async login(ctx, { username, password }) {
-    const { page, step, log } = ctx;
+  async login(ctx, { method, username, password }) {
+    const { page, step } = ctx;
     if ((await step("Open login page", () => openSignIn(page))) === "signed-in") return;
     await step("Enter email", async () => {
       assertMacPaw(page);
       await emailField(page).fill(username);
       await page.getByRole("button", { name: "Continue", exact: true }).click();
     });
-    const offered = await step("Wait for sign-in options", () => offeredSignIn(page));
-    // Das Wort `code` statt eines Passworts wählt den Einmalcode: Ohne Passwort startet kein automatischer Login (#143)
-    const wantsCode = password.trim().toLowerCase() === "code";
-    const accepted =
-      !wantsCode &&
-      offered === "password" &&
-      (await step("Enter password", () => submitPassword(page, password))) === "accepted";
-    if (!accepted) {
-      // Ältere Konten haben einen beliebigen Text als Passwort
-      if (!wantsCode) {
-        log(
-          'Password not accepted or not offered, signing in with a code. Enter your MacPaw ID password or "code" at the account',
-        );
-      }
-      await signInWithCode(ctx, offered === "code-sent");
-    }
+    // Version 1.1.0 kannte keine Anmeldewege: Dort wählte das Wort `code` im Passwortfeld den Einmalcode
+    const wantsCode = method === "email-code" || password.trim().toLowerCase() === "code";
+    const offered = await step("Wait for sign-in options", () => offeredSignIn(page, wantsCode));
+    // Hat das Konto kein Passwort, verlangt MacPaw ID den Code ohnehin und hat ihn schon geschickt
+    if (wantsCode || offered === "code-sent") await signInWithCode(ctx, offered === "code-sent");
+    else await step("Enter password", () => signInWithPassword(page, offered, password));
     await step("Finish sign-in", () => finishSignIn(page));
   },
 

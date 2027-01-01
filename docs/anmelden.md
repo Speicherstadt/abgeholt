@@ -10,7 +10,7 @@ description: >-
 API recipes only need a token. With browser recipes, Abgeholt signs in to the portal the way you do, and then
 keeps the **session**, not your password.
 
-**Jump to:** [store credentials](#zugangsdaten-hinterlegen-optional) · [codes by e-mail or SMS](#codes-wahrend-eines-abrufs) · [Microsoft](#microsoft) · [server](#auf-einem-server)
+**Jump to:** [sign-in method](#anmeldeweg) · [store credentials](#zugangsdaten-hinterlegen-optional) · [codes by e-mail or SMS](#codes-wahrend-eines-abrufs) · [Microsoft](#microsoft) · [server](#auf-einem-server)
 
 ## In this order { #in-dieser-reihenfolge }
 
@@ -30,9 +30,27 @@ required” can also come mid-fetch, when the recipe notices the session expired
 Each account has its own session, encrypted in the data folder. That way two accounts at the same portal work too,
 say a private and a business one.
 
+## Choosing the sign-in method { #anmeldeweg }
+
+Many portals offer several ways to sign in. If the recipe lists them, choose yours under **Accounts › Edit › Sign-in**;
+the form then shows only the fields it needs. The recipe catalog shows the methods too.
+
+| Method | Automatic | Needs |
+|---|---|---|
+| Password | yes, if the recipe supports it | user name, password, TOTP secret if the portal asks for one |
+| Code by e-mail or SMS | yes, if the recipe supports it | only the user name; no password |
+| Google, Apple, Microsoft, passkey | no | the sign-in window |
+
+Abgeholt never signs in to Google, Apple or Microsoft for you: it would need the password and second factor of that
+account. Choose the method, save, and click **Sign in**. When the session expires, sign in there again. We have not yet
+tested signing in with Google in the window at a real portal; Google may reject the browser.
+
+If a recipe no longer offers the method you chose, fetches keep working until the session expires. Then the fetch ends
+with “sign-in required” and says so. Abgeholt does not switch to another method by itself.
+
 ## Storing credentials (optional) { #zugangsdaten-hinterlegen-optional }
 
-Under **Accounts › Edit › Sign in automatically**, for recipes that support it, choose:
+Under **Accounts › Edit › Sign in automatically**, for recipes and methods that support it, choose:
 
 - **Enter here:** **User name or e-mail**, **Password** and the **TOTP secret** of your authenticator app.
 - **From a source:** a **Template** and a **Reference**. Abgeholt fetches name, password and TOTP only when signing in ([Credential sources](zugangsdaten-quellen.md)).
