@@ -5,7 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { defineBrowserRecipe } from "../src/recipe/contract.ts";
 import { type Db, openDb } from "../src/server/db/index.ts";
-import { runs } from "../src/server/db/schema.ts";
+import { accounts, runs } from "../src/server/db/schema.ts";
 import { MCP_TOOLS } from "../src/server/mcp/tools.ts";
 import { loadCipher } from "../src/server/secrets.ts";
 import { createService, type Service } from "../src/server/service.ts";
@@ -87,6 +87,10 @@ async function afterLoginRequired(input: {
     .run();
   if (input.session) await service.importSession(a.id, { cookies: [], origins: [] });
   if (input.updatedRecipe) recipes.set("portal", { recipe: withoutLogin, readme: null });
+  return advice();
+}
+
+async function advice() {
   const tool = MCP_TOOLS.find((t) => t.name === "overview")!;
   const result = (await tool.run({}, { service, base: "http://localhost" })) as {
     accounts: { nextStep: string | null }[];
@@ -116,6 +120,18 @@ describe("overview: nächster Schritt nach „Anmeldung nötig“", () => {
 
   it("rät bei Google zu „Sign in“, auch mit gespeichertem Passwort (#144)", async () => {
     expect(await afterLoginRequired({ secrets, loginMethod: "google" })).toContain("“Sign in”");
+  });
+
+  it("rät zum Abruf, wenn die Zugangsdaten aus einer Quelle kommen (#65)", async () => {
+    await afterLoginRequired({});
+    db.update(accounts).set({ credentialMode: "source" }).run();
+    expect(await advice()).toMatch(/^Fetch again/);
+  });
+
+  it("rät zu „Sign in“, wenn die Sitzung älter ist als der Abruf", async () => {
+    await afterLoginRequired({ session: true });
+    db.update(accounts).set({ sessionSavedAt: "2026-12-01T10:00:00.000Z" }).run();
+    expect(await advice()).toContain("“Sign in”");
   });
 
   it("rät zu „Sign in“ ohne Zugangsdaten", async () => {

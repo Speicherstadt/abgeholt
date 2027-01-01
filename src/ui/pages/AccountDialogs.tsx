@@ -78,7 +78,7 @@ export const RunSummary = (props: { run: Run; signInBy?: "session" | "auto" | nu
 );
 
 const RunEntry = (props: { run: Run }) => (
-  <li class="flex min-w-0 flex-col gap-1.5 break-words py-3 first:pt-0 last:pb-0">
+  <li class="flex flex-col gap-1.5 break-words py-3 first:pt-0 last:pb-0">
     <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
       <RunBadge status={props.run.status} />
       <span class="font-medium tabular-nums">{formatDateTime(props.run.startedAt)}</span>

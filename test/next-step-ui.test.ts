@@ -87,8 +87,8 @@ describe("Nächster Schritt nach „Anmeldung nötig“ (Oberfläche)", () => {
       await row("Falsch")
         .getByRole("button", { name: /^Anmelden/ })
         .waitFor();
-      await row("Falsch").getByText("Im Menü „Erneut abrufen“ wählen").waitFor();
-      expect(await row("Bereit").getByText("Im Menü").count()).toBe(0);
+      await row("Falsch").getByText("im Menü „Erneut abrufen“ wählen").waitFor();
+      expect(await row("Bereit").getByText("im Menü").count()).toBe(0);
       await row("Falsch").getByText("Nach dem Login nicht angemeldet").waitFor();
       expect(
         await row("Falsch")
