@@ -56,7 +56,7 @@ account from another country.
 | Portal | Type | What is fetched | Sign-in |
 |---|---|---|---|
 | [AliExpress](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/de/aliexpress) | Browser | Receipt for every paid order (payment, taxes, customs), printed as PDF | Login window |
-| [Amazon.de](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/de/amazon) | Browser | Invoices and credit notes per order; the Amazon account may be set to German or English | Login window |
+| [Amazon.de](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/de/amazon) | Browser | Invoices and credit notes per order, personal and Amazon Business accounts; a personal account may be set to German or English | Login window |
 | [Amazon Seller Central – Verkaufsgebühren](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/de/amazon-seller-central) | Browser | Seller fee invoices, credit notes and CSV breakdowns from Tax Documents | Login window |
 | [Bambu Lab](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/de/bambulab) | Browser | Invoices and credit notes from the EU Store | Login window |
 | [BRUdirekt](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/de/brudirekt) | Browser | PDF documents from BRUNATA-METRONA's user portal: statements and the interim consumption report (UVI) | Login window |
