@@ -197,14 +197,14 @@ describe("Rezept peugeot: Aura-Aufruf und PDF", () => {
   function fakeBrowser(
     tokens: string[],
     reply: (post: Post) => { status: number; body: string },
-    landing = HOME,
+    landing: (opened: number) => string = () => HOME,
   ) {
     const { posts, request } = fakeRequest(reply);
     let opened = 0;
     const context = { request } as unknown as BrowserContext;
     const page = {
       goto: async () => {},
-      url: () => landing,
+      url: () => landing(opened),
       context: () => context,
       waitForRequest: async () => {
         const token = tokens[Math.min(opened, tokens.length - 1)]!;
@@ -251,6 +251,26 @@ describe("Rezept peugeot: Aura-Aufruf und PDF", () => {
     expect(opened()).toBe(2);
   });
 
+  // So antwortet das Portal ohne Sitzung: HTTP 200 ohne die Fehlerhülle `*/…/*ERROR*/`
+  it.each([
+    [
+      "ohne Aktion",
+      { event: { descriptor: "markup://aura:invalidSession" }, exceptionEvent: true },
+    ],
+    ["als Gast", { actions: [{ id: "1;a", state: "ERROR", returnValue: null }] }],
+  ])(
+    "meldet eine beim Download beendete Sitzung als nicht angemeldet (%s)",
+    async (_case, body) => {
+      const { posts, ctx } = fakeBrowser(
+        ["t1"],
+        () => ({ status: 200, body: JSON.stringify(body) }),
+        (opened) => (opened < 2 ? HOME : "https://id-dcr.peugeot.com/login"),
+      );
+      await expect(recipe.download(ctx, ref)).rejects.toMatchObject({ name: "LoginRequiredError" });
+      expect(posts).toHaveLength(1);
+    },
+  );
+
   it("wiederholt bei anderen Fehlern nicht", async () => {
     const { posts, ctx, opened } = fakeBrowser(["alt", "neu"], () => ({
       status: 200,
@@ -275,7 +295,7 @@ describe("Rezept peugeot: Aura-Aufruf und PDF", () => {
     const { posts, ctx } = fakeBrowser(
       ["t1"],
       () => ({ status: 200, body: answer([]) }),
-      "https://id-dcr.peugeot.com/login",
+      () => "https://id-dcr.peugeot.com/login",
     );
     await expect(
       recipe.listInvoices(ctx, { since: SINCE } as Parameters<typeof recipe.listInvoices>[1]),

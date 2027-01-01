@@ -134,7 +134,8 @@ export function auraReturnValue(body: string, id: string): unknown {
   }
   const action = json.actions?.find((a) => a.id === id);
   if (action?.state !== "SUCCESS") {
-    throw new Error(`Peugeot: action ${action?.state ?? "missing"}`);
+    // Ohne Sitzung antwortet Aura auch so, ohne die Fehlerhülle
+    throw new Error(`${AURA_ERROR} (action ${action?.state ?? "missing"})`);
   }
   return action.returnValue;
 }
@@ -331,7 +332,7 @@ export default defineBrowserRecipe({
     try {
       return await fetchPdf();
     } catch (error) {
-      // Nur bei einem Fehler des Frameworks (etwa abgelaufenes Token): Seite neu laden, mit frischen Feldern wiederholen
+      // Nur bei einem Aura-Fehler (etwa abgelaufenes Token oder Sitzung): Seite neu laden, mit frischen Feldern wiederholen
       if (!(error instanceof Error && error.message.includes(AURA_ERROR))) throw error;
       sessions.delete(context);
       return fetchPdf();
