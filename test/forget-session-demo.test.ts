@@ -38,6 +38,16 @@ describe("Sitzung vergessen in der Demo", () => {
     expect(after.sessionSavedAt).not.toBeNull();
   });
 
+  it("mit dem Benutzernamen allein meldet sich der Abruf nicht an, sonst klappt in der Demo, was beim Server scheitert", async () => {
+    const ebay = await byName("eBay");
+    await demoResponse("PATCH", `/accounts/${ebay.id}`, {
+      credentialMode: "stored",
+      secrets: { "login.username": "beispiel", "login.password": "", "login.totp": "" },
+    });
+    await forget(ebay);
+    expect((await fetched("eBay")).lastRun?.status).toBe("login_required");
+  });
+
   it("danach ist das Konto nicht angemeldet, und der nächste Abruf verlangt ohne Zugangsdaten eine Anmeldung, wie es die Rückfrage ankündigt", async () => {
     const before = await byName("eBay");
     expect(before.sessionSavedAt).not.toBeNull();

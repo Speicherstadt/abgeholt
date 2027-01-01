@@ -160,6 +160,23 @@ describe("Sitzung vergessen in der Oberfläche", () => {
     await page.getByRole("button", { name: "Abrufen: Handy", exact: true }).waitFor();
   });
 
+  it("danach fragt das Angebot „täglich abrufen“ nicht mehr, sonst richtet man Abrufe ein, die nur scheitern können", async () => {
+    for (const a of await app.service.listAccounts()) app.service.deleteAccount(a.id);
+    const { id } = await app.service.createAccount({ recipeId: browserRecipe.id, name: "Privat" });
+    await app.service.importSession(id, session);
+    gate.resolve();
+    await app.service.startRun(id);
+    await app.service.idle();
+    const page = await open();
+    const offer = page.getByText("Der erste Abruf hat geklappt");
+    await offer.waitFor();
+    await page.getByRole("button", { name: "Mehr zu Privat" }).click();
+    await page.getByRole("button", { name: "Sitzung vergessen: Privat" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Vergessen" }).click();
+    await page.getByRole("button", { name: "Anmelden: Privat", exact: true }).waitFor();
+    await uiPoll(() => offer.count()).toBe(0);
+  });
+
   it("nach der Rückfrage ist das Konto nicht angemeldet und behält seine Zugangsdaten; abgebrochen bleibt die Sitzung", async () => {
     const page = await open("de-DE", { width: 375, height: 812 });
     const ask = async () => {
