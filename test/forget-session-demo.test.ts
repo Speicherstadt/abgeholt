@@ -11,17 +11,39 @@ const forget = (a: Account) => demoResponse<Account>("DELETE", `/accounts/${a.id
 describe("Sitzung vergessen in der Demo", () => {
   beforeEach(resetDemo);
 
+  /** Ruft das Konto ab und wartet, bis der Abruf nicht mehr läuft */
+  const fetched = async (name: string) => {
+    await demoResponse("POST", `/accounts/${(await byName(name)).id}/runs`);
+    return until(
+      () => byName(name),
+      (a) => a.lastRun?.status !== "running",
+    );
+  };
+
+  it("GitHub fragt ohne Sitzung nicht nach einem Code, sonst meldet die Demo Erfolg, obwohl niemand angemeldet ist", async () => {
+    await forget(await byName("GitHub"));
+    expect((await fetched("GitHub")).lastRun?.status).toBe("login_required");
+  });
+
+  it("mit nachträglich hinterlegten Zugangsdaten meldet sich der nächste Abruf selbst an, wie es die Rückfrage ankündigt", async () => {
+    const ebay = await byName("eBay");
+    await demoResponse("PATCH", `/accounts/${ebay.id}`, {
+      credentialMode: "stored",
+      secrets: { "login.username": "beispiel", "login.password": "beispiel", "login.totp": "" },
+    });
+    await forget(ebay);
+    const after = await fetched("eBay");
+    expect(after.secretNames).toEqual(["login.username", "login.password"]);
+    expect(after.lastRun?.status).toBe("ok");
+    expect(after.sessionSavedAt).not.toBeNull();
+  });
+
   it("danach ist das Konto nicht angemeldet, und der nächste Abruf verlangt ohne Zugangsdaten eine Anmeldung, wie es die Rückfrage ankündigt", async () => {
     const before = await byName("eBay");
     expect(before.sessionSavedAt).not.toBeNull();
     expect(await forget(before)).toEqual({ ...before, sessionSavedAt: null });
 
-    await demoResponse("POST", `/accounts/${before.id}/runs`);
-    const after = await until(
-      () => byName("eBay"),
-      (a) => a.lastRun?.status !== "running",
-    );
-    expect(after.lastRun?.status).toBe("login_required");
+    expect((await fetched("eBay")).lastRun?.status).toBe("login_required");
   });
 
   it("lehnt während eines Abrufs und bei offenem Login-Fenster ab, sonst zeigt die Demo etwas, das der Server nicht tut", async () => {

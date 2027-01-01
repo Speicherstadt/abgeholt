@@ -2,6 +2,8 @@
  * „Sitzung vergessen“ (#246) in der Kontenliste: wer die Aktion hat, was danach am Konto steht und was die Rückfrage
  * sagt, wenn der Server ablehnt. Echte Oberfläche (im Test gebaut), echter Server, Chromium von Playwright, ohne Portal.
  */
+import { Database } from "bun:sqlite";
+import { join } from "node:path";
 import { type Browser, chromium, type Page } from "playwright";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { defineApiRecipe, defineBrowserRecipe } from "../src/recipe/contract.ts";
@@ -45,6 +47,7 @@ describe("Sitzung vergessen in der Oberfläche", () => {
   let browser: Browser;
   let cleanup: () => Promise<void>;
   let signedIn: string;
+  let dataDir: string;
 
   beforeAll(async () => {
     const t = await testDir("forget-session-ui-dist");
@@ -61,6 +64,7 @@ describe("Sitzung vergessen in der Oberfläche", () => {
     gate = Promise.withResolvers<void>();
     const t = await testDir("forget-session-ui");
     cleanup = t.cleanup;
+    dataDir = t.dir;
     const recipes = new Map([
       [browserRecipe.id, { recipe: browserRecipe, readme: null }],
       [apiRecipe.id, { recipe: apiRecipe, readme: null }],
@@ -116,11 +120,37 @@ describe("Sitzung vergessen in der Oberfläche", () => {
     expect(await entries("Token")).not.toContain("Sitzung vergessen");
   });
 
+  it("auch eine nicht lesbare Sitzung lässt sich vergessen, sonst bliebe ihr Hinweis bis zur nächsten Anmeldung stehen", async () => {
+    const db = new Database(join(dataDir, "abgeholt.db"));
+    db.run("UPDATE accounts SET session_ciphertext = 'kaputt' WHERE id = ?", [signedIn]);
+    db.close();
+    const page = await open();
+    const hint = row(page, "Privat").getByText("Gespeicherte Sitzung ist nicht lesbar");
+    await hint.waitFor();
+    await page.getByRole("button", { name: "Mehr zu Privat" }).click();
+    await page.getByRole("button", { name: "Sitzung vergessen: Privat" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Vergessen" }).click();
+    await uiPoll(() => hint.count()).toBe(0);
+  });
+
+  it("ohne Sitzung ist der nächste Schritt „Anmelden“, mit Zugangsdaten „Abrufen“, sonst führt der Knopf in einen Abruf, der nur scheitern kann", async () => {
+    const manual = await app.service.createAccount({ recipeId: browserRecipe.id, name: "Handy" });
+    gate.resolve();
+    for (const id of [signedIn, manual.id]) {
+      await app.service.startRun(id);
+      await app.service.idle();
+      expect((await app.service.forgetSession(id)).lastRun?.status).toBe("ok");
+    }
+    const page = await open();
+    await page.getByRole("button", { name: "Anmelden: Handy" }).waitFor();
+    await page.getByRole("button", { name: "Abrufen: Privat" }).waitFor();
+  });
+
   it("nach der Rückfrage ist das Konto nicht angemeldet und behält seine Zugangsdaten; abgebrochen bleibt die Sitzung", async () => {
     const page = await open("de-DE", { width: 375, height: 812 });
     const ask = async () => {
       await page.getByRole("button", { name: "Mehr zu Privat" }).click();
-      await page.getByRole("button", { name: "Sitzung von Privat vergessen" }).click();
+      await page.getByRole("button", { name: "Sitzung vergessen: Privat" }).click();
     };
     const dialog = page.getByRole("dialog", { name: "Sitzung vergessen" });
     await ask();
@@ -147,7 +177,7 @@ describe("Sitzung vergessen in der Oberfläche", () => {
     [
       "de-DE",
       "Mehr zu Privat",
-      "Sitzung von Privat vergessen",
+      "Sitzung vergessen: Privat",
       "Sitzung vergessen",
       "Vergessen",
       "Für dieses Konto läuft gerade ein Abruf. Versuch es noch einmal, wenn er fertig ist.",
@@ -155,7 +185,7 @@ describe("Sitzung vergessen in der Oberfläche", () => {
     [
       "en-GB",
       "More for Privat",
-      "Forget session of Privat",
+      "Forget session: Privat",
       "Forget session",
       "Forget",
       "A fetch is running for this account. Try again when it has finished.",

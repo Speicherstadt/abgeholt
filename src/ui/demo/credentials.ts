@@ -25,3 +25,11 @@ export const secretNamesOf = (b: Body) =>
   Object.entries((b.secrets ?? {}) as Record<string, string>)
     .filter(([k, v]) => v && !(b.credentialMode === "source" && k.startsWith("login.")))
     .map(([k]) => k);
+
+/** Nach dem Bearbeiten, wie der Server: Leeres bleibt, „-“ löscht, bei einer Quelle entfallen die Zugangsdaten */
+export const changedSecretNames = (current: string[], b: Body) => {
+  const entered = (b.secrets ?? {}) as Record<string, string>;
+  return [...new Set([...current, ...secretNamesOf(b)])].filter(
+    (k) => entered[k] !== "-" && !(b.credentialMode === "source" && k.startsWith("login.")),
+  );
+};

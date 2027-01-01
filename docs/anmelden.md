@@ -31,9 +31,9 @@ say a private and a business one.
 Signed in with the wrong portal account, or want to check new credentials? Under **Accounts › More**, choose
 **Forget session**. Only accounts with a stored session have it.
 
-- **Afterwards:** the account shows “not signed in”. The next fetch signs in again, automatically with stored credentials, otherwise in the login window.
+- **Afterwards:** the account shows “not signed in”. With stored credentials, the next fetch signs in again by itself. Otherwise click **Sign in**.
 - **Stays:** credentials and invoices. You are not signed out at the portal; the session there ends when it expires.
-- **Not possible** while a fetch runs or the login window is open: both save their session again at the end.
+- **Not possible** while a fetch runs or the login window is open: either could save its session again afterwards.
 
 ## Storing credentials (optional) { #zugangsdaten-hinterlegen-optional }
 

@@ -21,6 +21,10 @@ export const isBusy = (a: Account) =>
 /** Ist eine Sitzung gespeichert, lesbar oder nicht? */
 const hasSession = (a: Account) => a.sessionSavedAt !== null || a.sessionUnreadable;
 
+/** Kann sich der nächste Abruf selbst anmelden? */
+const hasCredentials = (a: Account) =>
+  a.credentialMode === "source" || a.secretNames.some((name) => name.startsWith("login."));
+
 export type Step = "code" | "secrets" | "login" | "retry" | "fetch";
 
 /** Kennung der Zeile eines Kontos; sie bekommt den Fokus, wenn eine Antwort ihre Fläche entfernt (#84) */
@@ -28,7 +32,8 @@ export const accountRowId = (id: string) => `account-${id}`;
 
 /**
  * Der nächste sinnvolle Schritt für ein Konto. Nach „Anmeldung nötig“ ist das „Anmelden“, außer die Sitzung ist
- * schon neuer als der gescheiterte Abruf: Dann „Erneut abrufen“.
+ * schon neuer als der gescheiterte Abruf: Dann „Erneut abrufen“. Ohne Sitzung und ohne Zugangsdaten (etwa nach
+ * „Sitzung vergessen“) könnte ein Abruf nur scheitern: auch dann „Anmelden“.
  */
 const nextStep = (a: Account, browser: boolean): Step => {
   const run = a.lastRun;
@@ -38,6 +43,8 @@ const nextStep = (a: Account, browser: boolean): Step => {
   if (browser && run?.status === "login_required")
     return a.sessionSavedAt && a.sessionSavedAt > run.startedAt ? "retry" : "login";
   if (browser && !a.sessionSavedAt && !run) return "login";
+  const active = run?.status === "running" || run?.status === "waiting";
+  if (browser && !a.sessionSavedAt && !active && !hasCredentials(a)) return "login";
   if (run?.status === "failed" || run?.status === "login_required") return "retry";
   return "fetch";
 };

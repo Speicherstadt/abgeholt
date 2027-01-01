@@ -3,8 +3,8 @@ import { m } from "../paraglide/messages.js";
 import { type DemoState, daysAgo, recipes } from "./data.ts";
 import { DemoError } from "./route.ts";
 
-/** Ist das Konto beim Abruf angemeldet? Ohne Sitzung meldet es sich mit Zugangsdaten an, sonst braucht es dich */
-export function signedIn(a: DemoState["accounts"][number]) {
+/** Meldet das Konto für einen Abruf an, mit Sitzung oder Zugangsdaten; false, wenn es dafür dich braucht */
+export function ensureSignedIn(a: DemoState["accounts"][number]) {
   if (recipes.find((r) => r.id === a.recipeId)?.kind !== "browser") return true;
   // Die Sitzung des Handyvertrags ist abgelaufen (data.ts)
   if (a.recipeId === "smartmobil-de") return (a.sessionSavedAt ?? "") >= daysAgo(1);
