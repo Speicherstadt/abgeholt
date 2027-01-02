@@ -10,6 +10,8 @@ import {
   credentialFields,
   credentialSourceRoutes,
   loginMethodOf,
+  loginUsernameOf,
+  patchSecrets,
   secretNamesOf,
 } from "./credentials.ts";
 import { type DemoState, daysAgo, initialState, recipes, targetTemplates } from "./data.ts";
@@ -268,6 +270,7 @@ function createAccount(b: Body) {
     recipeId: String(b.recipeId),
     name: String(b.name),
     secretNames: secretNamesOf(b),
+    loginUsername: loginUsernameOf(b),
     ...credentialFields(b),
     loginMethod: loginMethodOf(b, null),
     secretsUnreadable: false,
@@ -295,6 +298,7 @@ function updateAccount(id: string, b: Body) {
   const a = state.accounts.find((x) => x.id === id);
   if (!a) throw new DemoError(m.error_account_not_found());
   if (typeof b.name === "string") a.name = b.name;
+  Object.assign(a, patchSecrets(a, b));
   a.loginMethod = loginMethodOf(b, a.loginMethod);
   if (b.credentialMode === "source" || b.credentialMode === "stored")
     Object.assign(a, credentialFields(b));

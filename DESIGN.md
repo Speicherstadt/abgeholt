@@ -12,7 +12,9 @@ Datei. Eine neue Regel kommt im selben Pull Request hierher wie die Änderung, d
   auf und steht zuerst; alles andere ist ruhig.
 - **Fehler mit Ort**: Ein Fehler nennt den Schritt des Rezepts und die Meldung des Portals („Schritt ‚Bestellungen
   lesen‘: …“), nie nur „fehlgeschlagen“. Der nächste Schritt (Anmelden, Jetzt senden) steht daneben.
-- **Vertrauen bei Zugängen**: Gespeicherte Geheimnisse erscheinen nie, nur „Gespeichert“; was Abgeholt mit
+- **Vertrauen bei Zugängen**: Gespeicherte Geheimnisse erscheinen nie, nur „Gespeichert“; im Kontodialog zeigt das
+  leere Feld dazu den Platzhalter „•••••• gespeichert“ (der Benutzername gespeicherter Zugangsdaten ist kein Geheimnis
+  und steht im Feld); was Abgeholt mit
   Passwort, Postfach und Sitzung tut, steht in einem Satz am Feld.
 - **Ruhig und dicht**: viel Information auf wenig Platz; keine Verläufe, keine Schatten außer bei schwebenden
   Elementen (Dialoge).

@@ -29,3 +29,28 @@ export const secretNamesOf = (b: Body) =>
 /** Gewählter Anmeldeweg aus dem Body; ohne Wahl bleibt der bisherige */
 export const loginMethodOf = (b: Body, previous: Account["loginMethod"]) =>
   b.loginMethod === undefined ? previous : (b.loginMethod as Account["loginMethod"]);
+
+/** Benutzername der gespeicherten Zugangsdaten, wie der Server ihn der Oberfläche gibt; bei einer Quelle keiner */
+export const loginUsernameOf = (b: Body) =>
+  b.credentialMode === "source"
+    ? null
+    : ((b.secrets ?? {}) as Record<string, string>)["login.username"] || null;
+
+/** Wie der Server beim Ändern: leere Geheimnisse bleiben, „-“ löscht, eine Quelle verwirft login.* */
+export function patchSecrets(
+  a: Pick<Account, "secretNames" | "loginUsername" | "credentialMode">,
+  b: Body,
+) {
+  const source = (b.credentialMode ?? a.credentialMode) === "source";
+  const changes = Object.entries((b.secrets ?? {}) as Record<string, string>).filter(
+    ([k, v]) => v && !(source && k.startsWith("login.")),
+  );
+  const names = new Set(a.secretNames.filter((k) => !(source && k.startsWith("login."))));
+  for (const [k, v] of changes) {
+    if (v === "-") names.delete(k);
+    else names.add(k);
+  }
+  const typed = changes.find(([k]) => k === "login.username")?.[1];
+  const loginUsername = source ? null : typed ? (typed === "-" ? null : typed) : a.loginUsername;
+  return { secretNames: [...names], loginUsername };
+}

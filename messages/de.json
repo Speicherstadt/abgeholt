@@ -92,6 +92,8 @@
   "start_hint": "Der erste Abruf beginnt hier, spätere gehen nie davor zurück. Lässt sich später nicht ändern.",
   "saved_deletable": "Gespeichert. Leer lassen, um es zu behalten; „-“ löscht es.",
   "saved": "Gespeichert. Leer lassen, um es zu behalten.",
+  "saved_placeholder": "•••••• gespeichert",
+  "saved_username_hint": "Gespeichert. Leeren löscht ihn.",
   "requirements": "Voraussetzungen",
   "log_title": "Abrufe: {name}",
   "fetches_empty": "Noch kein Abruf.",

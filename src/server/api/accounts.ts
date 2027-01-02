@@ -1,5 +1,6 @@
 /** REST: Konten. Teil von createApi (../api.ts). */
 import { createRoute, type OpenAPIHono, z } from "@hono/zod-openapi";
+import type { Context } from "hono";
 
 import type { Service } from "../service.ts";
 import { Account, AccountCreate, AccountUpdate, body, errors, idParam, json } from "./schemas.ts";
@@ -130,17 +131,33 @@ const deleteAccountsIdSession = createRoute({
   responses: { 200: json(Account), ...errors },
 });
 
+type AccountView = Awaited<ReturnType<Service["getAccount"]>>;
+
+/**
+ * Den Benutzernamen der gespeicherten Zugangsdaten bekommt nur die Oberfläche, damit sie ihn im Formular zeigt.
+ * Programme und KI-Assistenten mit API-Token lesen Konten auch, brauchen ihn aber nicht. Gilt für jede Route hier,
+ * auch für die, die ein Token heute gar nicht aufrufen darf. Ohne Token kommt eine Anfrage nur von diesem Rechner
+ * (localGuard in ../api.ts).
+ */
+const forCaller = (c: Context, account: AccountView): AccountView =>
+  c.req.header("authorization") ? { ...account, loginUsername: null } : account;
+
 export function registerAccounts(api: OpenAPIHono, service: Service) {
   api.openapi(getCredentialSources, (c) => c.json({ data: service.listCredentialSources() }, 200));
-  api.openapi(getAccounts, async (c) => c.json({ data: await service.listAccounts() }, 200));
+  api.openapi(getAccounts, async (c) =>
+    c.json({ data: (await service.listAccounts()).map((a) => forCaller(c, a)) }, 200),
+  );
   api.openapi(postAccounts, async (c) =>
-    c.json(await service.createAccount(c.req.valid("json")), 201),
+    c.json(forCaller(c, await service.createAccount(c.req.valid("json"))), 201),
   );
   api.openapi(getAccountsId, async (c) =>
-    c.json(await service.getAccount(c.req.valid("param").id), 200),
+    c.json(forCaller(c, await service.getAccount(c.req.valid("param").id)), 200),
   );
   api.openapi(patchAccountsId, async (c) =>
-    c.json(await service.updateAccount(c.req.valid("param").id, c.req.valid("json")), 200),
+    c.json(
+      forCaller(c, await service.updateAccount(c.req.valid("param").id, c.req.valid("json"))),
+      200,
+    ),
   );
   api.openapi(deleteAccountsId, (c) => {
     service.deleteAccount(c.req.valid("param").id);
@@ -150,18 +167,21 @@ export function registerAccounts(api: OpenAPIHono, service: Service) {
     c.json(service.releaseAccount(c.req.valid("param").id, c.req.valid("json")), 200),
   );
   api.openapi(postAccountsIdLogin, async (c) =>
-    c.json(await service.startLogin(c.req.valid("param").id), 202),
+    c.json(forCaller(c, await service.startLogin(c.req.valid("param").id)), 202),
   );
   api.openapi(putAccountsIdSession, async (c) =>
     c.json(
-      await service.importSession(
-        c.req.valid("param").id,
-        c.req.valid("json") as unknown as Parameters<typeof service.importSession>[1],
+      forCaller(
+        c,
+        await service.importSession(
+          c.req.valid("param").id,
+          c.req.valid("json") as unknown as Parameters<typeof service.importSession>[1],
+        ),
       ),
       200,
     ),
   );
   api.openapi(deleteAccountsIdSession, async (c) =>
-    c.json(await service.forgetSession(c.req.valid("param").id), 200),
+    c.json(forCaller(c, await service.forgetSession(c.req.valid("param").id)), 200),
   );
 }
