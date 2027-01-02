@@ -147,6 +147,13 @@ describe("Rezept vwfs-fleetonline-de", () => {
     ]);
   });
 
+  it("übernimmt den Betrag einer Zahlungserinnerung, wenn das Portal ihn nennt", async () => {
+    const [reminder] = await list(
+      postbox([entry({ DocumentType: "DOCUMENTTYPE_PAYMENTREMINDER", Amount: 53.55 })]),
+    );
+    expect([reminder?.total, reminder?.currency]).toEqual([5355, "EUR"]);
+  });
+
   it.each([
     ["ohne Datum", { DocumentDate: null }],
     ["ohne Betrag", { Amount: null }],
