@@ -17,6 +17,8 @@ let server: Server;
 let base: string;
 let startRequests = 0;
 let checking: (() => void) | null = null;
+/** Wann die Prüfung durch das Signal endete; null, solange sie läuft */
+let abortedAt: number | null = null;
 
 beforeAll(async () => {
   cdp = await launchCdpBrowser("login-window-slow-page");
@@ -41,6 +43,7 @@ beforeAll(async () => {
 // Jeder Test öffnet die Login-Seite zuerst schnell
 beforeEach(() => {
   startRequests = 0;
+  abortedAt = null;
 });
 afterAll(async () => {
   server.closeAllConnections();
@@ -60,10 +63,14 @@ const makeRecipe = () =>
       checking?.();
       return new Promise<boolean>((resolve) => {
         const fallback = setTimeout(() => resolve(false), 10_000);
-        signal.addEventListener("abort", () => {
+        const onAbort = () => {
+          abortedAt = Date.now();
           clearTimeout(fallback);
           resolve(false);
-        });
+        };
+        // Unter Last kann die Frist schon vorbei sein; dann kommt kein „abort“ mehr
+        if (signal.aborted) onAbort();
+        else signal.addEventListener("abort", onAbort);
       });
     },
     async listInvoices() {
@@ -74,14 +81,18 @@ const makeRecipe = () =>
     },
   });
 
-it("„Abbrechen“ während der Prüfung endet sofort, sonst lädt das Fenster erst die langsame Login-Seite neu", async () => {
-  const cancel = new AbortController();
-  const started = new Promise<void>((resolve) => {
+/** Wartet, bis das Fenster die Prüfung aufruft und ihre Seite geladen ist */
+const checkStarted = () =>
+  new Promise<void>((resolve) => {
     checking = () => {
       checking = null;
       resolve();
     };
   });
+
+it("„Abbrechen“ während der Prüfung endet sofort, sonst lädt das Fenster erst die langsame Login-Seite neu", async () => {
+  const cancel = new AbortController();
+  const started = checkStarted();
   const result = interactiveLogin({
     recipe: makeRecipe(),
     session: null,
@@ -89,6 +100,7 @@ it("„Abbrechen“ während der Prüfung endet sofort, sonst lädt das Fenster 
     signal: cancel.signal,
   });
   await started;
+  expect(abortedAt).toBeNull();
   const cancelledAt = Date.now();
   cancel.abort();
   expect(await result).toMatchObject({ status: "cancelled", messageCode: "login_cancelled" });
@@ -96,15 +108,20 @@ it("„Abbrechen“ während der Prüfung endet sofort, sonst lädt das Fenster 
 });
 
 it("Frist läuft während der Prüfung ab: „Zeit abgelaufen“ zur Frist, sonst lädt das Fenster erst die langsame Login-Seite neu", async () => {
+  const started = checkStarted();
   const begin = Date.now();
-  const result = await interactiveLogin({
+  const result = interactiveLogin({
     recipe: makeRecipe(),
     session: null,
     browser: { cdpEndpoint },
     timeoutMs: 3000,
   });
-  expect(result).toMatchObject({ status: "timeout", messageCode: "login_timeout" });
-  // 3 s Frist und der Start des Fensters; mit Neuladen wären es mindestens 11 s
-  expect(Date.now() - begin).toBeLessThan(7000);
+  await started;
+  const checkedAt = Date.now();
+  expect(await result).toMatchObject({ status: "timeout", messageCode: "login_timeout" });
+  // Ab der Prüfung höchstens 1,5 s bis zur Frist, das Verbinden davor zählt nicht; mit Neuladen wären es mindestens 8 s
+  expect(Date.now() - checkedAt).toBeLessThan(5500);
+  // Die Frist beginnt nach `begin`: Das Signal darf nicht früher abbrechen (100 ms Spielraum für ungenaue Timer)
+  expect(abortedAt! - begin).toBeGreaterThanOrEqual(2900);
   expect(startRequests).toBe(1);
 });
