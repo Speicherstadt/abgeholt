@@ -3,7 +3,7 @@
  * meldet sich selbst an (2FA, Captcha, Passkey); sobald die Seite den Login-Ablauf verlässt, prüft
  * `isLoggedIn` des Rezepts, ob es geklappt hat. Dann liefert es die neue Sitzung und schließt.
  */
-import type { BrowserContext } from "playwright";
+import type { BrowserContext, Page } from "playwright";
 import { BrowserMissingError, type BrowserSettings, openBrowser, type Session } from "./browser.ts";
 import type { BrowserRecipe, LoginMethod } from "./contract.ts";
 import { baseContext, browserContext } from "./execute.ts";
@@ -93,12 +93,12 @@ export async function interactiveLogin(options: {
     throw error;
   }
   let context: BrowserContext | undefined;
+  const closed = new AbortController();
   try {
     context = await opened.newContext(options.session);
     const page = await context.newPage();
-    const closed = new AbortController();
     page.on("close", () => closed.abort());
-    await page.goto(recipe.loginUrl);
+    await openLoginPage(page, recipe.loginUrl);
     await page.bringToFront().catch(() => {});
 
     const timeoutMs = options.timeoutMs ?? 10 * 60_000;
@@ -107,14 +107,8 @@ export async function interactiveLogin(options: {
     const ctx = browserContext(baseContext(recipe, { secrets: {}, log, signal }), page, context);
     let checkedUrl = "";
     while (Date.now() < deadline) {
-      if (options.signal?.aborted)
-        return { status: "cancelled", messageCode: "login_cancelled", message: "Abgebrochen" };
-      if (closed.signal.aborted)
-        return {
-          status: "cancelled",
-          messageCode: "login_window_closed",
-          message: "Fenster geschlossen, bevor die Anmeldung fertig war",
-        };
+      const ended = endedByUser(closed.signal, options.signal);
+      if (ended) return ended;
       await new Promise((r) => setTimeout(r, 1500));
       if (closed.signal.aborted) continue;
       const url = pageAddress(page.url());
@@ -142,11 +136,45 @@ export async function interactiveLogin(options: {
       message: "Keine Anmeldung in 10 Minuten",
     };
   } catch (error) {
+    // Scheitert das Laden, weil das Fenster zu ist, oder nach „Abbrechen“, zählt das statt des Fehlers
     const message = error instanceof Error ? error.message.split("\n")[0]! : String(error);
+    const ended = endedByUser(closed.signal, options.signal);
+    if (ended) return ended;
     return { status: "failed", messageCode: "login_failed", message, detail: message };
   } finally {
     await context?.close().catch(() => {});
     await opened.close();
+  }
+}
+
+/** Ergebnis, wenn der Nutzer den Vorgang abgebrochen oder das Fenster geschlossen hat, sonst null */
+function endedByUser(closed: AbortSignal, cancel: AbortSignal | undefined): LoginResult | null {
+  if (cancel?.aborted)
+    return { status: "cancelled", messageCode: "login_cancelled", message: "Abgebrochen" };
+  if (closed.aborted)
+    return {
+      status: "cancelled",
+      messageCode: "login_window_closed",
+      message: "Fenster geschlossen, bevor die Anmeldung fertig war",
+    };
+  return null;
+}
+
+/** So lange wartet das Fenster nach net::ERR_ABORTED höchstens auf die Meldung, dass es geschlossen wurde */
+const CLOSE_REPORT_MS = 1000;
+
+/**
+ * Lädt die Login-Seite. Schließt der Nutzer das Fenster dabei, meldet Playwright zuerst net::ERR_ABORTED und erst danach
+ * das Schließen; darauf wartet es kurz. Der Fehlertext allein reicht nicht, ERR_ABORTED gibt es auch bei offenem Fenster
+ * (HTTP 204). Bei anderen Fehlern wartet es nicht, sonst verdeckt ein Schließen der Fehlerseite den Grund.
+ */
+async function openLoginPage(page: Page, url: string): Promise<void> {
+  try {
+    await page.goto(url);
+  } catch (error) {
+    if (String(error).includes("net::ERR_ABORTED") && !page.isClosed())
+      await page.waitForEvent("close", { timeout: CLOSE_REPORT_MS }).catch(() => {});
+    throw error;
   }
 }
 
