@@ -100,8 +100,8 @@ agent, the same every month.
 ## Straight to the archive and the books { #direkt-ins-archiv-und-in-die-buchhaltung }
 
 Every new invoice goes to the destinations you chose for its account: the archive [Belegt](https://belegt.store/),
-the bookkeeping app [Haben](https://haben.app/), Lexware Office or sevDesk, with ready-made templates, or any e-mail
-address or upload.
+the bookkeeping app [Haben](https://haben.app/), Lexware Office, sevDesk or DATEV, with ready-made templates, or any
+e-mail address or upload.
 
 A new account [asks before it sends anything](weitergabe.md#erster-abruf). Failed deliveries are retried, unless that cannot help.
 

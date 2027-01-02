@@ -52,6 +52,7 @@ describe("Ziel-Vorlagen im Repo", () => {
   it("laden alle fehlerfrei, je mit README", () => {
     expect(templates.map((t) => t.id).sort()).toEqual([
       "belegt",
+      "datev",
       "haben",
       "lexware-office",
       "sevdesk",
@@ -274,7 +275,13 @@ describe("REST: Vorlagen und Ziele daraus", () => {
     const { status, json } = await call("GET", "/target-templates");
     expect(status).toBe(200);
     const list = json.data as TargetTemplate[];
-    expect(list.map((t) => t.id).sort()).toEqual(["belegt", "haben", "lexware-office", "sevdesk"]);
+    expect(list.map((t) => t.id).sort()).toEqual([
+      "belegt",
+      "datev",
+      "haben",
+      "lexware-office",
+      "sevdesk",
+    ]);
     // Ein Header enthält nur Felder ({{token}}) und feste Angaben, nie einen Wert für ein Geheimnis
     for (const t of list.filter((x) => x.kind === "webhook")) {
       for (const f of t.fields.filter((x) => x.type === "secret")) {

@@ -74,6 +74,43 @@ describe("Vorlage sevDesk", () => {
   });
 });
 
+describe("Vorlage DATEV", () => {
+  let datev: EmailTemplate;
+  beforeAll(async () => {
+    const { templates, errors } = await loadTargetTemplates(targetsDir);
+    expect(errors).toEqual([]);
+    const found = templates.find((t) => t.id === "datev");
+    if (found?.kind !== "email") throw new Error("E-Mail-Vorlage datev fehlt");
+    datev = found;
+  });
+
+  it("fragt Zieladresse und berechtigten Absender ab und schickt vom Absender an die Zieladresse, sonst verwürfe DATEV die Mail", () => {
+    expect(datev.fields.map((f) => [f.name, f.type])).toEqual([
+      ["address", "email"],
+      ["sender", "email"],
+    ]);
+    expect(datev.readme).toMatch(/Last checked: \d{4}-\d{2}-\d{2}/);
+    const values = { address: " ziel@example.org ", sender: " absender@example.org " };
+    expect(invalidFields(datev, values)).toEqual([]);
+    expect(invalidFields(datev, { sender: " absender@example.org " })).toHaveLength(1);
+    expect(invalidFields(datev, { address: " ziel@example.org " })).toHaveLength(1);
+    expect(templateAddresses(datev, values)).toEqual({
+      to: "ziel@example.org",
+      from: "absender@example.org",
+    });
+    expect(emailFromTemplate(datev, values, defaults)).toEqual({
+      kind: "email",
+      name: "DATEV Upload Mail",
+      template: "datev",
+      to: "ziel@example.org",
+      subject: "Rechnung {{invoice_id}}",
+      text: "von {{recipe_name}}",
+      from: "absender@example.org",
+      enabled: true,
+    });
+  });
+});
+
 describe("Adresse in einem Feld vom Typ E-Mail", () => {
   it.each([
     ["eine einfache Adresse", "a@example.org"],

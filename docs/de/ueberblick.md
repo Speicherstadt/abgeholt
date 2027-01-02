@@ -72,7 +72,7 @@ Die verlinkten Anleitungen gibt es zurzeit nur auf Englisch.
 
     ---
 
-    Belegt, Haben, Lexware Office, sevDesk oder jede App mit Upload.
+    Belegt, Haben, Lexware Office, sevDesk, DATEV oder jede App mit Upload.
 
 - :material-email-outline:{ .lg .middle } **[Per E-Mail weiterleiten](../per-e-mail.md)**
 
