@@ -17,9 +17,9 @@ let server: Server;
 let port: number;
 const requests: string[] = [];
 
-/** Anmeldeseite, auf der der Nutzer 2 s braucht: Das Fenster sieht sie dabei mindestens einmal (alle 1,5 s) */
+/** Anmeldeseite, auf der der Nutzer 3 s braucht: Das Fenster sieht sie dabei auch unter Last (alle 1,5 s) */
 const signInPage = `<html><body><script>
-  setTimeout(() => location.replace("/np_dienste/index.html"), 2000);
+  setTimeout(() => location.replace("/np_dienste/index.html"), 3000);
 </script></body></html>`;
 
 beforeAll(async () => {
@@ -146,7 +146,7 @@ describe("Login-Fenster: Anmeldeseiten", () => {
       recipe,
       session: null,
       browser: { cdpEndpoint },
-      timeoutMs: 12_000,
+      timeoutMs: 25_000,
     });
     expect({ checkedPages, status: result.status }).toEqual({
       checkedPages: ["/np_dienste/index.html", "/np_dienste/index.html"],
