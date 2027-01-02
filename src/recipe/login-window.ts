@@ -27,9 +27,12 @@ export type LoginResult =
       detail?: string;
     };
 
-/** Seiten, auf denen der Login noch läuft: dort nicht prüfen, sonst bricht die Prüfung ihn ab. */
+/**
+ * Seiten, auf denen der Login noch läuft: dort nicht prüfen, sonst bricht die Prüfung ihn ab. Unter /np_anmeldung/ liegt
+ * bei BRUdirekt alles vor der Anmeldung, auch Registrieren und Datenschutz; angemeldet ist man unter /np_dienste/.
+ */
 const loginFlow =
-  /(log-?in|sign-?in|sign_in|session|two-factor|2fa|mfa|otp|verify|verif|challenge|auth|captcha|passkey|webauthn|ap\/|\/ax\/)/i;
+  /(log-?in|sign-?in|sign_in|session|two-factor|2fa|mfa|otp|verify|verif|challenge|auth|captcha|passkey|webauthn|ap\/|\/ax\/|\/np_anmeldung\/)/i;
 /**
  * Server, die nur der Anmeldung dienen (signin.ebay.de, dort steht im Pfad nichts davon). Nur der ganze erste Namensteil:
  * account.proton.me etwa ist der angemeldete Bereich.
@@ -60,13 +63,11 @@ export function inLoginFlow(recipe: BrowserRecipe, address: string): boolean {
 
 /**
  * Wechsel nach #, die auf der Anmeldeseite bleiben: die Reiter von service.sim.de, service.smartmobil.de und
- * service.handyvertrag.de (Anmeldung, Passwort oder Benutzername vergessen, 2FA aktivieren), bei BRUdirekt „Kennwort
- * vergessen“ und „Registrieren“ (Routen in np_anmeldung/manifest.json). Nur diese: Bei anderen Portalen kann eine
- * Hash-Route der angemeldete Bereich sein, auch #tab2. Der Reiter „Anmeldung“ trägt bei jedem Laden eine andere, lange
- * Nummer (#tab1362439021).
+ * service.handyvertrag.de (Anmeldung, Passwort oder Benutzername vergessen, 2FA aktivieren). Nur diese: Bei anderen
+ * Portalen kann eine Hash-Route der angemeldete Bereich sein, auch #tab2. Der Reiter „Anmeldung“ trägt bei jedem Laden
+ * eine andere, lange Nummer (#tab1362439021).
  */
-const loginPageHash =
-  /#(tab\d{6,}|(sendPasswordNotification|lostLoginName|2Faktor)-tab|\/(RequestResetPassword|Register(With)?)(\/.*)?)$/;
+const loginPageHash = /#(tab\d{6,}|(sendPasswordNotification|lostLoginName|2Faktor)-tab)$/;
 
 /** Adresse, an der das Fenster eine neue Seite erkennt */
 function pageAddress(url: string): string {
