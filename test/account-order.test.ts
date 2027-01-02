@@ -11,6 +11,8 @@ const row = (id: string, status: NonNullable<Row["lastRun"]>["status"] | null): 
   loginMethod: null,
   credentialMode: "stored",
   secretNames: [],
+  secretsUnreadable: false,
+  sessionUnreadable: false,
   heldInvoices: null,
   lastRun: status ? { status } : null,
 });
@@ -75,5 +77,19 @@ describe("Reihenfolge der Konten", () => {
       "selbst",
       "läuft",
     ]);
+  });
+
+  it("stellt ein Konto mit nicht lesbarer Sitzung oder nicht lesbaren Zugangsdaten nach oben, sein Knopf heißt nicht „Abrufen“", () => {
+    const list = [
+      row("ok", "ok"),
+      { ...row("zugangsdaten", "ok"), secretsUnreadable: true },
+      {
+        ...row("sitzung", "ok"),
+        recipeId: "portal",
+        secretNames: ["login.username", "login.password"],
+        sessionUnreadable: true,
+      },
+    ];
+    expect(accountOrder(list, undefined, recipes)).toEqual(["zugangsdaten", "sitzung", "ok"]);
   });
 });

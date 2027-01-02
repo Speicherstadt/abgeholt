@@ -198,6 +198,23 @@ describe("Sitzung vergessen in der Oberfläche", () => {
     await page.getByText("Fehler von Alle abrufen").waitFor({ timeout: 5000 });
   });
 
+  it("antwortet „Alle abrufen“ erst nach einem gescheiterten Schritt, bleibt dessen Fehler stehen, sonst liest ihn niemand", async () => {
+    const page = await open();
+    const slow = Promise.withResolvers<void>();
+    await page.route("**/runs/all", async (route) => {
+      await slow.promise;
+      await route.fulfill({ status: 202, json: { queued: 3 } });
+    });
+    await page.route("**/accounts/*/runs", (route) => route.abort());
+    const error = page.getByRole("alert").filter({ hasText: /./ });
+    await page.getByRole("button", { name: "Alle abrufen" }).click();
+    await page.getByRole("button", { name: "Abrufen: Privat", exact: true }).click();
+    await error.waitFor();
+    slow.resolve();
+    await page.getByRole("status").filter({ hasText: /./ }).waitFor();
+    expect(await error.count()).toBe(1);
+  });
+
   it("nach einer Ablehnung bleibt der Fokus auf dem Knopf der Rückfrage, sonst fängt man mit der Tastatur von vorn an", async () => {
     await app.service.startRun(signedIn);
     const page = await open();
