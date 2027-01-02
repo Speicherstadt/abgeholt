@@ -5,7 +5,7 @@
  */
 import type { BrowserContext, Page } from "playwright";
 import { abortableFetch, untilAborted } from "./abort.ts";
-import { BrowserMissingError, type BrowserSettings, openBrowser, type Session } from "./browser.ts";
+import { BrowserMissingError, type BrowserSettings, openPage, type Session } from "./browser.ts";
 import type { MailCodeOptions } from "./contract.ts";
 import {
   type ApiContext,
@@ -223,22 +223,20 @@ async function runInBrowser(
   log: (line: string) => void,
 ): Promise<ExecuteResult> {
   const t = runTexts(recipe.id);
-  let opened: Awaited<ReturnType<typeof openBrowser>>;
-  try {
-    opened = await openBrowser(options.browser ?? {}, {
-      headless: recipe.headless !== false,
-      recipeId: recipe.id,
-    });
-  } catch (error) {
+  const started = await openPage(options.browser ?? {}, {
+    headless: recipe.headless !== false,
+    recipeId: recipe.id,
+    session: options.session ?? null,
+    signal: options.signal,
+  }).catch((error: unknown) => {
     // Kein Browser: der Rat in der Sprache des Rezepts, nicht der deutsche Text aus browser.ts (Issue #131)
     const message = error instanceof BrowserMissingError ? t.browserMissing : errorMessage(error);
     return failed(0, 0, 0, [{ step: t.startBrowser, message }]);
-  }
-  let context: BrowserContext | undefined;
+  });
+  if ("status" in started) return started;
+  const { opened, context, page } = started;
   let loggedIn = false;
   try {
-    context = await opened.newContext(options.session ?? null);
-    const page = await context.newPage();
     const ctx = browserContext(base, page, context);
 
     try {
@@ -288,16 +286,15 @@ async function runInBrowser(
     if (result.status === "login_required") loggedIn = false;
     return result;
   } finally {
-    if (context && loggedIn && options.onSession) {
+    if (loggedIn && options.onSession) {
       // Die Sitzung kann sich beim Abruf erneuert haben: die neueste speichern (außer nach LoginRequiredError)
       try {
-        const current = context;
-        await options.onSession(await bounded(() => current.storageState()));
+        await options.onSession(await bounded(() => context.storageState()));
       } catch (error) {
         log(t.sessionNotSaved(errorMessage(error)));
       }
     }
-    await bounded(async () => context?.close()).catch(() => {});
+    await bounded(() => context.close()).catch(() => {});
     await opened.close();
   }
 }

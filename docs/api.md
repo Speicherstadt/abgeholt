@@ -24,7 +24,8 @@ curl -s localhost:4317/api/v1/runs/<run-id>
 - **With an API token:** send `Authorization: Bearer <Token>`, also from another computer ([AI assistants and tokens](ki-assistenten.md)).
 - **Token limits:** only its permissions apply ([REST with a token](ki-assistenten.md#rest-mit-token)).
 - **Interface only:** `/settings/*` and every change to accounts, destinations or recipes work only without a token from the interface.
-- **No secrets:** tokens, credentials and webhook headers appear only as names (`secretNames`, `headerNames`).
+- **No secrets:** tokens, credentials and webhook headers appear only as names (`secretNames`, `headerNames`). Only
+  the user name of stored credentials comes back as `loginUsername`, for the interface and never with a token.
 - **Passwords** of mailbox and SMTP account appear only as `hasPassword`; Microsoft tokens never.
 
 ## Errors { #fehler }
@@ -87,7 +88,7 @@ with `outcome` (`passed`, `login_required`, `no_invoice`, `failed`) and `errors`
 | `POST /accounts/{id}/release` | Answer the [question after the first fetch](#erster-abruf): `{ "send": true }` or `false` |
 | `POST /accounts/{id}/login` | Open the login window; the user signs in there themselves |
 | `PUT /accounts/{id}/session` | Take over a session (Playwright `storageState`: `cookies`, `origins`) |
-| `DELETE /accounts/{id}/session` | Forget the stored session |
+| `DELETE /accounts/{id}/session` | Forget the stored session (409 while a fetch runs or the login window is open) |
 | `GET /credential-sources` | [Credential source](zugangsdaten-quellen.md) templates (`credential-sources/<id>/`) with name, description and README; never command or credentials |
 | `POST /accounts/{id}/runs` | Start a fetch, optionally `{ "since": "YYYY-MM-DD" }`; runs in the background |
 | `POST /runs/all` | Fetch all accounts one after another |

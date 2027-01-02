@@ -1,5 +1,5 @@
 /** Ergebnis, Protokoll, Anmeldung und Code-Abfrage eines Kontos. */
-import { createMemo, For, Show } from "solid-js";
+import { createMemo, createSignal, For, Show } from "solid-js";
 import { type Account, api, formatDate, formatDateTime, type Run } from "../api.ts";
 import { Badge } from "../components/badge.tsx";
 import { Button } from "../components/button.tsx";
@@ -8,6 +8,7 @@ import { Input } from "../components/input.tsx";
 import { storedErrorText } from "../errors.ts";
 import { m } from "../paraglide/messages.js";
 import {
+  ConfirmDialog,
   createAction,
   Empty,
   ErrorMessage,
@@ -45,7 +46,8 @@ const ErrorText = (props: { error: RunError }) => (
 /**
  * Ergebnis eines Abrufs in einem Satz; ein Fehler nennt den Schritt, auch ein gescheiterter automatischer Login
  * (etwa falsches Passwort). In der Kontenliste sagt `signInBy` bei „Anmeldung nötig“, wie „Erneut abrufen“
- * angemeldet ist: mit der neueren Sitzung oder über den automatischen Login.
+ * angemeldet ist: mit der neueren Sitzung oder über den automatischen Login. Ohne `signInBy` (Protokoll) steht nur der
+ * Befund da, kein Rat: Was jetzt hilft, hängt am Stand des Kontos, nicht am alten Abruf.
  */
 export const RunSummary = (props: { run: Run; signInBy?: "session" | "auto" | null }) => (
   <Show
@@ -57,7 +59,9 @@ export const RunSummary = (props: { run: Run; signInBy?: "session" | "auto" | nu
             ? m.result_sign_in_session()
             : props.signInBy === "auto"
               ? m.result_sign_in_auto()
-              : m.result_sign_in()
+              : props.signInBy === null
+                ? m.result_sign_in()
+                : m.not_signed_in()
           : props.run.status === "running"
             ? m.result_running()
             : props.run.status === "waiting"
@@ -75,7 +79,7 @@ export const RunSummary = (props: { run: Run; signInBy?: "session" | "auto" | nu
 );
 
 const RunEntry = (props: { run: Run }) => (
-  <li class="flex flex-col gap-1.5 py-3 first:pt-0 last:pb-0">
+  <li class="flex flex-col gap-1.5 break-words py-3 first:pt-0 last:pb-0">
     <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
       <RunBadge status={props.run.status} />
       <span class="font-medium tabular-nums">{formatDateTime(props.run.startedAt)}</span>
@@ -162,6 +166,36 @@ export const LoginState = (props: { account: Account; browser: boolean }) => (
     </Show>
   </span>
 );
+
+/**
+ * „Sitzung vergessen“ (#246) mit Rückfrage. Läuft gerade ein Abruf oder ist das Login-Fenster offen, lehnt der Server
+ * ab; die Rückfrage bleibt dann offen und zeigt den Grund.
+ */
+export function createForgetSession(onForgotten: (account: Account) => void) {
+  const [account, setAccount] = createSignal<Account | null>(null);
+  return {
+    ask: (a: Account) => setAccount(a),
+    Dialog: () => (
+      <Show when={account()}>
+        {(a) => (
+          <ConfirmDialog
+            title={m.forget_session()}
+            text={m.forget_session_question({ name: a().name })}
+            confirmLabel={m.forget_session_confirm()}
+            onCancel={() => setAccount(null)}
+            onConfirm={async () => {
+              const forgotten = a();
+              await api.forgetSession(forgotten.id);
+              // Wer inzwischen abgebrochen und ein anderes Konto gewählt hat, behält dessen Rückfrage
+              setAccount((open) => (open?.id === forgotten.id ? null : open));
+              onForgotten(forgotten);
+            }}
+          />
+        )}
+      </Show>
+    ),
+  };
+}
 
 /**
  * Fragt einen Code ab, den der Abruf braucht. Der Dialog gehört zu genau einer Frage (Prompt-ID): Das Nachfragen
