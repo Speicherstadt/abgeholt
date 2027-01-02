@@ -122,10 +122,8 @@ describe("Rezept setapp: Abruf der Liste", () => {
       json: async () => body,
     });
     const request = {
-      get: async (url: string) =>
-        url.endsWith("/api/auth/session")
-          ? answer({ accessToken: "t" })
-          : answer({ data: [receipt({ amount: undefined as unknown as number })] }),
+      post: async () => answer({ accessToken: "t", expiresAt: 0 }),
+      get: async () => answer({ data: [receipt({ amount: undefined as unknown as number })] }),
     };
     const base = baseContext(recipe, { secrets: {} });
     const ctx = {
@@ -146,10 +144,10 @@ describe("Rezept setapp: Abruf der Liste", () => {
 });
 
 describe("Rezept setapp: Sitzung läuft mitten im Abruf ab", () => {
-  /** Kontext, dessen Sitzung (`/api/auth/session`) mit `status` und `body` antwortet */
+  /** Kontext, dessen Sitzung (`/api/session/access-token`) mit `status` und `body` antwortet */
   function ctxWithSession(status: number, body: unknown) {
     const request = {
-      get: async () => ({
+      post: async () => ({
         ok: () => status < 400,
         status: () => status,
         json: async () => body,
@@ -174,8 +172,8 @@ describe("Rezept setapp: Sitzung läuft mitten im Abruf ab", () => {
   }
 
   it("meldet eine Sitzung ohne Token als Anmeldung nötig, in der Liste und beim Download, sonst steht das Konto auf fehlgeschlagen und niemand meldet sich an", async () => {
-    // So antwortet NextAuth ohne Anmeldung: 200 mit leerer Sitzung
-    const ctx = ctxWithSession(200, {});
+    // So antwortet Setapp ohne Anmeldung: 401 ohne Token
+    const ctx = ctxWithSession(401, {});
     const listed = await failure(recipe.listInvoices(ctx, { since: SINCE }));
     expect(listed).toBeInstanceOf(LoginRequiredError);
     expect(listed.message).toContain("please log in again");
@@ -187,7 +185,7 @@ describe("Rezept setapp: Sitzung läuft mitten im Abruf ab", () => {
 
   it("meldet eine Sitzung, die mit 200 eine Seite statt JSON liefert, als gewöhnlichen Fehler, sonst hieße eine Wartungsseite „Anmeldung nötig“", async () => {
     const request = {
-      get: async () => ({
+      post: async () => ({
         ok: () => true,
         status: () => 200,
         json: async () => {
@@ -198,6 +196,30 @@ describe("Rezept setapp: Sitzung läuft mitten im Abruf ab", () => {
     const ctx = { ...ctxWithSession(200, {}), context: { request } as unknown as BrowserContext };
     const error = await failure(recipe.listInvoices(ctx, { since: SINCE }));
     expect(error).not.toBeInstanceOf(LoginRequiredError);
+  });
+
+  it("meldet 403 als gewöhnlichen Fehler: so antwortet Setapp ohne `origin`, angemeldet oder nicht", async () => {
+    const error = await failure(recipe.listInvoices(ctxWithSession(403, {}), { since: SINCE }));
+    expect(error).not.toBeInstanceOf(LoginRequiredError);
+    expect(error.message).toContain("HTTP 403");
+  });
+
+  it("schickt beim Holen des Tokens `origin` mit, sonst lehnt Setapp auch eine gültige Sitzung ab", async () => {
+    const sent: unknown[] = [];
+    const request = {
+      post: async (_url: string, options?: { headers?: Record<string, string> }) => {
+        sent.push(options?.headers?.origin);
+        return { ok: () => false, status: () => 401, json: async () => ({}) };
+      },
+    };
+    const ctx = { ...ctxWithSession(401, {}), context: { request } as unknown as BrowserContext };
+    await failure(recipe.listInvoices(ctx, { since: SINCE }));
+    expect(sent).toEqual(["https://account.setapp.com"]);
+  });
+
+  it("meldet eine Sitzung, die mit 200 ohne Token antwortet, als Anmeldung nötig", async () => {
+    const error = await failure(recipe.listInvoices(ctxWithSession(200, {}), { since: SINCE }));
+    expect(error).toBeInstanceOf(LoginRequiredError);
   });
 
   it("meldet einen Serverfehler der Sitzung als gewöhnlichen Fehler, sonst hieße ein Ausfall „Anmeldung nötig“", async () => {

@@ -42,8 +42,9 @@ For accounts from any country: these recipes don't depend on the language of the
 | [Claude](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/global/claude) | Browser | Invoices of the Claude subscription (Pro, Max), PDF from Stripe | Login window |
 | [Cloudflare](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/global/cloudflare) | API | Invoices of all accounts the token can see | API token with “Read billing info” (Account › Billing › Read) |
 | [GitHub](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/global/github) | Browser | Invoices from the payment history of the personal account and of the organizations it owns, the receipt for refunds | Login window or automatically with password and TOTP |
+| [Peugeot](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/global/peugeot) | Browser | Invoices of the connected services (Connect One, Connect Plus …) from the Services Store | Login window or automatically with email and password |
 | [Proton](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/global/proton) | Browser | Paid invoices of the subscription (Proton VPN, Mail, Pass, Drive) from Account › Subscription › Invoices | Login window |
-| [Setapp](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/global/setapp) | Browser | Receipts of the membership (Paddle invoices), printed as PDF | Login window or automatically with email (any text as password) and the code from Setapp's email |
+| [Setapp](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/global/setapp) | Browser | Receipts of the membership (Paddle invoices), printed as PDF | Login window or automatically via MacPaw ID with email and password, or with a one-time code by email |
 | [Skool](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/global/skool) | Browser | Invoices of paid community memberships from the payment history, printed as PDF | Login window |
 | [Xentra](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/global/xentra) | Browser | Invoices Xentra issues to you (subscription, insurance) and credit notes | Login window |
 
@@ -55,7 +56,7 @@ account from another country.
 | Portal | Type | What is fetched | Sign-in |
 |---|---|---|---|
 | [AliExpress](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/de/aliexpress) | Browser | Receipt for every paid order (payment, taxes, customs), printed as PDF | Login window |
-| [Amazon.de](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/de/amazon) | Browser | Invoices and credit notes per order; the Amazon account may be set to German or English | Login window |
+| [Amazon.de](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/de/amazon) | Browser | Invoices and credit notes per order, personal and Amazon Business accounts; a personal account may be set to German or English | Login window |
 | [Amazon Seller Central – Verkaufsgebühren](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/de/amazon-seller-central) | Browser | Seller fee invoices, credit notes and CSV breakdowns from Tax Documents | Login window |
 | [Bambu Lab](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/de/bambulab) | Browser | Invoices and credit notes from the EU Store | Login window |
 | [BRUdirekt](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/de/brudirekt) | Browser | PDF documents from BRUNATA-METRONA's user portal: statements and the interim consumption report (UVI) | Login window |

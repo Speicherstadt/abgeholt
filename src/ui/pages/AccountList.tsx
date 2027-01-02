@@ -2,7 +2,7 @@
  * Die Kontenliste: je Konto eine Zeile mit Name, Anmeldung, Zielen, letztem Abruf und Aktionen. Ist die Liste schmal
  * (Handy, Tablet), stapeln sich die Angaben; seitlich scrollen muss man nie.
  */
-import { History, KeyRound, LogIn, Pencil, RefreshCw } from "lucide";
+import { History, KeyRound, LogIn, LogOut, Pencil, RefreshCw } from "lucide";
 import { type Accessor, For, Show } from "solid-js";
 import type { Account, Recipe, Webhook } from "../api.ts";
 import { formatDateTime } from "../api.ts";
@@ -13,31 +13,18 @@ import { m } from "../paraglide/messages.js";
 import { receives } from "../target-selection.ts";
 import { LoginState, RunSummary } from "./AccountDialogs.tsx";
 import { HeldInvoices } from "./HeldInvoices.tsx";
+import { nextStep, type Step, secondStep, signInBy } from "./next-step.ts";
 import { Panel, RunBadge } from "./Shared.tsx";
+
 /** Läuft für das Konto gerade etwas, das ein zweites Abrufen stören würde? */
 export const isBusy = (a: Account) =>
   a.lastRun?.status === "running" || a.lastRun?.status === "waiting" || a.login?.status === "open";
 
-export type Step = "code" | "secrets" | "login" | "retry" | "fetch";
+/** Ist eine Sitzung gespeichert, lesbar oder nicht? */
+const hasSession = (a: Account) => a.sessionSavedAt !== null || a.sessionUnreadable;
 
 /** Kennung der Zeile eines Kontos; sie bekommt den Fokus, wenn eine Antwort ihre Fläche entfernt (#84) */
 export const accountRowId = (id: string) => `account-${id}`;
-
-/**
- * Der nächste sinnvolle Schritt für ein Konto. Nach „Anmeldung nötig“ ist das „Anmelden“, außer die Sitzung ist
- * schon neuer als der gescheiterte Abruf: Dann „Erneut abrufen“.
- */
-const nextStep = (a: Account, browser: boolean): Step => {
-  const run = a.lastRun;
-  if (run?.status === "waiting" && run.prompt) return "code";
-  if (a.secretsUnreadable) return "secrets";
-  if (browser && a.sessionUnreadable) return "login";
-  if (browser && run?.status === "login_required")
-    return a.sessionSavedAt && a.sessionSavedAt > run.startedAt ? "retry" : "login";
-  if (browser && !a.sessionSavedAt && !run) return "login";
-  if (run?.status === "failed" || run?.status === "login_required") return "retry";
-  return "fetch";
-};
 
 const STEP_TEXT: Record<Step, () => string> = {
   code: m.enter_code,
@@ -70,15 +57,17 @@ const FocusRing = () => (
 
 type RowActions = {
   onStep: (s: Step) => void;
+  onForgetSession: () => void;
   onShowLog: () => void;
   onEdit: () => void;
 };
 
 /** Der nächste Schritt als Knopf mit Wort, alles Seltene dahinter im Menü */
 const AccountActions = (
-  props: { account: Account; browser: boolean; locked: boolean } & RowActions,
+  props: { account: Account; recipe: Recipe | undefined; locked: boolean } & RowActions,
 ) => {
-  const step = () => nextStep(props.account, props.browser);
+  const step = () => nextStep(props.account, props.recipe);
+  const second = () => secondStep(props.account, props.recipe);
   return (
     <div class="flex items-center gap-1 @md:col-start-2 @md:row-span-4 @md:row-start-1 @4xl:col-auto @4xl:row-auto @4xl:justify-end">
       <Button
@@ -96,7 +85,7 @@ const AccountActions = (
         {STEP_TEXT[step()]()}
       </Button>
       <Menu label={m.more_for({ name: props.account.name })}>
-        <Show when={props.browser && step() !== "login"}>
+        <Show when={second() === "login"}>
           <MenuItem
             icon={LogIn}
             label={m.sign_in_again_for({ name: props.account.name })}
@@ -104,6 +93,27 @@ const AccountActions = (
             onSelect={() => props.onStep("login")}
           >
             {m.sign_in_again()}
+          </MenuItem>
+        </Show>
+        <Show when={second() === "retry"}>
+          <MenuItem
+            icon={RefreshCw}
+            label={m.step_for({ step: m.fetch_again(), name: props.account.name })}
+            disabled={props.locked || isBusy(props.account)}
+            onSelect={() => props.onStep("retry")}
+          >
+            {m.fetch_again()}
+          </MenuItem>
+        </Show>
+        {/* Auch während eines Abrufs wählbar: Die Rückfrage erklärt dann, warum es gerade nicht geht */}
+        <Show when={props.recipe?.kind === "browser" && hasSession(props.account)}>
+          <MenuItem
+            icon={LogOut}
+            label={m.forget_session_for({ name: props.account.name })}
+            disabled={props.locked}
+            onSelect={props.onForgetSession}
+          >
+            {m.forget_session()}
           </MenuItem>
         </Show>
         <MenuItem
@@ -158,7 +168,7 @@ const GoesTo = (props: { account: Account; targets: Webhook[]; onEdit: () => voi
   );
 };
 
-const LastRun = (props: { account: Account }) => (
+const LastRun = (props: { account: Account; recipe: Recipe | undefined }) => (
   <div class="flex min-w-0 flex-col gap-0.5 @md:col-start-1 @4xl:col-auto">
     <span class="sr-only">{m.column_last_fetch()}:</span>
     <Show
@@ -174,8 +184,11 @@ const LastRun = (props: { account: Account }) => (
             </span>
           </span>
           <span class="break-words">
-            <RunSummary run={run()} />
+            <RunSummary run={run()} signInBy={signInBy(props.account, props.recipe)} />
           </span>
+          <Show when={secondStep(props.account, props.recipe) === "retry"}>
+            <span class="text-meta text-muted-foreground">{m.result_sign_in_menu()}</span>
+          </Show>
         </>
       )}
     </Show>
@@ -216,12 +229,13 @@ const AccountRow = (
       <Show when={props.targets.length > 0}>
         <GoesTo account={a()} targets={props.targets} onEdit={props.onEditTargets} />
       </Show>
-      <LastRun account={a()} />
+      <LastRun account={a()} recipe={props.recipe} />
       <AccountActions
         account={a()}
-        browser={browser()}
+        recipe={props.recipe}
         locked={props.locked}
         onStep={props.onStep}
+        onForgetSession={props.onForgetSession}
         onShowLog={props.onShowLog}
         onEdit={props.onEdit}
       />
@@ -252,6 +266,7 @@ export const AccountList = (props: {
   targets: Webhook[];
   locked: boolean;
   onStep: (a: Account, s: Step) => void;
+  onForgetSession: (a: Account) => void;
   onShowLog: (a: Account) => void;
   onEdit: (a: Account) => void;
   onEditTargets: (a: Account) => void;
@@ -289,6 +304,7 @@ export const AccountList = (props: {
               targets={props.targets}
               locked={props.locked}
               onStep={(s) => props.onStep(account(), s)}
+              onForgetSession={() => props.onForgetSession(account())}
               onShowLog={() => props.onShowLog(account())}
               onEdit={() => props.onEdit(account())}
               onEditTargets={() => props.onEditTargets(account())}

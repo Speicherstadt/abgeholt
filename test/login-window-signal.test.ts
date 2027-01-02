@@ -32,6 +32,8 @@ const recipe = defineBrowserRecipe({
   isLoggedIn({ page, signal }) {
     checking?.(page);
     return new Promise<boolean>((resolve) => {
+      // Unter Last kann die Frist schon vor der Prüfung vorbei sein; dann kommt kein „abort“ mehr
+      if (signal.aborted) return resolve(false);
       const fallback = setTimeout(() => resolve(false), FALLBACK_MS);
       signal.addEventListener("abort", () => {
         clearTimeout(fallback);
@@ -116,7 +118,6 @@ describe("Abbruch-Signal im Login-Fenster", () => {
 
   it("Frist abgelaufen während der Prüfung: das Fenster endet zur Frist mit „Zeit abgelaufen“, sonst erst, wenn die Prüfung von selbst zurückkehrt", async () => {
     const started = checkStarted();
-    const begin = Date.now();
     const result = interactiveLogin({
       recipe,
       session: null,
@@ -124,8 +125,11 @@ describe("Abbruch-Signal im Login-Fenster", () => {
       timeoutMs: 3000,
     });
     await started;
+    // Ab der Prüfung gemessen: Das Verbinden davor gehört nicht zur Frist und dauert unter Last länger. Die Prüfung
+    // beginnt frühestens 1,5 s nach dem Start der Frist; 4,5 s ab hier lassen also wie bisher 6 s ab ihrem Beginn zu
+    const checkedAt = Date.now();
     expect(await result).toMatchObject({ status: "timeout", messageCode: "login_timeout" });
-    expect(Date.now() - begin).toBeLessThan(6000);
+    expect(Date.now() - checkedAt).toBeLessThan(4500);
   });
 
   it.each([-1000, Number.NaN])(

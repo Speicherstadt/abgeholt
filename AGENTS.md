@@ -51,7 +51,9 @@ Aus diesem Projekt: `checks` (alle Prüfungen), `recipe-author` (Rezept schreibe
 - Projekt: Zugangsdaten sehen, erfragen oder irgendwo hinschreiben (der Nutzer hinterlegt sie am Konto, die App
   setzt sie ein); Captchas lösen; ein LLM zur Laufzeit eines Rezepts.
 - Projekt: Geheimnisse (Tokens, Zugangsdaten, Sitzungen, Webhook-Header) im Klartext speichern oder über die API
-  ausgeben; eine bestehende Migration ändern oder `drizzle/meta/` von Hand schreiben (`bun run db:generate`).
+  ausgeben (Ausnahme: den Benutzernamen gespeicherter Zugangsdaten bekommt die Oberfläche als `loginUsername`, nie
+  eine Anfrage mit API-Token); eine bestehende Migration ändern oder `drizzle/meta/` von Hand schreiben
+  (`bun run db:generate`).
 
 ## Bei jeder Änderung
 

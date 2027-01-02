@@ -201,7 +201,8 @@ yours “Write a recipe for netcup.” or “The Amazon recipe breaks in the ste
 
 No. The default is the login window: you sign in on the portal's real page, Abgeholt only stores
 the session. Only if you want it to sign in again by itself after the session expires do you store
-credentials and the TOTP secret – encrypted, and the API never hands them out again – or fetch them
+credentials and the TOTP secret – encrypted; the API never hands out password and TOTP secret again, only the user
+name to the interface – or fetch them
 from a [credential source](https://speicherstadt.org/abgeholt/zugangsdaten-quellen.html) such as the
 Bitwarden CLI, so Abgeholt stores only the template and the reference.
 </details>
@@ -237,7 +238,8 @@ portals you use.
 The code is open; there is no independent audit so far.
 
 - **Secured:** sessions, tokens, stored credentials and webhook headers are stored only encrypted (AES-256-GCM) in your
-  data folder, the API never hands them out. Abgeholt only listens on 127.0.0.1 and rejects requests from other websites
+  data folder, the API never hands them out (only the user name of stored credentials, to the interface and never with
+  a token). Abgeholt only listens on 127.0.0.1 and rejects requests from other websites
   (different host or origin). Recipes may only import the recipe contract and types from playwright; CI and the app
   check this.
 - **Your own recipes are code:** they run without a sandbox with Abgeholt's permissions. That is why the permission
@@ -312,6 +314,6 @@ More open source apps for your own server, such as the bookkeeping app [Haben](h
 <sub>License: <a href="LICENSE">AGPL-3.0</a> · © Tristan Teufel and contributors · Mirror: <a href="https://git.speicherstadt.org/speicherstadt/abgeholt">git.speicherstadt.org</a><br>
 Anyone who runs a modified version of Abgeholt for others over a network must offer them the source code (§ 13 AGPL).<br>
 For IT service providers and hosters: <a href="https://speicherstadt.org/partner/">partner program</a>.<br>
-Airbnb, AliExpress, Amazon, Anthropic, Backblaze, Bambu Lab, Bitwarden, Booking.com, BRUdirekt, ChatGPT, CHECK24, Claude, Cloudflare, ddownload, Dext, dm, eBay, freenet, GetMyInvoices, GitHub, Globus, Google, handyvertrag.de, Hubdoc, NetCologne, o2, Proton, Setapp, sim.de, Skool, smartmobil.de, Tailride, Temu, Tesla, VWFS FleetOnline, Xentra and Xero are trademarks of their respective owners; Abgeholt is not affiliated with these companies.</sub>
+Airbnb, AliExpress, Amazon, Anthropic, Backblaze, Bambu Lab, Bitwarden, Booking.com, BRUdirekt, ChatGPT, CHECK24, Claude, Cloudflare, ddownload, Dext, dm, eBay, freenet, GetMyInvoices, GitHub, Globus, Google, handyvertrag.de, Hubdoc, NetCologne, o2, Peugeot, Proton, Setapp, sim.de, Skool, smartmobil.de, Tailride, Temu, Tesla, VWFS FleetOnline, Xentra and Xero are trademarks of their respective owners; Abgeholt is not affiliated with these companies.</sub>
 
 </div>

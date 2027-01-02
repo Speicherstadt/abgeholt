@@ -6,13 +6,21 @@
 import type { Account, Run } from "../api.ts";
 import { demoTexts } from "../demo-texts.ts";
 import { m } from "../paraglide/messages.js";
-import { credentialFields, credentialSourceRoutes, secretNamesOf } from "./credentials.ts";
+import {
+  credentialFields,
+  credentialSourceRoutes,
+  loginMethodOf,
+  loginUsernameOf,
+  patchSecrets,
+  secretNamesOf,
+} from "./credentials.ts";
 import { type DemoState, daysAgo, initialState, recipes, targetTemplates } from "./data.ts";
 import { delivery, deliveryList } from "./deliveries.ts";
 import { releaseAccount } from "./held-invoices.ts";
 import { invoiceList } from "./invoices.ts";
 import { samplePdf } from "./pdf.ts";
 import { type Body, DemoError, type Route } from "./route.ts";
+import { ensureSignedIn, forgetSession } from "./session.ts";
 import { resetSettings, settingsRoutes } from "./settings.ts";
 import {
   discardChanged,
@@ -76,6 +84,10 @@ async function fetchRun(accountId: string): Promise<Run> {
   a.lastRunId = r.id;
   void (async () => {
     await wait(1500);
+    if (!ensureSignedIn(a)) {
+      finish(r, "login_required", known);
+      return;
+    }
     if (a.recipeId === "github" && !codeAsked) {
       codeAsked = true;
       Object.assign(r, {
@@ -89,13 +101,7 @@ async function fetchRun(accountId: string): Promise<Run> {
       r.log.push("GitHub fragt nach einem Bestätigungscode");
       return;
     }
-    finish(
-      r,
-      a.recipeId === "smartmobil-de" && (a.sessionSavedAt ?? "") < daysAgo(1)
-        ? "login_required"
-        : "ok",
-      known,
-    );
+    finish(r, "ok", known);
   })();
   return r;
 }
@@ -221,6 +227,15 @@ const routes: Route[] = [
   ["PATCH", /^\/accounts\/([^/]+)$/, (match, b) => updateAccount(match[1] ?? "", b)],
   ["DELETE", /^\/accounts\/([^/]+)$/, (match) => deleteAccount(match[1] ?? "")],
   ["POST", /^\/accounts\/([^/]+)\/login$/, (match) => login(match[1] ?? "")],
+  [
+    "DELETE",
+    /^\/accounts\/([^/]+)\/session$/,
+    (match) => {
+      const id = match[1] ?? "";
+      forgetSession(state, id);
+      return account(id);
+    },
+  ],
   ["POST", /^\/accounts\/([^/]+)\/release$/, (match) => releaseAccount(state, match[1] ?? "")],
   ["POST", /^\/accounts\/([^/]+)\/runs$/, (match) => fetchRun(match[1] ?? "")],
   ["POST", /^\/runs\/all$/, () => fetchAll()],
@@ -263,7 +278,9 @@ function createAccount(b: Body) {
     recipeId: String(b.recipeId),
     name: String(b.name),
     secretNames: secretNamesOf(b),
+    loginUsername: loginUsernameOf(b),
     ...credentialFields(b),
+    loginMethod: loginMethodOf(b, null),
     secretsUnreadable: false,
     sessionUnreadable: false,
     sessionSavedAt: null,
@@ -289,6 +306,8 @@ function updateAccount(id: string, b: Body) {
   const a = state.accounts.find((x) => x.id === id);
   if (!a) throw new DemoError(m.error_account_not_found());
   if (typeof b.name === "string") a.name = b.name;
+  Object.assign(a, patchSecrets(a, b));
+  a.loginMethod = loginMethodOf(b, a.loginMethod);
   if (b.credentialMode === "source" || b.credentialMode === "stored")
     Object.assign(a, credentialFields(b));
   return account(id);

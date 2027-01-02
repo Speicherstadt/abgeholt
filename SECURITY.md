@@ -27,7 +27,8 @@ Release, das die Lücke behebt.
 Besonders wichtig sind:
 
 - Wege, an gespeicherte Sitzungen, Tokens, Zugangsdaten, Webhook-Header oder das Postfach-Passwort zu kommen, ohne
-  den Schlüssel in `data/secret.key` (über die API, die Oberfläche, Protokolle oder Fehlermeldungen);
+  den Schlüssel in `data/secret.key` (über die API, die Oberfläche, Protokolle oder Fehlermeldungen; den Benutzernamen
+  gespeicherter Zugangsdaten zeigt die Oberfläche bewusst, mit einem API-Token kommt er nie zurück);
 - Aufrufe der API von einer fremden Webseite im Browser (Host- und Origin-Prüfung umgehen, DNS-Rebinding, CSRF);
 - Wege, mit einem API-Token mehr zu tun als seine Rechte erlauben, oder ohne gültiges Token an MCP oder REST zu kommen;
 - Rezepte, die mehr tun können als der Vertrag erlaubt, etwa Dateien lesen oder Daten anderer Konten erreichen;

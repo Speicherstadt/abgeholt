@@ -168,6 +168,13 @@ describe("Prüfung einer Vorlage", () => {
       /nur in einem Header/,
     ],
     [
+      "ungültiger Header-Name",
+      (t: ReturnType<typeof valid>) => {
+        Object.assign(t.webhook.headers, { "X Token": "abc" });
+      },
+      /Header-Name „X Token“ ist ungültig/,
+    ],
+    [
       "doppelte Feldnamen",
       (t: ReturnType<typeof valid>) => {
         t.fields.push({ name: "token", type: "text", label: { de: "Zweites", en: "Second" } });

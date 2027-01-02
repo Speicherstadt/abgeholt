@@ -185,6 +185,38 @@ describe("Rezept xentra: Liste und PDF", () => {
     await context.close();
   });
 
+  it.each(["subscriptionInvoices", "insuranceInvoices", "creditNotes"] as const)(
+    "meldet einen Fehler, wenn einem Beleg im Zeitraum der Betrag fehlt: %s",
+    async (kind) => {
+      const { total: _, ...incomplete } = entry("9010", "2026-10-31T23:30:00.000Z", 1);
+      const { context, ctx, log } = await openFake(BILLING_PAGE, {
+        ...LIST,
+        [kind]: [...LIST[kind], incomplete],
+      });
+      // In Deutschland ist es schon der 1. November: Der Tag zählt wie beim Datum der Rechnung
+      const error = await failure(recipe.listInvoices(ctx, { since: "2026-11-01" }));
+      expect(error.message).toContain("without an amount");
+      expect(JSON.stringify({ message: error.message, log })).not.toContain(GUEST);
+      await context.close();
+    },
+  );
+
+  it("braucht keinen Betrag bei Stornierten, Vorläufigen und Belegen vor dem Zeitraum und nimmt 0 € an", async () => {
+    const without = (...args: Parameters<typeof entry>) => ({ ...entry(...args), total: null });
+    const { context, ctx } = await openFake(BILLING_PAGE, {
+      success: true,
+      subscriptionInvoices: [
+        without("9011", "2026-10-15T10:00:00.000Z", 1, "voided"),
+        without("9012", "2026-10-15T10:00:00.000Z", 1, "pending"),
+        without("9013", "2026-05-01T10:00:00.000Z", 1),
+        entry("9014", "2026-10-15T10:00:00.000Z", 0),
+      ],
+    });
+    const invoices = await recipe.listInvoices(ctx, { since: "2026-10-01" });
+    expect(invoices.map(({ id, total }) => ({ id, total }))).toEqual([{ id: "9014", total: 0 }]);
+    await context.close();
+  });
+
   it("meldet Anmeldung nötig, wenn Xentra beim Lesen der Liste auf die Anmeldung umleitet, sonst steht das Konto auf fehlgeschlagen und niemand meldet sich an", async () => {
     const { context, ctx } = await openFake(REDIRECT_PAGE);
     const error = await failure(recipe.listInvoices(ctx, { since: "2026-01-01" }));

@@ -7,12 +7,28 @@ import { join, resolve } from "node:path";
 import { z } from "zod";
 import type { Recipe } from "./contract.ts";
 import { DEFAULT_DOCUMENT_KIND, DOCUMENT_KIND_ID } from "./document-kind.ts";
+import {
+  AUTOMATIC_LOGIN_METHODS,
+  canLogInAutomatically,
+  WINDOW_LOGIN_METHODS,
+} from "./login-methods.ts";
 import { recipeTranspiler, runnableSource } from "./normalized-source.ts";
 import { OWN_CONTRACT, REPO_CONTRACT, recipeIdFromPath } from "./recipe-path.ts";
 
 const fn = z.custom<(...args: never[]) => unknown>((v) => typeof v === "function", {
   message: "muss eine Funktion sein",
 });
+
+/** Anmeldewege: unbekannte und Fremd-Anmeldungen mit `auto` abweisen, eigene Rezepte prüft kein TypeScript */
+const loginMethodsSchema = z
+  .strictObject({
+    ...Object.fromEntries(
+      AUTOMATIC_LOGIN_METHODS.map((m) => [m, z.enum(["auto", "window"]).optional()]),
+    ),
+    ...Object.fromEntries(WINDOW_LOGIN_METHODS.map((m) => [m, z.literal("window").optional()])),
+  })
+  .refine((methods) => Object.keys(methods).length > 0, "mindestens ein Anmeldeweg")
+  .refine((methods) => Object.values(methods).every(Boolean), "jeder Weg braucht auto oder window");
 
 const recipeSchema = z.object({
   id: z.string().regex(/^[a-z0-9][a-z0-9-]*$/, "nur Kleinbuchstaben, Ziffern und -"),
@@ -38,6 +54,8 @@ const recipeSchema = z.object({
   listInvoices: fn,
   download: fn,
   isLoggedIn: fn.optional(),
+  login: fn.optional(),
+  loginMethods: loginMethodsSchema.optional(),
   hosts: z.array(z.string().min(1)).optional(),
 });
 
@@ -240,6 +258,10 @@ function checkRecipe(mod: { default?: unknown }, id: string): Recipe {
   if (recipe.kind === "browser" && typeof recipe.isLoggedIn !== "function") {
     throw new Error("Browser-Rezepte brauchen isLoggedIn");
   }
+  if (recipe.kind === "api" && parsed.data.loginMethods)
+    throw new Error("loginMethods gibt es nur in Browser-Rezepten");
+  if (canLogInAutomatically(recipe) && !parsed.data.login)
+    throw new Error("loginMethods: ein Weg mit „auto“ braucht login()");
   checkDocumentKinds(recipe.documentKinds ?? []);
   return recipe;
 }

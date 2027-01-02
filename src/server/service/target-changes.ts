@@ -37,9 +37,24 @@ const originOf = (url: string) => (URL.canParse(url) ? new URL(url).origin : nul
 export const serverChanged = (stored: string, next: string | undefined) =>
   next !== undefined && originOf(next) !== originOf(stored);
 
+/** Gespeicherter Wert zu einem Header-Namen; der Dialog schneidet Leerraum am Rand des Namens ab */
+export const storedHeader = (stored: Record<string, string>, name: string) =>
+  Object.entries(stored).find(([k]) => k === name)?.[1] ??
+  Object.entries(stored).find(([k]) => k.trim() === name)?.[1];
+
 /** Soll ein gespeicherter Wert bleiben (Name ohne neuen Wert)? */
 export const keepsStored = (stored: Record<string, string>, next: Record<string, string> = {}) =>
-  Object.keys(stored).some((name) => next[name] === "");
+  Object.entries(next).some(
+    ([name, value]) => value === "" && storedHeader(stored, name) !== undefined,
+  );
+
+/** Header wie changedEntries; ein gespeicherter Name ohne Wert behält seinen Wert (die Oberfläche kennt ihn nicht) */
+const changedHeaders = (next: Record<string, string>, stored: Record<string, string>) =>
+  Object.fromEntries(
+    Object.entries(changedEntries(next, stored)).filter(
+      ([name, value]) => value !== "" || storedHeader(stored, name) === undefined,
+    ),
+  );
 
 /** `headers` sind die entschlüsselten gespeicherten Werte; sie verlassen den Server nicht. */
 export function changedOnly<T extends Fields>(
@@ -48,7 +63,7 @@ export function changedOnly<T extends Fields>(
   fields: T,
 ): T {
   const next = { ...fields };
-  if (next.headers !== undefined) next.headers = changedEntries(next.headers, headers);
+  if (next.headers !== undefined) next.headers = changedHeaders(next.headers, headers);
   if (next.url !== undefined && unchanged(next.url, row.url)) delete next.url;
   if (next.params !== undefined)
     next.params = changedEntries(next.params, JSON.parse(row.params) as Record<string, string>);

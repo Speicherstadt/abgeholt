@@ -1,5 +1,5 @@
 /** Ergebnis, Protokoll, Anmeldung und Code-Abfrage eines Kontos. */
-import { createMemo, For, Show } from "solid-js";
+import { createMemo, createSignal, For, Show } from "solid-js";
 import { type Account, api, formatDate, formatDateTime, type Run } from "../api.ts";
 import { Badge } from "../components/badge.tsx";
 import { Button } from "../components/button.tsx";
@@ -8,6 +8,7 @@ import { Input } from "../components/input.tsx";
 import { storedErrorText } from "../errors.ts";
 import { m } from "../paraglide/messages.js";
 import {
+  ConfirmDialog,
   createAction,
   Empty,
   ErrorMessage,
@@ -16,14 +17,51 @@ import {
   RunBadge,
 } from "./Shared.tsx";
 
-/** Ergebnis eines Abrufs in einem Satz; ein Fehler nennt den Schritt */
-export const RunSummary = (props: { run: Run }) => (
+type RunError = Run["errors"][number];
+
+/**
+ * Der Fehler, der das Ergebnis erklärt: bei „fehlgeschlagen“ der erste, bei „Anmeldung nötig“ der letzte. Dort endet
+ * der Abruf mit dem Login- oder Sitzungsfehler, davor können Fehler einzelner Rechnungen stehen (execute.ts).
+ */
+const mainError = (run: Run): RunError | undefined =>
+  run.status === "failed"
+    ? run.errors[0]
+    : run.status === "login_required"
+      ? run.errors.at(-1)
+      : undefined;
+
+/** Ein Fehler mit Schritt und, falls er eine betrifft, der Rechnung */
+const ErrorText = (props: { error: RunError }) => (
+  <>
+    <Show when={props.error.invoiceId}>
+      <span class="font-mono" translate="no">
+        {props.error.invoiceId}
+      </span>
+      {": "}
+    </Show>
+    {m.error_step({ step: props.error.step, message: storedErrorText(props.error) })}
+  </>
+);
+
+/**
+ * Ergebnis eines Abrufs in einem Satz; ein Fehler nennt den Schritt, auch ein gescheiterter automatischer Login
+ * (etwa falsches Passwort). In der Kontenliste sagt `signInBy` bei „Anmeldung nötig“, wie „Erneut abrufen“
+ * angemeldet ist: mit der neueren Sitzung oder über den automatischen Login. Ohne `signInBy` (Protokoll) steht nur der
+ * Befund da, kein Rat: Was jetzt hilft, hängt am Stand des Kontos, nicht am alten Abruf.
+ */
+export const RunSummary = (props: { run: Run; signInBy?: "session" | "auto" | null }) => (
   <Show
-    when={props.run.status === "failed" && props.run.errors[0]}
+    when={props.signInBy !== "session" && mainError(props.run)}
     fallback={
       <span class="text-muted-foreground">
         {props.run.status === "login_required"
-          ? m.result_sign_in()
+          ? props.signInBy === "session"
+            ? m.result_sign_in_session()
+            : props.signInBy === "auto"
+              ? m.result_sign_in_auto()
+              : props.signInBy === null
+                ? m.result_sign_in()
+                : m.not_signed_in()
           : props.run.status === "running"
             ? m.result_running()
             : props.run.status === "waiting"
@@ -34,14 +72,14 @@ export const RunSummary = (props: { run: Run }) => (
   >
     {(e) => (
       <span class="text-danger">
-        {m.error_step({ step: e().step, message: storedErrorText(e()) })}
+        <ErrorText error={e()} />
       </span>
     )}
   </Show>
 );
 
 const RunEntry = (props: { run: Run }) => (
-  <li class="flex flex-col gap-1.5 py-3 first:pt-0 last:pb-0">
+  <li class="flex flex-col gap-1.5 break-words py-3 first:pt-0 last:pb-0">
     <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
       <RunBadge status={props.run.status} />
       <span class="font-medium tabular-nums">{formatDateTime(props.run.startedAt)}</span>
@@ -51,16 +89,10 @@ const RunEntry = (props: { run: Run }) => (
       </span>
     </div>
     <RunSummary run={props.run} />
-    <For each={props.run.errors.slice(props.run.status === "failed" ? 1 : 0)}>
+    <For each={props.run.errors.filter((e) => e !== mainError(props.run))}>
       {(e) => (
         <p class="text-danger">
-          <Show when={e.invoiceId}>
-            <span class="font-mono" translate="no">
-              {e.invoiceId}
-            </span>
-            {": "}
-          </Show>
-          {m.error_step({ step: e.step, message: storedErrorText(e) })}
+          <ErrorText error={e} />
         </p>
       )}
     </For>
@@ -134,6 +166,36 @@ export const LoginState = (props: { account: Account; browser: boolean }) => (
     </Show>
   </span>
 );
+
+/**
+ * „Sitzung vergessen“ (#246) mit Rückfrage. Läuft gerade ein Abruf oder ist das Login-Fenster offen, lehnt der Server
+ * ab; die Rückfrage bleibt dann offen und zeigt den Grund.
+ */
+export function createForgetSession(onForgotten: (account: Account) => void) {
+  const [account, setAccount] = createSignal<Account | null>(null);
+  return {
+    ask: (a: Account) => setAccount(a),
+    Dialog: () => (
+      <Show when={account()}>
+        {(a) => (
+          <ConfirmDialog
+            title={m.forget_session()}
+            text={m.forget_session_question({ name: a().name })}
+            confirmLabel={m.forget_session_confirm()}
+            onCancel={() => setAccount(null)}
+            onConfirm={async () => {
+              const forgotten = a();
+              await api.forgetSession(forgotten.id);
+              // Wer inzwischen abgebrochen und ein anderes Konto gewählt hat, behält dessen Rückfrage
+              setAccount((open) => (open?.id === forgotten.id ? null : open));
+              onForgotten(forgotten);
+            }}
+          />
+        )}
+      </Show>
+    ),
+  };
+}
 
 /**
  * Fragt einen Code ab, den der Abruf braucht. Der Dialog gehört zu genau einer Frage (Prompt-ID): Das Nachfragen

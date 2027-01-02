@@ -28,9 +28,7 @@ import { createAction, ErrorMessage, LoadingArea, LoadingText } from "./Shared.t
 import { createAccountsField } from "./TargetAccounts.tsx";
 
 export type TargetChoice =
-  | { kind: "template"; template: TargetTemplate }
-  | { kind: "webhook" }
-  | { kind: "email" };
+  { kind: "template"; template: TargetTemplate } | { kind: "webhook" } | { kind: "email" };
 
 /** Text einer Vorlage in der Sprache der Oberfläche */
 const local = (text: { de: string; en: string }) => (getLocale() === "en" ? text.en : text.de);

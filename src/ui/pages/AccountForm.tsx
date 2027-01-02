@@ -6,7 +6,8 @@ import { Dialog } from "../components/dialog.tsx";
 import { Input } from "../components/input.tsx";
 import { Select } from "../components/select.tsx";
 import { m } from "../paraglide/messages.js";
-import { CredentialFields, credentialFrom, RAW_INPUT } from "./CredentialFields.tsx";
+import { LoginFields, loginMethodFrom } from "./AccountLogin.tsx";
+import { credentialFrom, RAW_INPUT, savedProps, withUsername } from "./CredentialFields.tsx";
 import { Markdown } from "./Markdown.tsx";
 import { RecipePicker } from "./RecipePicker.tsx";
 import { ConfirmDialog, createAction, ErrorMessage } from "./Shared.tsx";
@@ -68,11 +69,8 @@ const StartChoice = () => {
 /** Was das gewählte Rezept für den Zugang braucht: Hinweis, automatische Anmeldung, Geheimnisse */
 const AccessFields = (props: { account: Account | null; recipe: Recipe | undefined }) => (
   <>
-    <Show when={props.recipe?.kind === "browser"}>
-      <p class="text-muted-foreground">{m.browser_hint()}</p>
-    </Show>
-    <Show when={props.recipe?.autoLogin}>
-      <CredentialFields account={props.account} recipe={props.recipe} />
+    <Show when={props.recipe?.kind === "browser" ? props.recipe : undefined}>
+      {(browserRecipe) => <LoginFields account={props.account} recipe={browserRecipe()} />}
     </Show>
     <For each={props.recipe?.secrets ?? []}>
       {(s) => (
@@ -83,7 +81,7 @@ const AccessFields = (props: { account: Account | null; recipe: Recipe | undefin
           autocomplete="off"
           {...RAW_INPUT}
           required={!props.account}
-          hint={props.account?.secretNames.includes(s.name) ? m.saved() : undefined}
+          {...savedProps(props.account, m.saved)(s.name)}
         />
       )}
     </For>
@@ -109,13 +107,19 @@ export const AccountForm = (props: {
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget as HTMLFormElement);
-    const secrets = Object.fromEntries(
-      [...form.entries()]
-        .filter(([k]) => k.startsWith("secret:"))
-        .map(([k, v]) => [k.slice("secret:".length), String(v)]),
+    const secrets = withUsername(
+      Object.fromEntries(
+        [...form.entries()]
+          .filter(([k]) => k.startsWith("secret:"))
+          .map(([k, v]) => [k.slice("secret:".length), String(v)]),
+      ),
+      props.account,
     );
     const name = String(form.get("name")).trim();
-    const credential = credentialFrom(form, recipe()?.autoLogin === true);
+    const credential = {
+      ...loginMethodFrom(form),
+      ...credentialFrom(form, recipe()?.autoLogin ?? false),
+    };
     const ok = await save.run(() =>
       props.account
         ? api.updateAccount(props.account.id, { name, secrets, ...credential })

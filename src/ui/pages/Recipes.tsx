@@ -13,6 +13,7 @@ import { m } from "../paraglide/messages.js";
 import { getLocale } from "../paraglide/runtime.js";
 import { CreateRecipe } from "./CreateRecipe.tsx";
 import { Markdown } from "./Markdown.tsx";
+import { LoginMethods } from "./RecipeLoginMethods.tsx";
 import {
   ConfirmDialog,
   createAction,
@@ -333,6 +334,9 @@ const Details = (props: { recipe: Recipe; accountCount: number; onClose: () => v
         <ErrorMessage text={sourceAction.error()} />
         <Show when={isOwn()}>
           <Submission id={props.recipe.id} />
+        </Show>
+        <Show when={props.recipe.kind === "browser"}>
+          <LoginMethods recipe={props.recipe} />
         </Show>
         <Show when={props.recipe.hosts.length > 0}>
           <p class="text-meta text-muted-foreground">

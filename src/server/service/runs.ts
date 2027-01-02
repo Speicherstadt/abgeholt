@@ -1,6 +1,7 @@
 /** Abrufe: Rezept ausführen, Rechnungen speichern, Fragen an den Nutzer. Teil von createService (../service.ts). */
 import { desc, eq } from "drizzle-orm";
 import { executeRecipe } from "../../recipe/execute.ts";
+import { accountLoginMethod } from "../../recipe/login-methods.ts";
 import { type RunTexts, runTexts } from "../../recipe/run-texts.ts";
 import { accounts, invoices, runs } from "../db/schema.ts";
 import { UnreadableSecretError } from "../secrets.ts";
@@ -87,12 +88,11 @@ async function executeRun(c: Ctx, scope: Scope) {
 
 async function runRecipe(c: Ctx, scope: Scope) {
   const { account, accountId, recipe } = scope;
-  const { secrets, credentials } = await readAccess(c, account);
+  const access = await readAccess(c, account, recipe);
   const known = knownInvoiceIds(c, recipe.id);
   return executeRecipe({
     recipe,
-    secrets,
-    credentials,
+    ...access,
     session: await loadSession(c, account),
     onSession: (session) => saveSession(c, accountId, session),
     browser: c.options.browser,
@@ -107,15 +107,22 @@ async function runRecipe(c: Ctx, scope: Scope) {
   });
 }
 
-/** Geheimnisse des Rezepts und Zugangsdaten für den automatischen Login */
-export async function readAccess(c: Ctx, account: AccountRow) {
+/** Geheimnisse des Rezepts, Anmeldeweg des Kontos und Zugangsdaten für den automatischen Login */
+export async function readAccess(c: Ctx, account: AccountRow, recipe: Recipe) {
   const stored = await c.cipher.decrypt(account.secretsCiphertext);
   const secrets = Object.fromEntries(
     Object.entries(stored).filter(([k]) => !k.startsWith("login.")),
   );
   // Quelle: das Programm startet erst im Schritt Anmelden, wenn die Sitzung nicht mehr gilt (Issue #65)
+  const { loginMethod } = account;
+  const chosen = accountLoginMethod(recipe, loginMethod);
+  const needsPassword = chosen.mode !== "auto" || chosen.method === "password";
   if (account.credentialMode === "source")
-    return { secrets, credentials: () => resolveAccountCredentials(c, account) };
+    return {
+      secrets,
+      loginMethod,
+      credentials: () => resolveAccountCredentials(c, account, needsPassword),
+    };
   const credentials = stored[LOGIN_KEYS.username]
     ? {
         username: stored[LOGIN_KEYS.username]!,
@@ -123,7 +130,7 @@ export async function readAccess(c: Ctx, account: AccountRow) {
         totpSecret: stored[LOGIN_KEYS.totp],
       }
     : null;
-  return { secrets, credentials };
+  return { secrets, loginMethod, credentials };
 }
 
 /** Schon abgeholte Rechnungs-IDs des Rezepts */
