@@ -26,7 +26,7 @@ const entries = (count: number) =>
 interface Postbox {
   /** Einträge der Seite ab 1, samt Gesamtzahl, falls das Portal sie nennt */
   answer(page: number, pageSize: number): object;
-  /** Status der Liste und des Downloads; Vorgabe 200 */
+  /** Status der Portal-API und des Downloads; Vorgabe 200 */
   status?: number;
   /** Ohne Sitzung leitet das Portal auf die Anmeldung um */
   signedOut?: boolean;
@@ -59,7 +59,8 @@ async function open(portal: Postbox) {
     hosts.add(host);
     if (pathname.endsWith("/AntiForgery"))
       return route.fulfill({ json: { AntiForgeryToken: TOKEN } });
-    if (pathname.endsWith("/GetUnreadInvoiceCount")) return route.fulfill({ json: 0 });
+    if (pathname.endsWith("/GetUnreadInvoiceCount"))
+      return route.fulfill({ status: portal.status ?? 200, json: 0 });
     if (pathname.endsWith("/GetDocuments")) {
       if (request.headers()["xsrf-token"] !== TOKEN) return route.fulfill({ status: 400 });
       const { Page, PageSize } = request.postDataJSON() as { Page: number; PageSize: number };
@@ -125,6 +126,27 @@ describe("Rezept vwfs-fleetonline-de", () => {
     expect(found.map((i) => i.documentKind)).toEqual(["other"]);
   });
 
+  it("lässt das Vorzeichen außer bei Gutschriften so, wie das Portal es liefert", async () => {
+    const found = await list(
+      postbox([
+        entry({ Amount: -50 }),
+        entry({ DocumentType: "DOCUMENTTYPE_DEBITMEMO", DocumentNumber: "B-1", Amount: -12.34 }),
+      ]),
+    );
+    expect(found.map((i) => i.total)).toEqual([-5000, -1234]);
+  });
+
+  it.each([
+    ["Zahlungserinnerung", "DOCUMENTTYPE_PAYMENTREMINDER", "payment-reminder"],
+    ["unbekanntes Dokument", "NEU", "other"],
+  ])("liefert %s auch ohne Betrag", async (_, DocumentType, documentKind) => {
+    const found = await list(postbox([entry({ DocumentType, Amount: null }), entry()]));
+    expect(found.map((i) => [i.documentKind, i.total, i.currency])).toEqual([
+      [documentKind, undefined, undefined],
+      [undefined, 123456, "EUR"],
+    ]);
+  });
+
   it.each([
     ["ohne Datum", { DocumentDate: null }],
     ["ohne Betrag", { Amount: null }],
@@ -160,6 +182,15 @@ describe("Rezept vwfs-fleetonline-de", () => {
     } finally {
       await close();
     }
+  });
+
+  it("meldet eine abgelaufene Sitzung als abgemeldet, eine Störung des Portals als Fehler", async () => {
+    const check = async (status: number) => {
+      const { ctx, close } = await open({ ...postbox([]), status });
+      return recipe.isLoggedIn(ctx).finally(close);
+    };
+    expect(await check(401)).toBe(false);
+    await expect(check(503)).rejects.toThrow("HTTP 503");
   });
 
   it("liest alle Seiten, auch wenn das Portal je Seite weniger liefert als verlangt", async () => {
