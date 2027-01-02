@@ -11,5 +11,7 @@ Dokumentart „Zahlungserinnerung“ und gehen nicht als Rechnung an die Ziele.
   nicht eingebaut.
 - **Datum und Betrag** stammen aus der Postbox-Liste, die Kennung ist die Belegnummer, bei
   Zahlungserinnerungen und unbekannten Dokumenten mit Art und Datum.
+- **Per E-Mail** kommt die Rechnung nicht: FleetOnline schickt nur einen Hinweis auf ungelesene Dokumente, ohne
+  Anhang (einstellbar im Profil).
 
 Zuletzt geprüft: 2027-01-01
