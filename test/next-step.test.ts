@@ -74,6 +74,59 @@ describe("nextStep nach „Anmeldung nötig“", () => {
   });
 });
 
+describe("nextStep nach dem Anmeldeweg des Kontos (#144)", () => {
+  const several = recipe({
+    loginMethods: [
+      { method: "password", mode: "auto" },
+      { method: "email-code", mode: "auto" },
+      { method: "google", mode: "window" },
+    ],
+  });
+  const onlyUser = ["login.username"];
+
+  it("ist beim Code per E-Mail „Erneut abrufen“ ohne Passwort, der Benutzer reicht", () => {
+    const a = account({ loginMethod: "email-code", secretNames: onlyUser });
+    expect(nextStep(a, several)).toBe("retry");
+    expect(signInBy(a, several)).toBe("auto");
+    const none = account({ loginMethod: "email-code", secretNames: [] });
+    expect(nextStep(none, several)).toBe("login");
+  });
+
+  it("nimmt ohne Wahl den Standardweg des Rezepts", () => {
+    const a = account({ secretNames: onlyUser });
+    expect(nextStep(a, several)).toBe("login");
+    expect(nextStep(a, { ...several, defaultLoginMethod: "email-code" })).toBe("retry");
+  });
+
+  it("bleibt bei Google „Anmelden“, auch mit gespeichertem Passwort oder Quelle", () => {
+    for (const credentialMode of ["stored", "source"] as const) {
+      const a = account({ loginMethod: "google", credentialMode });
+      expect(nextStep(a, several)).toBe("login");
+      expect(secondStep(a, several)).toBeNull();
+    }
+  });
+
+  it("bleibt „Anmelden“, wenn das Rezept den gewählten Weg nicht mehr anbietet", () => {
+    expect(nextStep(account({ loginMethod: "sms-code" }), several)).toBe("login");
+  });
+});
+
+describe("nextStep vor dem ersten Abruf", () => {
+  const fresh = (over: Parameters<typeof account>[0] = {}) =>
+    ({ ...account(over), lastRun: null }) as Account;
+
+  it("ist „Abrufen“, wenn sich der Abruf mit Zugangsdaten selbst anmeldet, mit „Neu anmelden“ im Menü", () => {
+    expect(nextStep(fresh(), recipe())).toBe("fetch");
+    expect(secondStep(fresh(), recipe())).toBe("login");
+    expect(nextStep(fresh({ secretNames: [], credentialMode: "source" }), recipe())).toBe("fetch");
+  });
+
+  it("bleibt „Anmelden“ ohne Zugangsdaten oder ohne automatischen Login", () => {
+    expect(nextStep(fresh({ secretNames: [] }), recipe())).toBe("login");
+    expect(nextStep(fresh(), windowOnly())).toBe("login");
+  });
+});
+
 describe("nextStep mit Quelle oder Unlesbarem", () => {
   it("bietet „Erneut abrufen“ an, wenn die Zugangsdaten aus einer Quelle kommen (#65)", () => {
     const a = account({ secretNames: [], credentialMode: "source" });

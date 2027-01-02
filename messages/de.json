@@ -51,6 +51,7 @@
   "result_sign_in": "Die Anmeldung ist abgelaufen; bitte neu anmelden.",
   "result_sign_in_auto": "„Erneut abrufen“ meldet sich mit deinen Zugangsdaten an.",
   "result_sign_in_session": "Angemeldet; jetzt „Erneut abrufen“ wählen.",
+  "result_sign_in_menu": "Mit den hinterlegten Zugangsdaten neu versuchen: im Menü „Erneut abrufen“ wählen.",
   "result_counts": "{downloaded} neu, {skipped} schon da oder älter",
   "error_step": "Schritt „{step}“: {message}",
   "account_delete_question": "Konto „{name}“ löschen?",
