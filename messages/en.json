@@ -93,6 +93,8 @@
   "start_hint": "The first fetch starts here; later ones never go back before it. Can’t be changed later.",
   "saved_deletable": "Saved. Leave empty to keep it; “-” deletes it.",
   "saved": "Saved. Leave empty to keep it.",
+  "saved_placeholder": "•••••• saved",
+  "saved_username_hint": "Saved. Clearing it deletes it.",
   "requirements": "Requirements",
   "log_title": "Fetches: {name}",
   "fetches_empty": "No fetch yet.",

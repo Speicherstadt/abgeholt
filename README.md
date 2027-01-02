@@ -201,7 +201,8 @@ yours “Write a recipe for netcup.” or “The Amazon recipe breaks in the ste
 
 No. The default is the login window: you sign in on the portal's real page, Abgeholt only stores
 the session. Only if you want it to sign in again by itself after the session expires do you store
-credentials and the TOTP secret – encrypted, and the API never hands them out again – or fetch them
+credentials and the TOTP secret – encrypted; the API never hands out password and TOTP secret again, only the user
+name to the interface – or fetch them
 from a [credential source](https://speicherstadt.org/abgeholt/zugangsdaten-quellen.html) such as the
 Bitwarden CLI, so Abgeholt stores only the template and the reference.
 </details>
@@ -237,7 +238,8 @@ portals you use.
 The code is open; there is no independent audit so far.
 
 - **Secured:** sessions, tokens, stored credentials and webhook headers are stored only encrypted (AES-256-GCM) in your
-  data folder, the API never hands them out. Abgeholt only listens on 127.0.0.1 and rejects requests from other websites
+  data folder, the API never hands them out (only the user name of stored credentials, to the interface and never with
+  a token). Abgeholt only listens on 127.0.0.1 and rejects requests from other websites
   (different host or origin). Recipes may only import the recipe contract and types from playwright; CI and the app
   check this.
 - **Your own recipes are code:** they run without a sandbox with Abgeholt's permissions. That is why the permission
