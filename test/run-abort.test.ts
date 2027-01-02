@@ -1,5 +1,6 @@
 /** Abrufe haben eine Gesamtfrist und werden beim Beenden abgebrochen, auch wenn das Rezept nicht zurückkommt */
-import { afterEach, describe, expect, it } from "vitest";
+import type { Browser } from "playwright";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { defineApiRecipe, defineBrowserRecipe, type Recipe } from "../src/recipe/contract.ts";
 import { findBrowser } from "../src/recipe/find-browser.ts";
 import type { ServiceOptions } from "../src/server/service.ts";
@@ -30,6 +31,23 @@ async function start(recipe: Recipe, options: Partial<ServiceOptions> = {}) {
   const account = await s.service.createAccount({ recipeId: recipe.id, name: "Privat" });
   const run = await s.service.startRun(account.id);
   return { ...s, account, notes, get: () => s.service.getRun(run.id) };
+}
+
+/**
+ * Wie `start`, aber die Gesamtfrist läuft erst mit `expire()` ab: Es ruft auf, was der Abruf dafür an setTimeout
+ * gegeben hat. So hängt ein Test nicht davon ab, wie lange etwa der Browser zum Starten oder das Speichern braucht.
+ */
+async function startWithManualDeadline(recipe: Recipe, options: Partial<ServiceOptions> = {}) {
+  const runTimeoutMs = 3_456_789; // an diesem Wert ist der Timer der Frist zu erkennen
+  const timers = vi.spyOn(globalThis, "setTimeout");
+  try {
+    const s = await start(recipe, { ...options, runTimeoutMs });
+    const deadline = timers.mock.calls.find(([, ms]) => ms === runTimeoutMs);
+    if (!deadline) throw new Error("Der Abruf hat keine Gesamtfrist gestellt");
+    return { ...s, expire: () => deadline[0]() };
+  } finally {
+    timers.mockRestore();
+  }
 }
 
 describe("Gesamtfrist", () => {
@@ -67,6 +85,7 @@ describe("Gesamtfrist", () => {
 
   it("behält, was vor dem Abbruch geladen wurde, und lädt danach nichts mehr", async () => {
     const tried: string[] = [];
+    const hanging = Promise.withResolvers<void>();
     const recipe = defineApiRecipe({
       id: "beispiel",
       name: "Beispiel",
@@ -76,28 +95,32 @@ describe("Gesamtfrist", () => {
       },
       async download(_ctx, invoice) {
         tried.push(invoice.id);
-        if (invoice.id !== "a") return never();
+        if (invoice.id !== "a") {
+          hanging.resolve();
+          return never();
+        }
         return { bytes: new TextEncoder().encode("%PDF-1.4\n%%EOF\n") };
       },
     });
-    const s = await start(recipe, {
-      runTimeoutMs: 300,
+    const s = await startWithManualDeadline(recipe, {
       now: () => new Date("2026-12-02T10:00:00Z"),
     });
+    await Promise.race([hanging.promise, s.service.idle()]);
+    s.expire();
     await s.service.idle();
     expect(s.get()).toMatchObject({ status: "failed", found: 3, downloaded: 1 });
     expect(tried).toEqual(["a", "b"]);
   });
 
   it.skipIf(!findBrowser())("schließt den Browser eines hängenden Browser-Rezepts", async () => {
-    const pages: { isClosed(): boolean }[] = [];
+    const hanging = Promise.withResolvers<Browser | null>();
     const recipe = defineBrowserRecipe({
       id: "beispiel",
       name: "Beispiel",
       version: "1.0.0",
       loginUrl: "https://portal.example/",
-      async isLoggedIn({ page }) {
-        pages.push(page);
+      async isLoggedIn({ page, context }) {
+        hanging.resolve(context.browser());
         await page.waitForSelector("#nie", { timeout: 0 });
         return true;
       },
@@ -108,13 +131,16 @@ describe("Gesamtfrist", () => {
         return never();
       },
     });
-    const s = await start(recipe, {
-      runTimeoutMs: 3000,
+    const s = await startWithManualDeadline(recipe, {
       browser: { executablePath: findBrowser() ?? undefined },
     });
+    // Die Frist läuft erst ab, wenn das Rezept hängt; endet der Abruf vorher, gibt es keinen Browser
+    const browser = await Promise.race([hanging.promise, s.service.idle()]);
+    expect(browser?.isConnected()).toBe(true);
+    s.expire();
     await s.service.idle();
     expect(s.get()).toMatchObject({ status: "failed", errors: [{ messageCode: "run_timeout" }] });
-    expect(pages.map((p) => p.isClosed())).toEqual([true]);
+    expect(browser?.isConnected()).toBe(false);
   });
 });
 
