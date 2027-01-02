@@ -172,6 +172,43 @@ describe("Sitzung vergessen in der Oberfläche", () => {
     await uiPoll(() => page.getByRole("alert").filter({ hasText: /./ }).count()).toBe(0);
   });
 
+  it("danach verschwindet auch der Fehler von „Alle abrufen“, sonst stehen Fehler und Erfolg zugleich da", async () => {
+    const page = await open();
+    await page.route("**/runs/all", (route) => route.abort());
+    await page.getByRole("button", { name: "Alle abrufen" }).click();
+    await page.getByRole("alert").filter({ hasText: /./ }).waitFor();
+    await page.getByRole("button", { name: "Mehr zu Privat" }).click();
+    await page.getByRole("button", { name: "Sitzung vergessen: Privat" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Vergessen" }).click();
+    await page.getByText("Privat: Sitzung vergessen.").waitFor();
+    await uiPoll(() => page.getByRole("alert").filter({ hasText: /./ }).count()).toBe(0);
+  });
+
+  it("scheitert nach einem Schritt auch „Alle abrufen“, steht dessen Fehler da, sonst liest man den alten", async () => {
+    const page = await open();
+    const fail = (message: string) => ({
+      status: 409,
+      json: { error: { code: "conflict", message } },
+    });
+    await page.route("**/accounts/*/runs", (route) => route.fulfill(fail("Fehler des Schritts")));
+    await page.route("**/runs/all", (route) => route.fulfill(fail("Fehler von Alle abrufen")));
+    await page.getByRole("button", { name: "Abrufen: Privat", exact: true }).click();
+    await page.getByText("Fehler des Schritts").waitFor();
+    await page.getByRole("button", { name: "Alle abrufen" }).click();
+    await page.getByText("Fehler von Alle abrufen").waitFor({ timeout: 5000 });
+  });
+
+  it("nach einer Ablehnung bleibt der Fokus auf dem Knopf der Rückfrage, sonst fängt man mit der Tastatur von vorn an", async () => {
+    await app.service.startRun(signedIn);
+    const page = await open();
+    await page.getByRole("button", { name: "Mehr zu Privat" }).click();
+    await page.getByRole("button", { name: "Sitzung vergessen: Privat" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("button", { name: "Vergessen" }).press("Enter");
+    await dialog.getByRole("alert").filter({ hasText: /./ }).waitFor();
+    expect(await page.evaluate(() => document.activeElement?.textContent)).toBe("Vergessen");
+  });
+
   it("eine abgebrochene, noch laufende Rückfrage schließt die eines anderen Kontos nicht, sonst verschwindet sie unter der Hand", async () => {
     const other = await app.service.createAccount({ recipeId: browserRecipe.id, name: "Firma" });
     await app.service.importSession(other.id, session);

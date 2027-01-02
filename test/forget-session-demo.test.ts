@@ -57,6 +57,15 @@ describe("Sitzung vergessen in der Demo", () => {
     expect((await fetched("eBay")).lastRun?.status).toBe("login_required");
   });
 
+  it("danach zählt das Konto für den Punkt in der Navigation, wie beim Server", async () => {
+    const waiting = async () =>
+      (await demoResponse<{ accountsNeedingAttention: number }>("GET", "/overview"))
+        .accountsNeedingAttention;
+    const before = await waiting();
+    await forget(await byName("eBay"));
+    expect(await waiting()).toBe(before + 1);
+  });
+
   it("lehnt während eines Abrufs und bei offenem Login-Fenster ab, sonst zeigt die Demo etwas, das der Server nicht tut", async () => {
     const ebay = await byName("eBay");
     await demoResponse("POST", `/accounts/${ebay.id}/runs`);

@@ -155,6 +155,20 @@ describe("Sitzung vergessen", () => {
     });
   });
 
+  it("danach zählt das Konto für den Punkt in der Navigation, außer es meldet sich selbst an oder wird gerade abgerufen", async () => {
+    const waiting = async () => (await service.overview()).accountsNeedingAttention;
+    const manual = await service.createAccount({ recipeId: "sitzung-de", name: "Handy" });
+    expect(await waiting()).toBe(1);
+    await service.importSession(manual.id, session);
+    expect(await waiting()).toBe(0);
+    await service.forgetSession(accountId);
+    expect(await waiting()).toBe(0);
+    await service.forgetSession(manual.id);
+    expect(await waiting()).toBe(1);
+    await service.startRun(manual.id);
+    expect(await waiting()).toBe(0);
+  });
+
   it("bleibt vergessen, wenn gerade ein Testlauf des Rezepts mit diesem Konto läuft, sonst bringt dessen Ende die Sitzung zurück", async () => {
     const trial = service.testRecipe("sitzung-de", { accountId });
     await service.forgetSession(accountId);

@@ -113,7 +113,7 @@ describe("Erster Abruf eines neuen Kontos", () => {
       count: 3,
       targets: [{ id: hook.id, name: "Steuerberatung" }],
     });
-    expect(service.overview().accountsNeedingAttention).toBe(1);
+    expect((await service.overview()).accountsNeedingAttention).toBe(1);
     expect(notices).toHaveLength(1);
     expect(notices[0]!.title).toContain("Telekom");
     expect(notices[0]!.text).toContain("3");
@@ -155,13 +155,13 @@ describe("Erster Abruf eines neuen Kontos", () => {
     offer("R1", "R2");
     await fetchNow(a.id);
     expect((await service.getAccount(a.id)).heldInvoices).toBeNull();
-    expect(service.overview().accountsNeedingAttention).toBe(0);
+    expect((await service.overview()).accountsNeedingAttention).toBe(0);
     const hook = await target("Steuerberatung", { accounts: [a.id] });
     expect((await service.getAccount(a.id)).heldInvoices).toEqual({
       count: 2,
       targets: [{ id: hook.id, name: "Steuerberatung" }],
     });
-    expect(service.overview().accountsNeedingAttention).toBe(1);
+    expect((await service.overview()).accountsNeedingAttention).toBe(1);
     // Ein eingeschaltetes Ziel kommt in die Frage dazu, ein ausgeschaltetes fällt heraus
     await service.updateWebhook(off.id, { enabled: true });
     await service.updateWebhook(hook.id, { enabled: false });
@@ -208,7 +208,7 @@ describe("Antwort auf die Frage", () => {
       [`${all.id}:R1`, `${all.id}:R2`, `${chosen.id}:R1`, `${chosen.id}:R2`].sort(),
     );
     expect((await service.getAccount(a.id)).heldInvoices).toBeNull();
-    expect(service.overview().accountsNeedingAttention).toBe(0);
+    expect((await service.overview()).accountsNeedingAttention).toBe(0);
     offer("R1", "R2", "R3");
     await fetchNow(a.id);
     expect(queued()).toHaveLength(6);
