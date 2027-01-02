@@ -68,6 +68,15 @@ describe("Login-Fenster: Anmeldeseiten", () => {
     ["„signin“ nur im Servernamen (eBay)", "signin.localhost", "/ws/eBayISAPI.dll"],
     ["„login“ nur im Servernamen (AliExpress)", "login.localhost", "/"],
     ["Passwortseite unter /ax/claim (Amazon)", "127.0.0.1", "/ax/claim"],
+    // BRUdirekt: Alles vor der Anmeldung liegt unter /np_anmeldung/, der angemeldete Bereich unter /np_dienste/
+    ["Anmeldung (BRUdirekt)", "127.0.0.1", "/np_anmeldung/index.html?sap-language=DE"],
+    [
+      "Kennwort vergessen (BRUdirekt)",
+      "127.0.0.1",
+      "/np_anmeldung/index.html#/RequestResetPassword",
+    ],
+    ["Registrieren (BRUdirekt)", "127.0.0.1", "/np_anmeldung/index.html#/RegisterWith/beispiel/1"],
+    ["Datenschutz (BRUdirekt)", "127.0.0.1", "/np_anmeldung/index.html#/Datenschutz"],
   ])("%s: hier wird nicht geprüft", async (_name, host, path) => {
     expect(await checksOn(`http://${host}:${port}${path}`)).toEqual({
       checks: 0,
@@ -80,6 +89,7 @@ describe("Login-Fenster: Anmeldeseiten", () => {
     ["Kontobereich unter account.…", "account.localhost", "/konto"],
     ["Anmeldewort nur als Teil eines Namens", "oauthority.localhost", "/konto"],
     ["Name endet nur auf ein Anmeldewort", "myauth.localhost", "/konto"],
+    ["angemeldeter Bereich (BRUdirekt)", "127.0.0.1", "/np_dienste/index.html#/Startseite~/"],
   ])("%s: hier wird geprüft", async (_name, host, path) => {
     expect(await checksOn(`http://${host}:${port}${path}`)).toEqual({ checks: 1, status: "ok" });
   });
@@ -160,10 +170,6 @@ describe("Login-Fenster: nur der Teil nach # wechselt", () => {
     ["Benutzername vergessen (sim.de, smartmobil, handyvertrag.de)", "#lostLoginName-tab"],
     ["Zwei-Faktor aktivieren (sim.de, smartmobil, handyvertrag.de)", "#2Faktor-tab"],
     ["zurück zur Anmeldung (sim.de, smartmobil, handyvertrag.de)", "#tab1362439021"],
-    ["Kennwort vergessen (BRUdirekt)", "#/RequestResetPassword"],
-    ["Kennwort vergessen mit E-Mail (BRUdirekt)", "#/RequestResetPassword/beispiel"],
-    ["Registrieren (BRUdirekt)", "#/Register"],
-    ["Registrieren nach dem Sicherheitscode (BRUdirekt)", "#/RegisterWith/beispiel/beispiel"],
   ])("%s: das Fenster bleibt auf der Seite", async (_name, hash) => {
     expect(await switchTo(hash)).toEqual({
       checkedPages: ["/start"],
@@ -173,9 +179,8 @@ describe("Login-Fenster: nur der Teil nach # wechselt", () => {
     });
   });
 
-  // Bei BRUdirekt bleibt die Prüfung auf der Anmeldeseite stehen, der Teil nach # also auch
   it("Wechsel schon während der Prüfung: danach lädt das Fenster nicht noch einmal", async () => {
-    expect(await switchTo("#/RequestResetPassword", { duringCheck: true })).toEqual({
+    expect(await switchTo("#lostLoginName-tab", { duringCheck: true })).toEqual({
       checkedPages: ["/start"],
       loads: 2,
       reached: true,
