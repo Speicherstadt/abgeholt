@@ -30,6 +30,7 @@ const account = (over: {
   loginMethod?: Account["loginMethod"];
   secretsUnreadable?: boolean;
   sessionUnreadable?: boolean;
+  status?: string;
 }) =>
   ({
     id: "a1",
@@ -41,7 +42,7 @@ const account = (over: {
     secretsUnreadable: over.secretsUnreadable ?? false,
     sessionUnreadable: over.sessionUnreadable ?? false,
     lastRun: {
-      status: "login_required",
+      status: over.status ?? "login_required",
       startedAt: STARTED,
       errors: over.errors ?? [],
       prompt: null,
@@ -143,6 +144,58 @@ describe("nextStep mit Quelle oder Unlesbarem", () => {
     const a = account({ sessionUnreadable: true });
     expect(nextStep(a, recipe())).toBe("login");
     expect(signInBy(a, recipe())).toBeNull();
+  });
+});
+
+describe("nextStep ohne Sitzung nach einem früheren Abruf (etwa nach „Sitzung vergessen“, #246)", () => {
+  it("ist „Anmelden“ ohne automatischen Login, sonst führt der Knopf in einen Abruf, der nur scheitern kann", () => {
+    for (const status of ["ok", "failed"]) {
+      expect(nextStep(account({ status, secretNames: [] }), recipe())).toBe("login");
+      expect(nextStep(account({ status, secretNames: ["login.username"] }), recipe())).toBe(
+        "login",
+      );
+      expect(nextStep(account({ status }), windowOnly())).toBe("login");
+    }
+  });
+
+  it("bleibt beim Abruf, wenn er sich selbst anmeldet", () => {
+    expect(nextStep(account({ status: "ok" }), recipe())).toBe("fetch");
+    expect(nextStep(account({ status: "failed" }), recipe())).toBe("retry");
+  });
+
+  it("richtet sich nach dem Anmeldeweg des Kontos (#144): mit Code reicht der Benutzer, bei Google hilft kein Passwort", () => {
+    const several = recipe({
+      loginMethods: [
+        { method: "password", mode: "auto" },
+        { method: "email-code", mode: "auto" },
+        { method: "google", mode: "window" },
+      ],
+    });
+    const code = account({
+      status: "ok",
+      loginMethod: "email-code",
+      secretNames: ["login.username"],
+    });
+    expect(nextStep(code, several)).toBe("fetch");
+    expect(nextStep(account({ status: "ok", loginMethod: "google" }), several)).toBe("login");
+  });
+
+  it("gilt auch vor dem ersten Abruf: Meldet er sich selbst an, ist er der Schritt", () => {
+    const fresh = (over: Parameters<typeof account>[0] = {}) =>
+      ({ ...account(over), lastRun: null }) as Account;
+    expect(nextStep(fresh(), recipe())).toBe("fetch");
+    expect(nextStep(fresh({ secretNames: [] }), recipe())).toBe("login");
+    expect(nextStep(fresh(), windowOnly())).toBe("login");
+  });
+
+  it("wechselt nicht, solange ein Abruf läuft", () => {
+    for (const status of ["running", "waiting"])
+      expect(nextStep(account({ status, secretNames: [] }), recipe())).toBe("fetch");
+  });
+
+  it("gilt nicht für API-Rezepte, sie haben keine Sitzung", () => {
+    const api = recipe({ kind: "api", loginMethods: [], defaultLoginMethod: null });
+    expect(nextStep(account({ status: "ok", secretNames: [] }), api)).toBe("fetch");
   });
 });
 

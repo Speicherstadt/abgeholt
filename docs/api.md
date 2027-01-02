@@ -88,7 +88,7 @@ with `outcome` (`passed`, `login_required`, `no_invoice`, `failed`) and `errors`
 | `POST /accounts/{id}/release` | Answer the [question after the first fetch](#erster-abruf): `{ "send": true }` or `false` |
 | `POST /accounts/{id}/login` | Open the login window; the user signs in there themselves |
 | `PUT /accounts/{id}/session` | Take over a session (Playwright `storageState`: `cookies`, `origins`) |
-| `DELETE /accounts/{id}/session` | Forget the stored session |
+| `DELETE /accounts/{id}/session` | Forget the stored session (409 while a fetch runs or the login window is open) |
 | `GET /credential-sources` | [Credential source](zugangsdaten-quellen.md) templates (`credential-sources/<id>/`) with name, description and README; never command or credentials |
 | `POST /accounts/{id}/runs` | Start a fetch, optionally `{ "since": "YYYY-MM-DD" }`; runs in the background |
 | `POST /runs/all` | Fetch all accounts one after another |

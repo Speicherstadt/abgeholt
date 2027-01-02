@@ -2,7 +2,7 @@
  * Die Kontenliste: je Konto eine Zeile mit Name, Anmeldung, Zielen, letztem Abruf und Aktionen. Ist die Liste schmal
  * (Handy, Tablet), stapeln sich die Angaben; seitlich scrollen muss man nie.
  */
-import { History, KeyRound, LogIn, Pencil, RefreshCw } from "lucide";
+import { History, KeyRound, LogIn, LogOut, Pencil, RefreshCw } from "lucide";
 import { type Accessor, For, Show } from "solid-js";
 import type { Account, Recipe, Webhook } from "../api.ts";
 import { formatDateTime } from "../api.ts";
@@ -19,6 +19,9 @@ import { Panel, RunBadge } from "./Shared.tsx";
 /** Läuft für das Konto gerade etwas, das ein zweites Abrufen stören würde? */
 export const isBusy = (a: Account) =>
   a.lastRun?.status === "running" || a.lastRun?.status === "waiting" || a.login?.status === "open";
+
+/** Ist eine Sitzung gespeichert, lesbar oder nicht? */
+const hasSession = (a: Account) => a.sessionSavedAt !== null || a.sessionUnreadable;
 
 /** Kennung der Zeile eines Kontos; sie bekommt den Fokus, wenn eine Antwort ihre Fläche entfernt (#84) */
 export const accountRowId = (id: string) => `account-${id}`;
@@ -54,6 +57,7 @@ const FocusRing = () => (
 
 type RowActions = {
   onStep: (s: Step) => void;
+  onForgetSession: () => void;
   onShowLog: () => void;
   onEdit: () => void;
 };
@@ -99,6 +103,17 @@ const AccountActions = (
             onSelect={() => props.onStep("retry")}
           >
             {m.fetch_again()}
+          </MenuItem>
+        </Show>
+        {/* Auch während eines Abrufs wählbar: Die Rückfrage erklärt dann, warum es gerade nicht geht */}
+        <Show when={props.recipe?.kind === "browser" && hasSession(props.account)}>
+          <MenuItem
+            icon={LogOut}
+            label={m.forget_session_for({ name: props.account.name })}
+            disabled={props.locked}
+            onSelect={props.onForgetSession}
+          >
+            {m.forget_session()}
           </MenuItem>
         </Show>
         <MenuItem
@@ -220,6 +235,7 @@ const AccountRow = (
         recipe={props.recipe}
         locked={props.locked}
         onStep={props.onStep}
+        onForgetSession={props.onForgetSession}
         onShowLog={props.onShowLog}
         onEdit={props.onEdit}
       />
@@ -250,6 +266,7 @@ export const AccountList = (props: {
   targets: Webhook[];
   locked: boolean;
   onStep: (a: Account, s: Step) => void;
+  onForgetSession: (a: Account) => void;
   onShowLog: (a: Account) => void;
   onEdit: (a: Account) => void;
   onEditTargets: (a: Account) => void;
@@ -287,6 +304,7 @@ export const AccountList = (props: {
               targets={props.targets}
               locked={props.locked}
               onStep={(s) => props.onStep(account(), s)}
+              onForgetSession={() => props.onForgetSession(account())}
               onShowLog={() => props.onShowLog(account())}
               onEdit={() => props.onEdit(account())}
               onEditTargets={() => props.onEditTargets(account())}

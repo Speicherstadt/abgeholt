@@ -1,5 +1,5 @@
 /** Ergebnis, Protokoll, Anmeldung und Code-Abfrage eines Kontos. */
-import { createMemo, For, Show } from "solid-js";
+import { createMemo, createSignal, For, Show } from "solid-js";
 import { type Account, api, formatDate, formatDateTime, type Run } from "../api.ts";
 import { Badge } from "../components/badge.tsx";
 import { Button } from "../components/button.tsx";
@@ -8,6 +8,7 @@ import { Input } from "../components/input.tsx";
 import { storedErrorText } from "../errors.ts";
 import { m } from "../paraglide/messages.js";
 import {
+  ConfirmDialog,
   createAction,
   Empty,
   ErrorMessage,
@@ -165,6 +166,36 @@ export const LoginState = (props: { account: Account; browser: boolean }) => (
     </Show>
   </span>
 );
+
+/**
+ * „Sitzung vergessen“ (#246) mit Rückfrage. Läuft gerade ein Abruf oder ist das Login-Fenster offen, lehnt der Server
+ * ab; die Rückfrage bleibt dann offen und zeigt den Grund.
+ */
+export function createForgetSession(onForgotten: (account: Account) => void) {
+  const [account, setAccount] = createSignal<Account | null>(null);
+  return {
+    ask: (a: Account) => setAccount(a),
+    Dialog: () => (
+      <Show when={account()}>
+        {(a) => (
+          <ConfirmDialog
+            title={m.forget_session()}
+            text={m.forget_session_question({ name: a().name })}
+            confirmLabel={m.forget_session_confirm()}
+            onCancel={() => setAccount(null)}
+            onConfirm={async () => {
+              const forgotten = a();
+              await api.forgetSession(forgotten.id);
+              // Wer inzwischen abgebrochen und ein anderes Konto gewählt hat, behält dessen Rückfrage
+              setAccount((open) => (open?.id === forgotten.id ? null : open));
+              onForgotten(forgotten);
+            }}
+          />
+        )}
+      </Show>
+    ),
+  };
+}
 
 /**
  * Fragt einen Code ab, den der Abruf braucht. Der Dialog gehört zu genau einer Frage (Prompt-ID): Das Nachfragen

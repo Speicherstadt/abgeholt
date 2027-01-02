@@ -1,5 +1,5 @@
 /** Konten: Geheimnisse und Zugangsdaten (verschlüsselt), Sitzung, Login-Fenster. Teil von createService (../service.ts). */
-import { asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
 import type { Session } from "../../recipe/browser.ts";
 import type { LoginMethod, Recipe } from "../../recipe/contract.ts";
 import {
@@ -221,13 +221,18 @@ export async function updateAccount(
   return getAccount(c, id);
 }
 
-export function deleteAccount(c: Ctx, id: string) {
-  const { db } = c;
+/** Lehnt ab, solange ein Abruf läuft oder das Login-Fenster offen ist: Beide speichern am Ende noch ihre Sitzung. */
+function requireIdle(c: Ctx, id: string) {
   const { running, logins } = c.state;
   if (running.has(id))
     throw new ServiceError(409, "run_in_progress", "Für dieses Konto läuft gerade ein Abruf");
   if (logins.get(id)?.status === "open")
     throw new ServiceError(409, "login_window_open", "Das Login-Fenster ist noch offen");
+}
+
+export function deleteAccount(c: Ctx, id: string) {
+  const { db } = c;
+  requireIdle(c, id);
   const deleted = db.transaction((tx) => {
     discardForDeletedAccount(tx, id);
     return tx.delete(accounts).where(eq(accounts.id, id)).returning({ id: accounts.id }).all();
@@ -239,17 +244,32 @@ export function deleteAccount(c: Ctx, id: string) {
 /**
  * Speichert die Sitzung des Kontos. Ein abgeschlossenes Login-Fenster (abgebrochen, abgelaufen, gescheitert) ist
  * danach überholt, etwa nach einem Abruf mit automatischem Login: seine Meldung verschwindet vom Konto.
+ * Mit `replaces` speichert sie nur, wenn am Konto noch diese Sitzung steht (verschlüsselt, null: keine). Das prüft das
+ * Update selbst: Während des Verschlüsselns kann sie vergessen oder ersetzt werden (#246).
  */
-export async function saveSession(c: Ctx, accountId: string, session: Session) {
+export async function saveSession(
+  c: Ctx,
+  accountId: string,
+  session: Session,
+  replaces?: string | null,
+) {
   const { db, cipher, iso } = c;
   const { logins } = c.state;
-  db.update(accounts)
+  const saved = db
+    .update(accounts)
     .set({
       sessionCiphertext: await cipher.encrypt({ state: JSON.stringify(session) }),
       sessionSavedAt: iso(),
     })
-    .where(eq(accounts.id, accountId))
-    .run();
+    .where(
+      and(
+        eq(accounts.id, accountId),
+        replaces === undefined ? undefined : sql`${accounts.sessionCiphertext} IS ${replaces}`,
+      ),
+    )
+    .returning({ id: accounts.id })
+    .all();
+  if (saved.length === 0) return;
   if (logins.get(accountId)?.status !== "open") logins.delete(accountId);
 }
 
@@ -279,6 +299,7 @@ export async function importSession(c: Ctx, accountId: string, session: Session)
 export async function forgetSession(c: Ctx, accountId: string) {
   const { db } = c;
   accountRow(c, accountId);
+  requireIdle(c, accountId);
   db.update(accounts)
     .set({ sessionCiphertext: null, sessionSavedAt: null })
     .where(eq(accounts.id, accountId))

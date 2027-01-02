@@ -17,7 +17,7 @@ import { Icon } from "../components/icon.tsx";
 import { takePendingRecipe } from "../navigation.ts";
 import { overview, refreshOverview } from "../overview.ts";
 import { m } from "../paraglide/messages.js";
-import { CodeDialog, RunLog } from "./AccountDialogs.tsx";
+import { CodeDialog, createForgetSession, RunLog } from "./AccountDialogs.tsx";
 import { AccountForm } from "./AccountForm.tsx";
 import { AccountList, accountRowId, isBusy } from "./AccountList.tsx";
 import { AccountsEmpty } from "./AccountsEmpty.tsx";
@@ -60,7 +60,6 @@ export const Accounts = () => {
   const [postponed, setPostponed] = createSignal<ReadonlySet<string>>(new Set());
   const [notice, setNotice] = createSignal<string | null>(null);
   const stepAction = createAction();
-  const allAction = createAction();
 
   const polling = watchAccounts(accounts, () => refresh(accounts));
   const afterAction = () => {
@@ -89,23 +88,22 @@ export const Accounts = () => {
     refresh(targets);
   });
 
-  const fetchAll = () =>
-    allAction.run(async () => {
-      const { queued } = await api.startAll();
-      setNotice(m.fetch_all_queued({ count: queued }));
-      await refreshOverview();
-      afterAction();
-    });
+  const forgetSession = createForgetSession((a) => {
+    stepAction.setError(null);
+    setNotice(m.session_forgotten({ name: a.name }));
+    afterAction();
+  });
+  const fetchAll = createFetchAll(setNotice, afterAction);
 
   return (
     <>
       <AccountsHeader
-        locked={allAction.running()}
+        locked={fetchAll.running()}
         hasAccounts={accounts().length > 0}
-        onFetchAll={fetchAll}
+        onFetchAll={fetchAll.start}
         onAdd={() => setForm({ account: null })}
       />
-      <ErrorMessage text={stepAction.error() ?? allAction.error() ?? accountTargets.error()} />
+      <ErrorMessage text={stepAction.error() ?? fetchAll.error() ?? accountTargets.error()} />
       <StatusMessage text={notice()} reserve />
       <LoadingArea fallback={<LoadingText />}>
         <Show when={accounts().length > 0} fallback={<AccountsEmpty />}>
@@ -115,14 +113,21 @@ export const Accounts = () => {
             targets={targets()}
             locked={stepAction.running()}
             onStep={runStep}
+            onForgetSession={forgetSession.ask}
             onShowLog={setDetails}
             onEdit={(account) => setForm({ account })}
             onEditTargets={(account) => accountTargets.open(account.id)}
             onRelease={release}
           />
         </Show>
-        <DailyOffer accounts={accounts()} action={stepAction} onNotice={setNotice} />
+        <DailyOffer
+          accounts={accounts()}
+          recipes={recipes().data}
+          action={stepAction}
+          onNotice={setNotice}
+        />
         <accountTargets.Dialogs />
+        <forgetSession.Dialog />
         <CodePrompt
           accounts={accounts()}
           postponed={postponed()}
@@ -204,6 +209,22 @@ const AccountsHeader = (props: {
     }
   />
 );
+
+/** „Alle abrufen“: reiht die Konten ein und sagt in der Live-Region, wie viele es sind */
+function createFetchAll(setNotice: (text: string) => void, done: () => void) {
+  const action = createAction();
+  return {
+    running: action.running,
+    error: action.error,
+    start: () =>
+      action.run(async () => {
+        const { queued } = await api.startAll();
+        setNotice(m.fetch_all_queued({ count: queued }));
+        await refreshOverview();
+        done();
+      }),
+  };
+}
 
 /**
  * Antwort auf die Frage eines neuen Kontos (#84). Die Fläche verschwindet samt dem gedrückten Knopf: Der Fokus geht
