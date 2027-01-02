@@ -247,6 +247,62 @@ describe("Sitzung vergessen in der Oberfläche", () => {
     expect(await success.count()).toBe(0);
   });
 
+  it.each<[string, (page: Page) => Promise<void>]>([
+    [
+      "Ziele ändern",
+      async (page) => {
+        await page.getByRole("button", { name: "Ziele von Privat ändern" }).click();
+        await page.getByRole("dialog", { name: "Ziele von Privat" }).waitFor();
+      },
+    ],
+    [
+      "Konto bearbeiten",
+      async (page) => {
+        await page.getByRole("button", { name: "Mehr zu Privat" }).click();
+        await page.getByRole("button", { name: "Privat bearbeiten" }).click();
+        await page.getByRole("dialog").waitFor();
+      },
+    ],
+    [
+      "Konto anlegen",
+      async (page) => {
+        await page.getByRole("button", { name: "Konto anlegen" }).click();
+        await page.getByRole("dialog").waitFor();
+      },
+    ],
+    [
+      "Code senden",
+      async (page) => {
+        // Ein Abruf beginnt zu warten, ohne dass hier jemand klickt (Zeitplan)
+        await page.route("**/api/v1/accounts", async (route) => {
+          const response = await route.fetch();
+          const body = (await response.json()) as { data: { name: string; lastRun: unknown }[] };
+          const prompt = { id: "frage", kind: "code", label: "Code" };
+          for (const a of body.data)
+            if (a.name === "Privat")
+              a.lastRun = { id: "lauf", status: "waiting", errors: [], startedAt: "", prompt };
+          await route.fulfill({ response, json: body });
+        });
+        await page.route("**/runs/lauf/answer", (route) => route.fulfill({ json: {} }));
+        const dialog = page.getByRole("dialog");
+        await dialog.getByRole("textbox").fill("123456");
+        await dialog.getByRole("button", { name: "Senden" }).click();
+      },
+    ],
+  ])(
+    "„%s“ räumt den Fehler von „Alle abrufen“ weg, sonst steht er nach dem Erfolg noch da",
+    async (_, act) => {
+      await app.service.createWebhook({ name: "Ziel", url: "https://ziel.example/upload" });
+      const page = await open();
+      await page.route("**/runs/all", (route) => route.abort());
+      await page.getByRole("button", { name: "Alle abrufen" }).click();
+      const error = page.getByText("Abgeholt ist nicht erreichbar");
+      await error.waitFor();
+      await act(page);
+      await uiPoll(() => error.count()).toBe(0);
+    },
+  );
+
   it("nach einer Ablehnung bleibt der Fokus auf dem Knopf der Rückfrage, sonst fängt man mit der Tastatur von vorn an", async () => {
     await app.service.startRun(signedIn);
     const page = await open();
