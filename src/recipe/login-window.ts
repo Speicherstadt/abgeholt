@@ -119,7 +119,12 @@ export async function interactiveLogin(options: {
       await new Promise((r) => setTimeout(r, 1500));
       if (closed.signal.aborted) continue;
       const url = pageAddress(page.url());
-      if (url === checkedUrl || inLoginFlow(recipe, url)) continue;
+      if (inLoginFlow(recipe, url)) {
+        // Die nächste Anmeldung kann auf derselben Seite enden, auf der die letzte Prüfung gescheitert ist
+        checkedUrl = "";
+        continue;
+      }
+      if (url === checkedUrl) continue;
       await page.waitForLoadState("load").catch(() => {});
       checkedUrl = url;
       let ok = false;
