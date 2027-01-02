@@ -18,10 +18,11 @@ let server: Server;
 let port: number;
 const requests: string[] = [];
 
-/** Anmeldeseite, die kurz nach dem Laden zu `to` wechselt, wie ein Klick auf „Passwort vergessen“ */
+/** Anmeldeseite, die `after` ms (sonst kurz) nach dem Laden zu `to` wechselt, wie ein Klick oder eine Anmeldung */
 const signInPage = `<html><body><script>
-  const to = new URLSearchParams(location.search).get("to");
-  addEventListener("load", () => setTimeout(() => location.assign(to), 200));
+  const query = new URLSearchParams(location.search);
+  const go = () => location.assign(query.get("to"));
+  addEventListener("load", () => setTimeout(go, Number(query.get("after") ?? 200)));
 </script></body></html>`;
 
 beforeAll(async () => {
@@ -30,7 +31,7 @@ beforeAll(async () => {
   server = createServer((req, res) => {
     requests.push(req.url ?? "");
     res.writeHead(200, { "content-type": "text/html" });
-    res.end(req.url?.startsWith("/sign-in") ? signInPage : "<html><body>ok</body></html>");
+    res.end(req.url?.includes("/sign-in?") ? signInPage : "<html><body>ok</body></html>");
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   port = (server.address() as AddressInfo).port;
@@ -41,8 +42,8 @@ afterAll(async () => {
   await cdp.close();
 });
 
-/** Öffnet das Fenster auf `loginUrl`; die Frist reicht für zwei Durchläufe der Schleife (alle 1,5 s) */
-function openWindow(loginUrl: string, isLoggedIn: BrowserRecipe["isLoggedIn"]) {
+/** Öffnet das Fenster auf `loginUrl`; die Frist reicht sonst für zwei Durchläufe der Schleife (alle 1,5 s) */
+function openWindow(loginUrl: string, isLoggedIn: BrowserRecipe["isLoggedIn"], timeoutMs = 3500) {
   const recipe = defineBrowserRecipe({
     id: "seiten-de",
     name: "Seiten",
@@ -56,7 +57,7 @@ function openWindow(loginUrl: string, isLoggedIn: BrowserRecipe["isLoggedIn"]) {
       throw new Error("nicht gebraucht");
     },
   });
-  return interactiveLogin({ recipe, session: null, browser: { cdpEndpoint }, timeoutMs: 3500 });
+  return interactiveLogin({ recipe, session: null, browser: { cdpEndpoint }, timeoutMs });
 }
 
 /** Wie oft das Fenster auf der Seite `loginUrl` prüft; die Prüfung gelingt dabei immer */
@@ -74,6 +75,15 @@ describe("Login-Fenster: Anmeldeseiten", () => {
     ["„signin“ nur im Servernamen (eBay)", "signin.localhost", "/ws/eBayISAPI.dll"],
     ["„login“ nur im Servernamen (AliExpress)", "login.localhost", "/"],
     ["Passwortseite unter /ax/claim (Amazon)", "127.0.0.1", "/ax/claim"],
+    // BRUdirekt: Alles vor der Anmeldung liegt unter /np_anmeldung/, der angemeldete Bereich unter /np_dienste/
+    ["Anmeldung (BRUdirekt)", "127.0.0.1", "/np_anmeldung/index.html?sap-language=DE"],
+    [
+      "Kennwort vergessen (BRUdirekt)",
+      "127.0.0.1",
+      "/np_anmeldung/index.html#/RequestResetPassword",
+    ],
+    ["Registrieren (BRUdirekt)", "127.0.0.1", "/np_anmeldung/index.html#/RegisterWith/beispiel/1"],
+    ["Datenschutz (BRUdirekt)", "127.0.0.1", "/np_anmeldung/index.html#/Datenschutz"],
   ])("%s: hier wird nicht geprüft", async (_name, host, path) => {
     expect(await checksOn(`http://${host}:${port}${path}`)).toEqual({
       checks: 0,
@@ -86,6 +96,7 @@ describe("Login-Fenster: Anmeldeseiten", () => {
     ["Kontobereich unter account.…", "account.localhost", "/konto"],
     ["Anmeldewort nur als Teil eines Namens", "oauthority.localhost", "/konto"],
     ["Name endet nur auf ein Anmeldewort", "myauth.localhost", "/konto"],
+    ["angemeldeter Bereich (BRUdirekt)", "127.0.0.1", "/np_dienste/index.html#/Startseite~/"],
     // Backblaze etwa wirbt mit „Disaster Recovery“
     ["„recovery“ nur als Teil eines Pfadteils", "127.0.0.1", "/disaster-recovery"],
     ["„recovery“ nur als Anfang eines Pfadteils", "127.0.0.1", "/recovery-plan"],
@@ -101,6 +112,42 @@ describe("Login-Fenster: Anmeldeseiten", () => {
       return false;
     });
     expect(requests.filter((url) => url === "/bestellungen")).toHaveLength(1);
+  });
+
+  // BRUdirekt: Die Prüfung scheitert, wenn „Abmelden“ nicht rechtzeitig erscheint; der Nutzer meldet sich noch einmal an
+  it("zweite Anmeldung endet auf derselben Seite wie die erste: hier wird wieder geprüft", async () => {
+    const checkedPages: string[] = [];
+    // Nach 3 s: Das Fenster sieht die Anmeldeseite auch unter Last (alle 1,5 s)
+    const signIn = "/np_anmeldung/sign-in?to=/np_dienste/index.html&after=3000";
+    const result = await openWindow(
+      `http://127.0.0.1:${port}${signIn}`,
+      async ({ page }) => {
+        checkedPages.push(new URL(page.url()).pathname);
+        return checkedPages.length > 1;
+      },
+      25_000,
+    );
+    expect({ checkedPages, status: result.status }).toEqual({
+      checkedPages: ["/np_dienste/index.html", "/np_dienste/index.html"],
+      status: "ok",
+    });
+  });
+
+  // Proton: /vpn/login wechselt per Skript zu /vpn, dort steht nur das Formular
+  it("Anmeldeseite wechselt erst nach einer Weile von selbst: das Fenster lädt sie nicht immer wieder", async () => {
+    const checkedPages: string[] = [];
+    const signIn = "/login/sign-in?to=/vpn&after=2000";
+    requests.length = 0;
+    await openWindow(
+      `http://127.0.0.1:${port}${signIn}`,
+      async ({ page }) => {
+        checkedPages.push(new URL(page.url()).pathname);
+        return false;
+      },
+      8000,
+    );
+    expect(checkedPages).toEqual(["/vpn"]);
+    expect(requests.filter((url) => url === signIn)).toHaveLength(2);
   });
 
   it.each([
@@ -178,10 +225,6 @@ describe("Login-Fenster: nur der Teil nach # wechselt", () => {
     ["Benutzername vergessen (sim.de, smartmobil, handyvertrag.de)", "#lostLoginName-tab"],
     ["Zwei-Faktor aktivieren (sim.de, smartmobil, handyvertrag.de)", "#2Faktor-tab"],
     ["zurück zur Anmeldung (sim.de, smartmobil, handyvertrag.de)", "#tab1362439021"],
-    ["Kennwort vergessen (BRUdirekt)", "#/RequestResetPassword"],
-    ["Kennwort vergessen mit E-Mail (BRUdirekt)", "#/RequestResetPassword/beispiel"],
-    ["Registrieren (BRUdirekt)", "#/Register"],
-    ["Registrieren nach dem Sicherheitscode (BRUdirekt)", "#/RegisterWith/beispiel/beispiel"],
   ])("%s: das Fenster bleibt auf der Seite", async (_name, hash) => {
     expect(await switchTo(hash)).toEqual({
       checkedPages: ["/start"],
@@ -191,9 +234,8 @@ describe("Login-Fenster: nur der Teil nach # wechselt", () => {
     });
   });
 
-  // Bei BRUdirekt bleibt die Prüfung auf der Anmeldeseite stehen, der Teil nach # also auch
   it("Wechsel schon während der Prüfung: danach lädt das Fenster nicht noch einmal", async () => {
-    expect(await switchTo("#/RequestResetPassword", { duringCheck: true })).toEqual({
+    expect(await switchTo("#lostLoginName-tab", { duringCheck: true })).toEqual({
       checkedPages: ["/start"],
       loads: 2,
       reached: true,

@@ -44,6 +44,12 @@ const loginHost = /^(log-?in|sign-?in|auth)\./i;
 const forgottenLogin =
   /\/(recovery|account-recovery|password_reset|reset-password|forgot-username|passwort)(\/|$)/i;
 
+/**
+ * BRUdirekt: Hier liegt alles vor der Anmeldung, auch Registrieren und Datenschutz. Zum angemeldeten Bereich
+ * (/np_dienste/) führt nur die Anmeldung selbst, kein Skript wie bei Proton (/vpn/login zu /vpn).
+ */
+const beforeSignIn = /^\/np_anmeldung\//;
+
 /** Neue Nutzungsbedingungen mitten in der Anmeldung: Der Nutzer liest sie, das Fenster darf sie nicht wegladen */
 const termsPage = /\/(consent|terms)(\/|$)/i;
 
@@ -62,6 +68,7 @@ export function inLoginFlow(recipe: BrowserRecipe, address: string): boolean {
     providers.includes(hostname) ||
     loginHost.test(hostname) ||
     loginFlow.test(pathname) ||
+    beforeSignIn.test(pathname) ||
     forgottenLogin.test(pathname) ||
     termsPage.test(pathname)
   );
@@ -69,13 +76,11 @@ export function inLoginFlow(recipe: BrowserRecipe, address: string): boolean {
 
 /**
  * Wechsel nach #, die auf der Anmeldeseite bleiben: die Reiter von service.sim.de, service.smartmobil.de und
- * service.handyvertrag.de (Anmeldung, Passwort oder Benutzername vergessen, 2FA aktivieren), bei BRUdirekt „Kennwort
- * vergessen“ und „Registrieren“ (Routen in np_anmeldung/manifest.json). Nur diese: Bei anderen Portalen kann eine
- * Hash-Route der angemeldete Bereich sein, auch #tab2. Der Reiter „Anmeldung“ trägt bei jedem Laden eine andere, lange
- * Nummer (#tab1362439021).
+ * service.handyvertrag.de (Anmeldung, Passwort oder Benutzername vergessen, 2FA aktivieren). Nur diese: Bei anderen
+ * Portalen kann eine Hash-Route der angemeldete Bereich sein, auch #tab2. Der Reiter „Anmeldung“ trägt bei jedem Laden
+ * eine andere, lange Nummer (#tab1362439021).
  */
-const loginPageHash =
-  /#(tab\d{6,}|(sendPasswordNotification|lostLoginName|2Faktor)-tab|\/(RequestResetPassword|Register(With)?)(\/.*)?)$/;
+const loginPageHash = /#(tab\d{6,}|(sendPasswordNotification|lostLoginName|2Faktor)-tab)$/;
 
 /** Adresse, an der das Fenster eine neue Seite erkennt */
 function pageAddress(url: string): string {
@@ -121,6 +126,8 @@ export async function interactiveLogin(options: {
       await new Promise((r) => setTimeout(r, 1500));
       if (closed.signal.aborted) continue;
       const url = pageAddress(page.url());
+      // Die nächste Anmeldung kann auf der Seite enden, auf der die letzte Prüfung gescheitert ist: dort wieder prüfen
+      if (beforeSignIn.test(new URL(url).pathname)) checkedUrl = "";
       if (url === checkedUrl || inLoginFlow(recipe, url)) continue;
       await page.waitForLoadState("load").catch(() => {});
       checkedUrl = url;
