@@ -45,7 +45,8 @@ const ErrorText = (props: { error: RunError }) => (
 /**
  * Ergebnis eines Abrufs in einem Satz; ein Fehler nennt den Schritt, auch ein gescheiterter automatischer Login
  * (etwa falsches Passwort). In der Kontenliste sagt `signInBy` bei „Anmeldung nötig“, wie „Erneut abrufen“
- * angemeldet ist: mit der neueren Sitzung oder über den automatischen Login.
+ * angemeldet ist: mit der neueren Sitzung oder über den automatischen Login. Ohne `signInBy` (Protokoll) steht nur der
+ * Befund da, kein Rat: Was jetzt hilft, hängt am Stand des Kontos, nicht am alten Abruf.
  */
 export const RunSummary = (props: { run: Run; signInBy?: "session" | "auto" | null }) => (
   <Show
@@ -57,7 +58,9 @@ export const RunSummary = (props: { run: Run; signInBy?: "session" | "auto" | nu
             ? m.result_sign_in_session()
             : props.signInBy === "auto"
               ? m.result_sign_in_auto()
-              : m.result_sign_in()
+              : props.signInBy === null
+                ? m.result_sign_in()
+                : m.not_signed_in()
           : props.run.status === "running"
             ? m.result_running()
             : props.run.status === "waiting"
@@ -75,7 +78,7 @@ export const RunSummary = (props: { run: Run; signInBy?: "session" | "auto" | nu
 );
 
 const RunEntry = (props: { run: Run }) => (
-  <li class="flex flex-col gap-1.5 py-3 first:pt-0 last:pb-0">
+  <li class="flex flex-col gap-1.5 break-words py-3 first:pt-0 last:pb-0">
     <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
       <RunBadge status={props.run.status} />
       <span class="font-medium tabular-nums">{formatDateTime(props.run.startedAt)}</span>
