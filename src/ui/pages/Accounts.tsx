@@ -102,7 +102,10 @@ export const Accounts = () => {
         onFetchAll={fetchAll.start}
         onAdd={() => setForm({ account: null })}
       />
-      <ErrorMessage text={stepAction.error() ?? fetchAll.error() ?? accountTargets.error()} />
+      {/* Je Aktion eine Zeile: Sie können gleichzeitig laufen, und kein Fehler soll den anderen verdecken */}
+      <ErrorMessage text={stepAction.error()} />
+      <ErrorMessage text={fetchAll.error()} />
+      <ErrorMessage text={accountTargets.error()} />
       <StatusMessage text={notice()} reserve />
       <LoadingArea fallback={<LoadingText />}>
         <Show when={accounts().length > 0} fallback={<AccountsEmpty />}>
