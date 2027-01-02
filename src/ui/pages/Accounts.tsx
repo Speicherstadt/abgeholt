@@ -5,6 +5,7 @@ import {
   createMemo,
   createSignal,
   Errored,
+  For,
   Loading,
   onSettled,
   refresh,
@@ -77,11 +78,15 @@ export const Accounts = () => {
   const announce = (text: string | null) => {
     setNotice(text);
     if (text !== null) return;
-    stepAction.setError(null);
-    fetchAll.setError(null);
-    accountTargets.setError(null);
+    for (const action of actions) action.setError(null);
   };
   const fetchAll = createFetchAll(announce, afterAction);
+  const actions = [stepAction, fetchAll, accountTargets];
+  /** Öffnet etwas, das danach speichert: auch das ist der Anfang einer Aktion */
+  const opening = (open: () => void) => {
+    announce(null);
+    open();
+  };
 
   const runStep = startStep(stepAction, announce, afterAction, (promptId) =>
     setPostponed((s) => new Set([...s].filter((x) => x !== promptId))),
@@ -100,12 +105,9 @@ export const Accounts = () => {
         locked={fetchAll.running()}
         hasAccounts={accounts().length > 0}
         onFetchAll={fetchAll.start}
-        onAdd={() => setForm({ account: null })}
+        onAdd={() => opening(() => setForm({ account: null }))}
       />
-      {/* Je Aktion eine Zeile: Sie können gleichzeitig laufen, und kein Fehler soll den anderen verdecken */}
-      <ErrorMessage text={stepAction.error()} />
-      <ErrorMessage text={fetchAll.error()} />
-      <ErrorMessage text={accountTargets.error()} />
+      <ActionErrors of={actions} />
       <StatusMessage text={notice()} reserve />
       <LoadingArea fallback={<LoadingText />}>
         <Show when={accounts().length > 0} fallback={<AccountsEmpty />}>
@@ -117,8 +119,8 @@ export const Accounts = () => {
             onStep={runStep}
             onForgetSession={forgetSession.ask}
             onShowLog={setDetails}
-            onEdit={(account) => setForm({ account })}
-            onEditTargets={(account) => accountTargets.open(account.id)}
+            onEdit={(account) => opening(() => setForm({ account }))}
+            onEditTargets={(account) => opening(() => accountTargets.open(account.id))}
             onRelease={release}
           />
         </Show>
@@ -134,6 +136,7 @@ export const Accounts = () => {
           accounts={accounts()}
           postponed={postponed()}
           onPostpone={(id) => setPostponed((s) => new Set([...s, id]))}
+          onSend={() => announce(null)}
           onAnswered={afterAction}
         />
         <FormDialog
@@ -154,6 +157,11 @@ export const Accounts = () => {
     </>
   );
 };
+
+/** Je Aktion eine Zeile: Sie können gleichzeitig laufen, und kein Fehler soll den anderen verdecken */
+const ActionErrors = (props: { of: { error: () => string | null }[] }) => (
+  <For each={props.of}>{(action) => <ErrorMessage text={action.error()} />}</For>
+);
 
 /** „Konto anlegen“ oder „Konto bearbeiten“, solange eins offen ist */
 const FormDialog = (props: {
@@ -333,6 +341,7 @@ const CodePrompt = (props: {
   accounts: Account[];
   postponed: ReadonlySet<string>;
   onPostpone: (promptId: string) => void;
+  onSend: () => void;
   onAnswered: () => void;
 }) => {
   const openPrompt = createMemo(() => {
@@ -356,6 +365,7 @@ const CodePrompt = (props: {
             promptId={promptId}
             label={a?.lastRun?.prompt?.label ?? null}
             onLater={() => props.onPostpone(promptId)}
+            onSend={props.onSend}
             onDone={() => {
               props.onPostpone(promptId);
               props.onAnswered();

@@ -212,11 +212,14 @@ export const CodeDialog = (props: {
   promptId: string;
   label: string | null;
   onLater: () => void;
+  /** Beim Abschicken, noch vor der Antwort */
+  onSend: () => void;
   onDone: () => void;
 }) => {
   const send = createAction();
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
+    props.onSend();
     const code = String(new FormData(event.currentTarget as HTMLFormElement).get("code") ?? "");
     if (await send.run(() => api.answer(props.runId, props.promptId, code.trim()))) props.onDone();
   };
