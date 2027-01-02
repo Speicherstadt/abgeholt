@@ -23,6 +23,14 @@
       enabled: false,
     },
     {
+      // Muss dieselbe Version sein, die @speicherstadt/mcp festschreibt: Mit zwei Kopien des SDK erkennt createMcpEndpoint
+      // unseren McpServer nicht (Typfehler, /api/mcp antwortet 500). Erst im Dashboard anhaken, wenn der Baustein sie hat.
+      matchPackageNames: ["@modelcontextprotocol/server"],
+      groupName: "MCP-SDK",
+      dependencyDashboardApproval: true,
+      automerge: false,
+    },
+    {
       matchPackageNames: ["bun", "oven/bun", "docker.io/oven/bun"],
       groupName: "Bun",
       schedule: ["at any time"],
