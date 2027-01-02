@@ -215,6 +215,38 @@ describe("Sitzung vergessen in der Oberfläche", () => {
     expect(await error.count()).toBe(1);
   });
 
+  it("scheitern „Alle abrufen“ und ein Schritt gleichzeitig, stehen beide Fehler da, sonst verdeckt der ältere den neuen", async () => {
+    const page = await open();
+    const slow = Promise.withResolvers<void>();
+    const fail = (message: string) => ({
+      status: 409,
+      json: { error: { code: "conflict", message } },
+    });
+    await page.route("**/runs/all", async (route) => {
+      await slow.promise;
+      await route.fulfill(fail("Fehler von Alle abrufen"));
+    });
+    await page.route("**/accounts/*/runs", (route) => route.fulfill(fail("Fehler des Schritts")));
+    await page.getByRole("button", { name: "Alle abrufen" }).click();
+    await page.getByRole("button", { name: "Abrufen: Privat", exact: true }).click();
+    await page.getByText("Fehler des Schritts").waitFor();
+    slow.resolve();
+    await page.getByText("Fehler von Alle abrufen").waitFor({ timeout: 5000 });
+    expect(await page.getByText("Fehler des Schritts").count()).toBe(1);
+  });
+
+  it("scheitert ein Schritt, steht die vorige Erfolgsmeldung nicht mehr daneben, sonst hält man ihn für gelungen", async () => {
+    const page = await open();
+    await page.route("**/runs/all", (route) => route.fulfill({ status: 202, json: { queued: 3 } }));
+    await page.route("**/accounts/*/runs", (route) => route.abort());
+    const success = page.getByRole("status").filter({ hasText: /./ });
+    await page.getByRole("button", { name: "Alle abrufen" }).click();
+    await success.waitFor();
+    await page.getByRole("button", { name: "Abrufen: Privat", exact: true }).click();
+    await page.getByRole("alert").filter({ hasText: /./ }).waitFor();
+    expect(await success.count()).toBe(0);
+  });
+
   it("nach einer Ablehnung bleibt der Fokus auf dem Knopf der Rückfrage, sonst fängt man mit der Tastatur von vorn an", async () => {
     await app.service.startRun(signedIn);
     const page = await open();
