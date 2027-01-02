@@ -27,12 +27,9 @@ export type LoginResult =
       detail?: string;
     };
 
-/**
- * Seiten, auf denen der Login noch läuft: dort nicht prüfen, sonst bricht die Prüfung ihn ab. Unter /np_anmeldung/ liegt
- * bei BRUdirekt alles vor der Anmeldung, auch Registrieren und Datenschutz; angemeldet ist man unter /np_dienste/.
- */
+/** Seiten, auf denen der Login noch läuft: dort nicht prüfen, sonst bricht die Prüfung ihn ab. */
 const loginFlow =
-  /(log-?in|sign-?in|sign_in|session|two-factor|2fa|mfa|otp|verify|verif|challenge|auth|captcha|passkey|webauthn|ap\/|\/ax\/|\/np_anmeldung\/)/i;
+  /(log-?in|sign-?in|sign_in|session|two-factor|2fa|mfa|otp|verify|verif|challenge|auth|captcha|passkey|webauthn|ap\/|\/ax\/)/i;
 /**
  * Server, die nur der Anmeldung dienen (signin.ebay.de, dort steht im Pfad nichts davon). Nur der ganze erste Namensteil:
  * account.proton.me etwa ist der angemeldete Bereich.
@@ -46,6 +43,12 @@ const loginHost = /^(log-?in|sign-?in|auth)\./i;
  */
 const forgottenLogin =
   /\/(recovery|account-recovery|password_reset|reset-password|forgot-username|passwort)(\/|$)/i;
+
+/**
+ * BRUdirekt: Hier liegt alles vor der Anmeldung, auch Registrieren und Datenschutz. Zum angemeldeten Bereich
+ * (/np_dienste/) führt nur die Anmeldung selbst, kein Skript wie bei Proton (/vpn/login zu /vpn).
+ */
+const beforeSignIn = /^\/np_anmeldung\//;
 
 /** Neue Nutzungsbedingungen mitten in der Anmeldung: Der Nutzer liest sie, das Fenster darf sie nicht wegladen */
 const termsPage = /\/(consent|terms)(\/|$)/i;
@@ -65,6 +68,7 @@ export function inLoginFlow(recipe: BrowserRecipe, address: string): boolean {
     providers.includes(hostname) ||
     loginHost.test(hostname) ||
     loginFlow.test(pathname) ||
+    beforeSignIn.test(pathname) ||
     forgottenLogin.test(pathname) ||
     termsPage.test(pathname)
   );
@@ -122,12 +126,9 @@ export async function interactiveLogin(options: {
       await new Promise((r) => setTimeout(r, 1500));
       if (closed.signal.aborted) continue;
       const url = pageAddress(page.url());
-      if (inLoginFlow(recipe, url)) {
-        // Die nächste Anmeldung kann auf derselben Seite enden, auf der die letzte Prüfung gescheitert ist
-        checkedUrl = "";
-        continue;
-      }
-      if (url === checkedUrl) continue;
+      // Die nächste Anmeldung kann auf der Seite enden, auf der die letzte Prüfung gescheitert ist: dort wieder prüfen
+      if (beforeSignIn.test(new URL(url).pathname)) checkedUrl = "";
+      if (url === checkedUrl || inLoginFlow(recipe, url)) continue;
       await page.waitForLoadState("load").catch(() => {});
       checkedUrl = url;
       let ok = false;
