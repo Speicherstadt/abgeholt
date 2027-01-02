@@ -97,7 +97,7 @@ Eigene Komponenten in `src/ui/components/`, ohne Bibliothek, auf nativen Element
 
 | Komponente | Grundlage | Hinweise |
 | --- | --- | --- |
-| Button | `<button>` | Varianten `primary`, `outline`, `ghost`, `icon`, `danger` und `attention` (der Schritt, auf den eine Zeile wartet); Größen `sm`, `md`, `lg`; `locked` für Knöpfe in Listen und „Alle abrufen“, solange eine Aktion läuft: anders als bei `disabled` (Formulare, Rückfragen) bleibt der Tastaturfokus |
+| Button | `<button>` | Varianten `primary`, `outline`, `ghost`, `icon`, `danger` und `attention` (der Schritt, auf den eine Zeile wartet); Größen `sm`, `md`, `lg`; `locked` für Knöpfe in Listen, in Rückfragen und „Alle abrufen“, solange eine Aktion läuft: anders als bei `disabled` (Formulare) bleibt der Tastaturfokus |
 | Menü „Mehr“ | Popover-API (`components/menu.tsx`) | seltene Aktionen einer Zeile, je Icon und Wort; der wichtigste Schritt steht nie nur im Menü |
 | Badge | `<span>` | Ton `neutral`, `success`, `warning`, `danger`, immer mit Wort; `success` ohne Fläche, mit Häkchen |
 | Eingabe, Auswahl | `<input>`, `<select>` mit `<label>` | Hinweis und Fehler darunter, per `aria-describedby` verbunden |
@@ -112,7 +112,8 @@ Eigene Komponenten in `src/ui/components/`, ohne Bibliothek, auf nativen Element
 
 Aktionen sperren sich, solange sie laufen (kein doppelter Klick), und melden Erfolg in einer bleibenden
 Live-Region (`role="status"`), Fehler mit `role="alert"`; über einer Liste ist die Zeile für die
-Erfolgsmeldung freigehalten (`reserve`), damit nichts springt; ein Fehler schiebt die Liste nach unten. In den Formularen der
+Erfolgsmeldung freigehalten (`reserve`), damit nichts springt; ein Fehler schiebt die Liste nach unten.
+Auf der Kontenseite bleibt er stehen, bis dort die nächste Aktion beginnt. In den Formularen der
 Einstellungen (Postfach, Versand, Zeitplan) steht die Rückmeldung nach Speichern oder Testen bei den Knöpfen. Kann ein Bereich nicht
 laden, weil Abgeholt nicht erreichbar ist, steht unter der Meldung „Erneut versuchen“ (`outline`), je Seite einmal.
 

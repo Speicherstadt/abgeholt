@@ -411,4 +411,28 @@ describe("Konten je Ziel in der Oberfläche (#64)", () => {
     await dialog.getByRole("button", { name: "Abbrechen" }).click();
     await uiPoll(() => page.getByRole("checkbox", { name: ALL, exact: true }).count()).toBe(0);
   });
+
+  it("scheitert ein Haken erst nach dem Schließen, steht der Fehler auf der Kontenseite, bis dort die nächste Aktion beginnt, sonst bleibt er neben deren Erfolg stehen", async () => {
+    await account("Konto A");
+    await target("Ziel");
+    const page = await open("accounts");
+    const held = Promise.withResolvers<void>();
+    await page.route("**/api/v1/webhooks/*/accounts/*", async (route) => {
+      await held.promise;
+      await route.abort();
+    });
+    await page.route("**/api/v1/runs/all", (route) =>
+      route.fulfill({ status: 202, json: { queued: 1 } }),
+    );
+    await page.getByRole("button", { name: "Ziele von Konto A ändern" }).click();
+    const dialog = page.getByRole("dialog", { name: "Ziele von Konto A" });
+    await dialog.getByRole("checkbox", { name: "Ziel", exact: true }).click();
+    await dialog.getByRole("button", { name: "Schließen" }).click();
+    held.resolve();
+    const error = page.getByRole("alert").filter({ hasText: /./ });
+    await error.waitFor();
+    await page.getByRole("button", { name: "Alle abrufen" }).click();
+    await page.getByRole("status").filter({ hasText: /./ }).waitFor();
+    await uiPoll(() => error.count()).toBe(0);
+  });
 });

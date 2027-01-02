@@ -2,11 +2,17 @@
 import type { Account, Recipe } from "./api.ts";
 import { needsSignIn } from "./pages/next-step.ts";
 
-type Row = Pick<Account, "id" | "recipeId" | "heldInvoices"> & Parameters<typeof needsSignIn>[0];
+type Row = Pick<
+  Account,
+  "id" | "recipeId" | "heldInvoices" | "secretsUnreadable" | "sessionUnreadable"
+> &
+  Parameters<typeof needsSignIn>[0];
 
 /** Wartet das Konto auf dich? Wie `overview` in src/server/service/overview.ts */
 export const needsAttention = (a: Row, recipes: Recipe[]) =>
   Boolean(a.heldInvoices) ||
+  a.secretsUnreadable ||
+  a.sessionUnreadable ||
   a.lastRun?.status === "failed" ||
   a.lastRun?.status === "login_required" ||
   a.lastRun?.status === "waiting" ||

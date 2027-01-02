@@ -11,14 +11,17 @@ const WAITS_FOR_YOU = ["failed", "login_required", "waiting"];
 
 /**
  * Was Handeln braucht, für die Punkte in der Navigation. Ein Konto mit offener Frage „An die Ziele senden?“ (#84) oder
- * ohne Anmeldung zählt wie eines mit Fehler, aber jedes nur einmal. Dieselben stehen in der Kontenliste oben
- * (src/ui/account-order.ts).
+ * ohne Anmeldung zählt wie eines mit Fehler, ebenso eines mit nicht lesbarem Gespeicherten, aber jedes nur einmal.
+ * Dieselben stehen in der Kontenliste oben (src/ui/account-order.ts). Wer die Konten schon geladen hat, gibt sie mit:
+ * Jedes Laden entschlüsselt alle Sitzungen.
  */
-export async function overview(c: Ctx) {
+export async function overview(c: Ctx, loaded?: Awaited<ReturnType<typeof listAccounts>>) {
   const recipes = new Map(listRecipes(c).map((r) => [r.id, r]));
-  const attention = (await listAccounts(c)).filter(
+  const attention = (loaded ?? (await listAccounts(c))).filter(
     (a) =>
       a.heldInvoices ||
+      a.secretsUnreadable ||
+      a.sessionUnreadable ||
       WAITS_FOR_YOU.includes(a.lastRun?.status ?? "") ||
       needsSignIn(a, recipes.get(a.recipeId)),
   );

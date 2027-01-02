@@ -52,7 +52,7 @@ function createTargetSelection(onSaved: Data["onSaved"]) {
   return {
     locked: () => action.running() || confirm() !== null,
     error: action.error,
-    clearError: () => action.setError(null),
+    setError: action.setError,
     saved,
     /** Beim Öffnen eines Dialogs: die Rückmeldung des vorigen vergessen */
     reset: () => {
@@ -227,21 +227,17 @@ function createSelectionDialog(
     if (!selection.locked()) selection.reset();
     setOpenId(null);
   };
-  const pageError = () => {
-    const error = selection.error();
-    return error !== null && entries().some((e) => e.id === openId()) ? null : error;
-  };
   return {
     open: (id: string) => {
       selection.reset();
       setOpenId(id);
     },
     /** Für die Seite: ein Fehler, den kein Dialog zeigt (schon geschlossen, oder sein Eintrag anderswo gelöscht) */
-    error: pageError,
-    /** Nur den Fehler auf der Seite; einen im offenen Dialog liest man noch */
-    clearError: () => {
-      if (pageError() !== null) selection.clearError();
+    error: () => {
+      const error = selection.error();
+      return error !== null && entries().some((e) => e.id === openId()) ? null : error;
     },
+    setError: selection.setError,
     Dialogs: () => (
       <>
         <Show when={openId()}>

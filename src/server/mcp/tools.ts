@@ -100,11 +100,9 @@ export const MCP_TOOLS: McpTool[] = [
     scope: "read",
     input: {},
     run: async (_args, { service, base }) => {
-      const [accounts, invoices, overview] = await Promise.all([
-        service.listAccounts(),
-        Promise.resolve(service.listInvoices({ limit: 5 })),
-        service.overview(),
-      ]);
+      const accounts = await service.listAccounts();
+      const invoices = service.listInvoices({ limit: 5 });
+      const overview = await service.overview(accounts);
       const recipes = new Map(service.listRecipes().map((r) => [r.id, r]));
       return {
         accounts: accounts.map((a) => ({

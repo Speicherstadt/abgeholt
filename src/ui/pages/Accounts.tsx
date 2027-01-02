@@ -70,12 +70,16 @@ export const Accounts = () => {
     void refreshOverview();
   };
 
-  /** Eine neue Rückmeldung löst die vorige ab, auch den Fehler einer anderen Aktion */
+  /**
+   * Rückmeldung der Seite. `null` am Anfang jeder Aktion löst alles Bisherige ab, auch Fehler anderer Aktionen. Ein
+   * Erfolg löscht keinen Fehler: Er kann zu einer Aktion gehören, die später begann.
+   */
   const announce = (text: string | null) => {
+    setNotice(text);
+    if (text !== null) return;
     stepAction.setError(null);
     fetchAll.setError(null);
-    accountTargets.clearError();
-    setNotice(text);
+    accountTargets.setError(null);
   };
   const fetchAll = createFetchAll(announce, afterAction);
 
@@ -88,10 +92,7 @@ export const Accounts = () => {
     refresh(targets);
   });
 
-  const forgetSession = createForgetSession((a) => {
-    announce(m.session_forgotten({ name: a.name }));
-    afterAction();
-  });
+  const forgetSession = createForgetSession(announce, afterAction);
 
   return (
     <>
