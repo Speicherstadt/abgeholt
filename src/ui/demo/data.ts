@@ -282,6 +282,7 @@ export function initialState(): DemoState {
       recipeId: sample.recipe,
       name: sample.name,
       secretNames: sample.recipe === "cloudflare" ? ["token"] : [],
+      loginUsername: null,
       credentialMode: "stored",
       credentialTemplate: null,
       credentialRef: null,

@@ -2,20 +2,23 @@
  * Angebot nach dem ersten erfolgreichen Abruf des ersten Kontos (#204): täglich alle Konten abrufen. Erst jetzt, weil
  * das Einschalten sofort nachholt (service/schedule.ts) und vor der Anmeldung nur „Anmeldung nötig“ brächte. Nichts
  * ist vorab eingeschaltet; „Nicht jetzt“ merkt sich der Browser. Wer ihn schon einmal laufen ließ und ausgeschaltet hat,
- * wird nicht wieder gefragt. Ebenso kein Angebot, solange etwas nicht lesbar ist (secret.key): Der Abruf scheiterte
- * sofort, und das Einschalten überschriebe den gespeicherten Zeitplan.
+ * wird nicht wieder gefragt. Ebenso kein Angebot, solange das Konto etwas anderes braucht als einen Abruf (nextStep):
+ * Nach „Sitzung vergessen“ (#246) oder mit nicht lesbaren Geheimnissen (secret.key) scheiterte der Abruf sofort. Ein
+ * nicht lesbarer Zeitplan würde beim Einschalten überschrieben.
  */
 import { createMemo, createSignal, Errored, Loading, Show } from "solid-js";
-import { type Account, api } from "../api.ts";
+import { type Account, api, type Recipe } from "../api.ts";
 import { Button } from "../components/button.tsx";
 import { m } from "../paraglide/messages.js";
 import { accountRowId } from "./AccountList.tsx";
+import { nextStep } from "./next-step.ts";
 import { type createAction, Panel } from "./Shared.tsx";
 
 const DISMISSED = "abgeholt:daily-offer";
 
 type Props = {
   accounts: Account[];
+  recipes: Recipe[];
   action: ReturnType<typeof createAction>;
   onNotice: (text: string | null) => void;
 };
@@ -24,8 +27,9 @@ export const DailyOffer = (props: Props) => {
   /** Das einzige Konto, sobald sein letzter Abruf geklappt hat und es weiter abrufen kann */
   const first = () => {
     const [a, second] = props.accounts;
-    const ready = a?.lastRun?.status === "ok" && !a.secretsUnreadable && !a.sessionUnreadable;
-    return ready && !second ? a : null;
+    if (!a || second || a.lastRun?.status !== "ok") return null;
+    const recipe = props.recipes.find((r) => r.id === a.recipeId);
+    return nextStep(a, recipe) === "fetch" ? a : null;
   };
   return (
     <Show when={first()}>
@@ -34,7 +38,7 @@ export const DailyOffer = (props: Props) => {
   );
 };
 
-const Offer = (props: Omit<Props, "accounts"> & { accountId: string }) => {
+const Offer = (props: Omit<Props, "accounts" | "recipes"> & { accountId: string }) => {
   const plan = createMemo(() => api.schedule());
   const [done, setDone] = createSignal(localStorage.getItem(DISMISSED) !== null);
   // Mit der Antwort verschwindet der gedrückte Knopf: Der Fokus geht auf die Zeile des Kontos

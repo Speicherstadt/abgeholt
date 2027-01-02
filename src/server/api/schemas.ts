@@ -94,6 +94,12 @@ export const Account = z
     recipeId: z.string(),
     name: z.string(),
     secretNames: z.array(z.string()),
+    loginUsername: z
+      .string()
+      .nullable()
+      .describe(
+        "Benutzername der gespeicherten Zugangsdaten (login.username); null ohne ihn, bei einer Quelle und bei Anfragen mit API-Token",
+      ),
     secretsUnreadable: z
       .boolean()
       .describe("Geheimnisse nicht lesbar (secret.key fehlt oder passt nicht): neu hinterlegen"),

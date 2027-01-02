@@ -10,7 +10,7 @@ description: >-
 API recipes only need a token. With browser recipes, Abgeholt signs in to the portal the way you do, and then
 keeps the **session**, not your password.
 
-**Jump to:** [sign-in method](#anmeldeweg) · [store credentials](#zugangsdaten-hinterlegen-optional) · [codes by e-mail or SMS](#codes-wahrend-eines-abrufs) · [Microsoft](#microsoft) · [server](#auf-einem-server)
+**Jump to:** [forget a session](#sitzung-vergessen) · [sign-in method](#anmeldeweg) · [store credentials](#zugangsdaten-hinterlegen-optional) · [codes by e-mail or SMS](#codes-wahrend-eines-abrufs) · [Microsoft](#microsoft) · [server](#auf-einem-server)
 
 ## In this order { #in-dieser-reihenfolge }
 
@@ -21,7 +21,7 @@ keeps the **session**, not your password.
 
 Added credentials after “sign-in required”? Then the button says **Fetch again**, and that fetch signs in by itself. If
 the automatic sign-in failed or the session expired mid-fetch, the button stays **Sign in**; **Fetch again** is in the
-menu next to it.
+menu next to it. A new account with credentials needs no **Sign in** either: **Fetch** signs in by itself.
 
 The window takes whatever the portal wants: 2FA, captcha or passkey. It closes once sign-in has worked. “Sign-in
 required” can also come mid-fetch, when the recipe notices the session expired
@@ -29,6 +29,15 @@ required” can also come mid-fetch, when the recipe notices the session expired
 
 Each account has its own session, encrypted in the data folder. That way two accounts at the same portal work too,
 say a private and a business one.
+
+## Forgetting a session { #sitzung-vergessen }
+
+Signed in with the wrong portal account, or want to check new credentials? In the menu **⋯** of the
+account, choose **Forget session**. Only accounts with a stored session have it.
+
+- **Afterwards:** the account shows “not signed in”. If it [signs in automatically](#zugangsdaten-hinterlegen-optional), the next fetch does so again. Otherwise click **Sign in**.
+- **Stays:** credentials and invoices. You are not signed out at the portal; the session there ends when it expires.
+- **Not possible** while a fetch runs or the login window is open: either could save its session again afterwards.
 
 ## Choosing the sign-in method { #anmeldeweg }
 
@@ -55,8 +64,10 @@ Under **Accounts › Edit › Sign in automatically**, for recipes and methods t
 - **Enter here:** **User name or e-mail**, **Password** and the **TOTP secret** of your authenticator app.
 - **From a source:** a **Template** and a **Reference**. Abgeholt fetches name, password and TOTP only when signing in ([Credential sources](zugangsdaten-quellen.md)).
 
-The TOTP secret is the text behind the QR code (Base32) or the `otpauth://` link. Everything is stored encrypted,
-and the API only returns *that* something is stored. Leaving a field empty keeps the stored value, `-` deletes it.
+The TOTP secret is the text behind the QR code (Base32) or the `otpauth://` link. Everything is stored encrypted.
+When you open the form again, the user name is filled in; password and TOTP secret show “•••••• saved”, because
+the app never hands them out again. Leaving one of them empty keeps the stored value, `-` deletes it; clearing the
+user name deletes it.
 
 ## Codes during a fetch { #codes-wahrend-eines-abrufs }
 
