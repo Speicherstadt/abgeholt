@@ -75,7 +75,7 @@ that only links to the portal doesn't count; there you need a [recipe](rezepte.m
 | --- | --- |
 | sevDesk | `autobox@sevdesk.email`; sender must be your registered address ([sevDesk help](https://hilfe.sevdesk.de/de/articles/9453113-belege-erfassen)) |
 | Lexware Office | Your own address under **Belegempfang** (version XL), up to 20 approved senders ([Lexware help](https://help.lexware.de/de-form/articles/617012-automatischen-belegempfang-per-e-mail-einrichten)); attach the file |
-| DATEV Unternehmen online | **DATEV Upload Mail** ([DATEV help](https://apps.datev.de/knowledge/redirects/v1/hilfe/1007550)) |
+| DATEV Unternehmen online | Your own destination address per client (Bestand) and document type; only authorised senders; only PDF, TIF and TIFF ([DATEV help](https://apps.datev.de/knowledge/redirects/v1/hilfe/1007550)) |
 
 ??? note "Which sender arrives, and Gmail forwarding"
 

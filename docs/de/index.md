@@ -101,8 +101,8 @@ Rezept ohne den Agenten, jeden Monat gleich.
 ## Direkt ins Archiv und in die Buchhaltung { #direkt-ins-archiv-und-in-die-buchhaltung }
 
 Jede neue Rechnung geht an die Ziele, die du für ihr Konto gewählt hast: ins Archiv [Belegt](https://belegt.store/),
-in die Buchhaltung [Haben](https://haben.app/), an Lexware Office oder sevDesk, mit fertigen Vorlagen, oder an eine
-beliebige E-Mail-Adresse oder einen Upload.
+in die Buchhaltung [Haben](https://haben.app/), an Lexware Office, sevDesk oder DATEV, mit fertigen Vorlagen, oder an
+eine beliebige E-Mail-Adresse oder einen Upload.
 
 Ein neues Konto [fragt, bevor es etwas sendet](../weitergabe.md#erster-abruf). Fehlgeschlagene Zustellungen werden
 wiederholt, außer wenn das nicht helfen kann.

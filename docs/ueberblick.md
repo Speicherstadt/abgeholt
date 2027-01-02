@@ -71,7 +71,7 @@ New here? Start with the [Quick start](schnellstart.md). The [start page](index.
 
     ---
 
-    Belegt, Haben, Lexware Office, sevDesk or any app with an upload.
+    Belegt, Haben, Lexware Office, sevDesk, DATEV or any app with an upload.
 
 - :material-email-outline:{ .lg .middle } **[Forward by e-mail](per-e-mail.md)**
 

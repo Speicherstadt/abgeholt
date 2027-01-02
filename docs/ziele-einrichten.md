@@ -1,8 +1,8 @@
 ---
-title: Set up Belegt, Haben, Lexware or sevDesk
+title: Set up Belegt, Haben, Lexware, sevDesk or DATEV
 description: >-
-  Connect Abgeholt to Belegt, Haben, Lexware Office, sevDesk or any app with an upload: the fields to enter, the
-  tokens you need and the placeholders.
+  Connect Abgeholt to Belegt, Haben, Lexware Office, sevDesk, DATEV or any app with an upload: the fields to enter,
+  the tokens you need and the placeholders.
 ---
 
 # Set up destinations
@@ -129,6 +129,47 @@ complete in sevDesk; nothing is read from the invoice.
 The tax rule `9` in **Create draft receipt** stands for deductible expenses; change it if your receipts need another.
 Sources: [sevDesk API](https://api.sevdesk.de/#tag/Voucher/operation/voucherFactorySaveVoucher) (`saveVoucher`,
 `uploadTempFile`, status `50` for a draft).
+
+## To DATEV { #an-datev }
+
+DATEV Unternehmen online takes receipts by e-mail through **DATEV Upload Mail** and needs a contract for DATEV
+Unternehmen online.
+
+!!! warning "The sender must be authorised, and DATEV may still reject the file"
+
+    DATEV checks the technical sender address (`MAIL FROM`, the envelope) and rejects the e-mail with
+    `550 5.7.1 Security policy violation: sender address not authorized` if it is not authorised. The sender must
+    be a separate mailbox at your provider, not an alias. Abgeholt also uses the sender from the template as
+    `MAIL FROM`; your provider must allow it and must not replace it. If you clear the sender when you edit the
+    destination, Abgeholt sends from the default sender, and DATEV rejects the e-mail if that sender is not
+    authorised.
+
+    Abgeholt attaches the fetched file unchanged, one per e-mail, converts nothing and checks neither the format nor
+    the 20 MB limit. An XRechnung as XML counts as an invoice and is sent, but DATEV rejects it.
+
+    “Delivered” only means the mail server accepted the e-mail. DATEV reports rejected attachments by e-mail to the
+    sender; in DATEV you can set this to “Nur bei Fehlern” (only on errors) or “Immer” (always).
+
+1. Set up the [account for sending](per-e-mail.md).
+2. In DATEV Belege online, open **Konfiguration › Upload Mail › Konfigurieren**. Each client (Bestand) needs at
+   least one authorised sender; confirm it by confirmation e-mail and sign-in. Add more under **Berechtigte Absender ›
+   Absender hinzufügen**.
+3. Get the destination address. DATEV creates one per client and document type: **Rechnungseingang** automatically,
+   more under **Zieladressen für Belegtypen › Belegtyp hinzufügen**. Do not share it with third parties.
+4. Choose **Add destination › DATEV Upload Mail** and enter the destination address and the authorised sender. All
+   accounts are selected by default; choose only the accounts whose invoices belong to this client.
+5. Add another destination for each further client or document type, with its own destination address.
+
+??? note "Which file formats DATEV accepts"
+
+    - **Files:** PDF (including ZUGFeRD), TIF and TIFF; 1 to 50 files per e-mail, at most 20 MB in total.
+    - **Not:** XRechnung/XML, PNG, JPG and CSV.
+    - **No protection:** no password protection, no PGP or S/MIME.
+    - **Only the attachment** is processed.
+
+Sources: [DATEV help, Doc. 1007550](https://apps.datev.de/knowledge/redirects/v1/hilfe/1007550),
+[Doc. 1048780](https://apps.datev.de/knowledge/redirects/v1/hilfe/1048780),
+[Doc. 1022975](https://apps.datev.de/knowledge/redirects/v1/hilfe/1022975).
 
 ## Other destination (webhook) { #ein-ziel-anlegen }
 

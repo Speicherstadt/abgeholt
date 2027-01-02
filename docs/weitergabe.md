@@ -1,8 +1,8 @@
 ---
 title: Forward invoices by webhook or e-mail
 description: >-
-  Send every new invoice on to Belegt, Haben, Lexware Office, sevDesk or your own app, choose which accounts and
-  kinds each gets and see failed deliveries.
+  Send every new invoice on to Belegt, Haben, Lexware Office, sevDesk, DATEV or your own app, choose which accounts
+  and kinds each gets and see failed deliveries.
 ---
 
 # Forwarding
@@ -31,6 +31,7 @@ destination sends it all documents fetched so far that match; for e-mail it firs
 | [Haben](ziele-einrichten.md#an-haben) | Template: bookkeeping |
 | [Lexware Office](ziele-einrichten.md#an-lexware-office) | Template: bookkeeping |
 | [sevDesk](ziele-einrichten.md#an-sevdesk) | Template: e-mail to the Autobox |
+| [DATEV Unternehmen online](ziele-einrichten.md#an-datev) | Template: e-mail to the destination address |
 | [Other app with an upload](ziele-einrichten.md#ein-ziel-anlegen) | Webhook, for example Paperless-ngx |
 | [Any e-mail address](per-e-mail.md) | One e-mail per document |
 

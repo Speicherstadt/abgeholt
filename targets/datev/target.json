@@ -1,0 +1,40 @@
+{
+  "name": "DATEV Upload Mail",
+  "kind": "email",
+  "description": {
+    "de": "Buchhaltung: schickt die Rechnungen der ausgewählten Konten per E-Mail an eine Zieladresse von DATEV Unternehmen online; je Bestand und Belegtyp ein eigenes Ziel.",
+    "en": "Bookkeeping: e-mails the invoices of the selected accounts to a DATEV Unternehmen online destination address; one destination per client (Bestand) and document type."
+  },
+  "fields": [
+    {
+      "name": "address",
+      "type": "email",
+      "label": {
+        "de": "Zieladresse in DATEV",
+        "en": "Destination address in DATEV"
+      },
+      "hint": {
+        "de": "In DATEV Belege online unter Konfiguration › Upload Mail › Konfigurieren, je Bestand und Belegtyp eine eigene. Nicht mit Dritten teilen.",
+        "en": "In DATEV Belege online under Konfiguration › Upload Mail › Konfigurieren, a separate one per client (Bestand) and document type. Do not share it with third parties."
+      },
+      "example": "beleg@example.org"
+    },
+    {
+      "name": "sender",
+      "type": "email",
+      "label": {
+        "de": "Berechtigter Absender",
+        "en": "Authorised sender"
+      },
+      "hint": {
+        "de": "DATEV nimmt Belege nur von einer Adresse an, die du dort als berechtigten Absender eingetragen und bestätigt hast; ein eigenständiges Postfach, kein Alias. Sie wird der Absender; dein Anbieter muss sie erlauben und darf sie nicht ersetzen.",
+        "en": "DATEV only accepts receipts from an address you have added and confirmed there as an authorised sender; a separate mailbox, not an alias. It becomes the sender; your provider must allow it and must not replace it."
+      },
+      "example": "rechnungen@example.org"
+    }
+  ],
+  "email": {
+    "to": "{{address}}",
+    "from": "{{sender}}"
+  }
+}
