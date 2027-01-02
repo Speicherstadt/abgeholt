@@ -350,7 +350,7 @@ describe("Migration account_released: bestehende Konten sind freigegeben (#84)",
       });
       try {
         for (const a of await service.listAccounts()) expect(a.heldInvoices, a.id).toBeNull();
-        expect(service.overview().accountsNeedingAttention).toBe(1); // nur der gescheiterte Abruf
+        expect((await service.overview()).accountsNeedingAttention).toBe(1); // nur der gescheiterte Abruf
         await service.startRun("failed");
         await service.idle();
         expect(service.listRuns({ accountId: "failed", limit: 1 })[0]?.status).toBe("ok");

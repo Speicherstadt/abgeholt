@@ -52,6 +52,7 @@ function createTargetSelection(onSaved: Data["onSaved"]) {
   return {
     locked: () => action.running() || confirm() !== null,
     error: action.error,
+    setError: action.setError,
     saved,
     /** Beim Öffnen eines Dialogs: die Rückmeldung des vorigen vergessen */
     reset: () => {
@@ -236,6 +237,7 @@ function createSelectionDialog(
       const error = selection.error();
       return error !== null && entries().some((e) => e.id === openId()) ? null : error;
     },
+    setError: selection.setError,
     Dialogs: () => (
       <>
         <Show when={openId()}>

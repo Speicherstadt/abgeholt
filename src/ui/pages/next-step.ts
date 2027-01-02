@@ -39,6 +39,21 @@ export const signInBy = (a: Account, recipe: Recipe | undefined): "session" | "a
 };
 
 /**
+ * Ohne Sitzung und ohne automatischen Login (neues Konto, „Sitzung vergessen“, #246) kann ein Abruf nur scheitern.
+ * Solange einer läuft, entscheidet sein Ergebnis. Dieselbe Regel zählt der Server für den Punkt in der Navigation und
+ * nennen die MCP-Werkzeuge (`needsSignIn` in src/server/service/sign-in.ts).
+ */
+export const needsSignIn = (
+  a: Pick<Account, "sessionSavedAt" | "loginMethod" | "credentialMode" | "secretNames"> & {
+    lastRun: Pick<NonNullable<Account["lastRun"]>, "status"> | null;
+  },
+  recipe: Recipe | undefined,
+) => {
+  const active = a.lastRun?.status === "running" || a.lastRun?.status === "waiting";
+  return recipe?.kind === "browser" && !a.sessionSavedAt && !active && !autoLoginReady(a, recipe);
+};
+
+/**
  * Nach „Anmeldung nötig“ ist der Schritt „Anmelden“ (Login-Fenster), außer
  * - die Sitzung ist schon neuer als der gescheiterte Abruf, oder
  * - der Abruf meldet sich selbst an (`autoLoginReady`) und der letzte Abruf endete ohne
@@ -48,8 +63,7 @@ export const signInBy = (a: Account, recipe: Recipe | undefined): "session" | "a
  * Fehler, ist die Anmelde-Prüfung oder der Login gescheitert oder die Sitzung mitten im Abruf abgelaufen (#133);
  * dann bleibt es beim Login-Fenster, sonst schlägt ein Abruf nach dem anderen am selben Login fehl.
  *
- * Ohne Sitzung und ohne automatischen Login (etwa nach „Sitzung vergessen“, #246) könnte ein Abruf nur scheitern:
- * auch dann „Anmelden“, ebenso vor dem ersten Abruf. Solange ein Abruf läuft, wechselt der Knopf nicht.
+ * „Anmelden“ ist es auch, wenn ein Abruf ohne dich nur scheitern könnte (`needsSignIn`).
  */
 export const nextStep = (a: Account, recipe: Recipe | undefined): Step => {
   const run = a.lastRun;
@@ -58,8 +72,7 @@ export const nextStep = (a: Account, recipe: Recipe | undefined): Step => {
   if (a.secretsUnreadable) return "secrets";
   if (browser && a.sessionUnreadable) return "login";
   if (browser && run?.status === "login_required") return signInBy(a, recipe) ? "retry" : "login";
-  const active = run?.status === "running" || run?.status === "waiting";
-  if (browser && !a.sessionSavedAt && !active && !autoLoginReady(a, recipe)) return "login";
+  if (needsSignIn(a, recipe)) return "login";
   if (run?.status === "failed" || run?.status === "login_required") return "retry";
   return "fetch";
 };

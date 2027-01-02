@@ -6,7 +6,8 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { defineBrowserRecipe } from "../src/recipe/contract.ts";
 import type { LoginResult } from "../src/recipe/login-window.ts";
-import { openDb } from "../src/server/db/index.ts";
+import { type Db, openDb } from "../src/server/db/index.ts";
+import { accounts } from "../src/server/db/schema.ts";
 import { loadCipher } from "../src/server/secrets.ts";
 import { createService, type Service } from "../src/server/service.ts";
 import { testDir } from "./helpers.ts";
@@ -41,6 +42,7 @@ describe("Sitzung vergessen", () => {
   let service: Service;
   let accountId: string;
   let close: () => void;
+  let db: Db;
   let cleanup: () => Promise<void>;
   /** Mit welcher Sitzung das Login-Fenster startete */
   let windowSession: unknown;
@@ -54,7 +56,7 @@ describe("Sitzung vergessen", () => {
     loginResult = { status: "ok", session };
     const t = await testDir("forget-session");
     cleanup = t.cleanup;
-    const db = openDb(`${t.dir}/abgeholt.db`);
+    db = openDb(`${t.dir}/abgeholt.db`);
     close = () => db.$client.close();
     const cipher = await loadCipher(t.dir);
     service = createService({
@@ -154,6 +156,30 @@ describe("Sitzung vergessen", () => {
       login: { status: "cancelled", messageCode: "login_window_closed" },
     });
   });
+
+  it("danach zählt das Konto für den Punkt in der Navigation, außer es meldet sich selbst an oder wird gerade abgerufen", async () => {
+    const waiting = async () => (await service.overview()).accountsNeedingAttention;
+    const manual = await service.createAccount({ recipeId: "sitzung-de", name: "Handy" });
+    expect(await waiting()).toBe(1);
+    await service.importSession(manual.id, session);
+    expect(await waiting()).toBe(0);
+    await service.forgetSession(accountId);
+    expect(await waiting()).toBe(0);
+    await service.forgetSession(manual.id);
+    expect(await waiting()).toBe(1);
+    await service.startRun(manual.id);
+    expect(await waiting()).toBe(0);
+  });
+
+  it.each(["sessionCiphertext", "secretsCiphertext"] as const)(
+    "ein Konto mit nicht lesbarem %s zählt für den Punkt in der Navigation, auch mit automatischem Login",
+    async (column) => {
+      db.update(accounts)
+        .set({ [column]: "kaputt" })
+        .run();
+      expect((await service.overview()).accountsNeedingAttention).toBe(1);
+    },
+  );
 
   it("bleibt vergessen, wenn gerade ein Testlauf des Rezepts mit diesem Konto läuft, sonst bringt dessen Ende die Sitzung zurück", async () => {
     const trial = service.testRecipe("sitzung-de", { accountId });

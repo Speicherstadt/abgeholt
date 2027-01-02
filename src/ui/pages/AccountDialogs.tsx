@@ -171,10 +171,13 @@ export const LoginState = (props: { account: Account; browser: boolean }) => (
  * „Sitzung vergessen“ (#246) mit Rückfrage. Läuft gerade ein Abruf oder ist das Login-Fenster offen, lehnt der Server
  * ab; die Rückfrage bleibt dann offen und zeigt den Grund.
  */
-export function createForgetSession(onForgotten: (account: Account) => void) {
+export function createForgetSession(announce: (text: string | null) => void, done: () => void) {
   const [account, setAccount] = createSignal<Account | null>(null);
   return {
-    ask: (a: Account) => setAccount(a),
+    ask: (a: Account) => {
+      announce(null);
+      setAccount(a);
+    },
     Dialog: () => (
       <Show when={account()}>
         {(a) => (
@@ -188,7 +191,8 @@ export function createForgetSession(onForgotten: (account: Account) => void) {
               await api.forgetSession(forgotten.id);
               // Wer inzwischen abgebrochen und ein anderes Konto gewählt hat, behält dessen Rückfrage
               setAccount((open) => (open?.id === forgotten.id ? null : open));
-              onForgotten(forgotten);
+              announce(m.session_forgotten({ name: forgotten.name }));
+              done();
             }}
           />
         )}
@@ -208,11 +212,14 @@ export const CodeDialog = (props: {
   promptId: string;
   label: string | null;
   onLater: () => void;
+  /** Beim Abschicken, noch vor der Antwort */
+  onSend: () => void;
   onDone: () => void;
 }) => {
   const send = createAction();
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
+    props.onSend();
     const code = String(new FormData(event.currentTarget as HTMLFormElement).get("code") ?? "");
     if (await send.run(() => api.answer(props.runId, props.promptId, code.trim()))) props.onDone();
   };

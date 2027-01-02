@@ -172,6 +172,148 @@ describe("Sitzung vergessen in der Oberfläche", () => {
     await uiPoll(() => page.getByRole("alert").filter({ hasText: /./ }).count()).toBe(0);
   });
 
+  it("danach verschwindet auch der Fehler von „Alle abrufen“, sonst stehen Fehler und Erfolg zugleich da", async () => {
+    const page = await open();
+    await page.route("**/runs/all", (route) => route.abort());
+    await page.getByRole("button", { name: "Alle abrufen" }).click();
+    await page.getByRole("alert").filter({ hasText: /./ }).waitFor();
+    await page.getByRole("button", { name: "Mehr zu Privat" }).click();
+    await page.getByRole("button", { name: "Sitzung vergessen: Privat" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Vergessen" }).click();
+    await page.getByText("Privat: Sitzung vergessen.").waitFor();
+    await uiPoll(() => page.getByRole("alert").filter({ hasText: /./ }).count()).toBe(0);
+  });
+
+  it("scheitert nach einem Schritt auch „Alle abrufen“, steht dessen Fehler da, sonst liest man den alten", async () => {
+    const page = await open();
+    const fail = (message: string) => ({
+      status: 409,
+      json: { error: { code: "conflict", message } },
+    });
+    await page.route("**/accounts/*/runs", (route) => route.fulfill(fail("Fehler des Schritts")));
+    await page.route("**/runs/all", (route) => route.fulfill(fail("Fehler von Alle abrufen")));
+    await page.getByRole("button", { name: "Abrufen: Privat", exact: true }).click();
+    await page.getByText("Fehler des Schritts").waitFor();
+    await page.getByRole("button", { name: "Alle abrufen" }).click();
+    await page.getByText("Fehler von Alle abrufen").waitFor({ timeout: 5000 });
+  });
+
+  it("antwortet „Alle abrufen“ erst nach einem gescheiterten Schritt, bleibt dessen Fehler stehen, sonst liest ihn niemand", async () => {
+    const page = await open();
+    const slow = Promise.withResolvers<void>();
+    await page.route("**/runs/all", async (route) => {
+      await slow.promise;
+      await route.fulfill({ status: 202, json: { queued: 3 } });
+    });
+    await page.route("**/accounts/*/runs", (route) => route.abort());
+    const error = page.getByRole("alert").filter({ hasText: /./ });
+    await page.getByRole("button", { name: "Alle abrufen" }).click();
+    await page.getByRole("button", { name: "Abrufen: Privat", exact: true }).click();
+    await error.waitFor();
+    slow.resolve();
+    await page.getByRole("status").filter({ hasText: /./ }).waitFor();
+    expect(await error.count()).toBe(1);
+  });
+
+  it("scheitern „Alle abrufen“ und ein Schritt gleichzeitig, stehen beide Fehler da, sonst verdeckt der ältere den neuen", async () => {
+    const page = await open();
+    const slow = Promise.withResolvers<void>();
+    const fail = (message: string) => ({
+      status: 409,
+      json: { error: { code: "conflict", message } },
+    });
+    await page.route("**/runs/all", async (route) => {
+      await slow.promise;
+      await route.fulfill(fail("Fehler von Alle abrufen"));
+    });
+    await page.route("**/accounts/*/runs", (route) => route.fulfill(fail("Fehler des Schritts")));
+    await page.getByRole("button", { name: "Alle abrufen" }).click();
+    await page.getByRole("button", { name: "Abrufen: Privat", exact: true }).click();
+    await page.getByText("Fehler des Schritts").waitFor();
+    slow.resolve();
+    await page.getByText("Fehler von Alle abrufen").waitFor({ timeout: 5000 });
+    expect(await page.getByText("Fehler des Schritts").count()).toBe(1);
+  });
+
+  it("scheitert ein Schritt, steht die vorige Erfolgsmeldung nicht mehr daneben, sonst hält man ihn für gelungen", async () => {
+    const page = await open();
+    await page.route("**/runs/all", (route) => route.fulfill({ status: 202, json: { queued: 3 } }));
+    await page.route("**/accounts/*/runs", (route) => route.abort());
+    const success = page.getByRole("status").filter({ hasText: /./ });
+    await page.getByRole("button", { name: "Alle abrufen" }).click();
+    await success.waitFor();
+    await page.getByRole("button", { name: "Abrufen: Privat", exact: true }).click();
+    await page.getByRole("alert").filter({ hasText: /./ }).waitFor();
+    expect(await success.count()).toBe(0);
+  });
+
+  it.each<[string, (page: Page) => Promise<void>]>([
+    [
+      "Ziele ändern",
+      async (page) => {
+        await page.getByRole("button", { name: "Ziele von Privat ändern" }).click();
+        await page.getByRole("dialog", { name: "Ziele von Privat" }).waitFor();
+      },
+    ],
+    [
+      "Konto bearbeiten",
+      async (page) => {
+        await page.getByRole("button", { name: "Mehr zu Privat" }).click();
+        await page.getByRole("button", { name: "Privat bearbeiten" }).click();
+        await page.getByRole("dialog").waitFor();
+      },
+    ],
+    [
+      "Konto anlegen",
+      async (page) => {
+        await page.getByRole("button", { name: "Konto anlegen" }).click();
+        await page.getByRole("dialog").waitFor();
+      },
+    ],
+    [
+      "Code senden",
+      async (page) => {
+        // Ein Abruf beginnt zu warten, ohne dass hier jemand klickt (Zeitplan)
+        await page.route("**/api/v1/accounts", async (route) => {
+          const response = await route.fetch();
+          const body = (await response.json()) as { data: { name: string; lastRun: unknown }[] };
+          const prompt = { id: "frage", kind: "code", label: "Code" };
+          for (const a of body.data)
+            if (a.name === "Privat")
+              a.lastRun = { id: "lauf", status: "waiting", errors: [], startedAt: "", prompt };
+          await route.fulfill({ response, json: body });
+        });
+        await page.route("**/runs/lauf/answer", (route) => route.fulfill({ json: {} }));
+        const dialog = page.getByRole("dialog");
+        await dialog.getByRole("textbox").fill("123456");
+        await dialog.getByRole("button", { name: "Senden" }).click();
+      },
+    ],
+  ])(
+    "„%s“ räumt den Fehler von „Alle abrufen“ weg, sonst steht er nach dem Erfolg noch da",
+    async (_, act) => {
+      await app.service.createWebhook({ name: "Ziel", url: "https://ziel.example/upload" });
+      const page = await open();
+      await page.route("**/runs/all", (route) => route.abort());
+      await page.getByRole("button", { name: "Alle abrufen" }).click();
+      const error = page.getByText("Abgeholt ist nicht erreichbar");
+      await error.waitFor();
+      await act(page);
+      await uiPoll(() => error.count()).toBe(0);
+    },
+  );
+
+  it("nach einer Ablehnung bleibt der Fokus auf dem Knopf der Rückfrage, sonst fängt man mit der Tastatur von vorn an", async () => {
+    await app.service.startRun(signedIn);
+    const page = await open();
+    await page.getByRole("button", { name: "Mehr zu Privat" }).click();
+    await page.getByRole("button", { name: "Sitzung vergessen: Privat" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("button", { name: "Vergessen" }).press("Enter");
+    await dialog.getByRole("alert").filter({ hasText: /./ }).waitFor();
+    expect(await page.evaluate(() => document.activeElement?.textContent)).toBe("Vergessen");
+  });
+
   it("eine abgebrochene, noch laufende Rückfrage schließt die eines anderen Kontos nicht, sonst verschwindet sie unter der Hand", async () => {
     const other = await app.service.createAccount({ recipeId: browserRecipe.id, name: "Firma" });
     await app.service.importSession(other.id, session);

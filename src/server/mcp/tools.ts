@@ -7,7 +7,7 @@
  */
 import { toolError } from "@speicherstadt/mcp";
 import { z } from "zod";
-import { LOGIN_KEYS } from "../service/context.ts";
+import { needsSignIn, signsInByItself } from "../service/sign-in.ts";
 import type { Service } from "../service.ts";
 import { DEVELOP_TOOLS } from "./develop-tools.ts";
 import { type Account, defineTool, findAccount, type McpTool, stepErrorText } from "./tool.ts";
@@ -49,17 +49,9 @@ function accountView(a: Account) {
   };
 }
 
-type LoadedRecipe = ReturnType<Service["listRecipes"]>[number];
+const SIGN_IN = "In Abgeholt, under Accounts, click “Sign in”";
 
-/** Meldet sich der nächste Abruf auf dem Weg des Kontos selbst an? Wie `autoLoginReady` in src/ui/pages/next-step.ts */
-function signsInByItself(a: Account, recipe: LoadedRecipe | undefined): boolean {
-  const method = a.loginMethod ?? recipe?.defaultLoginMethod;
-  const automatic = recipe?.loginMethods.some((o) => o.method === method && o.mode === "auto");
-  if (!automatic) return false;
-  const needed =
-    method === "password" ? [LOGIN_KEYS.username, LOGIN_KEYS.password] : [LOGIN_KEYS.username];
-  return a.credentialMode === "source" || needed.every((k) => a.secretNames.includes(k));
-}
+type LoadedRecipe = ReturnType<Service["listRecipes"]>[number];
 
 /**
  * Nach „Anmeldung nötig“: Wie in der Kontenliste (signInBy in src/ui/pages/next-step.ts) reicht ein Abruf, wenn die
@@ -74,7 +66,7 @@ function signInStep(
     return "Fetch again (tool fetch): the account is signed in by now";
   if (run.errors.length === 0 && signsInByItself(a, recipe))
     return "Fetch again (tool fetch): it signs in with the account's credentials";
-  return "In Abgeholt, under Accounts, click “Sign in”";
+  return SIGN_IN;
 }
 
 /** Was der Nutzer selbst tun muss, damit ein Konto wieder abholt */
@@ -83,10 +75,11 @@ function nextStep(a: Account, recipe: LoadedRecipe | undefined): string | null {
   // secret.key fehlt oder passt nicht
   if (a.secretsUnreadable)
     return "In Abgeholt, under Accounts, edit the account and enter its secrets again";
-  if (a.sessionUnreadable) return "In Abgeholt, under Accounts, click “Sign in”";
+  if (a.sessionUnreadable) return SIGN_IN;
   if (status === "waiting")
     return `Enter code: ${a.lastRun?.prompt?.label ?? "code"} (tool enter_code)`;
   if (a.lastRun && status === "login_required") return signInStep(a, a.lastRun, recipe);
+  if (needsSignIn(a, recipe)) return SIGN_IN;
   if (status === "failed") return "Fetch again; if it fails again, the recipe needs a repair";
   // Offene Frage eines neuen Kontos (#84): beantworten kann sie nur ein Mensch in Abgeholt
   const held = a.heldInvoices;
@@ -107,11 +100,9 @@ export const MCP_TOOLS: McpTool[] = [
     scope: "read",
     input: {},
     run: async (_args, { service, base }) => {
-      const [accounts, invoices, overview] = await Promise.all([
-        service.listAccounts(),
-        Promise.resolve(service.listInvoices({ limit: 5 })),
-        Promise.resolve(service.overview()),
-      ]);
+      const accounts = await service.listAccounts();
+      const invoices = service.listInvoices({ limit: 5 });
+      const overview = await service.overview(accounts);
       const recipes = new Map(service.listRecipes().map((r) => [r.id, r]));
       return {
         accounts: accounts.map((a) => ({

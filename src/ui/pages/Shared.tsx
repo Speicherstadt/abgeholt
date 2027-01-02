@@ -220,7 +220,7 @@ export const ConfirmDialog = (props: {
           </Button>
           <Button
             variant={props.confirmVariant ?? "danger"}
-            disabled={confirmAction.running()}
+            locked={confirmAction.running()}
             onClick={() => void confirmAction.run(props.onConfirm)}
           >
             {props.confirmLabel}

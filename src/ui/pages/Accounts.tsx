@@ -5,6 +5,7 @@ import {
   createMemo,
   createSignal,
   Errored,
+  For,
   Loading,
   onSettled,
   refresh,
@@ -38,7 +39,9 @@ type AccountFormState = { account: Account | null; recipeId?: string };
 export const Accounts = () => {
   const recipes = createMemo(() => api.recipes());
   const accounts = createMemo<Account[]>(keepOnError(api.accounts));
-  const order = createMemo<string[]>((previous) => accountOrder(accounts(), previous));
+  const order = createMemo<string[]>((previous) =>
+    accountOrder(accounts(), previous, recipes().data),
+  );
   const sorted = () => order().flatMap((id) => accounts().find((a) => a.id === id) ?? []);
   const targets = createMemo(() => api.webhooks().then((r) => r.data));
   // Ein Haken an einem Ziel kann die Frage nach dem ersten Abruf (#84) erscheinen oder verschwinden lassen
@@ -68,32 +71,33 @@ export const Accounts = () => {
     void refreshOverview();
   };
 
-  const runStep = (a: Account, step: Step) => {
-    setNotice(null);
-    if (step === "code") {
-      const id = a.lastRun?.prompt?.id;
-      setPostponed((s) => new Set([...s].filter((x) => x !== id)));
-      return;
-    }
-    void stepAction
-      .run(() => (step === "login" ? api.startLogin(a.id) : api.startRun(a.id)))
-      .then((ok) => {
-        if (ok && step !== "login") setNotice(m.fetch_started({ name: a.name }));
-        afterAction();
-      });
+  /**
+   * Rückmeldung der Seite. `null` am Anfang jeder Aktion löst alles Bisherige ab, auch Fehler anderer Aktionen. Ein
+   * Erfolg löscht keinen Fehler: Er kann zu einer Aktion gehören, die später begann.
+   */
+  const announce = (text: string | null) => {
+    setNotice(text);
+    if (text !== null) return;
+    for (const action of actions) action.setError(null);
+  };
+  const fetchAll = createFetchAll(announce, afterAction);
+  const actions = [stepAction, fetchAll, accountTargets];
+  /** Öffnet etwas, das danach speichert: auch das ist der Anfang einer Aktion */
+  const opening = (open: () => void) => {
+    announce(null);
+    open();
   };
 
-  const release = answerQuestion(stepAction, setNotice, () => {
+  const runStep = startStep(stepAction, announce, afterAction, (promptId) =>
+    setPostponed((s) => new Set([...s].filter((x) => x !== promptId))),
+  );
+
+  const release = answerQuestion(stepAction, announce, () => {
     afterAction();
     refresh(targets);
   });
 
-  const forgetSession = createForgetSession((a) => {
-    stepAction.setError(null);
-    setNotice(m.session_forgotten({ name: a.name }));
-    afterAction();
-  });
-  const fetchAll = createFetchAll(setNotice, afterAction);
+  const forgetSession = createForgetSession(announce, afterAction);
 
   return (
     <>
@@ -101,9 +105,9 @@ export const Accounts = () => {
         locked={fetchAll.running()}
         hasAccounts={accounts().length > 0}
         onFetchAll={fetchAll.start}
-        onAdd={() => setForm({ account: null })}
+        onAdd={() => opening(() => setForm({ account: null }))}
       />
-      <ErrorMessage text={stepAction.error() ?? fetchAll.error() ?? accountTargets.error()} />
+      <ActionErrors of={actions} />
       <StatusMessage text={notice()} reserve />
       <LoadingArea fallback={<LoadingText />}>
         <Show when={accounts().length > 0} fallback={<AccountsEmpty />}>
@@ -115,8 +119,8 @@ export const Accounts = () => {
             onStep={runStep}
             onForgetSession={forgetSession.ask}
             onShowLog={setDetails}
-            onEdit={(account) => setForm({ account })}
-            onEditTargets={(account) => accountTargets.open(account.id)}
+            onEdit={(account) => opening(() => setForm({ account }))}
+            onEditTargets={(account) => opening(() => accountTargets.open(account.id))}
             onRelease={release}
           />
         </Show>
@@ -124,7 +128,7 @@ export const Accounts = () => {
           accounts={accounts()}
           recipes={recipes().data}
           action={stepAction}
-          onNotice={setNotice}
+          onNotice={announce}
         />
         <accountTargets.Dialogs />
         <forgetSession.Dialog />
@@ -132,6 +136,7 @@ export const Accounts = () => {
           accounts={accounts()}
           postponed={postponed()}
           onPostpone={(id) => setPostponed((s) => new Set([...s, id]))}
+          onSend={() => announce(null)}
           onAnswered={afterAction}
         />
         <FormDialog
@@ -152,6 +157,11 @@ export const Accounts = () => {
     </>
   );
 };
+
+/** Je Aktion eine Zeile: Sie können gleichzeitig laufen, und kein Fehler soll den anderen verdecken */
+const ActionErrors = (props: { of: { error: () => string | null }[] }) => (
+  <For each={props.of}>{(action) => <ErrorMessage text={action.error()} />}</For>
+);
 
 /** „Konto anlegen“ oder „Konto bearbeiten“, solange eins offen ist */
 const FormDialog = (props: {
@@ -210,19 +220,44 @@ const AccountsHeader = (props: {
   />
 );
 
+/** Der nächste Schritt eines Kontos: Code-Frage wieder öffnen, Login-Fenster oder Abruf starten */
+function startStep(
+  action: ReturnType<typeof createAction>,
+  announce: (text: string | null) => void,
+  done: () => void,
+  reopenPrompt: (promptId: string | undefined) => void,
+) {
+  return (a: Account, step: Step) => {
+    announce(null);
+    if (step === "code") {
+      reopenPrompt(a.lastRun?.prompt?.id);
+      return;
+    }
+    void action
+      .run(() => (step === "login" ? api.startLogin(a.id) : api.startRun(a.id)))
+      .then((ok) => {
+        if (ok && step !== "login") announce(m.fetch_started({ name: a.name }));
+        done();
+      });
+  };
+}
+
 /** „Alle abrufen“: reiht die Konten ein und sagt in der Live-Region, wie viele es sind */
-function createFetchAll(setNotice: (text: string) => void, done: () => void) {
+function createFetchAll(announce: (text: string | null) => void, done: () => void) {
   const action = createAction();
   return {
     running: action.running,
     error: action.error,
-    start: () =>
-      action.run(async () => {
+    setError: action.setError,
+    start: () => {
+      announce(null);
+      return action.run(async () => {
         const { queued } = await api.startAll();
-        setNotice(m.fetch_all_queued({ count: queued }));
+        announce(m.fetch_all_queued({ count: queued }));
         await refreshOverview();
         done();
-      }),
+      });
+    },
   };
 }
 
@@ -232,11 +267,11 @@ function createFetchAll(setNotice: (text: string) => void, done: () => void) {
  */
 function answerQuestion(
   action: ReturnType<typeof createAction>,
-  setNotice: (text: string | null) => void,
+  announce: (text: string | null) => void,
   done: () => void,
 ) {
   return (a: Account, send: boolean) => {
-    setNotice(null);
+    announce(null);
     // Die Zahl der Ziele kommt aus der Antwort, nicht aus der angezeigten (vielleicht veralteten) Frage
     let count = 0;
     void action
@@ -247,7 +282,7 @@ function answerQuestion(
         // Auch nach einem Fehler neu laden: Bei 409 wurde die Frage anderswo beantwortet und verschwindet; die
         // Meldung bleibt stehen
         if (ok)
-          setNotice(send ? m.held_sent({ name: a.name, count }) : m.held_kept({ name: a.name }));
+          announce(send ? m.held_sent({ name: a.name, count }) : m.held_kept({ name: a.name }));
         document.getElementById(accountRowId(a.id))?.focus();
         done();
       });
@@ -306,6 +341,7 @@ const CodePrompt = (props: {
   accounts: Account[];
   postponed: ReadonlySet<string>;
   onPostpone: (promptId: string) => void;
+  onSend: () => void;
   onAnswered: () => void;
 }) => {
   const openPrompt = createMemo(() => {
@@ -329,6 +365,7 @@ const CodePrompt = (props: {
             promptId={promptId}
             label={a?.lastRun?.prompt?.label ?? null}
             onLater={() => props.onPostpone(promptId)}
+            onSend={props.onSend}
             onDone={() => {
               props.onPostpone(promptId);
               props.onAnswered();

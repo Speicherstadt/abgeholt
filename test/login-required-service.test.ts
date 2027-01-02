@@ -113,7 +113,7 @@ describe("Anmeldung nötig mitten im Abruf, am Konto", () => {
     // daraus „Erneut abrufen“)
     const after = await service.getAccount(account.id);
     expect(after.lastRun?.status).toBe("login_required");
-    expect(service.overview().accountsNeedingAttention).toBe(1);
+    expect((await service.overview()).accountsNeedingAttention).toBe(1);
     expect(after.sessionSavedAt === null || after.sessionSavedAt <= run.startedAt).toBe(true);
   });
 });

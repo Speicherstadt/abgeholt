@@ -422,14 +422,14 @@ describe("Abruf und Weitergabe", () => {
     await service.createAccount({ recipeId: "beispiel", name: "Falsch", secrets: { token: "x" } });
     expect(service.startAllRuns()).toEqual({ queued: 2 });
     expect(() => service.startAllRuns()).toThrow("läuft schon");
-    expect(service.overview().fetchingAll).toBe(true);
+    expect((await service.overview()).fetchingAll).toBe(true);
     await service.idle();
     const runs = service.listRuns();
     expect(runs.map((r) => r.status).sort()).toEqual(["failed", "ok"]);
     // nacheinander: der zweite Abruf begann erst, als der erste fertig war
     const [later, earlier] = runs;
     expect(later!.startedAt >= earlier!.finishedAt!).toBe(true);
-    expect(service.overview()).toEqual({
+    expect(await service.overview()).toEqual({
       accountsNeedingAttention: 1,
       failedDeliveries: 0,
       fetchingAll: false,
