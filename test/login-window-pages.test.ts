@@ -133,6 +133,23 @@ describe("Login-Fenster: Anmeldeseiten", () => {
     });
   });
 
+  // Proton: /vpn/login wechselt per Skript zu /vpn, dort steht nur das Formular
+  it("Anmeldeseite wechselt erst nach einer Weile von selbst: das Fenster lädt sie nicht immer wieder", async () => {
+    const checkedPages: string[] = [];
+    const signIn = "/login/sign-in?to=/vpn&after=2000";
+    requests.length = 0;
+    await openWindow(
+      `http://127.0.0.1:${port}${signIn}`,
+      async ({ page }) => {
+        checkedPages.push(new URL(page.url()).pathname);
+        return false;
+      },
+      8000,
+    );
+    expect(checkedPages).toEqual(["/vpn"]);
+    expect(requests.filter((url) => url === signIn)).toHaveLength(2);
+  });
+
   it.each([
     ["MacPaw ID", "/recovery?flow=1"],
     ["MacPaw ID auf Deutsch", "/de/recovery?flow=1"],
