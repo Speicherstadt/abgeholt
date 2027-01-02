@@ -90,7 +90,7 @@ const getOverview = createRoute({
 export function registerRuns(api: OpenAPIHono, service: Service) {
   // Vor /runs/{id}: sonst nähme Hono „all“ als Kennung
   api.openapi(postRunsAll, (c) => c.json(service.startAllRuns(), 202));
-  api.openapi(getOverview, (c) => c.json(service.overview(), 200));
+  api.openapi(getOverview, async (c) => c.json(await service.overview(), 200));
   api.openapi(postAccountsIdRuns, async (c) => {
     const input = c.req.header("content-type")?.includes("json") ? c.req.valid("json") : {};
     return c.json(await service.startRun(c.req.valid("param").id, input ?? {}), 202);

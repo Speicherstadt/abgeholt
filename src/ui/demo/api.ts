@@ -3,6 +3,7 @@
  * der Server aus einem Zustand im Speicher. Abrufe, Anmeldung und Zustellung laufen nur zum Schein, mit kurzen
  * Pausen; GitHub fragt beim ersten Abruf einen Code ab, damit man den Dialog sieht. Neuladen setzt alles zurück.
  */
+import { needsAttention } from "../account-order.ts";
 import type { Account, Run } from "../api.ts";
 import { demoTexts } from "../demo-texts.ts";
 import { m } from "../paraglide/messages.js";
@@ -158,9 +159,8 @@ function fetchAll() {
 
 function overview() {
   return {
-    accountsNeedingAttention: state.accounts.filter((a) =>
-      ["failed", "login_required", "waiting"].includes(run(a.lastRunId)?.status ?? ""),
-    ).length,
+    accountsNeedingAttention: state.accounts.filter((a) => needsAttention(account(a.id), recipes))
+      .length,
     failedDeliveries: state.deliveries.filter((d) => d.status === "failed").length,
     fetchingAll: fetchingAll,
   };

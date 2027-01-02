@@ -32,7 +32,7 @@ function checkLoginMethod(recipe: Recipe, method: LoginMethod | null | undefined
     );
 }
 
-async function accountView(c: Ctx, row: typeof accounts.$inferSelect) {
+export async function accountView(c: Ctx, row: typeof accounts.$inferSelect) {
   const { db, cipher } = c;
   const { logins } = c.state;
   const secrets = await unreadableAsNull(cipher.decrypt(row.secretsCiphertext));

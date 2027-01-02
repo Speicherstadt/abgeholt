@@ -135,17 +135,6 @@ function noticeText(question: NonNullable<ReturnType<typeof heldInvoices>>) {
   return `${n} abgeholt. An ${names} senden? Antwort in Abgeholt unter „Konten“`;
 }
 
-/** Konten mit offener Frage, für den Punkt in der Navigation */
-export function accountsWithQuestion(c: Ctx) {
-  return c.db
-    .select({ id: accounts.id, released: accounts.released })
-    .from(accounts)
-    .where(eq(accounts.released, false))
-    .all()
-    .filter((a) => heldInvoices(c.db, a) !== null)
-    .map((a) => a.id);
-}
-
 /**
  * Antwort auf die Frage: gibt das Konto frei und schickt mit `send` jedes zurückgehaltene Dokument an jedes
  * eingeschaltete Ziel, das das Konto und seine Art jetzt bekommt. Schon vorhandene Zustellungen (etwa aus „Vorhandene

@@ -1,5 +1,5 @@
 /**
- * Was Aufmerksamkeit braucht, für die Punkte an der Navigation: Konten mit „Anmeldung nötig“, „wartet auf dich“,
+ * Was Aufmerksamkeit braucht, für die Punkte an der Navigation: Konten, die eine Anmeldung brauchen, „wartet auf dich“,
  * Fehler oder offener Frage nach dem ersten Abruf (#84), gescheiterte Zustellungen, ob „Alle abrufen“ läuft. Ein
  * einfaches Signal statt eines async Memo, damit die Navigation nie auf das Laden wartet.
  */
