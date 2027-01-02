@@ -74,6 +74,7 @@ account from another country.
 | [smartmobil.de](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/de/smartmobil) | Browser | Monthly invoices from the Servicewelt | Login window (Servicewelt login) |
 | [Temu](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/de/temu) | Browser | Receipt for every paid order, printed as PDF | Login window |
 | [Tesla](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/de/tesla) | Browser | Deposit and final invoice, credit note, subscription invoices per vehicle | Login window |
+| [VWFS FleetOnline](https://github.com/Speicherstadt/abgeholt/tree/main/recipes/de/vwfs-fleetonline) | Browser | Leasing and fleet invoices, credit notes and payment reminders from the Postbox | Login window |
 
 **API recipes** use an interface of the portal and rarely break. **Browser recipes** go where you would click
 yourself; if the portal changes its page, the recipe has to follow – the fetch then tells you in which step.
