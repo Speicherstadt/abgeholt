@@ -17,13 +17,19 @@ let server: Server;
 let port: number;
 const requests: string[] = [];
 
+/** Anmeldeseite, auf der der Nutzer 2 s braucht: Das Fenster sieht sie dabei mindestens einmal (alle 1,5 s) */
+const signInPage = `<html><body><script>
+  setTimeout(() => location.replace("/np_dienste/index.html"), 2000);
+</script></body></html>`;
+
 beforeAll(async () => {
   cdp = await launchCdpBrowser("login-window-pages");
   cdpEndpoint = cdp.endpoint;
   server = createServer((req, res) => {
     requests.push(req.url ?? "");
     res.writeHead(200, { "content-type": "text/html" });
-    res.end("<html><body>ok</body></html>");
+    const signsIn = req.url === "/np_anmeldung/index.html?anmelden";
+    res.end(signsIn ? signInPage : "<html><body>ok</body></html>");
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   port = (server.address() as AddressInfo).port;
@@ -115,6 +121,37 @@ describe("Login-Fenster: Anmeldeseiten", () => {
     requests.length = 0;
     await interactiveLogin({ recipe, session: null, browser: { cdpEndpoint }, timeoutMs: 3500 });
     expect(requests.filter((url) => url === "/bestellungen")).toHaveLength(1);
+  });
+
+  // BRUdirekt: Die Prüfung scheitert, wenn „Abmelden“ nicht rechtzeitig erscheint; der Nutzer meldet sich noch einmal an
+  it("zweite Anmeldung endet auf derselben Seite wie die erste: hier wird wieder geprüft", async () => {
+    const checkedPages: string[] = [];
+    const recipe = defineBrowserRecipe({
+      id: "zweimal-de",
+      name: "Zweimal",
+      version: "1.0.0",
+      loginUrl: `http://127.0.0.1:${port}/np_anmeldung/index.html?anmelden`,
+      async isLoggedIn({ page }) {
+        checkedPages.push(new URL(page.url()).pathname);
+        return checkedPages.length > 1;
+      },
+      async listInvoices() {
+        return [];
+      },
+      async download() {
+        throw new Error("nicht gebraucht");
+      },
+    });
+    const result = await interactiveLogin({
+      recipe,
+      session: null,
+      browser: { cdpEndpoint },
+      timeoutMs: 12_000,
+    });
+    expect({ checkedPages, status: result.status }).toEqual({
+      checkedPages: ["/np_dienste/index.html", "/np_dienste/index.html"],
+      status: "ok",
+    });
   });
 });
 
