@@ -35,6 +35,14 @@ const loginFlow =
  * account.proton.me etwa ist der angemeldete Bereich.
  */
 const loginHost = /^(log-?in|sign-?in|auth)\./i;
+/**
+ * Seiten für vergessene Zugangsdaten: id.macpaw.com/recovery, github.com/password_reset, www.skool.com/reset-password,
+ * account.proton.me/reset-password und /forgot-username, account.booking.com/account-recovery/options,
+ * www.meinekundenwelt.netcologne.de/passwort, auch mit Sprache davor (/de/recovery). Nur ganze Pfadteile:
+ * /disaster-recovery etwa ist keine Anmeldung.
+ */
+const forgottenLogin =
+  /\/(recovery|account-recovery|password_reset|reset-password|forgot-username|passwort)(\/|$)/i;
 
 /** Neue Nutzungsbedingungen mitten in der Anmeldung: Der Nutzer liest sie, das Fenster darf sie nicht wegladen */
 const termsPage = /\/(consent|terms)(\/|$)/i;
@@ -54,6 +62,7 @@ export function inLoginFlow(recipe: BrowserRecipe, address: string): boolean {
     providers.includes(hostname) ||
     loginHost.test(hostname) ||
     loginFlow.test(pathname) ||
+    forgottenLogin.test(pathname) ||
     termsPage.test(pathname)
   );
 }
