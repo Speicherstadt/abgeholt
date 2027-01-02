@@ -14,13 +14,13 @@ const COCKPIT = `${BASE}/FleetOnline/cockpit`;
 const PAGE_SIZE = 100;
 const MAX_PAGES = 50;
 
-/** Dokumententypen der Postbox: Titel und Vorzeichen; Zahlungserinnerungen sind keine Belege */
-const TYPES: Record<string, { label: string; sign: 1 | -1; kind?: string }> = {
-  DOCUMENTTYPE_INVOICE: { label: "Rechnung", sign: 1 },
-  DOCUMENTTYPE_DEBITMEMO: { label: "Belastungsanzeige", sign: 1 },
-  DOCUMENTTYPE_OPERATINGBILLCOST: { label: "Betriebskostenabrechnung", sign: 1 },
-  DOCUMENTTYPE_CREDITNOTE: { label: "Gutschrift", sign: -1 },
-  DOCUMENTTYPE_PAYMENTREMINDER: { label: "Zahlungserinnerung", sign: 1, kind: "payment-reminder" },
+/** Dokumententypen der Postbox; `kind` haben nur Dokumente, die keine Belege sind */
+const TYPES: Record<string, { label: string; credit?: true; kind?: string }> = {
+  DOCUMENTTYPE_INVOICE: { label: "Rechnung" },
+  DOCUMENTTYPE_DEBITMEMO: { label: "Belastungsanzeige" },
+  DOCUMENTTYPE_OPERATINGBILLCOST: { label: "Betriebskostenabrechnung" },
+  DOCUMENTTYPE_CREDITNOTE: { label: "Gutschrift", credit: true },
+  DOCUMENTTYPE_PAYMENTREMINDER: { label: "Zahlungserinnerung", kind: "payment-reminder" },
 };
 
 interface PostboxItem {
@@ -112,20 +112,22 @@ function toInvoice(item: PostboxItem, since: string): InvoiceRef | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("Dokument ohne lesbares Datum");
   if (date < since) return null;
   if (!item.UekaId) throw new Error(`Dokument vom ${date} ohne Download-Kennung`);
-  if (typeof item.Amount !== "number") throw new Error(`Dokument vom ${date} ohne Betrag`);
   const type = TYPES[item.DocumentType ?? ""] ?? {
     label: "Dokument",
-    sign: 1 as const,
     kind: "other",
   };
+  const amount = typeof item.Amount === "number" ? Math.round(item.Amount * 100) : undefined;
+  // Nur ein Beleg braucht einen Betrag; eine Mahnung ohne soll nicht den ganzen Abruf abbrechen
+  if (amount === undefined && !type.kind) throw new Error(`Dokument vom ${date} ohne Betrag`);
   const number = item.DocumentNumber?.trim();
   // Eine Mahnung kann die Nummer ihrer Rechnung tragen, und mehrere Mahnungen dieselbe
   const idSuffix = type.kind ? `-${type.kind}-${date}` : "";
   return {
     id: number ? `${number}${idSuffix}` : item.UekaId,
     date,
-    total: type.sign * Math.round(Math.abs(item.Amount) * 100),
-    currency: "EUR",
+    ...(amount === undefined
+      ? {}
+      : { total: type.credit ? -Math.abs(amount) : amount, currency: "EUR" }),
     title: `VWFS ${type.label}${number ? ` ${number}` : ""}`,
     ...(type.kind ? { documentKind: type.kind } : {}),
     data: { uekaId: item.UekaId },
@@ -156,7 +158,9 @@ export default defineBrowserRecipe({
     // Ohne Sitzung leitet das Portal auf /FleetOnline.Login/ um
     if (!new URL(page.url()).pathname.startsWith("/FleetOnline/")) return false;
     const r = await callApi(page, `${API}/PostBox/GetUnreadInvoiceCount`);
-    return r.status === 200 && typeof r.json === "number";
+    if (r.status === 401 || r.status === 403) return false;
+    if (r.status !== 200) throw new Error(`Anmeldung prüfen: HTTP ${r.status}`);
+    return typeof r.json === "number";
   },
 
   async listInvoices({ page, step, log }, { since }) {
