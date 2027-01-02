@@ -14,8 +14,8 @@
         "en": "Destination address in DATEV"
       },
       "hint": {
-        "de": "Du findest die Zieladresse in DATEV Belege online unter Konfiguration › Upload Mail › Konfigurieren. Je Bestand und Belegtyp gibt es eine eigene Adresse (Rechnungseingang automatisch, weitere über Zieladressen für Belegtypen › Belegtyp hinzufügen). Nicht mit Dritten teilen.",
-        "en": "You find the destination address in DATEV Belege online under Konfiguration › Upload Mail › Konfigurieren. Each client and document type has its own address (Rechnungseingang automatically, others under Zieladressen für Belegtypen › Belegtyp hinzufügen). Do not share it with third parties."
+        "de": "In DATEV Belege online unter Konfiguration › Upload Mail › Konfigurieren, je Bestand und Belegtyp eine eigene. Nicht mit Dritten teilen.",
+        "en": "In DATEV Belege online under Konfiguration › Upload Mail › Konfigurieren, a separate one per client (Bestand) and document type. Do not share it with third parties."
       },
       "example": "beleg@example.org"
     },
@@ -27,8 +27,8 @@
         "en": "Authorised sender"
       },
       "hint": {
-        "de": "Ein eigenständiges Postfach bei deinem Anbieter, kein Alias. Trage es in DATEV Belege online als berechtigten Absender ein und bestätige es per Bestätigungs-E-Mail und Anmeldung. Den ersten Absender trägst du bei der Einrichtung unter Konfiguration › Upload Mail › Konfigurieren ein, weitere unter Berechtigte Absender › Absender hinzufügen. DATEV prüft die technische MAIL-FROM-Adresse; dein Anbieter muss sie erlauben und darf sie nicht ersetzen.",
-        "en": "A separate mailbox at your provider, not an alias. Add it in DATEV Belege online as an authorised sender and confirm it by confirmation e-mail and sign-in. You enter the first sender during setup under Konfiguration › Upload Mail › Konfigurieren, more under Berechtigte Absender › Absender hinzufügen. DATEV checks the technical MAIL FROM address; your provider must allow it and must not replace it."
+        "de": "DATEV nimmt Belege nur von einer Adresse an, die du dort als berechtigten Absender eingetragen und bestätigt hast; ein eigenständiges Postfach, kein Alias. Sie wird der Absender; dein Anbieter muss sie erlauben und darf sie nicht ersetzen.",
+        "en": "DATEV only accepts receipts from an address you have added and confirmed there as an authorised sender; a separate mailbox, not an alias. It becomes the sender; your provider must allow it and must not replace it."
       },
       "example": "rechnungen@example.org"
     }

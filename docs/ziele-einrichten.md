@@ -133,7 +133,7 @@ Sources: [sevDesk API](https://api.sevdesk.de/#tag/Voucher/operation/voucherFact
 ## To DATEV { #an-datev }
 
 DATEV Unternehmen online takes receipts by e-mail through **DATEV Upload Mail** and needs a contract for DATEV
-Unternehmen online. Each client (Bestand) needs at least one authorised sender.
+Unternehmen online.
 
 !!! warning "The sender must be authorised, and DATEV may still reject the file"
 
@@ -151,9 +151,9 @@ Unternehmen online. Each client (Bestand) needs at least one authorised sender.
     sender; in DATEV you can set this to “Nur bei Fehlern” (only on errors) or “Immer” (always).
 
 1. Set up the [account for sending](per-e-mail.md).
-2. In DATEV Belege online, open **Konfiguration › Upload Mail › Konfigurieren**. Each client needs at least one
-   authorised sender; confirm it by confirmation e-mail and sign-in. Add more under **Berechtigte Absender › Absender
-   hinzufügen**.
+2. In DATEV Belege online, open **Konfiguration › Upload Mail › Konfigurieren**. Each client (Bestand) needs at
+   least one authorised sender; confirm it by confirmation e-mail and sign-in. Add more under **Berechtigte Absender ›
+   Absender hinzufügen**.
 3. Get the destination address. DATEV creates one per client and document type: **Rechnungseingang** automatically,
    more under **Zieladressen für Belegtypen › Belegtyp hinzufügen**. Do not share it with third parties.
 4. Choose **Add destination › DATEV Upload Mail** and enter the destination address and the authorised sender. All
