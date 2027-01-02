@@ -3,7 +3,7 @@
  * meldet sich selbst an (2FA, Captcha, Passkey); sobald die Seite den Login-Ablauf verlässt, prüft
  * `isLoggedIn` des Rezepts, ob es geklappt hat. Dann liefert es die neue Sitzung und schließt.
  */
-import type { BrowserContext } from "playwright";
+import type { BrowserContext, Page } from "playwright";
 import { BrowserMissingError, type BrowserSettings, openBrowser, type Session } from "./browser.ts";
 import type { BrowserRecipe, LoginMethod } from "./contract.ts";
 import { baseContext, browserContext } from "./execute.ts";
@@ -98,7 +98,7 @@ export async function interactiveLogin(options: {
     context = await opened.newContext(options.session);
     const page = await context.newPage();
     page.on("close", () => closed.abort());
-    await page.goto(recipe.loginUrl);
+    await openLoginPage(page, recipe.loginUrl);
     await page.bringToFront().catch(() => {});
 
     const timeoutMs = options.timeoutMs ?? 10 * 60_000;
@@ -136,9 +136,8 @@ export async function interactiveLogin(options: {
       message: "Keine Anmeldung in 10 Minuten",
     };
   } catch (error) {
-    // Geschlossen oder abgebrochen, während die Login-Seite lädt: Dann scheitert das Laden nur deshalb
+    // Scheitert das Laden, weil das Fenster zu ist, oder nach „Abbrechen“, zählt das statt des Fehlers
     const message = error instanceof Error ? error.message.split("\n")[0]! : String(error);
-    if (message.includes("net::ERR_ABORTED")) await closeReported(closed.signal);
     const ended = endedByUser(closed.signal, options.signal);
     if (ended) return ended;
     return { status: "failed", messageCode: "login_failed", message, detail: message };
@@ -165,19 +164,18 @@ function endedByUser(closed: AbortSignal, cancel: AbortSignal | undefined): Logi
 const CLOSE_REPORT_MS = 1000;
 
 /**
- * Wartet kurz auf das Schließen: Beim Laden meldet Playwright zuerst net::ERR_ABORTED und erst danach, dass die Seite
- * geschlossen ist. Der Fehlertext allein reicht nicht, ERR_ABORTED gibt es auch bei offenem Fenster (HTTP 204). Bei
- * anderen Fehlern wartet es nicht, sonst verdeckt ein Schließen der Fehlerseite den Grund.
+ * Lädt die Login-Seite. Schließt der Nutzer das Fenster dabei, meldet Playwright zuerst net::ERR_ABORTED und erst danach
+ * das Schließen; darauf wartet es kurz. Der Fehlertext allein reicht nicht, ERR_ABORTED gibt es auch bei offenem Fenster
+ * (HTTP 204). Bei anderen Fehlern wartet es nicht, sonst verdeckt ein Schließen der Fehlerseite den Grund.
  */
-function closeReported(closed: AbortSignal): Promise<void> {
-  if (closed.aborted) return Promise.resolve();
-  return new Promise((resolve) => {
-    const timer = setTimeout(resolve, CLOSE_REPORT_MS);
-    closed.addEventListener("abort", () => {
-      clearTimeout(timer);
-      resolve();
-    });
-  });
+async function openLoginPage(page: Page, url: string): Promise<void> {
+  try {
+    await page.goto(url);
+  } catch (error) {
+    if (String(error).includes("net::ERR_ABORTED") && !page.isClosed())
+      await page.waitForEvent("close", { timeout: CLOSE_REPORT_MS }).catch(() => {});
+    throw error;
+  }
 }
 
 /** Obergrenze für Timer: Node lässt längere sofort ablaufen oder wirft, Bun nicht */

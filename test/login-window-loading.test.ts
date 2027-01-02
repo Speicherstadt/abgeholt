@@ -1,7 +1,8 @@
 /**
- * Login-Fenster, während die Login-Seite noch lädt (#248): Schließt der Nutzer das Fenster oder bricht jemand den Vorgang
- * ab, scheitert das Laden. Gemeldet wird dann das Schließen oder der Abbruch, nicht „fehlgeschlagen“ mit dem Text des
- * Browsers. Ein lokaler Server hält die Antwort zurück; headless Chromium über CDP, ohne Portal.
+ * Login-Fenster, während die Login-Seite noch lädt (#248): Schließt der Nutzer das Fenster, scheitert das Laden.
+ * Gemeldet wird dann das Schließen, nicht „fehlgeschlagen“ mit dem Text des Browsers. „Abbrechen“ beendet das Laden
+ * nicht; scheitert es danach, zählt der Abbruch. Ein lokaler Server hält die Antwort zurück; headless Chromium über CDP,
+ * ohne Portal.
  */
 import { createServer, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
